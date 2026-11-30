@@ -3295,7 +3295,6 @@
   background-color: color-mix(in srgb, var(--paper) 76%, transparent);
 }
 
-/* Subsection 3: header black, centered at the bottom over a light glass. */
 .hp-tut__panel--mentor .hp-tut__subhead {
   inset: 0 0 auto;
   color: var(--pearl-100);
