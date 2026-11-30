@@ -6,7 +6,7 @@ import { MentorOrb } from '@/features/labs/components/MentorOrb';
 import { ProductFrame } from './components/ProductFrame';
 import { Button } from '@/shared/components/Button';
 import { Icon } from '@/shared/components/Icon';
-import { Logo } from '@/shared/components/Logo';
+import { SiteLogo } from '@/shared/components/Logo';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { useOAuthLogin } from '@/features/auth/hooks/useOAuth';
 import { OAuthButton } from '@/features/auth/components/OAuthButton';
@@ -1258,7 +1258,7 @@ function TutorialsLabsSection() {
             </article>
           </div>
 
-          {/* Row 2 — mentor starts at the row top; certificate drops lower */}
+          {/* Row 2 — mentor starts at the row top; certificate fills available height */}
           <div className="hp-tut__row hp-tut__row--invert">
             <article className="hp-tut__panel hp-tut__panel--mentor">
               <div className="hp-tut__subhead">
@@ -1266,15 +1266,7 @@ function TutorialsLabsSection() {
               </div>
 
               <div className="hp-tut__mentor-zoom" aria-hidden="true">
-                <svg className="hp-tut__zoom-link" viewBox="0 0 100 100" preserveAspectRatio="none">
-                  <path d="M84 0 C 84 14 80 24 73 33" />
-                </svg>
-                <span className="hp-tut__zoom-glass">
-                  <Icon name="search" size={14} />
-                </span>
-                <span className="hp-tut__orb-ring hp-tut__orb-ring--lg">
-                  <MentorOrb state="rest" size="lg" />
-                </span>
+                <MentorOrb state="rest" size="lg" />
               </div>
             </article>
 
@@ -1285,21 +1277,151 @@ function TutorialsLabsSection() {
 
               <div className="hp-tut__cert-body">
                 <div className="hp-tut__cert">
-                  <div className="hp-tut__cert-head">
-                    <Logo variant="mark" className="hp-tut__cert-logo" />
-                    <span>DevOps Mentor</span>
-                  </div>
-                  <p className="hp-tut__cert-kicker">Certificate of Completion</p>
-                  <p className="hp-tut__cert-name">Ayesha Khan</p>
-                  <p className="hp-tut__cert-course">Linux Fundamentals · 15 modules</p>
-                  <div className="hp-tut__cert-foot">
-                    <span>Issued 12 Nov 2026</span>
-                    <span className="hp-tut__cert-link">devopsmentor.io/verify/abc123</span>
+                  <svg
+                    className="hp-tut__cert-waves"
+                    viewBox="0 0 600 492"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    {/* Top-left & Bottom-right: Layer 1 (back light charcoal) */}
+                    <path
+                      d="M0 0 H112 C86 52, 74 112, 48 168 C28 212, 12 242, 0 264 Z"
+                      fill="#14140f"
+                      fillOpacity="0.08"
+                    />
+                    <path
+                      d="M600 492 H360 C425 420, 435 335, 495 270 C540 222, 572 198, 600 180 Z"
+                      fill="#14140f"
+                      fillOpacity="0.08"
+                    />
+
+                    {/* Top-left & Bottom-right: Layer 2 (mid charcoal) */}
+                    <path
+                      d="M0 0 H76 C56 44, 48 96, 32 142 C18 180, 8 202, 0 218 Z"
+                      fill="#14140f"
+                      fillOpacity="0.16"
+                    />
+                    <path
+                      d="M600 492 H425 C475 432, 480 360, 528 308 C558 275, 582 256, 600 242 Z"
+                      fill="#14140f"
+                      fillOpacity="0.18"
+                    />
+
+                    {/* Top-left & Bottom-right: Layer 3 (front primary black) */}
+                    <path
+                      d="M0 0 H44 C32 34, 28 72, 18 108 C10 134, 4 150, 0 162 Z"
+                      fill="#14140f"
+                    />
+                    <path
+                      d="M600 492 H488 C522 446, 526 392, 560 356 C578 336, 590 326, 600 318 Z"
+                      fill="#14140f"
+                    />
+
+                    {/* Bottom-left & Top-right: Layer 1 (back charcoal) */}
+                    <path
+                      d="M0 492 V320 C48 345, 86 388, 120 432 C142 460, 162 478, 192 492 Z"
+                      fill="#14140f"
+                      fillOpacity="0.14"
+                    />
+                    <path
+                      d="M600 0 H430 C465 36, 502 68, 544 92 C568 106, 586 116, 600 124 Z"
+                      fill="#14140f"
+                      fillOpacity="0.14"
+                    />
+
+                    {/* Bottom-left & Top-right: Layer 2 (front primary black portion on edges) */}
+                    <path
+                      d="M0 492 V382 C30 400, 54 428, 78 456 C92 472, 106 484, 126 492 Z"
+                      fill="#14140f"
+                    />
+                    <path
+                      d="M600 0 H492 C518 26, 546 48, 574 64 C586 70, 594 74, 600 78 Z"
+                      fill="#14140f"
+                    />
+                  </svg>
+                  <div className="hp-tut__cert-dots" aria-hidden="true" />
+                  <svg className="hp-tut__cert-noise" aria-hidden="true">
+                    <filter id="cert-paper-noise">
+                      <feTurbulence
+                        type="fractalNoise"
+                        baseFrequency="0.85"
+                        numOctaves="3"
+                        stitchTiles="stitch"
+                      />
+                    </filter>
+                    <rect width="100%" height="100%" filter="url(#cert-paper-noise)" />
+                  </svg>
+
+                  <div className="hp-tut__cert-inner">
+                    <div className="hp-tut__cert-head">
+                      <SiteLogo className="hp-tut__cert-logo" />
+                      <span className="hp-tut__cert-id">ID · DM-2026-9F4A</span>
+                    </div>
+
+                    <div className="hp-tut__cert-main">
+                      <p className="hp-tut__cert-statement">This certifies that</p>
+                      <p className="hp-tut__cert-name">Abdullah Khan Niazi</p>
+                      <p className="hp-tut__cert-course">
+                        has completed <strong>Linux Fundamentals</strong>
+                      </p>
+                    </div>
+
+                    <div className="hp-tut__cert-foot">
+                      <div className="hp-tut__cert-sig-block">
+                        <svg
+                          className="hp-tut__cert-sig"
+                          viewBox="0 0 180 48"
+                          fill="none"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M10 34 C 18 14, 28 10, 32 28 C 35 38, 42 18, 48 22 C 53 25, 52 34, 60 28 C 68 22, 74 12, 78 24 C 81 33, 88 26, 98 22 C 110 17, 124 26, 138 22 C 148 19, 158 17, 170 20"
+                            stroke="currentColor"
+                            strokeWidth="1.75"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                        <span className="hp-tut__cert-sig-label">Program Director</span>
+                      </div>
+
+                      <div className="hp-tut__cert-verify">
+                        <div className="hp-tut__cert-meta">
+                          <span>Issued 12 Nov 2026</span>
+                          <span className="hp-tut__cert-link">
+                            devopsmentor.io/verify/dm-9f4a-82c1-b7e0
+                          </span>
+                        </div>
+                        <svg
+                          className="hp-tut__cert-qr"
+                          viewBox="0 0 21 21"
+                          fill="currentColor"
+                          aria-hidden="true"
+                        >
+                          {/* Top-left finder */}
+                          <path d="M0 0h7v7H0V0zm1 1v5h5V1H1zm1 1h3v3H2V2z" />
+                          {/* Top-right finder */}
+                          <path d="M14 0h7v7h-7V0zm1 1v5h5V1h-5zm1 1h3v3h-3V2z" />
+                          {/* Bottom-left finder */}
+                          <path d="M0 14h7v7H0v-7zm1 1v5h5v-5H1zm1 1h3v3H2v-3z" />
+                          {/* Timing & data modules */}
+                          <path d="M8 1h1v1H8V1zm2 0h2v1h-2V1zm-1 2h1v1H9V3zm2 0h1v2h-1V3zM8 5h1v1H8V5zm2 1h2v1h-2V6zM1 8h1v1H1V8zm2 0h2v1H3V8zm3 0h1v2H6V8zm2 0h2v1H8V8zm3 0h1v1h-1V8zm2 0h2v1h-2V8zm3 0h1v1h-1V8zm2 0h2v1h-2V8zM0 10h2v1H0v-1zm3 0h1v1H3v-1zm2 0h2v1H5v-1zm3 0h1v2H8v-2zm2 0h2v1h-2v-1zm3 0h1v1h-1v-1zm2 0h2v1h-2v-1zm3 0h2v1h-2v-1zM1 12h1v1H1v-1zm2 0h1v1H3v-1zm3 0h1v1H6v-1zm4 0h2v1h-2v-1zm3 0h1v1h-1v-1zm2 0h1v1h-1v-1zm3 0h2v1h-2v-1zM8 14h2v1H8v-1zm3 0h1v1h-1v-1zm2 0h2v2h-2v-2zm3 0h1v1h-1v-1zm2 0h2v1h-2v-1zM9 16h1v2H9v-2zm2 0h1v1h-1v-1zm4 0h2v1h-2v-1zm3 0h1v2h-1v-2zM8 18h1v2H8v-2zm2 0h2v1h-2v-1zm3 0h1v2h-1v-2zm2 0h2v1h-2v-1zm3 1h2v1h-2v-1zM10 20h1v1h-1v-1zm5 0h2v1h-2v-1z" />
+                        </svg>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
             </article>
           </div>
+        </div>
+
+        <div className="hp-tut__cta">
+          <Link to={ROUTES.SIGNUP} className="hp-tut__cta-link">
+            <Button variant="primary" size="md">
+              Begin your first lab →
+            </Button>
+          </Link>
         </div>
       </div>
     </section>
@@ -1355,6 +1477,22 @@ function TargetAudiencesSection() {
             {TARGET_AUDIENCES.map((item) => (
               <div key={item.id} className="hp-audiences-card">
                 <div className="hp-audiences-card__top">
+                  <div className="hp-audiences-card__media" aria-hidden="true">
+                    <svg
+                      className="hp-audiences-card__media-icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                      <circle cx="8.5" cy="8.5" r="1.5" />
+                      <polyline points="21 15 16 10 5 21" />
+                    </svg>
+                    <span className="hp-audiences-card__media-label">Image placeholder</span>
+                  </div>
                   <h3 className="hp-audiences-card__title">{item.title}</h3>
                   <p className="hp-audiences-card__body">{item.body}</p>
                 </div>
@@ -1392,7 +1530,7 @@ function EducatorSpotlightSection() {
           </div>
 
           <div className="hp-educator__grid">
-            {/* Left Column: Headline + bullets */}
+            {/* Left Column: 2x2 feature card grid + CTA */}
             <div className="hp-educator__copy">
               <ul className="hp-educator__bullets">
                 <li className="hp-educator__bullet">
@@ -1429,14 +1567,26 @@ function EducatorSpotlightSection() {
               </div>
             </div>
 
-            {/* Right Column: Instructor dashboard screenshot */}
+            {/* Right Column: Instructor dashboard placeholder image */}
             <div className="hp-educator__visual-col">
               <ProductFrame variant="app" label="app.devopsmentor.io/instructor">
-                <div className="hp-educator__shot">
-                  <p className="hp-educator__shot-title">Instructor dashboard</p>
-                  <p className="hp-educator__shot-sub">
-                    Class progress and stuck-points at a glance.
-                  </p>
+                <div className="hp-educator__shot-placeholder" aria-hidden="true">
+                  <svg
+                    className="hp-educator__shot-placeholder-icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <polyline points="21 15 16 10 5 21" />
+                  </svg>
+                  <span className="hp-educator__shot-placeholder-label">
+                    Instructor dashboard · Image placeholder
+                  </span>
                 </div>
               </ProductFrame>
             </div>
