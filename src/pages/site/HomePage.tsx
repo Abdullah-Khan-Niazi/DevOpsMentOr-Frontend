@@ -2,16 +2,17 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants';
 import { SiteLayout } from './components/SiteLayout';
+import { MentorOrb } from '@/features/labs/components/MentorOrb';
+import { ProductFrame } from './components/ProductFrame';
 import { Button } from '@/shared/components/Button';
+import { Icon } from '@/shared/components/Icon';
+import { Logo } from '@/shared/components/Logo';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { useOAuthLogin } from '@/features/auth/hooks/useOAuth';
 import { OAuthButton } from '@/features/auth/components/OAuthButton';
-import {
-  useInView,
-  useReducedMotion,
-  useScrollReveal,
-} from './hooks';
+import { useInView, useReducedMotion, useScrollReveal } from './hooks';
 import './HomePage.css';
+import '../../features/labs/styles/labs.css';
 import loopSvg from '@/assets/hero/loop.svg';
 import serverSvg from '@/assets/hero/server.svg';
 import terminalSvg from '@/assets/hero/terminal.svg';
@@ -51,25 +52,145 @@ export interface RoadmapModule {
 
 export const ROADMAP_MODULES: RoadmapModule[] = [
   // Row 1: Left -> Right (y = 16.67%)
-  { num: '01', name: 'Operating Systems and Linux Fundamentals', condensedName: 'Linux', icon: linux3d, slide: 1, xPct: 10.71, yPct: 16.67 },
-  { num: '02', name: 'Version Control Systems and Git', condensedName: 'Git', icon: git3d, slide: 2, xPct: 29.17, yPct: 16.67 },
-  { num: '03', name: 'Build Tools and Package Managers', condensedName: 'Package Managers', icon: apt3d, slide: 3, xPct: 47.62, yPct: 16.67 },
-  { num: '04', name: 'Artifact Repository Management', condensedName: 'Repo Manager', icon: repo3d, slide: 4, xPct: 66.07, yPct: 16.67 },
-  { num: '05', name: 'Cloud Computing and IaaS', condensedName: 'DigitalOcean', icon: droplet3d, slide: 5, xPct: 84.52, yPct: 16.67 },
+  {
+    num: '01',
+    name: 'Operating Systems and Linux Fundamentals',
+    condensedName: 'Linux',
+    icon: linux3d,
+    slide: 1,
+    xPct: 10.71,
+    yPct: 16.67,
+  },
+  {
+    num: '02',
+    name: 'Version Control Systems and Git',
+    condensedName: 'Git',
+    icon: git3d,
+    slide: 2,
+    xPct: 29.17,
+    yPct: 16.67,
+  },
+  {
+    num: '03',
+    name: 'Build Tools and Package Managers',
+    condensedName: 'Package Managers',
+    icon: apt3d,
+    slide: 3,
+    xPct: 47.62,
+    yPct: 16.67,
+  },
+  {
+    num: '04',
+    name: 'Artifact Repository Management',
+    condensedName: 'Repo Manager',
+    icon: repo3d,
+    slide: 4,
+    xPct: 66.07,
+    yPct: 16.67,
+  },
+  {
+    num: '05',
+    name: 'Cloud Computing and IaaS',
+    condensedName: 'DigitalOcean',
+    icon: droplet3d,
+    slide: 5,
+    xPct: 84.52,
+    yPct: 16.67,
+  },
 
   // Row 2: Right -> Left (y = 50.00%)
-  { num: '06', name: 'Containers with Docker', condensedName: 'Docker', icon: docker3d, slide: 6, xPct: 84.52, yPct: 50.00 },
-  { num: '07', name: 'Jenkins Pipelines and Build Automation', condensedName: 'Jenkins', icon: jenkins3d, slide: 7, xPct: 66.07, yPct: 50.00 },
-  { num: '08', name: 'AWS Services', condensedName: 'AWS Services', icon: aws3d, slide: 8, xPct: 47.62, yPct: 50.00 },
-  { num: '09', name: 'Core Kubernetes Container Orchestration', condensedName: 'Kubernetes', icon: k8s3d, slide: 9, xPct: 29.17, yPct: 50.00 },
-  { num: '10', name: 'Kubernetes on AWS (EKS)', condensedName: 'AWS EKS', icon: eks3d, slide: 10, xPct: 10.71, yPct: 50.00 },
+  {
+    num: '06',
+    name: 'Containers with Docker',
+    condensedName: 'Docker',
+    icon: docker3d,
+    slide: 6,
+    xPct: 84.52,
+    yPct: 50.0,
+  },
+  {
+    num: '07',
+    name: 'Jenkins Pipelines and Build Automation',
+    condensedName: 'Jenkins',
+    icon: jenkins3d,
+    slide: 7,
+    xPct: 66.07,
+    yPct: 50.0,
+  },
+  {
+    num: '08',
+    name: 'AWS Services',
+    condensedName: 'AWS Services',
+    icon: aws3d,
+    slide: 8,
+    xPct: 47.62,
+    yPct: 50.0,
+  },
+  {
+    num: '09',
+    name: 'Core Kubernetes Container Orchestration',
+    condensedName: 'Kubernetes',
+    icon: k8s3d,
+    slide: 9,
+    xPct: 29.17,
+    yPct: 50.0,
+  },
+  {
+    num: '10',
+    name: 'Kubernetes on AWS (EKS)',
+    condensedName: 'AWS EKS',
+    icon: eks3d,
+    slide: 10,
+    xPct: 10.71,
+    yPct: 50.0,
+  },
 
   // Row 3: Left -> Right (y = 83.33%)
-  { num: '11', name: 'Infrastructure as Code with Terraform', condensedName: 'Terraform', icon: terraform3d, slide: 11, xPct: 10.71, yPct: 83.33 },
-  { num: '12', name: 'Programming with Python', condensedName: 'Python', icon: python3d, slide: 12, xPct: 29.17, yPct: 83.33 },
-  { num: '13', name: 'Python Automation', condensedName: 'Automation', icon: pythonAuto3d, slide: 13, xPct: 47.62, yPct: 83.33 },
-  { num: '14', name: 'Configuration Management with Ansible', condensedName: 'Ansible', icon: ansible3d, slide: 14, xPct: 66.07, yPct: 83.33 },
-  { num: '15', name: 'Enterprise Observability with Prometheus', condensedName: 'Observability', icon: prometheus3d, slide: 15, xPct: 84.52, yPct: 83.33 },
+  {
+    num: '11',
+    name: 'Infrastructure as Code with Terraform',
+    condensedName: 'Terraform',
+    icon: terraform3d,
+    slide: 11,
+    xPct: 10.71,
+    yPct: 83.33,
+  },
+  {
+    num: '12',
+    name: 'Programming with Python',
+    condensedName: 'Python',
+    icon: python3d,
+    slide: 12,
+    xPct: 29.17,
+    yPct: 83.33,
+  },
+  {
+    num: '13',
+    name: 'Python Automation',
+    condensedName: 'Automation',
+    icon: pythonAuto3d,
+    slide: 13,
+    xPct: 47.62,
+    yPct: 83.33,
+  },
+  {
+    num: '14',
+    name: 'Configuration Management with Ansible',
+    condensedName: 'Ansible',
+    icon: ansible3d,
+    slide: 14,
+    xPct: 66.07,
+    yPct: 83.33,
+  },
+  {
+    num: '15',
+    name: 'Enterprise Observability with Prometheus',
+    condensedName: 'Observability',
+    icon: prometheus3d,
+    slide: 15,
+    xPct: 84.52,
+    yPct: 83.33,
+  },
 ];
 
 // Module 01 Lab 00: Linux "Hello There!" Simulation Data
@@ -285,7 +406,11 @@ function HeroSection() {
               tabIndex={0}
               aria-label="Docker Containerized Microservices"
             >
-              <img src={containersSvg} alt="" className="hp-hero__drift hp-hero__drift--containers" />
+              <img
+                src={containersSvg}
+                alt=""
+                className="hp-hero__drift hp-hero__drift--containers"
+              />
             </div>
 
             {/* Kubernetes Pedestal: Lower Center */}
@@ -314,10 +439,6 @@ function LearningDashboardSection() {
   const { ref, inView } = useInView<HTMLDivElement>(0.05);
   const revealRef = useScrollReveal<HTMLDivElement>();
   const reduced = useReducedMotion();
-
-  // Collapsible panel states
-  const [rightRailCollapsed, setRightRailCollapsed] = useState(false);
-  const [aiMentorCollapsed, setAiMentorCollapsed] = useState(false);
 
   // Animation playback state: 0 = typing sudo, 1 = lecture output, 2 = mentor hint stream
   const [animStepState, setAnimStep] = useState(0);
@@ -364,18 +485,16 @@ function LearningDashboardSection() {
   }, [inView, animStep, charIndex, reduced]);
 
   return (
-    <section className="hp-ld site-section--dim" id="dashboard" aria-labelledby="hp-ld-title" ref={ref}>
+    <section
+      className="hp-ld site-section--dim"
+      id="dashboard"
+      aria-label="Lab workspace preview"
+      ref={ref}
+    >
       <div className="site-container">
         <div className="site-reveal" ref={revealRef}>
-          <div className="hp-ld__heading-wrap">
-            <h2 id="hp-ld-title" className="hp-ld__title">
-              Your Learning Dashboard.
-            </h2>
-          </div>
-
-          {/* Authentic Browser Window Mockup */}
           <div className="hp-ld__browser">
-            {/* Browser Window Titlebar (Three dots + Address Bar) */}
+            {/* Window title bar */}
             <div className="hp-ld__browser-bar">
               <div className="hp-ld__browser-dots">
                 <span className="hp-ld__browser-dot hp-ld__browser-dot--red" />
@@ -383,104 +502,319 @@ function LearningDashboardSection() {
                 <span className="hp-ld__browser-dot hp-ld__browser-dot--green" />
               </div>
               <div className="hp-ld__browser-address">
-                <span className="hp-ld__browser-sec">https://</span>app.devopsmentor.io/labs/linux/00
+                <span className="hp-ld__browser-sec">https://</span>
+                app.devopsmentor.io/labs/linux/00
               </div>
               <div className="hp-ld__browser-actions" aria-hidden="true" />
             </div>
 
-            {/* Main Window Body: 3-column Architecture */}
-            <div className={`hp-ld__layout ${rightRailCollapsed ? 'hp-ld__layout--right-collapsed' : ''}`}>
-              {/* Left Column: Clean Specs (Separated through whitespace and color, no pills) */}
-              <aside className="hp-ld__col hp-ld__col--left">
-                <div className="hp-ld__left-inner">
-                  {/* Lab Identity (Rendered once, no repetition) */}
-                  <div className="hp-ld__left-header">
-                    <h3 className="hp-ld__left-title">Lab 00: Hello There!</h3>
-                    <p className="hp-ld__left-sub">Module 01: Linux Fundamentals</p>
-                  </div>
+            {/* Workspace root */}
+            <div className="hp-ld__ws-root">
+              {/* Top header bar (matches real workspace) */}
+              <header className="relative flex h-12 shrink-0 items-center justify-between border-b border-border bg-pearl-100 px-4">
+                <div className="z-10 flex max-w-[34%] min-w-0 items-center gap-2">
+                  <span
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted"
+                    aria-hidden="true"
+                  >
+                    ←
+                  </span>
+                  <span className="m-0 min-w-0 truncate text-xs font-semibold tracking-tight text-card-foreground sm:text-sm">
+                    Lab 00: Hello There!
+                  </span>
+                </div>
+                <div className="absolute left-1/2 z-20 hidden -translate-x-1/2 items-center sm:flex">
+                  <nav
+                    className="lab-nav-pill"
+                    aria-label="Course item navigation"
+                    aria-hidden="true"
+                  >
+                    <button
+                      type="button"
+                      className="lab-nav-pill__btn"
+                      disabled
+                      aria-label="Previous item"
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      className="lab-nav-pill__btn lab-nav-pill__btn--outline"
+                      aria-label="Open course outline"
+                    >
+                      ≡ Outline
+                    </button>
+                    <button
+                      type="button"
+                      className="lab-nav-pill__btn"
+                      disabled
+                      aria-label="Next item"
+                    >
+                      →
+                    </button>
+                  </nav>
+                </div>
+                <div className="z-10 ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+                  <span className="hidden items-center gap-1.5 font-mono text-caption text-muted md:flex">
+                    TIME: 1:42:00
+                  </span>
+                  <span
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted"
+                    aria-hidden="true"
+                  >
+                    ⟳
+                  </span>
+                  <span
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted"
+                    aria-hidden="true"
+                  >
+                    ⏱
+                  </span>
+                  <span className="hidden font-mono text-caption font-semibold text-card-foreground tabular-nums sm:inline">
+                    120 XP
+                  </span>
+                </div>
+              </header>
 
-                  {/* Objective */}
-                  <div className="hp-ld__left-group">
-                    <span className="hp-ld__group-label">Objective</span>
-                    <p className="hp-ld__group-text">
-                      Initialize superuser privileges and acknowledge administrative security boundaries in an isolated sandbox.
-                    </p>
-                  </div>
-
-                  {/* Scenario */}
-                  <div className="hp-ld__left-group">
-                    <span className="hp-ld__group-label">Scenario</span>
-                    <p className="hp-ld__group-text">
-                      Inspect system administrator access policy on a provisioned Ubuntu node before executing elevated tasks.
-                    </p>
-                  </div>
-
-                  {/* Core Commands */}
-                  <div className="hp-ld__left-group">
-                    <span className="hp-ld__group-label">Core Commands</span>
-                    <div className="hp-ld__cmd-rows">
-                      <div className="hp-ld__cmd-row">
-                        <code>sudo</code>
-                        <span>execute as superuser</span>
-                      </div>
-                      <div className="hp-ld__cmd-row">
-                        <code>whoami</code>
-                        <span>print effective UID</span>
-                      </div>
-                      <div className="hp-ld__cmd-row">
-                        <code>id</code>
-                        <span>display user groups</span>
-                      </div>
+              {/* Main 2-pane split */}
+              <div className="hp-ld__ws-body">
+                {/* Left: Steps pane */}
+                <aside className="hp-ld__ws-steps">
+                  <header className="flex h-11 shrink-0 items-center justify-between gap-2 bg-paper/70 px-4">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="text-muted" aria-hidden="true"></span>
+                      <h2 className="m-0 truncate font-mono text-xs font-semibold uppercase tracking-wider text-card-foreground">
+                        Lab Scenario &amp; Steps
+                      </h2>
                     </div>
-                  </div>
-
-                  {/* Live Assertions */}
-                  <div className="hp-ld__left-group hp-ld__left-group--assertions">
-                    <div className="hp-ld__assertion-head">
-                      <span className="hp-ld__group-label">Assertions</span>
-                      <span className="hp-ld__assertion-status">
-                        {animStep >= 1 ? '2 of 2 Passed' : '0 of 2'}
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="font-mono text-xs font-medium text-muted tabular-nums">
+                        120 XP
+                      </span>
+                      <span className="text-muted" aria-hidden="true">
+                        ⇥
                       </span>
                     </div>
-                    <div className="hp-ld__assertion-list">
-                      <div className={`hp-ld__assertion-item ${animStep >= 1 ? 'hp-ld__assertion-item--pass' : ''}`}>
-                        <span className="hp-ld__assertion-icon">{animStep >= 1 ? '✓' : '○'}</span>
-                        <span>Invoke superuser elevation (sudo)</span>
+                  </header>
+                  <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 text-card-foreground">
+                    <section>
+                      <h2 className="m-0">
+                        <button
+                          type="button"
+                          className="flex w-full cursor-pointer items-center justify-between gap-3 py-1 text-left text-base font-semibold text-card-foreground"
+                        >
+                          Scenario
+                          <span className="inline-flex shrink-0 text-muted">
+                            <span aria-hidden="true">▾</span>
+                          </span>
+                        </button>
+                      </h2>
+                      <div className="pt-3">
+                        <p className="m-0 text-sm leading-relaxed text-card-foreground">
+                          Inspect system administrator access policy on a provisioned Ubuntu node
+                          before executing elevated tasks.
+                        </p>
                       </div>
-                      <div className={`hp-ld__assertion-item ${animStep >= 1 ? 'hp-ld__assertion-item--pass' : ''}`}>
-                        <span className="hp-ld__assertion-icon">{animStep >= 1 ? '✓' : '○'}</span>
-                        <span>Acknowledge security lecture triad</span>
+                    </section>
+
+                    <div className="flex flex-col gap-2">
+                      <span className="font-mono text-xs font-bold uppercase text-card-foreground">
+                        Steps
+                      </span>
+
+                      <div className="flex flex-col gap-2">
+                        {/* Step 1: passed, collapsed */}
+                        <div className="rounded-md bg-check-success/10 p-3 transition-colors duration-(--duration-fast)">
+                          <div className="flex items-start justify-between gap-2">
+                            <button
+                              type="button"
+                              className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="flex size-5 shrink-0 items-center justify-center rounded-full bg-check-success font-mono text-caption font-bold text-pearl-100"
+                              >
+                                ✓
+                              </span>
+                              <span className="pt-0.5 text-xs font-medium text-card-foreground">
+                                Inspect Session
+                              </span>
+                            </button>
+                            <span className="font-mono text-micro text-muted tabular-nums">
+                              10 XP
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Step 2: active while typing; collapses to green once sudo succeeds */}
+                        {animStep >= 1 ? (
+                          <div className="rounded-md bg-check-success/10 p-3 transition-colors duration-(--duration-fast)">
+                            <div className="flex items-start justify-between gap-2">
+                              <button
+                                type="button"
+                                className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="flex size-5 shrink-0 items-center justify-center rounded-full bg-check-success font-mono text-caption font-bold text-pearl-100"
+                                >
+                                  ✓
+                                </span>
+                                <span className="pt-0.5 text-xs font-medium text-card-foreground">
+                                  Request Elevation
+                                </span>
+                              </button>
+                              <span className="font-mono text-micro text-muted tabular-nums">
+                                10 XP
+                              </span>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="rounded-md bg-paper p-3 transition-colors duration-(--duration-fast)">
+                            <div className="flex items-start justify-between gap-2">
+                              <button
+                                type="button"
+                                className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ink font-mono text-caption font-bold text-pearl-100"
+                                >
+                                  2
+                                </span>
+                                <span className="pt-0.5 text-xs font-medium text-card-foreground">
+                                  Request Elevation
+                                </span>
+                              </button>
+                              <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
+                                <span className="inline-flex items-center gap-1 rounded-md border border-paper-line px-1.5 py-0.5 font-mono text-micro text-muted">
+                                  💡 Hint
+                                </span>
+                                <span className="font-mono text-micro text-muted tabular-nums">
+                                  10 XP
+                                </span>
+                              </div>
+                            </div>
+                            <div className="mt-3 flex flex-col gap-2 pl-7">
+                              <p className="m-0 text-xs leading-relaxed text-card-foreground">
+                                Execute <code className="font-mono">sudo</code> to invoke the policy
+                                and acknowledge the security triad.
+                              </p>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Step 3: locked before sudo; becomes active/expanded after success */}
+                        {animStep >= 1 ? (
+                          <div className="rounded-md bg-paper p-3 transition-colors duration-(--duration-fast)">
+                            <div className="flex items-start justify-between gap-2">
+                              <button
+                                type="button"
+                                className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ink font-mono text-caption font-bold text-pearl-100"
+                                >
+                                  3
+                                </span>
+                                <span className="pt-0.5 text-xs font-medium text-card-foreground">
+                                  Confirm Access
+                                </span>
+                              </button>
+                              <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
+                                <span className="inline-flex items-center gap-1 rounded-md border border-paper-line px-1.5 py-0.5 font-mono text-micro text-muted">
+                                  💡 Hint
+                                </span>
+                                <span className="font-mono text-micro text-muted tabular-nums">
+                                  10 XP
+                                </span>
+                              </div>
+                            </div>
+                            <div className="mt-3 flex flex-col gap-2 pl-7">
+                              <p className="m-0 text-xs leading-relaxed text-card-foreground">
+                                Acknowledge the security triad to obtain UID 0 and verify the
+                                boundary.
+                              </p>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="rounded-md bg-paper/55 p-3 opacity-55 transition-colors duration-(--duration-fast)">
+                            <div className="flex items-start justify-between gap-2">
+                              <button
+                                type="button"
+                                disabled
+                                className="flex min-w-0 flex-1 items-start gap-2.5 text-left cursor-not-allowed"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface font-mono text-caption font-bold text-card-foreground"
+                                >
+                                  3
+                                </span>
+                                <span className="pt-0.5 text-xs font-medium text-card-foreground blur-[0.04rem] select-none">
+                                  Confirm Access
+                                </span>
+                              </button>
+                              <span className="font-mono text-micro text-muted tabular-nums">
+                                10 XP
+                              </span>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
-                </div>
-              </aside>
+                </aside>
 
-              {/* Center Column: Frosted Glass Terminal + OB-1 Systems Mentor */}
-              <div className="hp-ld__col hp-ld__col--center">
-                {/* Frosted Glass Terminal Pane */}
-                <div className="hp-ld__terminal">
-                  <div className="hp-ld__term-header">
-                    <span className="hp-ld__term-title">mentor@lab-vm:~/workspace</span>
-                    {rightRailCollapsed && (
-                      <button
-                        type="button"
-                        className="hp-ld__expand-companion-btn"
-                        onClick={() => setRightRailCollapsed(false)}
-                        title="Open slides and walkthrough companion"
+                <div className="hp-ld__ws-divider" aria-hidden="true" />
+
+                {/* Right: Environment pane */}
+                <div className="hp-ld__ws-env">
+                  {/* Dark studio toolbar */}
+                  <div className="grid h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 bg-ink-deep px-3">
+                    <div className="flex min-w-0 items-center gap-2 justify-self-start">
+                      <div className="flex items-center gap-1 rounded-md bg-ink-soft/40 p-0.5">
+                        <span className="rounded px-2 py-0.5 font-mono text-xs text-pearl-100 bg-pearl-100/10">
+                          Terminal
+                        </span>
+                        <span className="rounded px-2 py-0.5 font-mono text-xs text-pearl-200">
+                          Slides
+                        </span>
+                        <span className="rounded px-2 py-0.5 font-mono text-xs text-pearl-200">
+                          Walkthrough
+                        </span>
+                      </div>
+                    </div>
+                    <div className="hidden items-center justify-center justify-self-center md:flex">
+                      <div
+                        className="flex items-center gap-1.5"
+                        role="group"
+                        aria-label="Lab steps"
                       >
-                        ⇤ Companion
-                      </button>
-                    )}
+                        <span className="h-1.5 w-8 rounded-full bg-check-success" />
+                        {animStep >= 1 ? (
+                          <span className="h-1.5 w-8 rounded-full bg-check-success" />
+                        ) : (
+                          <span className="h-1.5 w-8 rounded-full bg-pearl-100" />
+                        )}
+                        {animStep >= 1 ? (
+                          <span className="h-1.5 w-8 rounded-full bg-pearl-100" />
+                        ) : (
+                          <span className="h-1.5 w-6 rounded-full bg-pearl-100/20" />
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2 justify-self-end">
+                      <span className="lab-run-checks-btn hp-tut__run-checks h-7 items-center rounded-md px-3 font-mono text-xs font-semibold">
+                        Run Checks
+                      </span>
+                    </div>
                   </div>
 
-                  <div
-                    className="hp-ld__term-body"
-                    role="region"
-                    aria-label="Simulated Linux terminal output"
-                  >
-                    {/* Command: sudo with Word Smash Drop animation */}
-                    <div className="hp-ld__term-block">
+                  {/* Terminal layer */}
+                  <div className="hp-ld__ws-terminal">
+                    <div className="hp-ld__ws-term-body">
                       <p className="hp-ld__term-prompt-line">
                         <span className="hp-ld__term-user">mentor@lab</span>
                         <span className="hp-ld__term-sep">:</span>
@@ -488,9 +822,13 @@ function LearningDashboardSection() {
                         <span className="hp-ld__term-sym">$</span>{' '}
                         <span className="hp-ld__term-cmd">
                           {animStep === 0
-                            ? LINUX_SUDO_CMD.slice(0, charIndex).split('').map((ch, idx) => (
-                                <span key={idx} className="hp-ld__char-drop">{ch}</span>
-                              ))
+                            ? LINUX_SUDO_CMD.slice(0, charIndex)
+                                .split('')
+                                .map((ch, idx) => (
+                                  <span key={idx} className="hp-ld__char-drop">
+                                    {ch}
+                                  </span>
+                                ))
                             : LINUX_SUDO_CMD}
                         </span>
                         {animStep === 0 && <span className="hp-ld__term-cursor">█</span>}
@@ -514,123 +852,19 @@ function LearningDashboardSection() {
                     </div>
                   </div>
                 </div>
-
-                {/* OB-1 Systems Mentor Panel */}
-                <div
-                  className={`hp-ld__mentor ${aiMentorCollapsed ? 'hp-ld__mentor--collapsed' : ''}`}
-                >
-                  <div className="hp-ld__mentor-head">
-                    <div className="hp-ld__mentor-identity">
-                      <span className="hp-ld__mentor-name">OB-1</span>
-                      <span className="hp-ld__mentor-role">AI Mentor</span>
-                    </div>
-                    <button
-                      type="button"
-                      className="hp-ld__panel-toggle"
-                      onClick={() => setAiMentorCollapsed(!aiMentorCollapsed)}
-                      aria-label={aiMentorCollapsed ? 'Expand mentor panel' : 'Collapse mentor panel'}
-                    >
-                      {aiMentorCollapsed ? '▲' : '▼'}
-                    </button>
-                  </div>
-                  {!aiMentorCollapsed && (
-                    <div className="hp-ld__mentor-body">
-                      <p className="hp-ld__mentor-text">
-                        {animStep >= 2
-                          ? OB1_MENTOR_HINT.slice(0, charIndex)
-                          : reduced
-                            ? OB1_MENTOR_HINT
-                            : 'Awaiting command execution...'}
-                        {animStep === 2 && charIndex < OB1_MENTOR_HINT.length && (
-                          <span className="hp-ld__term-cursor">█</span>
-                        )}
-                      </p>
-                    </div>
-                  )}
-                </div>
               </div>
 
-              {/* Right Column: Slide (Upper) & Walkthrough (Lower) */}
-              <aside
-                className={`hp-ld__col hp-ld__col--right ${
-                  rightRailCollapsed ? 'hp-ld__col--right-collapsed' : ''
-                }`}
+              {/* Floating mentor orb */}
+              <button
+                type="button"
+                className="lab-mentor-fab"
+                style={{ position: 'absolute', right: '1rem', bottom: '1rem' }}
+                aria-hidden="true"
+                aria-label="AI Mentor"
               >
-                <div className="hp-ld__right-header">
-                  <span className="hp-ld__side-title">Lab Companion</span>
-                  <button
-                    type="button"
-                    className="hp-ld__collapse-btn"
-                    onClick={() => setRightRailCollapsed(true)}
-                    title="Collapse companion panel to the right"
-                  >
-                    Collapse ⇥
-                  </button>
-                </div>
-
-                <div className="hp-ld__right-content">
-                  {/* Upper Portion: Slide */}
-                  <div className="hp-ld__slide-section">
-                    <span className="hp-ld__group-label">Slide 01/04: Privilege Model</span>
-                    <div className="hp-ld__priv-model">
-                      <div className="hp-ld__priv-node">
-                        <span className="hp-ld__priv-title">mentor</span>
-                        <span className="hp-ld__priv-sub">UID 1000</span>
-                      </div>
-                      <div className="hp-ld__priv-arrow">
-                        <span className="hp-ld__priv-arrow-line" />
-                        <span className="hp-ld__priv-gate">sudoers</span>
-                        <span className="hp-ld__priv-arrow-line" />
-                      </div>
-                      <div className="hp-ld__priv-node hp-ld__priv-node--root">
-                        <span className="hp-ld__priv-title">root</span>
-                        <span className="hp-ld__priv-sub">UID 0</span>
-                      </div>
-                    </div>
-                    <p className="hp-ld__priv-note">
-                      <strong>Least Privilege:</strong> Processes run restricted until elevated via the sudoers gate.
-                    </p>
-                  </div>
-
-                  {/* Lower Portion: Walkthrough Step-by-Step Guide */}
-                  <div className="hp-ld__walkthrough-section">
-                    <span className="hp-ld__group-label">Step-by-Step Walkthrough</span>
-                    <ol className="hp-ld__walkthrough-list">
-                      <li className="hp-ld__walkthrough-item hp-ld__walkthrough-item--done">
-                        <span className="hp-ld__step-badge">1</span>
-                        <div className="hp-ld__step-text">
-                          <span className="hp-ld__step-title">Inspect Session</span>
-                          <span className="hp-ld__step-desc">Identify unprivileged UID 1000 context</span>
-                        </div>
-                      </li>
-                      <li className={`hp-ld__walkthrough-item ${animStep >= 1 ? 'hp-ld__walkthrough-item--done' : 'hp-ld__walkthrough-item--active'}`}>
-                        <span className="hp-ld__step-badge">2</span>
-                        <div className="hp-ld__step-text">
-                          <span className="hp-ld__step-title">Request Elevation</span>
-                          <span className="hp-ld__step-desc">Execute <code>sudo</code> to invoke policy</span>
-                        </div>
-                      </li>
-                      <li className={`hp-ld__walkthrough-item ${animStep >= 1 ? 'hp-ld__walkthrough-item--done' : ''}`}>
-                        <span className="hp-ld__step-badge">3</span>
-                        <div className="hp-ld__step-text">
-                          <span className="hp-ld__step-title">Confirm Access</span>
-                          <span className="hp-ld__step-desc">Acknowledge triad to obtain UID 0</span>
-                        </div>
-                      </li>
-                    </ol>
-                  </div>
-                </div>
-              </aside>
+                <MentorOrb state="rest" size="md" hovered={false} />
+              </button>
             </div>
-          </div>
-
-          {/* CTA beneath Mockup */}
-          <div className="hp-ld__cta-wrap">
-            <Link to={ROUTES.CURRICULUM} className="hp-ld__cta-link">
-              <Button variant="primary" size="lg">
-                Open the Learning Dashboard →
-              </Button>
-            </Link>
           </div>
         </div>
       </div>
@@ -649,10 +883,11 @@ function ModuleCatalogTeaserSection() {
           {/* Left Column: Headlines, concise copy, CTA */}
           <div className="hp-catalog-teaser__text">
             <h2 id="hp-cat-title" className="hp-catalog-teaser__title">
-              End-to-End DevOps Mastery
+              One path from Linux basics to Observability.
             </h2>
             <p className="hp-catalog-teaser__sub">
-              Follow a verified, structured learning path engineered for end-to-end DevOps mastery. Progress seamlessly from Linux fundamentals to multi-cluster orchestration with evaluated live infrastructure in browser sandboxes for a hassle-free learning experience.
+              Fifteen modules, in order, from your first shell command all the way to production
+              observability. No detours, no dead ends.
             </p>
             <div className="hp-catalog-teaser__cta">
               <Link to={ROUTES.CURRICULUM}>
@@ -664,7 +899,10 @@ function ModuleCatalogTeaserSection() {
           </div>
 
           {/* Right Column: Serpentine Road with Numbered Platforms and Floating 3D Icons */}
-          <div className="hp-catalog-teaser__road-stage" aria-label="Winding learning path with checkpoints">
+          <div
+            className="hp-catalog-teaser__road-stage"
+            aria-label="Winding learning path with checkpoints"
+          >
             <div className="hp-road-grid-wrap">
               <svg
                 className="hp-road-svg"
@@ -698,11 +936,13 @@ function ModuleCatalogTeaserSection() {
                     key={mod.num}
                     to={`${ROUTES.CURRICULUM}?slide=${mod.slide}`}
                     className="hp-road-node"
-                    style={{
-                      left: `${mod.xPct}%`,
-                      top: `${mod.yPct}%`,
-                      '--i': idx,
-                    } as React.CSSProperties}
+                    style={
+                      {
+                        left: `${mod.xPct}%`,
+                        top: `${mod.yPct}%`,
+                        '--i': idx,
+                      } as React.CSSProperties
+                    }
                     title={`Module ${mod.num}: ${mod.name} (View in Module Catalog)`}
                     aria-label={`Module ${mod.num}: ${mod.name}`}
                     role="listitem"
@@ -767,438 +1007,298 @@ function ModuleCatalogTeaserSection() {
   );
 }
 
-// ─── Section 4: Live Lab Grading & AI Mentorship (§5.4) ───────────────────────
-interface EvaluatorAssertion {
-  label: string;
-  failDetail: string;
-  passDetail: string;
-  passedDuringError?: boolean;
-}
-
-interface EvaluatorScenario {
-  id: string;
-  badCommand: string;
-  badOutput: string[];
-  assertions: EvaluatorAssertion[];
-  ob1ErrorText: string;
-  fixCommand: string;
-  fixOutput: string[];
-  passNote: string;
-  ob1FixText: string;
-}
-
-const EVALUATOR_SCENARIOS: EvaluatorScenario[] = [
-  {
-    id: 'fork-bomb',
-    badCommand: ':(){ :|:& };:',
-    badOutput: [
-      'bash: fork: retry: Resource temporarily unavailable',
-      'bash: fork: retry: Resource temporarily unavailable',
-      '[kernel] cgroups: pids.max ceiling hit (256/256)',
-    ],
-    assertions: [
-      {
-        label: 'cgroups: pids.max ceiling',
-        failDetail: '256/256 saturated',
-        passDetail: '14 active (healthy)',
-      },
-      {
-        label: 'worker.service responsiveness',
-        failDetail: 'timed out',
-        passDetail: 'listening on :5000',
-      },
-    ],
-    ob1ErrorText:
-      "A classic fork bomb. Process table saturated in 42 milliseconds. That wasn't on the lab syllabus, but congratulations on discovering exponential PID exhaustion. Hint: let cgroups isolate the rogue forks, then reload worker.service to restore responsiveness.",
-    fixCommand: 'systemctl restart worker.service',
-    fixOutput: [
-      'worker.service: Unit reloaded successfully.',
-      '[cgroups] Active tasks: 14. PID limit restored.',
-    ],
-    passNote: '2 of 2 assertions passed: cgroups healthy',
-    ob1FixText:
-      "Worker service reloaded and cgroups stabilized at 14 tasks. See? Order restored without setting the entire node on fire.",
-  },
-  {
-    id: 'rm-rf',
-    badCommand: 'sudo rm -rf /etc/nginx/',
-    badOutput: [
-      'rm: removing /etc/nginx/sites-available',
-      'rm: removing /etc/nginx/nginx.conf',
-      '[inotify] inode deletion on /etc/nginx/nginx.conf',
-    ],
-    assertions: [
-      {
-        label: '/etc/nginx/nginx.conf exists',
-        failDetail: 'missing inode (ENOENT)',
-        passDetail: 'verified (mode 0644)',
-      },
-      {
-        label: 'nginx configuration syntax',
-        failDetail: 'test failed (exit 1)',
-        passDetail: 'syntax ok (test successful)',
-      },
-    ],
-    ob1ErrorText:
-      "If you're going to obliterate critical configuration, at least pass --no-preserve-root and do it with conviction. Sandbox snapshot restored in 18ms. Hint: discard your destructive changes with git checkout /etc/nginx, then run nginx -t to verify the syntax.",
-    fixCommand: 'git checkout /etc/nginx && nginx -t',
-    fixOutput: [
-      'nginx: the configuration file /etc/nginx/nginx.conf syntax is ok',
-      'nginx: configuration file /etc/nginx/nginx.conf test is successful',
-    ],
-    passNote: '2 of 2 assertions passed: configuration verified',
-    ob1FixText:
-      "Configuration restored and syntax test successful. It's almost as if configuration files exist for a reason.",
-  },
-  {
-    id: 'chained-commands',
-    badCommand: 'service nginx stop && killall -9 nginx && /usr/sbin/nginx &',
-    badOutput: [
-      '[warn] Terminated active TCP connections',
-      '[error] Detached background PID 3192 ignoring cgroups',
-      '[evaluator] Port 80 connection dropped during hard kill',
-    ],
-    assertions: [
-      {
-        label: 'zero-downtime reload',
-        failDetail: 'dropped active TCP sockets',
-        passDetail: '0 dropped packets (verified)',
-      },
-      {
-        label: 'systemd service ownership',
-        failDetail: 'orphaned PID detached',
-        passDetail: 'managed by systemd unit',
-      },
-    ],
-    ob1ErrorText:
-      "You must unlearn what you have learned. Chaining legacy SysV scripts and killall is not how modern Linux services are managed. Hint: do this instead - use systemctl reload to gracefully update the service without dropping active connections.",
-    fixCommand: 'systemctl reload nginx && systemctl status nginx',
-    fixOutput: [
-      'nginx.service: Reloaded active (running).',
-      '[evaluator] Graceful reload verified. Zero dropped connections.',
-    ],
-    passNote: '2 of 2 assertions passed: zero-downtime verified',
-    ob1FixText:
-      "Clean reload executed. The unit reloaded gracefully with zero dropped packets. That is the modern way.",
-  },
-  {
-    id: 'loopback-trap',
-    badCommand: 'python3 -m http.server 8080 --bind 127.0.0.1',
-    badOutput: [
-      'Serving HTTP on 127.0.0.1 port 8080 (http://127.0.0.1:8080/) ...',
-      '[probe] GET http://172.17.0.2:8080 -> Connection refused',
-    ],
-    assertions: [
-      {
-        label: 'python3 daemon running',
-        failDetail: 'running (PID 2841)',
-        passDetail: 'running (PID 2841)',
-        passedDuringError: true,
-      },
-      {
-        label: 'external ingress reachability',
-        failDetail: 'connection refused on eth0:8080',
-        passDetail: '200 OK (latency 3ms)',
-      },
-    ],
-    ob1ErrorText:
-      "Your daemon is happily listening to itself on loopback. Too bad external traffic routed through the ingress bridge can't reach 127.0.0.1, unless your deployment target is an audience of one. Hint: rebind your socket to 0.0.0.0 so the container bridge can forward ingress traffic to port 8080.",
-    fixCommand: 'python3 -m http.server 8080 --bind 0.0.0.0',
-    fixOutput: [
-      'Serving HTTP on 0.0.0.0 port 8080 (http://0.0.0.0:8080/) ...',
-      '[probe] Ingress healthcheck 200 OK from bridge 172.17.0.1',
-    ],
-    passNote: '2 of 2 assertions passed: live ingress verified',
-    ob1FixText:
-      "Socket bound to 0.0.0.0 and ingress probe responding 200 OK. Welcome to the public network.",
-  },
-];
-
-function FeatureGradingSection() {
-  const { ref: containerRef, inView } = useInView<HTMLElement>(0.1);
-  const textRef = useScrollReveal<HTMLDivElement>();
-  const visualRef = useScrollReveal<HTMLDivElement>();
-  const reduced = useReducedMotion();
-
-  const [activeScenarioIdx, setActiveScenarioIdx] = useState(0);
-  // step: 0=typing bad cmd, 1=bad cmd executed, 2=ob1 error streaming, 3=typing fix cmd, 4=fix cmd executed, 5=ob1 fix streaming, 6=pause before next
-  const [animStepState, setAnimStep] = useState(0);
-  const [badCharIdxState, setBadCharIdx] = useState(0);
-  const [ob1ErrorIdxState, setOb1ErrorIdx] = useState(0);
-  const [fixCharIdxState, setFixCharIdx] = useState(0);
-  const [ob1FixIdxState, setOb1FixIdx] = useState(0);
-
-  const sc = EVALUATOR_SCENARIOS[activeScenarioIdx];
-  // Reduced motion shows the final frame directly (derived, no effect-driven state).
-  const showFinal = reduced && inView;
-  const animStep = showFinal ? 5 : animStepState;
-  const badCharIdx = showFinal ? sc.badCommand.length : badCharIdxState;
-  const fixCharIdx = showFinal ? sc.fixCommand.length : fixCharIdxState;
-  const ob1ErrorIdx = showFinal ? sc.ob1ErrorText.length : ob1ErrorIdxState;
-  const ob1FixIdx = showFinal ? sc.ob1FixText.length : ob1FixIdxState;
-
-  useEffect(() => {
-    if (!inView || reduced) return;
-
-    let timer: number;
-
-    if (animStepState === 0) {
-      // Slow deliberate typing for bad command with word smash drop
-      if (badCharIdxState < sc.badCommand.length) {
-        timer = window.setTimeout(() => {
-          setBadCharIdx((c) => c + 1);
-        }, 130);
-      } else {
-        timer = window.setTimeout(() => {
-          setAnimStep(1);
-        }, 500);
-      }
-    } else if (animStepState === 1) {
-      // Display error output, then stream OB-1 error remark
-      timer = window.setTimeout(() => {
-        setAnimStep(2);
-        setOb1ErrorIdx(0);
-      }, 700);
-    } else if (animStepState === 2) {
-      // Stream OB-1 diagnosis with context-aware hint
-      if (ob1ErrorIdxState < sc.ob1ErrorText.length) {
-        timer = window.setTimeout(() => {
-          setOb1ErrorIdx((c) => Math.min(c + 2, sc.ob1ErrorText.length));
-        }, 18);
-      } else {
-        // Pause after OB-1 finishes, then begin typing fix command
-        timer = window.setTimeout(() => {
-          setAnimStep(3);
-          setFixCharIdx(0);
-        }, 1800);
-      }
-    } else if (animStepState === 3) {
-      // Slow deliberate typing for fix command with word smash drop
-      if (fixCharIdxState < sc.fixCommand.length) {
-        timer = window.setTimeout(() => {
-          setFixCharIdx((c) => c + 1);
-        }, 120);
-      } else {
-        timer = window.setTimeout(() => {
-          setAnimStep(4);
-        }, 500);
-      }
-    } else if (animStepState === 4) {
-      // Fix output executed, assertions pass, stream OB-1 fix remark
-      timer = window.setTimeout(() => {
-        setAnimStep(5);
-        setOb1FixIdx(0);
-      }, 600);
-    } else if (animStepState === 5) {
-      // Stream OB-1 fix remark
-      if (ob1FixIdxState < sc.ob1FixText.length) {
-        timer = window.setTimeout(() => {
-          setOb1FixIdx((c) => Math.min(c + 2, sc.ob1FixText.length));
-        }, 18);
-      } else {
-        // Hold final state for 4.5 seconds, then advance to next scenario
-        timer = window.setTimeout(() => {
-          setActiveScenarioIdx((prev) => (prev + 1) % EVALUATOR_SCENARIOS.length);
-          setAnimStep(0);
-          setBadCharIdx(0);
-          setOb1ErrorIdx(0);
-          setFixCharIdx(0);
-          setOb1FixIdx(0);
-        }, 4500);
-      }
-    }
-
-    return () => window.clearTimeout(timer);
-  }, [
-    inView,
-    reduced,
-    activeScenarioIdx,
-    animStepState,
-    badCharIdxState,
-    ob1ErrorIdxState,
-    fixCharIdxState,
-    ob1FixIdxState,
-    sc.badCommand.length,
-    sc.ob1ErrorText.length,
-    sc.fixCommand.length,
-    sc.ob1FixText.length,
-  ]);
+// ─── Section 4: Full-bleed cut/overflow showcase ─────────────────────────────
+function TutorialsLabsSection() {
+  const revealRef = useScrollReveal<HTMLDivElement>();
 
   return (
-    <section className="hp-fm hp-eval site-section--dim" aria-labelledby="hp-eval-title" ref={containerRef}>
-      <div className="site-container hp-eval__grid">
-        {/* Left Column: Punchy Header & Subtitle */}
-        <div className="site-reveal hp-eval__text hp-eval__text--left" ref={textRef}>
-          <h2 id="hp-eval-title" className="hp-eval__title">
-            Live lab grading with context-aware AI mentorship.
-          </h2>
-          <p className="hp-eval__body">
-            Every hands-on lab evaluates your live container and kernel state in real time, while AI Mentor(OB-1) provides context-aware hints and troubleshooting the moment something breaks. Verify real infrastructure and pass within seconds with zero review queue.
-          </p>
-        </div>
-
-        {/* Right Column: Rounded Live Evaluator Frame with Soft Shadows */}
-        <div className="site-reveal hp-eval__visual hp-eval__visual--right" ref={visualRef}>
-          <div className="hp-eval-frame">
-            {/* Window Bar: Three Traffic Dots (Red, Yellow, Green) */}
-            <div className="hp-eval-frame__bar">
-              <div className="hp-eval-dots" aria-hidden="true">
-                <span className="hp-eval-dot hp-eval-dot--red" />
-                <span className="hp-eval-dot hp-eval-dot--yellow" />
-                <span className="hp-eval-dot hp-eval-dot--green" />
+    <section className="hp-tut" aria-labelledby="hp-tut-title">
+      <div className="site-reveal" ref={revealRef}>
+        <div className="hp-tut__mosaic">
+          {/* Row 1 — steps starts level with the header; terminal drops below it */}
+          <div className="hp-tut__row hp-tut__row--lead">
+            <div className="hp-tut__lead">
+              <div className="hp-tut__header">
+                <h2 id="hp-tut-title" className="hp-tut__title">
+                  Tutorials teach you to watch. Labs teach you to do.
+                </h2>
               </div>
-              <div className="hp-eval-frame__address">
-                <span className="hp-eval-frame__sec">https://</span>app.devopsmentor.io/evaluator
-              </div>
-              <div className="hp-eval-frame__actions" aria-hidden="true" />
-            </div>
 
-            {/* Terminal Window */}
-            <div className="hp-eval-term">
-              <div className="hp-eval-term__header">
-                <span className="hp-eval-term__title">mentor@lab-vm:~/workspace</span>
-              </div>
-              <div className="hp-eval-term__body">
-                {/* Bad Command Prompt Line (with Word Smash Drop & Preserved Spaces) */}
-                <p className="hp-eval-term__line hp-eval-term__prompt-line">
-                  <span className="hp-eval-term__user">mentor@lab</span>
-                  <span className="hp-eval-term__sep">:</span>
-                  <span className="hp-eval-term__path">~</span>
-                  <span className="hp-eval-term__sym">$</span>{' '}
-                  <span className="hp-eval-term__cmd">
-                    {animStep === 0
-                      ? sc.badCommand.slice(0, badCharIdx).split('').map((ch, idx) => (
-                          <span key={idx} className="hp-ld__char-drop">
-                            {ch === ' ' ? '\u00A0' : ch}
-                          </span>
-                        ))
-                      : sc.badCommand}
-                  </span>
-                  {animStep === 0 && <span className="hp-eval-term__cursor">█</span>}
-                </p>
-
-                {/* Error Output */}
-                {animStep >= 1 && (
-                  <div className="hp-eval-term__output-block">
-                    {sc.badOutput.map((line, lIdx) => (
-                      <p key={lIdx} className="hp-eval-term__err-line">
-                        {line}
-                      </p>
-                    ))}
-                  </div>
-                )}
-
-                {/* Fix Command Line (with Word Smash Drop & Preserved Spaces) */}
-                {animStep >= 3 && (
-                  <div className="hp-eval-term__fix-block">
-                    <p className="hp-eval-term__prompt-line hp-eval-term__prompt-line--fix">
-                      <span className="hp-eval-term__user">mentor@lab</span>
-                      <span className="hp-eval-term__sep">:</span>
-                      <span className="hp-eval-term__path">~</span>
-                      <span className="hp-eval-term__sym">$</span>{' '}
-                      <span className="hp-eval-term__cmd">
-                        {animStep === 3
-                          ? sc.fixCommand.slice(0, fixCharIdx).split('').map((ch, idx) => (
-                              <span key={idx} className="hp-ld__char-drop">
-                                {ch === ' ' ? '\u00A0' : ch}
-                              </span>
-                            ))
-                          : sc.fixCommand}
-                      </span>
-                      {animStep === 3 && <span className="hp-eval-term__cursor">█</span>}
-                    </p>
-
-                    {/* Fix Output & Passed State */}
-                    {animStep >= 4 && (
-                      <>
-                        {sc.fixOutput.map((fLine, fIdx) => (
-                          <p key={fIdx} className="hp-eval-term__fix-line">
-                            {fLine}
-                          </p>
-                        ))}
-                        <p className="hp-eval-term__pass-line">
-                          ✓ {sc.passNote}
-                        </p>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Telemetry Deck: Assertions + OB-1 Mentor */}
-            <div className="hp-eval-telemetry">
-              {/* Panel 1: Live Assertions (No dividers, pure whitespace & soft tone) */}
-              <div className="hp-eval-assertions">
-                <div className="hp-eval-assertions__head">
-                  <span className="hp-eval-assertions__title">Assertions</span>
-                  <span className="hp-eval-assertions__status">
-                    {animStep >= 1
-                      ? `${
-                          animStep >= 4
-                            ? sc.assertions.length
-                            : sc.assertions.filter((a) => a.passedDuringError).length
-                        } of ${sc.assertions.length} Passed`
-                      : 'Awaiting execution...'}
-                  </span>
+              <article className="hp-tut__panel hp-tut__panel--terminal">
+                <div className="hp-tut__subhead">
+                  <h3 className="hp-tut__item-title">A real terminal, right in your browser</h3>
                 </div>
 
-                <div className="hp-eval-assertions__list">
-                  {sc.assertions.map((ast, aIdx) => {
-                    const isPassed =
-                      animStep >= 4 || (animStep >= 1 && Boolean(ast.passedDuringError));
-                    return (
-                      <div
-                        key={aIdx}
-                        className={`hp-eval-assertion-row ${
-                          isPassed ? 'hp-eval-assertion-row--pass' : 'hp-eval-assertion-row--fail'
-                        }`}
-                      >
-                        <div className="hp-eval-assertion-row__left">
-                          <span className="hp-eval-assertion-icon">{isPassed ? '✓' : '○'}</span>
-                          <span className="hp-eval-assertion-label">{ast.label}</span>
-                        </div>
-                        <span className="hp-eval-assertion-detail">
-                          {isPassed ? ast.passDetail : ast.failDetail}
+                <div className="hp-tut__term-fill">
+                  <div className="grid h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 bg-ink-deep px-3">
+                    <div className="flex min-w-0 items-center gap-2 justify-self-start">
+                      <div className="flex items-center gap-1 rounded-md bg-ink-soft/40 p-0.5">
+                        <span className="rounded bg-pearl-100/10 px-2 py-0.5 font-mono text-xs text-pearl-100">
+                          Terminal
+                        </span>
+                        <span className="rounded px-2 py-0.5 font-mono text-xs text-pearl-200">
+                          Slides
+                        </span>
+                        <span className="rounded px-2 py-0.5 font-mono text-xs text-pearl-200">
+                          Walkthrough
                         </span>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
+                    </div>
+                    <div className="hidden items-center justify-center justify-self-center md:flex">
+                      <div
+                        className="flex items-center gap-1.5"
+                        role="group"
+                        aria-label="Lab steps"
+                      >
+                        <span className="h-1.5 w-8 rounded-full bg-check-success" />
+                        <span className="h-1.5 w-8 rounded-full bg-check-success" />
+                        <span className="h-1.5 w-8 rounded-full bg-pearl-100" />
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2 justify-self-end">
+                      <span className="lab-run-checks-btn hp-tut__run-checks h-7 items-center rounded-md px-3 font-mono text-xs font-semibold">
+                        Run Checks
+                      </span>
+                    </div>
+                  </div>
 
-              {/* Panel 2: OB-1 AI Mentor */}
-              <div className="hp-eval-ob1">
-                <div className="hp-eval-ob1__head">
-                  <div className="hp-eval-ob1__id">
-                    <span className="hp-eval-ob1__name">OB-1</span>
-                    <span className="hp-eval-ob1__role">AI Mentor</span>
+                  <div className="hp-ld__term-body hp-tut__term-body">
+                    <p className="hp-ld__term-prompt-line">
+                      <span className="hp-ld__term-user">mentor@lab</span>
+                      <span className="hp-ld__term-sep">:</span>
+                      <span className="hp-ld__term-path">~</span>
+                      <span className="hp-ld__term-sym">$</span>{' '}
+                      <span className="hp-ld__term-cmd">sudo -i</span>
+                    </p>
+                    <div className="hp-ld__term-output">
+                      <p className="hp-ld__term-lecture-text">
+                        [sudo] password for mentor: [authorized]
+                      </p>
+                      <p className="hp-ld__term-lecture-rule">root@lab-vm:~# whoami</p>
+                      <p className="hp-ld__term-pass">root</p>
+                      <p className="hp-ld__term-lecture-rule">root@lab-vm:~# uname -a</p>
+                      <p className="hp-ld__term-lecture-text">
+                        Linux lab-vm 6.8.0-45-generic #45-Ubuntu SMP x86_64 GNU/Linux
+                      </p>
+                      <p className="hp-ld__term-lecture-rule">root@lab-vm:~# lsb_release -a</p>
+                      <p className="hp-ld__term-lecture-text">Ubuntu 24.04.1 LTS</p>
+                      <p className="hp-ld__term-lecture-rule">
+                        root@lab-vm:~# cat /proc/version
+                        <span className="hp-ld__term-cursor">█</span>
+                      </p>
+                    </div>
                   </div>
                 </div>
 
-                <div className="hp-eval-ob1__body">
-                  <p className="hp-eval-ob1__text">
-                    {animStep < 2 ? (
-                      <span className="hp-eval-ob1__idle">Awaiting command execution...</span>
-                    ) : animStep < 4 ? (
-                      <>
-                        {sc.ob1ErrorText.slice(0, ob1ErrorIdx)}
-                        {animStep === 2 && ob1ErrorIdx < sc.ob1ErrorText.length && (
-                          <span className="hp-eval-term__cursor">█</span>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        {sc.ob1FixText.slice(0, ob1FixIdx)}
-                        {animStep === 5 && ob1FixIdx < sc.ob1FixText.length && (
-                          <span className="hp-eval-term__cursor">█</span>
-                        )}
-                      </>
-                    )}
-                  </p>
+                <span className="hp-tut__term-orb" aria-hidden="true">
+                  <MentorOrb state="rest" size="md" />
+                </span>
+              </article>
+            </div>
+
+            <article className="hp-tut__panel hp-tut__panel--steps">
+              <div className="hp-tut__subhead">
+                <h3 className="hp-tut__item-title">Know instantly if you got it right</h3>
+              </div>
+
+              <div className="hp-tut__pane-wrap">
+                <div className="hp-tut__pane">
+                  <div className="hp-tut__pane-head">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="hp-tut__pane-back" aria-hidden="true">
+                        ←
+                      </span>
+                      <span className="truncate text-sm font-semibold text-card-foreground">
+                        Provisioning &amp; Exploring the Linux Filesystem
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-mono text-micro text-muted">145 XP</span>
+                  </div>
+
+                  <div className="hp-tut__pane-body">
+                    <section>
+                      <div className="flex items-center justify-between text-sm font-semibold text-card-foreground">
+                        Scenario
+                        <span aria-hidden="true" className="text-muted">
+                          ▾
+                        </span>
+                      </div>
+                      <p className="m-0 pt-2 text-[0.8rem] leading-relaxed text-card-foreground">
+                        Your Linux server starts successfully, but its operating system properties
+                        have not been verified. Confirm the kernel version before deploying
+                        workloads.
+                      </p>
+                    </section>
+
+                    <div className="flex flex-col gap-2">
+                      <span className="font-mono text-[0.7rem] font-bold uppercase text-card-foreground">
+                        Steps
+                      </span>
+
+                      <div className="rounded-md bg-check-success/10 p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="flex min-w-0 items-start gap-2">
+                            <span
+                              aria-hidden="true"
+                              className="flex size-5 shrink-0 items-center justify-center rounded-full bg-check-success font-mono text-caption font-bold text-pearl-100"
+                            >
+                              ✓
+                            </span>
+                            <span className="pt-0.5 text-xs font-medium text-card-foreground">
+                              OS &amp; Kernel Identity Baseline
+                            </span>
+                          </span>
+                          <span className="shrink-0 font-mono text-micro text-muted tabular-nums">
+                            20 XP
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="rounded-md bg-paper p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="flex min-w-0 items-start gap-2">
+                            <span
+                              aria-hidden="true"
+                              className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ink font-mono text-caption font-bold text-pearl-100"
+                            >
+                              2
+                            </span>
+                            <span className="pt-0.5 text-xs font-medium text-card-foreground">
+                              Kernel Release &amp; Distribution
+                            </span>
+                          </span>
+                          <span className="lab-hint-trigger">
+                            <Icon name="hint" size={13} />
+                            <span>Hint</span>
+                          </span>
+                        </div>
+                        <p className="m-0 pt-2 pl-7 text-xs leading-relaxed text-card-foreground">
+                          Verify the release using <code className="font-mono">uname -a</code> and{' '}
+                          <code className="font-mono">lsb_release -a</code>, then save the output.
+                        </p>
+                        <div className="flex flex-col gap-1 pt-2 pl-7">
+                          <p className="m-0 font-mono text-micro text-check-success">
+                            ✓ uname -a output captured
+                          </p>
+                          <p className="m-0 font-mono text-micro text-check-success">
+                            ✓ lsb_release -a output saved
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="rounded-md bg-paper/55 p-3 opacity-55">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="flex min-w-0 items-start gap-2">
+                            <span
+                              aria-hidden="true"
+                              className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface font-mono text-caption font-bold text-card-foreground"
+                            >
+                              3
+                            </span>
+                            <span className="select-none pt-0.5 text-xs font-medium text-card-foreground blur-[0.04rem]">
+                              Disk &amp; Block Device Report
+                            </span>
+                          </span>
+                          <span className="shrink-0 font-mono text-micro text-muted tabular-nums">
+                            15 XP
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="rounded-md bg-paper/55 p-3 opacity-45">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="flex min-w-0 items-start gap-2">
+                            <span
+                              aria-hidden="true"
+                              className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface font-mono text-caption font-bold text-card-foreground"
+                            >
+                              4
+                            </span>
+                            <span className="select-none pt-0.5 text-xs font-medium text-card-foreground blur-[0.04rem]">
+                              Filesystem Hierarchy Audit
+                            </span>
+                          </span>
+                          <span className="shrink-0 font-mono text-micro text-muted tabular-nums">
+                            20 XP
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                      <span className="font-mono text-[0.7rem] font-bold uppercase text-card-foreground">
+                        Assertions
+                      </span>
+                      <div className="flex items-start gap-2 text-xs text-card-foreground">
+                        <span aria-hidden="true" className="text-check-success">
+                          ✓
+                        </span>
+                        <span>
+                          Kernel release saved to <code className="font-mono">os_identity.txt</code>
+                        </span>
+                      </div>
+                      <div className="flex items-start gap-2 text-xs text-card-foreground">
+                        <span aria-hidden="true" className="text-check-success">
+                          ✓
+                        </span>
+                        <span>Distribution release saved</span>
+                      </div>
+                      <div className="flex items-start gap-2 text-xs text-muted">
+                        <span aria-hidden="true">○</span>
+                        <span>Disk layout not verified yet</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="hp-tut__peek" aria-hidden="true">
+                  <span className="hp-tut__peek-cmd">root@lab-vm:~# lsblk</span>
                 </div>
               </div>
-            </div>
+            </article>
+          </div>
+
+          {/* Row 2 — mentor starts at the row top; certificate drops lower */}
+          <div className="hp-tut__row hp-tut__row--invert">
+            <article className="hp-tut__panel hp-tut__panel--mentor">
+              <div className="hp-tut__subhead">
+                <h3 className="hp-tut__item-title">A mentor that hints, never spoils</h3>
+              </div>
+
+              <div className="hp-tut__mentor-zoom" aria-hidden="true">
+                <svg className="hp-tut__zoom-link" viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <path d="M84 0 C 84 14 80 24 73 33" />
+                </svg>
+                <span className="hp-tut__zoom-glass">
+                  <Icon name="search" size={14} />
+                </span>
+                <span className="hp-tut__orb-ring hp-tut__orb-ring--lg">
+                  <MentorOrb state="rest" size="lg" />
+                </span>
+              </div>
+            </article>
+
+            <article className="hp-tut__panel hp-tut__panel--cert">
+              <div className="hp-tut__subhead">
+                <h3 className="hp-tut__item-title">Certificates anyone can verify</h3>
+              </div>
+
+              <div className="hp-tut__cert-body">
+                <div className="hp-tut__cert">
+                  <div className="hp-tut__cert-head">
+                    <Logo variant="mark" className="hp-tut__cert-logo" />
+                    <span>DevOps Mentor</span>
+                  </div>
+                  <p className="hp-tut__cert-kicker">Certificate of Completion</p>
+                  <p className="hp-tut__cert-name">Ayesha Khan</p>
+                  <p className="hp-tut__cert-course">Linux Fundamentals · 15 modules</p>
+                  <div className="hp-tut__cert-foot">
+                    <span>Issued 12 Nov 2026</span>
+                    <span className="hp-tut__cert-link">devopsmentor.io/verify/abc123</span>
+                  </div>
+                </div>
+              </div>
+            </article>
           </div>
         </div>
       </div>
@@ -1206,54 +1306,36 @@ function FeatureGradingSection() {
   );
 }
 
-
-
 // ─── Section 5: Target Audiences Matrix ───────────────────────────────────────
 interface AudienceItem {
   id: string;
-  badge: string;
   title: string;
   body: string;
-  highlights: string[];
   linkTo?: string;
   linkLabel?: string;
 }
 
 const TARGET_AUDIENCES: AudienceItem[] = [
   {
-    id: 'learners',
-    badge: 'Independent Learners',
-    title: 'Real Infrastructure. Zero Cloud Bills.',
-    body: 'Master Linux systems, Docker containerization, and Kubernetes orchestration by interacting directly with live container kernels. Context-aware AI mentorship guides you through root-cause troubleshooting without manual virtual machine overhead.',
-    highlights: [
-      'Instant browser-based terminal with zero local setup',
-      'OB-1 AI diagnostics inspect live sockets and processes',
-      'Deterministic pass/fail grading on active infrastructure',
-    ],
+    id: 'self',
+    title: 'Teaching yourself',
+    body: 'Learn Linux, Docker and Kubernetes at your own pace, with a lab for every idea and a mentor when you hit a wall.',
+    linkTo: ROUTES.SIGNUP,
+    linkLabel: 'Start free \u2192',
+  },
+  {
+    id: 'university',
+    title: 'Studying at a university',
+    body: 'Join your professor\u2019s class and your labs are assigned and graded for you. Spend lab time learning, not troubleshooting laptops.',
     linkTo: ROUTES.CURRICULUM,
-    linkLabel: 'Explore curriculum roadmap',
+    linkLabel: 'How classes work \u2192',
   },
   {
-    id: 'universities',
-    badge: 'University & College Programs',
-    title: 'Eliminate "Works on My Machine" in Lab Sections.',
-    body: 'Provide engineering students with deterministic, pre-configured sandbox environments in one click. Automated evaluation sidecars grade practical assignments on live telemetry, eliminating manual TA review bottlenecks.',
-    highlights: [
-      'Dedicated Kubernetes namespace isolation per student',
-      'Zero hypervisor, Docker Desktop, or driver issues',
-      'Automated roster and gradebook sync with Canvas and LMS',
-    ],
-  },
-  {
-    id: 'teams',
-    badge: 'Engineering Teams & Tech Leads',
-    title: 'Deterministic Onboarding for Junior SREs.',
-    body: 'Validate practical operational skills before granting production cluster credentials. Run real incident break-fix scenarios including OOMKilled pods, port conflicts, and DNS outages in safe, isolated sandboxes with zero blast radius.',
-    highlights: [
-      'Production-grade incident reproduction drills',
-      'Objective assertion rubrics evaluate actual fixes',
-      'Zero risk of staging or production environment drift',
-    ],
+    id: 'team',
+    title: 'Upskilling a team',
+    body: 'Give your engineers one hands-on path, with seats and progress tracked in a single place.',
+    linkTo: ROUTES.CONTACT,
+    linkLabel: 'Talk to us \u2192',
   },
 ];
 
@@ -1265,36 +1347,22 @@ function TargetAudiencesSection() {
         <div className="site-reveal" ref={revealRef}>
           <div className="hp-audiences__header">
             <h2 id="hp-audiences-title" className="hp-audiences__title">
-              Engineered for every stage of DevOps engineering.
+              Wherever you are, start from there.
             </h2>
-            <p className="hp-audiences__sub">
-              Whether you are mastering container internals independently, managing university lab sections, or standardizing team incident response.
-            </p>
           </div>
 
           <div className="hp-audiences__grid">
             {TARGET_AUDIENCES.map((item) => (
               <div key={item.id} className="hp-audiences-card">
                 <div className="hp-audiences-card__top">
-                  <span className="hp-audiences-card__badge">{item.badge}</span>
                   <h3 className="hp-audiences-card__title">{item.title}</h3>
                   <p className="hp-audiences-card__body">{item.body}</p>
-
-                  <ul className="hp-audiences-card__list" aria-label={`Key capabilities for ${item.badge}`}>
-                    {item.highlights.map((highlight, idx) => (
-                      <li key={idx} className="hp-audiences-card__item">
-                        <span className="hp-audiences-card__check" aria-hidden="true">✓</span>
-                        <span>{highlight}</span>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
 
                 {item.linkTo && item.linkLabel && (
                   <div className="hp-audiences-card__bottom">
                     <Link to={item.linkTo} className="hp-audiences-card__link">
                       <span>{item.linkLabel}</span>
-                      <span aria-hidden="true">→</span>
                     </Link>
                   </div>
                 )}
@@ -1308,35 +1376,6 @@ function TargetAudiencesSection() {
 }
 
 // ─── Section 6: Educator Spotlight ───────────────────────────────────────────
-interface EducatorStat {
-  value: string;
-  label: string;
-  description: string;
-}
-
-const EDUCATOR_STATS: EducatorStat[] = [
-  {
-    value: '0 min',
-    label: 'Setup Overhead',
-    description: 'Instant browser-native terminal; students launch full Linux and Kubernetes sandboxes in one click.',
-  },
-  {
-    value: '100%',
-    label: 'Automated Grading',
-    description: 'Live sidecar assertions probe socket bindings and systemd states without manual grading queues.',
-  },
-  {
-    value: '1:1',
-    label: 'Namespace Isolation',
-    description: 'Every student executes in a dedicated Kubernetes namespace capped by strict cgroup limits.',
-  },
-  {
-    value: 'LMS',
-    label: 'Gradebook Sync',
-    description: 'Turnkey export to Canvas, Blackboard, and custom rosters with automated grade passback.',
-  },
-];
-
 function EducatorSpotlightSection() {
   const revealRef = useScrollReveal<HTMLDivElement>();
   return (
@@ -1348,55 +1387,58 @@ function EducatorSpotlightSection() {
               Are you an educator?
             </h2>
             <p className="hp-educator__sub">
-              DevOpsMentOr Classrooms provides zero-configuration cloud sandboxes and automated grading for your students.
+              Give your class real labs without maintaining a single lab machine.
             </p>
           </div>
 
           <div className="hp-educator__grid">
-            {/* Left Column: 2x2 Grid of 4 Stat / Capability Cards */}
-            <div className="hp-educator__stats-grid">
-              {EDUCATOR_STATS.map((stat, idx) => (
-                <div key={idx} className="hp-educator-card">
-                  <span className="hp-educator-card__val">{stat.value}</span>
-                  <span className="hp-educator-card__label">{stat.label}</span>
-                  <p className="hp-educator-card__desc">{stat.description}</p>
-                </div>
-              ))}
+            {/* Left Column: Headline + bullets */}
+            <div className="hp-educator__copy">
+              <ul className="hp-educator__bullets">
+                <li className="hp-educator__bullet">
+                  <span className="hp-educator__bullet-title">Ready in seconds</span>
+                  <span className="hp-educator__bullet-body">
+                    Students open a lab and start. Nothing to install.
+                  </span>
+                </li>
+                <li className="hp-educator__bullet">
+                  <span className="hp-educator__bullet-title">Checked automatically</span>
+                  <span className="hp-educator__bullet-body">
+                    Every lab verifies the student’s work for you.
+                  </span>
+                </li>
+                <li className="hp-educator__bullet">
+                  <span className="hp-educator__bullet-title">See who’s stuck</span>
+                  <span className="hp-educator__bullet-body">
+                    Track progress and spot where the class struggles.
+                  </span>
+                </li>
+                <li className="hp-educator__bullet">
+                  <span className="hp-educator__bullet-title">Your class, your roster</span>
+                  <span className="hp-educator__bullet-body">
+                    Create classes, invite students, assign modules.
+                  </span>
+                </li>
+              </ul>
+              <div className="hp-educator__cta">
+                <Link to={ROUTES.CONTACT} className="hp-educator__cta-link">
+                  <Button variant="primary" size="md">
+                    Teach with DevOps Mentor
+                  </Button>
+                </Link>
+              </div>
             </div>
 
-            {/* Right Column: Visual Showcase Card */}
+            {/* Right Column: Instructor dashboard screenshot */}
             <div className="hp-educator__visual-col">
-              <div className="hp-educator-panel">
-                <div className="hp-educator-panel__top">
-                  <div className="hp-educator-panel__meta">
-                    <span className="hp-educator-panel__dot" aria-hidden="true" />
-                    <span className="hp-educator-panel__tag">Academic Lab Environment</span>
-                  </div>
-                  <span className="hp-educator-panel__pill">CS 401: Cloud & DevOps</span>
-                </div>
-
-                <div className="hp-educator-panel__body">
-                  <div className="hp-educator-panel__quote-icon" aria-hidden="true">“</div>
-                  <p className="hp-educator-panel__quote">
-                    No more troubleshooting local Docker Desktop installations or broken virtual machine hypervisors during 50-minute lab sessions. Students write commands; Kubernetes evaluates them live.
+              <ProductFrame variant="app" label="app.devopsmentor.io/instructor">
+                <div className="hp-educator__shot">
+                  <p className="hp-educator__shot-title">Instructor dashboard</p>
+                  <p className="hp-educator__shot-sub">
+                    Class progress and stuck-points at a glance.
                   </p>
-                  <div className="hp-educator-panel__author">
-                    <span className="hp-educator-panel__author-name">Department of Computer Science</span>
-                    <span className="hp-educator-panel__author-role">University Cloud Infrastructure Courseware</span>
-                  </div>
                 </div>
-
-                <div className="hp-educator-panel__footer">
-                  <div className="hp-educator-panel__feature-pill">
-                    <span className="hp-educator-panel__feature-bullet" />
-                    <span>Per-Student Sandbox Namespaces</span>
-                  </div>
-                  <div className="hp-educator-panel__feature-pill">
-                    <span className="hp-educator-panel__feature-bullet" />
-                    <span>Real-Time Assertion Telemetry</span>
-                  </div>
-                </div>
-              </div>
+              </ProductFrame>
             </div>
           </div>
         </div>
@@ -1495,7 +1537,8 @@ function FinalCtaSection() {
                     and{' '}
                     <Link to={ROUTES.PRIVACY} className="hp-final-card__legal-link">
                       Privacy Policy
-                    </Link>.
+                    </Link>
+                    .
                   </p>
                 </>
               )}
@@ -1509,12 +1552,17 @@ function FinalCtaSection() {
 
 // ─── Main Homepage Composition ────────────────────────────────────────────────
 export default function HomePage() {
+  useEffect(() => {
+    document.documentElement.classList.add('site-home');
+    return () => document.documentElement.classList.remove('site-home');
+  }, []);
+
   return (
     <SiteLayout>
       <HeroSection />
       <LearningDashboardSection />
       <ModuleCatalogTeaserSection />
-      <FeatureGradingSection />
+      <TutorialsLabsSection />
       <TargetAudiencesSection />
       <EducatorSpotlightSection />
       <FinalCtaSection />
