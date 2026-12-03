@@ -1,32 +1,47 @@
+import { useState } from 'react';
 import { Link, generatePath, useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   Button,
+  Collapsible,
   EmptyState,
   ErrorState,
   Icon,
   Markdown,
   PageHeader,
   ProgressBar,
+  Spinner,
 } from '@/shared/components';
-import { ROUTES } from '@/shared/constants';
+import { QUERY_KEYS, ROUTES } from '@/shared/constants';
 import { getStatusCode } from '@/shared/services';
-import { cn, formatDuration, pluralize } from '@/shared/utils';
+import { cn, formatDuration, formatNumber, pluralize, safeHttpUrl } from '@/shared/utils';
 import {
   useCourseModulesProgress,
   useCourseProgressById,
   useModuleItemsProgress,
 } from '@/features/progress/hooks/useProgress';
-import type { ModuleProgressSummary } from '@/features/progress/types';
+import { progressService } from '@/features/progress/services';
+import type { ModuleItemProgressDto, ModuleProgressSummary } from '@/features/progress/types';
 import { AccessDeniedState } from '../components/learn/AccessDeniedState';
+import { CourseResourcesPanel } from '../components/learn/CourseResourcesPanel';
+import { DevOpsDomainArt } from '../components/learn/DevOpsDomainArt';
+import { ModuleItemRow } from '../components/learn/ModuleItemRow';
 import { useLearnCourse, useLearnModuleItems } from '../hooks/useCurriculum';
 import type { ModuleDto, ModuleItemDto } from '../types';
 import { LearnCoursePageSkeleton } from './LearnCoursePageSkeleton';
-
-const ROW_BASE = 'flex items-center gap-4 rounded-md px-4 py-3';
+import '../styles/curriculum.css';
 
 function parseId(raw: string | undefined): number | null {
   const id = Number(raw);
   return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function initialsOf(name: string | null): string {
+  if (!name) return 'DM';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'DM';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 /** Route for a module item by kind, or null when the item has no destination. */
@@ -55,92 +70,164 @@ function findResumeItem(
   return ordered.find((item) => !completed.has(item.itemId)) ?? ordered[0];
 }
 
-function ModuleRow({
+function ModuleSyllabusCard({
+  index,
   module,
   progress,
   locked,
+  defaultOpen,
 }: {
+  index: number;
   module: ModuleDto;
   progress?: ModuleProgressSummary;
   locked: boolean;
+  defaultOpen: boolean;
 }) {
-  const completed = progress?.isCompleted === true;
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(defaultOpen);
+  const panelId = `course-module-panel-${module.moduleId}`;
   const duration = formatDuration({ minutes: module.estimatedMinutes });
+  const completed = progress?.isCompleted === true;
+  const pct = progress?.progressPercentage ?? 0;
 
-  const content = (
-    <>
-      <span className="flex shrink-0">
-        <Icon
-          name={completed ? 'check-circle' : 'module'}
-          filled={completed}
-          size={20}
-          className={cn(completed ? 'text-success' : 'text-muted-foreground')}
-        />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate font-medium text-card-foreground">{module.title}</span>
-        {duration ? <span className="text-sm text-muted-foreground">{duration}</span> : null}
-      </span>
-      {progress && !locked ? (
-        <ProgressBar
-          value={progress.progressPercentage}
-          label={`${module.title} progress`}
-          size="sm"
-          className="w-32 shrink-0"
-        />
-      ) : null}
-      {locked ? (
-        <Icon name="lock" size={18} title="Locked" className="shrink-0 text-muted-foreground" />
-      ) : null}
-    </>
+  const itemsQuery = useLearnModuleItems(module.moduleId, open);
+  const itemProgressQuery = useQuery({
+    queryKey: QUERY_KEYS.progress.moduleItems(module.moduleId),
+    queryFn: () => progressService.getModuleItemsProgress(module.moduleId),
+    enabled: open && !locked,
+    retry: false,
+  });
+
+  const itemProgressMap = new Map<number, ModuleItemProgressDto>(
+    (itemProgressQuery.data ?? []).map((row) => [row.itemId, row]),
   );
 
-  if (locked) {
-    return (
-      <div aria-disabled="true" className={cn(ROW_BASE, 'opacity-70')}>
-        {content}
-      </div>
-    );
-  }
+  const statusLabel = locked
+    ? 'Locked'
+    : completed
+      ? 'Completed'
+      : pct > 0
+        ? 'In progress'
+        : 'Available';
 
   return (
-    <Link
-      to={generatePath(ROUTES.LEARN_MODULE, { moduleId: String(module.moduleId) })}
+    <article
       className={cn(
-        ROW_BASE,
-        'transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]',
+        'rounded-xl border border-paper-line bg-pearl-100 p-5 shadow-xs transition-shadow duration-(--duration-fast) ease-(--ease-apple-out)',
+        locked ? 'opacity-75' : 'hover:shadow-sm',
       )}
     >
-      {content}
-    </Link>
-  );
-}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <span
+            aria-hidden="true"
+            className={cn(
+              'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold',
+              completed
+                ? 'bg-check-success text-pearl-100'
+                : 'border border-paper-line bg-paper text-ink',
+            )}
+          >
+            {completed ? <Icon name="check" size={14} /> : index + 1}
+          </span>
 
-function TextList({
-  id,
-  heading,
-  items,
-  icon,
-}: {
-  id: string;
-  heading: string;
-  items: string[];
-  icon: 'check' | 'circle';
-}) {
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-lg font-semibold text-card-foreground">
-        {heading}
-      </h2>
-      <ul className="flex flex-col gap-2">
-        {items.map((entry, index) => (
-          <li key={index} className="flex items-start gap-3">
-            <Icon name={icon} size={18} className="mt-0.5 shrink-0 text-muted-foreground" />
-            <span className="text-card-foreground">{entry}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h3 className="text-base font-bold tracking-tight text-card-foreground sm:text-lg">
+                {module.title}
+              </h3>
+              <span className="rounded-md bg-paper-dim px-2 py-0.5 font-mono text-xs font-medium text-muted">
+                {statusLabel}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-xs text-muted">
+              {duration ? <span>{duration}</span> : null}
+              <span>{pluralize(module.lessonCount, 'item', 'items')}</span>
+            </div>
+          </div>
+        </div>
+
+        {!locked ? (
+          <div className="flex shrink-0 items-center gap-2.5 sm:pt-1">
+            <ProgressBar
+              value={pct}
+              label={`${module.title} progress`}
+              size="sm"
+              className="w-28"
+            />
+            <span className="w-9 text-right font-mono text-xs tabular-nums text-muted">{pct}%</span>
+          </div>
+        ) : (
+          <Icon name="lock" size={18} title="Locked" className="shrink-0 text-muted" />
+        )}
+      </div>
+
+      {module.description ? (
+        <p className="mt-3 text-sm leading-relaxed text-muted">{module.description}</p>
+      ) : null}
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((value) => !value)}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-ink transition-colors hover:bg-pearl-200 focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
+        >
+          <span>{open ? 'Hide module details' : 'View module details'}</span>
+          <Icon
+            name="chevron-down"
+            size={16}
+            className="chevron-rotate shrink-0 text-ink"
+            data-open={open ? 'true' : 'false'}
+          />
+        </button>
+
+        {!locked ? (
+          <Button
+            variant={completed ? 'secondary' : 'primary'}
+            size="sm"
+            onClick={() =>
+              navigate(generatePath(ROUTES.LEARN_MODULE, { moduleId: String(module.moduleId) }))
+            }
+          >
+            {completed ? 'Review module' : pct > 0 ? 'Continue module' : 'Start module'}
+          </Button>
+        ) : null}
+      </div>
+
+      <Collapsible open={open} id={panelId}>
+        <div className="pt-4">
+          {itemsQuery.isPending ? (
+            <div className="flex items-center gap-2 py-3 text-sm text-muted">
+              <Spinner />
+              <span>Loading module items…</span>
+            </div>
+          ) : itemsQuery.isError ? (
+            <ErrorState
+              compact
+              error={itemsQuery.error}
+              onRetry={() => void itemsQuery.refetch()}
+            />
+          ) : (itemsQuery.data ?? []).length === 0 ? (
+            <p className="py-2 text-sm text-muted">No items published in this module.</p>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {(itemsQuery.data ?? []).map((item) => (
+                <li key={item.itemId}>
+                  <ModuleItemRow
+                    item={item}
+                    progress={itemProgressMap.get(item.itemId)}
+                    locked={locked}
+                    to={itemRoute(item)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Collapsible>
+    </article>
   );
 }
 
@@ -162,11 +249,15 @@ function NotFoundState() {
   );
 }
 
-/** Course outline: description, objectives, Start or Resume and the module list with progress. */
+/**
+ * DataCamp-inspired Paper & Ink Course Detail page: multi-shade ink hero banner,
+ * learning objectives, expandable syllabus modules, and sticky R2 Resources + Instructor sidebar.
+ */
 export function LearnCoursePage() {
   const navigate = useNavigate();
   const { courseId: rawCourseId } = useParams();
   const courseId = parseId(rawCourseId);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
 
   const detail = useLearnCourse(courseId);
   const courseProgress = useCourseProgressById(courseId);
@@ -207,85 +298,258 @@ export function LearnCoursePage() {
   const objectives = course.learningObjectives ?? [];
   const prerequisites = course.prerequisites ?? [];
   const hours = formatDuration({ hours: course.estimatedHours });
+  const totalItems = modules.reduce((sum, mod) => sum + mod.lessonCount, 0);
+  const instructorAvatar = safeHttpUrl(course.instructorAvatarUrl ?? null);
+  const instructorName = course.instructorName?.trim() || 'DevOpsMentor Team';
+  const hasLongDescription = Boolean(course.description && course.description.length > 320);
 
   return (
-    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-8">
-      <PageHeader
-        title={course.title}
-        backTo={ROUTES.LEARN}
-        actions={
-          access.canAccess && startTarget ? (
-            <Button variant="primary" iconName="play" onClick={() => navigate(startTarget)}>
-              {started ? 'Resume' : 'Start'}
-            </Button>
-          ) : null
-        }
-      />
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-6 pb-14">
+      <section aria-label={course.title} className="course-hero">
+        <span className="course-hero__layer course-hero__layer--one" aria-hidden="true" />
+        <span className="course-hero__layer course-hero__layer--two" aria-hidden="true" />
 
-      <section className="flex flex-col gap-5">
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
-          {course.difficultyName ? <span>{course.difficultyName}</span> : null}
-          {hours ? (
-            <span className="inline-flex items-center gap-1">
-              <Icon name="clock" size={14} />
-              {hours}
-            </span>
-          ) : null}
-          <span>{pluralize(modules.length, 'module', 'modules')}</span>
-        </p>
+        <div className="relative z-1 flex flex-col justify-between gap-6 md:flex-row md:items-center">
+          <div className="min-w-0 flex-1 space-y-4">
+            <Link
+              to={ROUTES.LEARN}
+              className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-pearl-200 transition-colors hover:text-pearl-100"
+            >
+              <Icon name="arrow-left" size={14} />
+              <span>All courses</span>
+            </Link>
 
-        {courseProgress.data ? (
-          <ProgressBar
-            value={courseProgress.data.progressPercentage}
-            label={`${course.title} progress`}
+            <h1 className="text-2xl font-bold tracking-tight text-pearl-100 sm:text-3xl">
+              {course.title}
+            </h1>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              {access.canAccess && startTarget ? (
+                <button
+                  type="button"
+                  onClick={() => navigate(startTarget)}
+                  className="learn-hero__cta"
+                >
+                  <Icon name="play" size={16} />
+                  <span>{started ? 'Resume learning' : 'Start course'}</span>
+                </button>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-1 font-mono text-xs text-pearl-200">
+                {course.difficultyName ? <span>{course.difficultyName}</span> : null}
+                {hours ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Icon name="clock" size={13} />
+                    {hours}
+                  </span>
+                ) : null}
+                <span>{pluralize(modules.length, 'module', 'modules')}</span>
+                <span>{pluralize(totalItems, 'item', 'items')}</span>
+              </div>
+            </div>
+
+            {courseProgress.data ? (
+              <div className="max-w-md space-y-1.5 pt-1">
+                <div className="flex items-center justify-between font-mono text-xs tabular-nums text-pearl-200">
+                  <span>Course progress</span>
+                  <span>{courseProgress.data.progressPercentage}%</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink">
+                  <div
+                    className="h-full rounded-full bg-pearl-100 transition-all duration-(--duration-base) ease-(--ease-apple-out)"
+                    style={{
+                      width: `${Math.min(100, Math.max(0, courseProgress.data.progressPercentage))}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <DevOpsDomainArt
+            slug={course.slug}
+            title={course.title}
+            categoryName={course.categoryName}
+            variant="hero"
+            className="hidden md:flex"
           />
-        ) : null}
-
-        {access.canAccess ? null : (
-          <AccessDeniedState reason={access.reason} onBack={() => navigate(ROUTES.LEARN)} />
-        )}
-
-        {course.description ? <Markdown variant="compact">{course.description}</Markdown> : null}
+        </div>
       </section>
 
-      {objectives.length > 0 ? (
-        <TextList
-          id="course-objectives"
-          heading="What you will learn"
-          items={objectives}
-          icon="check"
-        />
-      ) : null}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <div className="min-w-0 space-y-6 lg:col-span-8">
+          {!access.canAccess ? (
+            <AccessDeniedState reason={access.reason} onBack={() => navigate(ROUTES.LEARN)} />
+          ) : null}
 
-      {prerequisites.length > 0 ? (
-        <TextList
-          id="course-prerequisites"
-          heading="Prerequisites"
-          items={prerequisites}
-          icon="circle"
-        />
-      ) : null}
+          {objectives.length > 0 ? (
+            <section
+              aria-labelledby="course-objectives"
+              className="rounded-xl border border-paper-line bg-pearl-100 p-6 shadow-xs space-y-4"
+            >
+              <div className="flex items-center gap-2">
+                <Icon name="flag" size={18} className="shrink-0 text-ink" />
+                <h2
+                  id="course-objectives"
+                  className="text-lg font-bold tracking-tight text-card-foreground"
+                >
+                  What you&apos;ll learn
+                </h2>
+              </div>
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {objectives.map((entry, index) => (
+                  <li key={index} className="flex items-start gap-2.5 text-sm text-card-foreground">
+                    <Icon
+                      name="check-circle"
+                      size={16}
+                      className="mt-0.5 shrink-0 text-check-success"
+                    />
+                    <span>{entry}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
-      <section aria-labelledby="course-modules" className="flex flex-col gap-3">
-        <h2 id="course-modules" className="text-lg font-semibold text-card-foreground">
-          Modules
-        </h2>
-        {modules.length === 0 ? (
-          <EmptyState icon="module" title="Nothing published yet" />
-        ) : (
-          <ol className="flex flex-col gap-1">
-            {modules.map((module) => (
-              <li key={module.moduleId}>
-                <ModuleRow
-                  module={module}
-                  progress={progressByModule.get(module.moduleId)}
-                  locked={!access.canAccess}
+          {course.description ? (
+            <section aria-labelledby="course-description" className="space-y-2.5 px-1">
+              <h2
+                id="course-description"
+                className="text-lg font-bold tracking-tight text-card-foreground"
+              >
+                Description
+              </h2>
+              <div
+                className={cn(
+                  'relative text-sm leading-relaxed text-muted',
+                  hasLongDescription && !descriptionExpanded && 'line-clamp-4',
+                )}
+              >
+                <Markdown variant="compact">{course.description}</Markdown>
+              </div>
+              {hasLongDescription ? (
+                <button
+                  type="button"
+                  onClick={() => setDescriptionExpanded((value) => !value)}
+                  className="inline-flex cursor-pointer items-center gap-1 text-sm font-semibold text-ink hover:underline"
+                >
+                  <span>{descriptionExpanded ? 'Show less' : 'Read more'}</span>
+                  <Icon
+                    name="chevron-down"
+                    size={15}
+                    className="chevron-rotate"
+                    data-open={descriptionExpanded ? 'true' : 'false'}
+                  />
+                </button>
+              ) : null}
+            </section>
+          ) : null}
+
+          <section aria-labelledby="course-modules" className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2
+                id="course-modules"
+                className="text-lg font-bold tracking-tight text-card-foreground"
+              >
+                Course syllabus
+              </h2>
+              <span className="font-mono text-xs text-muted">
+                {formatNumber(modules.length)} {modules.length === 1 ? 'module' : 'modules'}
+              </span>
+            </div>
+
+            {modules.length === 0 ? (
+              <EmptyState icon="module" title="Nothing published yet" />
+            ) : (
+              <div className="flex flex-col gap-4">
+                {modules.map((module, index) => (
+                  <ModuleSyllabusCard
+                    key={module.moduleId}
+                    index={index}
+                    module={module}
+                    progress={progressByModule.get(module.moduleId)}
+                    locked={!access.canAccess}
+                    defaultOpen={resumeModule?.moduleId === module.moduleId}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <aside className="min-w-0 space-y-5 lg:sticky lg:top-20 lg:col-span-4">
+          <CourseResourcesPanel courseId={courseId} canAccess={access.canAccess} />
+
+          <section
+            aria-labelledby="course-instructor-heading"
+            className="rounded-lg border border-paper-line bg-pearl-100 p-5 shadow-xs space-y-3"
+          >
+            <div className="flex items-center gap-2">
+              <Icon name="person" size={18} className="shrink-0 text-ink" />
+              <h2
+                id="course-instructor-heading"
+                className="text-base font-bold tracking-tight text-card-foreground"
+              >
+                Instructor
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-3">
+              {instructorAvatar ? (
+                <img
+                  src={instructorAvatar}
+                  alt={instructorName}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="size-11 shrink-0 rounded-full border border-paper-line object-cover"
                 />
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-full bg-paper-dim font-mono text-sm font-bold text-ink"
+                >
+                  {initialsOf(instructorName)}
+                </span>
+              )}
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-card-foreground">{instructorName}</p>
+                {course.categoryName ? (
+                  <p className="truncate text-xs text-muted">{course.categoryName}</p>
+                ) : null}
+              </div>
+            </div>
+
+            {course.instructorBio ? (
+              <p className="text-sm leading-relaxed text-muted">{course.instructorBio}</p>
+            ) : null}
+          </section>
+
+          {prerequisites.length > 0 ? (
+            <section
+              aria-labelledby="course-prerequisites"
+              className="rounded-lg border border-paper-line bg-pearl-100 p-5 shadow-xs space-y-3"
+            >
+              <div className="flex items-center gap-2">
+                <Icon name="award" size={18} className="shrink-0 text-ink" />
+                <h2
+                  id="course-prerequisites"
+                  className="text-base font-bold tracking-tight text-card-foreground"
+                >
+                  Prerequisites
+                </h2>
+              </div>
+              <ul className="flex flex-col gap-2">
+                {prerequisites.map((entry, index) => (
+                  <li key={index} className="flex items-start gap-2.5 text-sm text-card-foreground">
+                    <Icon name="subitem" size={16} className="mt-0.5 shrink-0 text-muted" />
+                    <span>{entry}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </aside>
+      </div>
     </div>
   );
 }

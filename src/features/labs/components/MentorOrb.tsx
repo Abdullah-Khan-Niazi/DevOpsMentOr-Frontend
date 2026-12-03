@@ -148,20 +148,20 @@ function getStateMotion(state: MentorOrbState, t: number): StateMotion {
       };
     case 'thinking':
       return {
-        dialSpeed: 1.35,
-        tiltX: 0.32,
-        upperExpand: 0.28 + 0.08 * Math.sin(t * 3.8),
-        lowerExpand: 0.28 + 0.08 * Math.cos(t * 3.8),
-        wobbleAmp: 0.04,
-        dialStep: true,
+        dialSpeed: 1.55,
+        tiltX: 0.34 + Math.sin(t * 1.8) * 0.08,
+        upperExpand: 0.24 + 0.14 * Math.sin(t * 2.6),
+        lowerExpand: 0.24 + 0.14 * Math.sin(t * 2.6 + Math.PI * 0.65),
+        wobbleAmp: 0.06,
+        dialStep: false,
       };
     case 'working':
       return {
-        dialSpeed: 2.6,
-        tiltX: 0.4 + Math.sin(t * 3.5) * 0.1,
-        upperExpand: 0.3 + 0.12 * Math.sin(t * 6),
-        lowerExpand: 0.3 + 0.12 * Math.sin(t * 6 + Math.PI),
-        wobbleAmp: 0.06,
+        dialSpeed: 2.35,
+        tiltX: 0.38 + Math.sin(t * 2.4) * 0.1,
+        upperExpand: 0.28 + 0.16 * Math.sin(t * 3.8),
+        lowerExpand: 0.28 + 0.16 * Math.sin(t * 3.8 + Math.PI * 0.75),
+        wobbleAmp: 0.08,
         dialStep: false,
       };
     case 'success':

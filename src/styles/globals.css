@@ -621,6 +621,114 @@ body {
     transform: translate(-50%, 0);
     transition-delay: 400ms;
   }
+
+  /* ─── Layered Multi-Shade Primary-Ink DevOps Domain Artwork ───────────────── */
+  .devops-art {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--pearl-100);
+    border-radius: var(--radius-lg);
+    background-color: var(--ink-soft);
+    isolation: isolate;
+  }
+
+  .devops-art--hero {
+    width: 7.5rem;
+    height: 7.5rem;
+  }
+
+  .devops-art--card {
+    width: 5.5rem;
+    height: 5.5rem;
+    border-radius: var(--radius-md);
+  }
+
+  .devops-art--kpi {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--radius-md);
+  }
+
+  /* Multi-shade primary ink strata + warm paper depth (zero pure #000, zero hardcoded hex) */
+  .devops-art--tone-1 {
+    background-color: var(--ink-soft);
+  }
+
+  .devops-art--tone-2 {
+    background-color: color-mix(in srgb, var(--ink) 86%, var(--pearl-300));
+  }
+
+  .devops-art--tone-3 {
+    background-color: var(--ink-faint);
+  }
+
+  .devops-art--tone-4 {
+    background-color: color-mix(in srgb, var(--ink-soft) 78%, var(--paper-line-strong));
+  }
+
+  .devops-art__layer {
+    position: absolute;
+    pointer-events: none;
+    border-radius: var(--radius-full);
+    transition: transform var(--duration-spring-snappy) var(--spring-snappy);
+  }
+
+  .devops-art__layer--outer {
+    inset: -32% -26% auto auto;
+    width: 112%;
+    height: 112%;
+    background-color: color-mix(in srgb, var(--ink-faint) 52%, transparent);
+  }
+
+  .devops-art__layer--mid {
+    inset: auto auto -38% -28%;
+    width: 96%;
+    height: 96%;
+    background-color: color-mix(in srgb, var(--pearl-100) 11%, transparent);
+  }
+
+  .devops-art__layer--inner {
+    inset: 14%;
+    border: 0.0625rem dashed color-mix(in srgb, var(--pearl-100) 22%, transparent);
+    background-color: color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+
+  .devops-art__glyph {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--pearl-100);
+    transition: transform var(--duration-spring-snappy) var(--spring-snappy);
+  }
+
+  .devops-art__satellite {
+    position: absolute;
+    right: 0.4375rem;
+    bottom: 0.4375rem;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: var(--radius-full);
+    background-color: color-mix(in srgb, var(--pearl-100) 16%, transparent);
+    color: var(--pearl-200);
+  }
+
+  .motion-lift:hover .devops-art__glyph {
+    transform: scale(1.07);
+  }
+
+  .motion-lift:hover .devops-art__layer--outer {
+    transform: translate(-0.1875rem, 0.1875rem) scale(1.04);
+  }
 }
 
 @keyframes page-enter {
