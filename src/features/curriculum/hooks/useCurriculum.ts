@@ -23,6 +23,16 @@ export function useLearnCourse(courseId: number | null, enabled = true) {
   });
 }
 
+/** Course R2 slides, downloadable resources, and lab walkthroughs (`GET /curriculum/courses/:courseId/resources`). */
+export function useLearnCourseResources(courseId: number | null, enabled = true) {
+  return useQuery({
+    queryKey: QUERY_KEYS.learn.courseResources(courseId ?? 0),
+    queryFn: () => curriculumService.getCourseResources(courseId as number),
+    enabled: enabled && courseId !== null && courseId > 0,
+    retry: false,
+  });
+}
+
 /** Published modules of one course (`GET /curriculum/courses/:courseId/modules`). */
 export function useLearnCourseModules(courseId: number | null, enabled = true) {
   return useQuery({

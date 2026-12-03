@@ -20,7 +20,7 @@ interface ChatMessage {
 }
 
 export interface AiMentorDrawerProps {
-  /** Defaults to true: callers that mount the drawer only while it is open may omit it. */
+  /** Defaults to true: callers that mount the modal only while open may omit it. */
   open?: boolean;
   onClose: () => void;
   /** Lesson context (item page). Omit both ids for general mode (personal dashboard). */
@@ -32,14 +32,35 @@ export interface AiMentorDrawerProps {
 }
 
 const MAX_MESSAGE_LENGTH = 2000;
-const GLASS_EXIT_MS = 220;
+const MODAL_EXIT_MS = 200;
 const SUCCESS_HOLD_MS = 1200;
 
+function getQuickPrompts(labId?: number, lessonId?: number): ReadonlyArray<string> {
+  if (labId !== undefined) {
+    return [
+      'Explain what this lab environment is testing',
+      'Help me debug why a command failed',
+      'Give me a conceptual hint without spoiling it',
+    ];
+  }
+  if (lessonId !== undefined) {
+    return [
+      'Summarize the key concepts in this lesson',
+      'Give me a practical command-line example',
+      'Quiz me on what I just read',
+    ];
+  }
+  return [
+    'Explain Kubernetes pods vs deployments simply',
+    'How do I inspect listening ports on Linux?',
+    'Walk me through a clean Docker multi-stage build',
+  ];
+}
+
 /**
- * Floating frosted-glass AI Mentor panel originating from and closing back into
- * the bottom-right MentorOrb trigger. Drives the full 8-state orb lifecycle
- * (rest -> listening -> thinking -> working -> success/error -> rest) and
- * renders sanitized Markdown replies.
+ * Claude-inspired Paper & Ink frontier AI Mentor modal. Used consistently
+ * across the Personal Dashboard and Lab Workspace, driving the full 8-state
+ * animated MentorOrb lifecycle and rendering sanitized Markdown replies.
  */
 export function AiMentorDrawer({
   open = true,
@@ -61,7 +82,7 @@ export function AiMentorDrawer({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const successTimerRef = useRef<number | null>(null);
-  const { mounted, closing } = usePresence(open, GLASS_EXIT_MS);
+  const { mounted, closing } = usePresence(open, MODAL_EXIT_MS);
 
   const { secondsLeft, blocked } = useRetryAfter(error);
   const rateLimited = error instanceof AiMentorError && error.reason === 'rate_limited';
@@ -168,11 +189,16 @@ export function AiMentorDrawer({
 
   const canSend = !streaming && !blocked && draft.trim().length > 0;
 
-  const submit = () => {
-    const content = draft.trim();
-    if (!canSend || content.length === 0) return;
+  const submitPrompt = (promptText: string) => {
+    const content = promptText.trim();
+    if (streaming || blocked || content.length === 0) return;
     setDraft('');
     void runStream(content, true);
+  };
+
+  const submit = () => {
+    if (!canSend) return;
+    submitPrompt(draft);
   };
 
   const stop = () => {
@@ -212,152 +238,182 @@ export function AiMentorDrawer({
     lastQuestion !== null &&
     error !== null &&
     !(error instanceof AiMentorError && error.reason === 'forbidden');
+  const quickPrompts = getQuickPrompts(labId, lessonId);
 
   return createPortal(
     <div className="overlay-root">
-      <section
-        className="ai-mentor-glass"
-        data-testid="ai-mentor-modal"
+      <div
+        className="ai-mentor-modal-backdrop"
         data-state={closing ? 'closed' : 'open'}
-        role="dialog"
-        aria-labelledby={titleId}
+        onClick={onClose}
       >
-        <header className="ai-mentor-glass__header">
-          <div className="ai-mentor-glass__identity">
-            <MentorOrb state={orbState} size="sm" />
-            <h2 id={titleId} className="ai-mentor-glass__title">
-              AI Mentor
-            </h2>
-          </div>
-          <div className="ai-mentor-glass__actions">
-            {messages.length > 0 && !streaming ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="ai-mentor-glass__action-btn"
-                onClick={clear}
-              >
-                Clear
-              </Button>
-            ) : null}
-            <IconButton
-              icon="x"
-              label="Close AI Mentor"
-              size="sm"
-              showTooltip={false}
-              className="ai-mentor-glass__action-btn"
-              onClick={onClose}
-            />
-          </div>
-        </header>
-
-        <div ref={historyRef} className="ai-mentor-glass__history" aria-live="polite">
-          {messages.length === 0 && !streaming && !error ? (
-            <div className="my-auto flex flex-col items-center justify-center gap-2.5 px-6 py-10 text-center">
-              <Icon name="mentor" size={28} className="text-pearl-200/80" />
-              <p className="m-0 text-sm font-medium text-pearl-100/85">Ask your first question</p>
+        <section
+          className="ai-mentor-modal"
+          data-testid="ai-mentor-modal"
+          data-state={closing ? 'closed' : 'open'}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <header className="ai-mentor-modal__header">
+            <div className="ai-mentor-modal__identity">
+              <MentorOrb state={orbState} size="sm" />
+              <h2 id={titleId} className="ai-mentor-modal__title">
+                AI Mentor
+              </h2>
             </div>
-          ) : null}
-
-          {messages.map((message, index) =>
-            message.role === 'user' ? (
-              <div
-                key={`user-${index}`}
-                className="ai-mentor-glass__msg ai-mentor-glass__msg--user motion-fade-in"
-              >
-                {message.content}
-              </div>
-            ) : (
-              <div
-                key={`assistant-${index}`}
-                className="ai-mentor-glass__msg ai-mentor-glass__msg--assistant motion-fade-in"
-              >
-                <Markdown variant="inverse">{message.content}</Markdown>
-              </div>
-            ),
-          )}
-
-          {streaming ? (
-            <div
-              className="ai-mentor-glass__msg ai-mentor-glass__msg--assistant"
-              aria-label="AI Mentor is replying"
-            >
-              {pendingText.length > 0 ? (
-                <Markdown variant="inverse">{pendingText}</Markdown>
-              ) : (
-                <p className="m-0 flex items-center gap-2 text-pearl-200">
-                  <Icon name="hourglass" size={16} />
-                  Thinking…
-                </p>
-              )}
-            </div>
-          ) : null}
-
-          {error ? (
-            <div className="motion-fade-in flex flex-col gap-1">
-              <ErrorState
-                compact
-                error={error}
-                message={errorMessage ?? undefined}
-                onRetry={canRetry && !blocked ? retry : undefined}
-                retrying={streaming}
-                className="ai-mentor-glass__error"
-              />
-              {rateLimited && secondsLeft > 0 ? (
-                <p className="text-xs text-pearl-200/80" role="status">
-                  Ready again in {secondsLeft}s.
-                </p>
+            <div className="ai-mentor-modal__actions">
+              {messages.length > 0 && !streaming ? (
+                <Button variant="ghost" size="sm" onClick={clear}>
+                  New chat
+                </Button>
               ) : null}
-            </div>
-          ) : null}
-        </div>
-
-        <footer className="ai-mentor-glass__footer">
-          <div className="flex items-end gap-2">
-            <Textarea
-              ref={inputRef}
-              aria-label="Message to the AI Mentor"
-              className="ai-mentor-glass__input min-h-0 flex-1 resize-none"
-              value={draft}
-              maxLength={MAX_MESSAGE_LENGTH}
-              rows={2}
-              placeholder="Ask the AI Mentor…"
-              disabled={blocked}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                  event.preventDefault();
-                  submit();
-                }
-              }}
-            />
-            {streaming ? (
               <IconButton
-                icon="stop"
-                label="Stop reply"
-                className="ai-mentor-glass__action-btn"
-                onClick={stop}
-              />
-            ) : (
-              <Button
+                icon="x"
+                label="Close AI Mentor"
                 size="sm"
-                iconName="send"
-                className="ai-mentor-glass__send"
-                onClick={submit}
-                disabled={!canSend}
-                aria-describedby={blocked ? 'ai-mentor-retry-status' : undefined}
-              >
-                Send
-              </Button>
+                showTooltip={false}
+                onClick={onClose}
+              />
+            </div>
+          </header>
+
+          <div ref={historyRef} className="ai-mentor-modal__thread" aria-live="polite">
+            {messages.length === 0 && !streaming && !error ? (
+              <div className="ai-mentor-modal__empty motion-fade-in">
+                <MentorOrb state={orbState} size="lg" />
+                <p className="ai-mentor-modal__empty-title">How can I help you today?</p>
+                <div className="ai-mentor-modal__prompts">
+                  {quickPrompts.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      className="ai-mentor-modal__prompt-chip"
+                      disabled={blocked}
+                      onClick={() => submitPrompt(prompt)}
+                    >
+                      <span>{prompt}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {messages.map((message, index) =>
+              message.role === 'user' ? (
+                <div
+                  key={`user-${index}`}
+                  className="ai-mentor-modal__msg-row ai-mentor-modal__msg-row--user motion-fade-in"
+                >
+                  <div className="ai-mentor-modal__msg--user">{message.content}</div>
+                </div>
+              ) : (
+                <div
+                  key={`assistant-${index}`}
+                  className="ai-mentor-modal__msg-row ai-mentor-modal__msg-row--assistant motion-fade-in"
+                >
+                  <span className="ai-mentor-modal__orb-gutter" aria-hidden="true">
+                    <MentorOrb state="rest" size="sm" />
+                  </span>
+                  <div className="ai-mentor-modal__msg--assistant">
+                    <Markdown variant="compact">{message.content}</Markdown>
+                  </div>
+                </div>
+              ),
             )}
+
+            {streaming ? (
+              <div
+                className="ai-mentor-modal__msg-row ai-mentor-modal__msg-row--assistant"
+                aria-label="AI Mentor is replying"
+              >
+                <span className="ai-mentor-modal__orb-gutter" aria-hidden="true">
+                  <MentorOrb state={orbState} size="sm" />
+                </span>
+                <div className="ai-mentor-modal__msg--assistant">
+                  {pendingText.length > 0 ? (
+                    <Markdown variant="compact">{pendingText}</Markdown>
+                  ) : (
+                    <span className="text-sm text-muted">Thinking…</span>
+                  )}
+                </div>
+              </div>
+            ) : null}
+
+            {error ? (
+              <div className="ai-mentor-modal__msg-row ai-mentor-modal__msg-row--assistant motion-fade-in flex-col gap-1">
+                <ErrorState
+                  compact
+                  error={error}
+                  message={errorMessage ?? undefined}
+                  onRetry={canRetry && !blocked ? retry : undefined}
+                  retrying={streaming}
+                />
+                {rateLimited && secondsLeft > 0 ? (
+                  <p className="text-xs text-muted" role="status">
+                    Ready again in {secondsLeft}s.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
           </div>
-          {blocked ? (
-            <p id="ai-mentor-retry-status" className="m-0 text-xs text-pearl-200/80" role="status">
-              Too many questions. You can ask again in {secondsLeft}s.
-            </p>
-          ) : null}
-        </footer>
-      </section>
+
+          <footer className="ai-mentor-modal__footer">
+            <div className="ai-mentor-modal__composer">
+              <Textarea
+                ref={inputRef}
+                aria-label="Message to the AI Mentor"
+                className="ai-mentor-modal__input min-h-0"
+                value={draft}
+                maxLength={MAX_MESSAGE_LENGTH}
+                rows={2}
+                placeholder="Ask the AI Mentor anything…"
+                disabled={blocked}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    submit();
+                  }
+                }}
+              />
+              <div className="ai-mentor-modal__composer-bar">
+                <span className="ai-mentor-modal__hint">
+                  {blocked ? (
+                    <span id="ai-mentor-retry-status" role="status">
+                      Too many questions. Ready in {secondsLeft}s.
+                    </span>
+                  ) : (
+                    'Enter to send · Shift+Enter for newline'
+                  )}
+                </span>
+                {streaming ? (
+                  <button
+                    type="button"
+                    aria-label="Stop reply"
+                    className="ai-mentor-modal__send-btn"
+                    onClick={stop}
+                  >
+                    <Icon name="stop" size={16} />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label="Send message"
+                    className="ai-mentor-modal__send-btn"
+                    onClick={submit}
+                    disabled={!canSend}
+                    aria-describedby={blocked ? 'ai-mentor-retry-status' : undefined}
+                  >
+                    <Icon name="arrow-up" size={16} />
+                  </button>
+                )}
+              </div>
+            </div>
+          </footer>
+        </section>
+      </div>
     </div>,
     document.body,
   );

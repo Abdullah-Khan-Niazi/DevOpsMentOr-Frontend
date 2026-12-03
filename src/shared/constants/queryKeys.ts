@@ -98,6 +98,8 @@ export const QUERY_KEYS = {
     courses: ['learn', 'courses'] as const,
     course: (courseId: number) => ['learn', 'courses', String(courseId)] as const,
     courseModules: (courseId: number) => ['learn', 'courses', String(courseId), 'modules'] as const,
+    courseResources: (courseId: number) =>
+      ['learn', 'courses', String(courseId), 'resources'] as const,
     moduleItems: (moduleId: number) => ['learn', 'modules', String(moduleId), 'items'] as const,
     labs: ['learn', 'labs'] as const,
   },

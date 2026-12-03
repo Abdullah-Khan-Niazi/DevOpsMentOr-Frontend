@@ -1,41 +1,31 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
 import { Link, generatePath, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Button,
-  Collapsible,
   EmptyState,
   ErrorState,
   Icon,
   IconButton,
-  PageHeader,
-  ProgressBar,
   SearchInput,
-  Spinner,
   TabSwitcher,
   type TabSwitcherItem,
 } from '@/shared/components';
-import { QUERY_KEYS, ROUTES } from '@/shared/constants';
+import { ROUTES } from '@/shared/constants';
 import { useUrlSearch, useUrlState } from '@/shared/hooks';
-import { cn, formatDuration, pluralize } from '@/shared/utils';
+import { formatDuration, pluralize } from '@/shared/utils';
 import { useLabCatalog } from '@/features/labs/hooks/useLabs';
 import type { LabDto } from '@/features/labs/types';
 import {
   useContinueLearningPointer,
   useCoursesProgress,
 } from '@/features/progress/hooks/useProgress';
-import { progressService } from '@/features/progress/services';
-import type {
-  ContinueLearningPointerDto,
-  CourseProgressDto,
-  ModuleItemProgressDto,
-  ModuleProgressSummary,
-} from '@/features/progress/types';
-import { ItemKindIcon } from '../components/learn/ItemKindIcon';
-import { ModuleItemRow } from '../components/learn/ModuleItemRow';
-import { useLearnCourse, useLearnCourses, useLearnModuleItems } from '../hooks/useCurriculum';
-import type { LearnerCourseDto, ModuleDto, ModuleItemDto } from '../types';
+import type { ContinueLearningPointerDto, CourseProgressDto } from '@/features/progress/types';
+import { CourseCard } from '../components/learn/CourseCard';
+import { useLearnCourses } from '../hooks/useCurriculum';
+import type { LearnerCourseDto } from '../types';
+import { getCourseDomainMeta } from '../utils/courseDomain';
 import { LearnPageSkeleton } from './LearnPageSkeleton';
+import '../styles/curriculum.css';
 
 const TAB_IDS = ['all', 'in-progress', 'completed', 'labs'] as const;
 type LearnTab = (typeof TAB_IDS)[number];
@@ -68,365 +58,111 @@ function continueTarget(pointer: ContinueLearningPointerDto): string | null {
   return generatePath(ROUTES.LEARN_LESSON, { lessonId: String(pointer.lessonId) });
 }
 
-/** Route of one module item (same pattern as module outline). */
-function itemTarget(item: ModuleItemDto): string | null {
-  if (item.kind === 'lab') {
-    return item.lab
-      ? `${generatePath(ROUTES.LEARN_LAB, { labId: String(item.lab.labId) })}?itemId=${item.itemId}`
-      : null;
-  }
-  if (item.kind === 'quiz') {
-    return item.quiz ? generatePath(ROUTES.LEARN_QUIZ, { quizId: String(item.quiz.quizId) }) : null;
-  }
-  return generatePath(ROUTES.LEARN_LESSON, { lessonId: String(item.itemId) });
-}
-
-function ActiveHero({
+function LearnHero({
   pointer,
   starterCourse,
+  totalCourses,
 }: {
   pointer: ContinueLearningPointerDto | null;
   starterCourse: LearnerCourseDto | null;
+  totalCourses: number;
 }) {
   const navigate = useNavigate();
-
-  if (pointer !== null) {
-    const target = continueTarget(pointer);
-    return (
-      <section
-        aria-label="Active learning"
-        className="motion-lift flex flex-col justify-between gap-6 rounded-xl border border-paper-line bg-pearl-100 p-6 shadow-xs sm:flex-row sm:items-center sm:p-7"
-      >
-        <div className="flex min-w-0 flex-1 items-start gap-4 sm:items-center">
-          <span className="shrink-0 text-card-foreground">
-            <ItemKindIcon kind={pointer.kind} size={32} />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <span className="truncate text-sm font-medium text-muted-foreground">
-              {pointer.moduleTitle}
-            </span>
-            <h2 className="truncate text-2xl font-bold tracking-tight text-card-foreground">
-              {pointer.lessonTitle}
-            </h2>
-            <div className="flex max-w-md flex-col gap-1.5 pt-1">
-              <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                {pointer.progressPct}% complete
-              </span>
-              <ProgressBar
-                value={pointer.progressPct}
-                label={`${pointer.lessonTitle} progress`}
-                size="sm"
-              />
-            </div>
-          </div>
-        </div>
-        {target ? (
-          <Button
-            variant="primary"
-            size="md"
-            iconName="arrow-right"
-            iconPosition="right"
-            onClick={() => navigate(target)}
-            className="shrink-0 whitespace-nowrap"
-          >
-            {pointer.progressPct >= 100 ? 'Review' : 'Resume learning'}
-          </Button>
-        ) : null}
-      </section>
-    );
-  }
-
-  if (starterCourse === null) return null;
-
-  const hours = formatDuration({ hours: starterCourse.estimatedHours });
-  return (
-    <section
-      aria-label="Recommended starting course"
-      className="motion-lift flex flex-col justify-between gap-6 rounded-xl border border-paper-line bg-pearl-100 p-6 shadow-xs sm:flex-row sm:items-center sm:p-7"
-    >
-      <div className="flex min-w-0 flex-1 items-start gap-4 sm:items-center">
-        <Icon name="course" size={32} className="shrink-0 text-card-foreground" />
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <h2 className="truncate text-2xl font-bold tracking-tight text-card-foreground">
-            {starterCourse.title}
-          </h2>
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            {starterCourse.difficultyName ? <span>{starterCourse.difficultyName}</span> : null}
-            {hours ? (
-              <span className="inline-flex items-center gap-1">
-                <Icon name="clock" size={14} />
-                {hours}
-              </span>
-            ) : null}
-            <span>{pluralize(starterCourse.moduleCount, 'module', 'modules')}</span>
-            <span>{pluralize(starterCourse.itemCount, 'item', 'items')}</span>
-          </p>
-        </div>
-      </div>
-      <Button
-        variant="primary"
-        size="md"
-        iconName="arrow-right"
-        iconPosition="right"
-        onClick={() =>
-          navigate(generatePath(ROUTES.LEARN_COURSE, { courseId: String(starterCourse.courseId) }))
-        }
-        className="shrink-0 whitespace-nowrap"
-      >
-        Start course
-      </Button>
-    </section>
-  );
-}
-
-function ModuleAccordionRow({
-  module,
-  progress,
-  courseLocked,
-}: {
-  module: ModuleDto;
-  progress?: ModuleProgressSummary;
-  courseLocked: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const panelId = `learn-module-panel-${module.moduleId}`;
-  const duration = formatDuration({ minutes: module.estimatedMinutes });
-
-  const itemsQuery = useLearnModuleItems(module.moduleId, open);
-  const itemProgressQuery = useQuery({
-    queryKey: QUERY_KEYS.progress.moduleItems(module.moduleId),
-    queryFn: () => progressService.getModuleItemsProgress(module.moduleId),
-    enabled: open,
-    retry: false,
-  });
-
-  const itemProgressMap = new Map<number, ModuleItemProgressDto>(
-    (itemProgressQuery.data ?? []).map((row) => [row.itemId, row]),
-  );
+  const target = pointer ? continueTarget(pointer) : null;
 
   return (
-    <div className="flex flex-col rounded-md">
-      <div className="flex items-center gap-3 rounded-md px-3 py-2.5 transition-colors hover:bg-surface-hover">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => setOpen((value) => !value)}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-sm text-left focus-visible:outline-none"
-        >
-          <Icon
-            name="chevron-down"
-            size={16}
-            className="chevron-rotate shrink-0 text-muted-foreground"
-            data-open={open ? 'true' : 'false'}
-          />
-          <Icon
-            name={progress?.isCompleted ? 'check-circle' : 'module'}
-            filled={progress?.isCompleted}
-            size={18}
-            className={cn(
-              'shrink-0',
-              progress?.isCompleted ? 'text-success' : 'text-muted-foreground',
-            )}
-          />
-          <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <span className="truncate font-medium text-card-foreground">{module.title}</span>
-            <span className="flex items-center gap-2.5 text-xs text-muted-foreground">
-              {duration ? <span>{duration}</span> : null}
-              <span>{pluralize(module.lessonCount, 'item', 'items')}</span>
-            </span>
-          </span>
-        </button>
+    <section aria-label="Learn overview" className="learn-hero">
+      <span className="learn-hero__layer learn-hero__layer--one" aria-hidden="true" />
+      <span className="learn-hero__layer learn-hero__layer--two" aria-hidden="true" />
 
-        {progress ? (
-          <ProgressBar
-            value={progress.progressPercentage}
-            label={`${module.title} progress`}
-            size="sm"
-            className="hidden w-24 shrink-0 sm:block"
-          />
-        ) : null}
-
-        <Link
-          to={generatePath(ROUTES.LEARN_MODULE, { moduleId: String(module.moduleId) })}
-          className="shrink-0 whitespace-nowrap text-xs font-medium text-muted-foreground hover:text-card-foreground hover:underline"
-        >
-          Open module
-        </Link>
-      </div>
-
-      <Collapsible open={open} id={panelId}>
-        <div className="pl-7 pt-1 pb-2">
-          {itemsQuery.isPending ? (
-            <div className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground">
-              <Spinner />
-              <span>Loading module items…</span>
-            </div>
-          ) : itemsQuery.isError ? (
-            <div className="px-4 py-2">
-              <ErrorState
-                compact
-                error={itemsQuery.error}
-                onRetry={() => void itemsQuery.refetch()}
-              />
-            </div>
-          ) : (itemsQuery.data ?? []).length === 0 ? (
-            <p className="px-4 py-2 text-sm text-muted-foreground">
-              No items published in this module.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {(itemsQuery.data ?? []).map((item) => (
-                <li key={item.itemId}>
-                  <ModuleItemRow
-                    item={item}
-                    progress={itemProgressMap.get(item.itemId)}
-                    locked={courseLocked}
-                    to={itemTarget(item)}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </Collapsible>
-    </div>
-  );
-}
-
-function CourseAccordionItem({
-  course,
-  progress,
-  open,
-  onToggle,
-}: {
-  course: LearnerCourseDto;
-  progress: CourseProgressDto | null;
-  open: boolean;
-  onToggle: (courseId: number) => void;
-}) {
-  const navigate = useNavigate();
-  const panelId = `learn-course-panel-${course.courseId}`;
-  const courseUrl = generatePath(ROUTES.LEARN_COURSE, { courseId: String(course.courseId) });
-  const duration = formatDuration({ hours: course.estimatedHours });
-
-  const detailQuery = useLearnCourse(course.courseId, open);
-  const modulesProgressQuery = useQuery({
-    queryKey: QUERY_KEYS.progress.courseModules(course.courseId),
-    queryFn: () => progressService.getCourseModulesProgress(course.courseId),
-    enabled: open,
-    retry: false,
-  });
-
-  const modules = detailQuery.data?.modules ?? [];
-  const courseLocked = detailQuery.data ? !detailQuery.data.access.canAccess : false;
-  const moduleProgressMap = new Map<number, ModuleProgressSummary>(
-    (modulesProgressQuery.data ?? []).map((row) => [row.moduleId, row]),
-  );
-
-  return (
-    <article className="rounded-lg border border-paper-line bg-pearl-100 shadow-2xs transition-shadow duration-(--duration-fast) ease-(--ease-apple-out) hover:shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6 sm:py-5">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => onToggle(course.courseId)}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 rounded-sm text-left focus-visible:outline-none"
-        >
-          <Icon
-            name="chevron-down"
-            size={20}
-            className="chevron-rotate shrink-0 text-muted-foreground"
-            data-open={open ? 'true' : 'false'}
-          />
-          <Icon
-            name={progress?.isCompleted ? 'check-circle' : 'course'}
-            filled={progress?.isCompleted}
-            size={22}
-            className={cn(
-              'shrink-0',
-              progress?.isCompleted ? 'text-success' : 'text-card-foreground',
-            )}
-          />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h3 className="truncate text-base font-bold tracking-tight text-card-foreground sm:text-lg">
-              {course.title}
-            </h3>
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-              {course.difficultyName ? <span>{course.difficultyName}</span> : null}
-              {duration ? (
-                <span className="inline-flex items-center gap-1">
-                  <Icon name="clock" size={13} />
-                  {duration}
+      <div className="relative z-1 flex flex-col justify-between gap-6 md:flex-row md:items-center">
+        <div className="min-w-0 max-w-2xl flex-1 space-y-3">
+          {pointer && target ? (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-2xl font-bold tracking-tight text-pearl-100 sm:text-3xl">
+                  {pointer.lessonTitle}
+                </h1>
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-ink px-2.5 py-1 font-mono text-xs font-semibold text-pearl-100">
+                  <Icon name="module" size={13} />
+                  {pointer.moduleTitle}
                 </span>
-              ) : null}
-              <span>{pluralize(course.moduleCount, 'module', 'modules')}</span>
-              <span>{pluralize(course.itemCount, 'item', 'items')}</span>
-            </p>
-          </div>
-        </button>
-
-        <div className="flex shrink-0 items-center gap-4">
-          {progress ? (
-            <div className="hidden w-32 flex-col gap-1 sm:flex">
-              <div className="flex justify-between font-mono text-xs tabular-nums text-muted-foreground">
-                <span>
-                  {progress.completedLessonCount}/{progress.totalLessons}
-                </span>
-                <span>{progress.progressPercentage}%</span>
               </div>
-              <ProgressBar
-                value={progress.progressPercentage}
-                label={`${course.title} progress`}
-                size="sm"
-              />
-            </div>
-          ) : null}
-          <Button
-            variant="secondary"
-            size="sm"
-            iconName="arrow-right"
-            iconPosition="right"
-            onClick={() => navigate(courseUrl)}
-          >
-            Open course
-          </Button>
-        </div>
-      </div>
-
-      <Collapsible open={open} id={panelId}>
-        <div className="px-3 pb-4 sm:px-5 sm:pb-5">
-          {detailQuery.isPending ? (
-            <div className="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground">
-              <Spinner />
-              <span>Loading syllabus…</span>
-            </div>
-          ) : detailQuery.isError ? (
-            <div className="px-4 py-3">
-              <ErrorState
-                compact
-                error={detailQuery.error}
-                onRetry={() => void detailQuery.refetch()}
-              />
-            </div>
-          ) : modules.length === 0 ? (
-            <p className="px-4 py-3 text-sm text-muted-foreground">No modules published yet.</p>
+              <div className="max-w-md space-y-1.5">
+                <div className="flex items-center justify-between font-mono text-xs tabular-nums text-pearl-200">
+                  <span>Active progression</span>
+                  <span>{pointer.progressPct}% complete</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink">
+                  <div
+                    className="h-full rounded-full bg-pearl-100 transition-all duration-(--duration-base) ease-(--ease-apple-out)"
+                    style={{ width: `${Math.min(100, Math.max(0, pointer.progressPct))}%` }}
+                  />
+                </div>
+              </div>
+              <div className="pt-1">
+                <button type="button" onClick={() => navigate(target)} className="learn-hero__cta">
+                  <span>
+                    {pointer.progressPct >= 100 ? 'Review active lesson' : 'Resume learning'}
+                  </span>
+                  <Icon name="arrow-right" size={16} />
+                </button>
+              </div>
+            </>
           ) : (
-            <div className="flex flex-col gap-1">
-              {modules.map((mod) => (
-                <ModuleAccordionRow
-                  key={mod.moduleId}
-                  module={mod}
-                  progress={moduleProgressMap.get(mod.moduleId)}
-                  courseLocked={courseLocked}
-                />
-              ))}
-            </div>
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-2xl font-bold tracking-tight text-pearl-100 sm:text-3xl">
+                  Courses
+                </h1>
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-ink px-2.5 py-1 font-mono text-xs font-semibold text-pearl-100">
+                  <Icon name="terminal" size={13} />
+                  Hands-on DevOps · {pluralize(totalCourses, 'course', 'courses')}
+                </span>
+              </div>
+              <p className="text-sm leading-relaxed text-pearl-200 sm:text-base">
+                Build practical infrastructure, container orchestration, and observability instincts
+                through interactive labs, guided slides, and live Linux sandboxes.
+              </p>
+              {starterCourse ? (
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(
+                        generatePath(ROUTES.LEARN_COURSE, {
+                          courseId: String(starterCourse.courseId),
+                        }),
+                      )
+                    }
+                    className="learn-hero__cta"
+                  >
+                    <span>Explore {starterCourse.title}</span>
+                    <Icon name="arrow-right" size={16} />
+                  </button>
+                </div>
+              ) : null}
+            </>
           )}
         </div>
-      </Collapsible>
-    </article>
+
+        <div className="learn-hero__orbit hidden md:flex" aria-hidden="true">
+          <span className="learn-hero__orbit-center">LEARN</span>
+          <span className="learn-hero__orbit-node learn-hero__orbit-node--n">
+            <Icon name="terminal" size={16} />
+          </span>
+          <span className="learn-hero__orbit-node learn-hero__orbit-node--e">
+            <Icon name="container" size={16} />
+          </span>
+          <span className="learn-hero__orbit-node learn-hero__orbit-node--s">
+            <Icon name="layers" size={16} />
+          </span>
+          <span className="learn-hero__orbit-node learn-hero__orbit-node--w">
+            <Icon name="rocket" size={16} />
+          </span>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -436,27 +172,30 @@ function LabCard({ lab }: { lab: LabDto }) {
   return (
     <Link
       to={generatePath(ROUTES.LEARN_LAB, { labId: String(lab.labId) })}
-      className="motion-lift block h-full rounded-md focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
+      className="motion-lift block h-full rounded-lg focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
     >
-      <div className="flex h-full flex-col gap-3 rounded-md border border-paper-line bg-pearl-100 p-5">
-        <div className="flex items-start justify-between gap-3">
-          <Icon name="lab" size={24} className="shrink-0 text-muted-foreground" />
-          {lab.isPremium ? (
-            <Icon
-              name="lock"
-              size={18}
-              title="Premium"
-              className="shrink-0 text-muted-foreground"
-            />
+      <div className="learn-course-card">
+        <div className="space-y-2.5">
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="line-clamp-2 text-lg font-bold tracking-tight text-card-foreground">
+              {lab.labName}
+            </h3>
+            {lab.isPremium ? (
+              <Icon name="lock" size={18} title="Premium" className="mt-0.5 shrink-0 text-muted" />
+            ) : (
+              <Icon name="terminal" size={18} className="mt-0.5 shrink-0 text-muted" />
+            )}
+          </div>
+          {lab.description ? (
+            <p className="line-clamp-3 text-sm leading-relaxed text-muted">{lab.description}</p>
           ) : null}
         </div>
-        <h3 className="line-clamp-2 font-semibold text-card-foreground">{lab.labName}</h3>
         {lab.difficultyName || hours ? (
-          <p className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <p className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted">
             {lab.difficultyName ? <span>{lab.difficultyName}</span> : null}
             {hours ? (
               <span className="inline-flex items-center gap-1">
-                <Icon name="clock" size={14} />
+                <Icon name="clock" size={13} />
                 {hours}
               </span>
             ) : null}
@@ -482,7 +221,7 @@ function CompletedCourseBanner({
   return (
     <section
       aria-label="Course completed"
-      className="motion-lift flex flex-col justify-between gap-6 rounded-xl border border-paper-line bg-pearl-100 p-6 shadow-xs sm:flex-row sm:items-center sm:p-7"
+      className="motion-lift flex flex-col justify-between gap-6 rounded-xl border border-paper-line bg-pearl-100 p-6 shadow-xs sm:flex-row sm:items-center"
     >
       <div className="flex min-w-0 flex-1 items-start gap-4 sm:items-center">
         <Icon
@@ -491,15 +230,15 @@ function CompletedCourseBanner({
           size={32}
           className="shrink-0 text-check-success"
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <span className="truncate text-sm font-medium text-muted-foreground">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="truncate text-sm font-medium text-muted">
             {`Completed: ${completedCourse.title}`}
           </span>
           <h2 className="truncate text-2xl font-bold tracking-tight text-card-foreground">
             {nextCourse ? nextCourse.title : 'All available courses completed'}
           </h2>
           {nextCourse ? (
-            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
               {nextCourse.difficultyName ? <span>{nextCourse.difficultyName}</span> : null}
               {hours ? (
                 <span className="inline-flex items-center gap-1">
@@ -541,24 +280,42 @@ function CompletedCourseBanner({
   );
 }
 
-/** Learn hub: single-row search + filter tabs, active hero CTA, and DataCamp-style courses accordion. */
+/**
+ * Learn catalog inspired by DataCamp in our Paper & Ink design system:
+ * layered ink hero banner, dynamic DevOps topic pills, inline filter bar,
+ * and balanced 3-column course cards linking to full course outline pages.
+ */
 export function LearnPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [tab, setTab] = useUrlState<LearnTab>('tab', TAB_IDS, 'all');
+  const [selectedTopic, setSelectedTopic] = useState<string>('all');
   const search = useUrlSearch('q');
   const query = search.debouncedValue.toLowerCase();
-  const [manualOpen, setManualOpen] = useState<Record<number, boolean>>({});
 
   const courses = useLearnCourses();
   const labs = useLabCatalog(tab === 'labs');
   const coursesProgress = useCoursesProgress();
   const continuePointer = useContinueLearningPointer();
 
+  const courseList = useMemo(() => courses.data ?? [], [courses.data]);
+
+  const topicOptions = useMemo(() => {
+    const seen = new Set<string>();
+    for (const course of courseList) {
+      const { topic } = getCourseDomainMeta({
+        slug: course.slug,
+        title: course.title,
+        categoryName: course.categoryName,
+      });
+      seen.add(topic);
+    }
+    return ['all', ...Array.from(seen)];
+  }, [courseList]);
+
   if (tab === 'labs' ? labs.isPending : courses.isPending) {
     return <LearnPageSkeleton />;
   }
 
-  const courseList = courses.data ?? [];
   const progressById = new Map<number, CourseProgressDto>(
     (coursesProgress.data ?? []).map((row): [number, CourseProgressDto] => [row.courseId, row]),
   );
@@ -612,8 +369,16 @@ export function LearnPage() {
             )
           : true;
 
+    const { topic } = getCourseDomainMeta({
+      slug: course.slug,
+      title: course.title,
+      categoryName: course.categoryName,
+    });
+    const matchesTopic = selectedTopic === 'all' || topic === selectedTopic;
+
     return (
       matchesStatus &&
+      matchesTopic &&
       matchesQuery(
         query,
         course.title,
@@ -621,6 +386,7 @@ export function LearnPage() {
         course.slug,
         course.difficultyName,
         course.categoryName,
+        course.instructorName,
       )
     );
   });
@@ -629,109 +395,109 @@ export function LearnPage() {
     matchesQuery(query, lab.labName, lab.description, lab.slug, lab.difficultyName),
   );
 
-  const activePointerCourseId = continuePointer.data?.courseId ?? null;
-  const defaultExpandedId =
-    (nextRecommendedCourse &&
-    visibleCourses.some((course) => course.courseId === nextRecommendedCourse.courseId)
-      ? nextRecommendedCourse.courseId
-      : null) ??
-    (activePointerCourseId !== null &&
-    visibleCourses.some((course) => course.courseId === activePointerCourseId)
-      ? activePointerCourseId
-      : null) ??
-    visibleCourses.find((course) => {
-      const prog = progressById.get(course.courseId);
-      return prog && !prog.isCompleted && prog.progressPercentage > 0;
-    })?.courseId ??
-    visibleCourses[0]?.courseId ??
-    null;
-
-  function toggleCourse(courseId: number) {
-    setManualOpen((prev) => {
-      const currentlyOpen = prev[courseId] ?? courseId === defaultExpandedId;
-      return { ...prev, [courseId]: !currentlyOpen };
-    });
-  }
-
-  const clearSearch = () => search.setValue('');
+  const clearFilters = () => {
+    search.setValue('');
+    setSelectedTopic('all');
+  };
 
   return (
-    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-6 pb-12">
-      <PageHeader title="Learn" />
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-6 pb-14">
+      {completedCourse ? (
+        <CompletedCourseBanner
+          completedCourse={completedCourse}
+          nextCourse={nextRecommendedCourse}
+          onDismiss={dismissCompletedBanner}
+        />
+      ) : (
+        <LearnHero
+          pointer={continuePointer.data ?? null}
+          starterCourse={courseList[0] ?? null}
+          totalCourses={courseList.length}
+        />
+      )}
+
+      {tab !== 'labs' && topicOptions.length > 2 ? (
+        <nav aria-label="Course topics" className="flex flex-wrap items-center gap-2">
+          {topicOptions.map((topic) => (
+            <button
+              key={topic}
+              type="button"
+              className="learn-topic-pill"
+              data-active={selectedTopic === topic ? 'true' : 'false'}
+              onClick={() => setSelectedTopic(topic)}
+            >
+              {topic === 'all' ? 'All topics' : topic}
+            </button>
+          ))}
+        </nav>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SearchInput
-          value={search.value}
-          onValueChange={search.setValue}
-          label="Search courses and labs"
-          shortcut
-          className="w-full sm:w-80"
-        />
-        <TabSwitcher
-          items={FILTER_TABS}
-          value={tab}
-          onChange={setTab}
-          ariaLabel="Learn filter"
-          idPrefix="learn"
-        />
+        <span className="font-mono text-sm font-semibold tabular-nums text-card-foreground">
+          {tab === 'labs'
+            ? pluralize(visibleLabs.length, 'lab', 'labs')
+            : pluralize(visibleCourses.length, 'course', 'courses')}
+        </span>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchInput
+            value={search.value}
+            onValueChange={search.setValue}
+            label="Search courses and labs"
+            shortcut
+            className="w-full sm:w-72"
+          />
+          <TabSwitcher
+            items={FILTER_TABS}
+            value={tab}
+            onChange={setTab}
+            ariaLabel="Learn filter"
+            idPrefix="learn"
+          />
+        </div>
       </div>
 
       {tab !== 'labs' ? (
-        <>
-          {completedCourse ? (
-            <CompletedCourseBanner
-              completedCourse={completedCourse}
-              nextCourse={nextRecommendedCourse}
-              onDismiss={dismissCompletedBanner}
+        courses.isError ? (
+          <ErrorState error={courses.error} onRetry={() => void courses.refetch()} />
+        ) : visibleCourses.length === 0 ? (
+          courseList.length === 0 ? (
+            <EmptyState icon="course" title="Nothing published yet" />
+          ) : query || selectedTopic !== 'all' ? (
+            <EmptyState
+              icon="search"
+              title="No matching courses"
+              action={
+                <Button variant="secondary" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              }
             />
           ) : (
-            <ActiveHero
-              pointer={continuePointer.data ?? null}
-              starterCourse={courseList[0] ?? null}
+            <EmptyState
+              icon="course"
+              title={
+                tab === 'completed'
+                  ? 'No completed courses yet'
+                  : tab === 'in-progress'
+                    ? 'No courses in progress yet'
+                    : 'Nothing published yet'
+              }
             />
-          )}
-
-          {courses.isError ? (
-            <ErrorState error={courses.error} onRetry={() => void courses.refetch()} />
-          ) : visibleCourses.length === 0 ? (
-            courseList.length === 0 ? (
-              <EmptyState icon="course" title="Nothing published yet" />
-            ) : query ? (
-              <EmptyState
-                icon="search"
-                title="No results"
-                action={
-                  <Button variant="secondary" onClick={clearSearch}>
-                    Clear search
-                  </Button>
-                }
-              />
-            ) : (
-              <EmptyState
-                icon="course"
-                title={
-                  tab === 'completed'
-                    ? 'No completed courses yet'
-                    : tab === 'in-progress'
-                      ? 'No courses in progress yet'
-                      : 'Nothing published yet'
-                }
-              />
-            )
-          ) : (
-            <section aria-label="Courses syllabus" className="flex flex-col gap-3">
-              {visibleCourses.map((course) => (
-                <CourseAccordionItem
-                  key={course.courseId}
+          )
+        ) : (
+          <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {visibleCourses.map((course) => (
+              <li key={course.courseId} className="h-full">
+                <CourseCard
                   course={course}
                   progress={progressById.get(course.courseId) ?? null}
-                  open={manualOpen[course.courseId] ?? course.courseId === defaultExpandedId}
-                  onToggle={toggleCourse}
+                  to={generatePath(ROUTES.LEARN_COURSE, { courseId: String(course.courseId) })}
                 />
-              ))}
-            </section>
-          )}
-        </>
+              </li>
+            ))}
+          </ul>
+        )
       ) : labs.isError ? (
         <ErrorState error={labs.error} onRetry={() => void labs.refetch()} />
       ) : visibleLabs.length === 0 ? (
@@ -742,16 +508,16 @@ export function LearnPage() {
             icon="search"
             title="No matching labs"
             action={
-              <Button variant="secondary" onClick={clearSearch}>
-                Clear search
+              <Button variant="secondary" onClick={clearFilters}>
+                Clear filters
               </Button>
             }
           />
         )
       ) : (
-        <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {visibleLabs.map((lab) => (
-            <li key={lab.labId}>
+            <li key={lab.labId} className="h-full">
               <LabCard lab={lab} />
             </li>
           ))}

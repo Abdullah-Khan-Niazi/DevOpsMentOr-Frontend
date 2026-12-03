@@ -173,15 +173,13 @@ export function DashboardPageSkeleton() {
         <DashboardMetricsSkeleton />
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-        <div className="min-w-0 space-y-8 lg:col-span-8">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <div className="min-w-0 space-y-6 lg:col-span-8">
           <DashboardContinueSkeleton />
           <DashboardCoursesSkeleton />
-          <DashboardActivitySkeleton />
-          <DashboardLabsSkeleton />
         </div>
 
-        <div className="min-w-0 space-y-6 lg:col-span-4">
+        <div className="min-w-0 space-y-5 lg:col-span-4">
           <DashboardStreakSkeleton />
           <DashboardMentorSkeleton />
         </div>

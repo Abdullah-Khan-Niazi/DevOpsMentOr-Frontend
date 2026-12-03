@@ -1,6 +1,6 @@
-/* ─── Curriculum Control Panel ────────────────────────────────────────────────
-   Dotted-border interactive action buttons (icon-only buttons stay borderless),
-   Apple easing + Framer-like spring hover/press physics, and zero inner scrollbars.
+/* ─── Curriculum Control Panel & Learner Catalog/Course Pages ─────────────────
+   Dotted-border admin buttons + DataCamp-inspired learner catalog & course
+   outline views translated into our Paper & Ink design system.
    Token-driven only — zero hardcoded hex values. */
 
 .curriculum-page .btn:not(.tab-switcher__tab) {
@@ -44,10 +44,229 @@
   transition-duration: var(--duration-press);
 }
 
+/* ─── Learner Catalog & Course Detail Surfaces (Multi-Shade Primary Ink) ─── */
+
+.learn-hero,
+.course-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background-color: var(--ink-soft);
+  color: var(--pearl-100);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-md);
+  isolation: isolate;
+}
+
+@media (min-width: 640px) {
+  .learn-hero,
+  .course-hero {
+    padding: var(--space-8);
+  }
+}
+
+.learn-hero__layer,
+.course-hero__layer {
+  position: absolute;
+  border-radius: var(--radius-full);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.learn-hero__layer--one,
+.course-hero__layer--one {
+  top: -5rem;
+  right: -3.5rem;
+  width: 18rem;
+  height: 18rem;
+  background-color: color-mix(in srgb, var(--ink-faint) 52%, transparent);
+}
+
+.learn-hero__layer--two,
+.course-hero__layer--two {
+  bottom: -6.5rem;
+  right: 9rem;
+  width: 13rem;
+  height: 13rem;
+  background-color: color-mix(in srgb, var(--pearl-100) 7%, transparent);
+}
+
+.learn-hero__orbit {
+  position: relative;
+  width: 9.5rem;
+  height: 9.5rem;
+  border-radius: var(--radius-full);
+  border: 0.0625rem dashed color-mix(in srgb, var(--pearl-100) 24%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background-color: color-mix(in srgb, var(--ink) 28%, transparent);
+}
+
+.learn-hero__orbit-center {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: var(--tracking-wide);
+  color: var(--pearl-100);
+}
+
+.learn-hero__orbit-node {
+  position: absolute;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-full);
+  border: 0.0625rem solid color-mix(in srgb, var(--pearl-100) 22%, transparent);
+  background-color: var(--ink-soft);
+  color: var(--pearl-100);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.learn-hero__orbit-node--n {
+  top: -0.9375rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: var(--pearl-100);
+  color: var(--ink);
+}
+
+.learn-hero__orbit-node--e {
+  right: -0.9375rem;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.learn-hero__orbit-node--s {
+  bottom: -0.9375rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.learn-hero__orbit-node--w {
+  left: -0.9375rem;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.learn-hero__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-5);
+  height: 2.5rem;
+  border-radius: var(--radius-md);
+  border: 0;
+  background-color: var(--pearl-100);
+  color: var(--ink);
+  font-size: var(--text-body-s);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    transform var(--duration-spring-snappy) var(--spring-snappy),
+    background-color var(--duration-fast) var(--ease-apple-out);
+}
+
+.learn-hero__cta:hover {
+  background-color: var(--pearl-200);
+  transform: translateY(-0.0625rem);
+}
+
+.learn-hero__cta:active {
+  transform: scale(var(--press-scale));
+}
+
+.learn-topic-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2rem;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  border: 0.0625rem solid var(--paper-line);
+  background-color: var(--pearl-100);
+  color: var(--text-secondary);
+  font-size: var(--text-body-s);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    transform var(--duration-spring-snappy) var(--spring-snappy),
+    background-color var(--duration-fast) var(--ease-apple-out),
+    border-color var(--duration-fast) var(--ease-apple-out),
+    color var(--duration-fast) var(--ease-apple-out);
+}
+
+.learn-topic-pill:hover {
+  border-color: var(--paper-line-strong);
+  background-color: var(--pearl-200);
+  color: var(--ink);
+}
+
+.learn-topic-pill[data-active='true'] {
+  background-color: var(--ink);
+  border-color: var(--ink);
+  color: var(--pearl-100);
+}
+
+.learn-topic-pill:active {
+  transform: scale(var(--press-scale));
+}
+
+.learn-course-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-4);
+  height: 100%;
+  border-radius: var(--radius-lg);
+  border: 0.0625rem solid var(--paper-line);
+  background-color: var(--pearl-100);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-xs);
+  transition:
+    transform var(--duration-spring-snappy) var(--spring-snappy),
+    border-color var(--duration-fast) var(--ease-apple-out),
+    box-shadow var(--duration-fast) var(--ease-apple-out);
+}
+
+.learn-course-card:hover {
+  border-color: var(--paper-line-strong);
+  transform: translateY(var(--lift-y));
+  box-shadow: var(--shadow-sm);
+}
+
+.course-resource-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 0.0625rem solid var(--paper-line);
+  background-color: var(--paper);
+  transition:
+    border-color var(--duration-fast) var(--ease-apple-out),
+    background-color var(--duration-fast) var(--ease-apple-out);
+}
+
+.course-resource-row:hover {
+  border-color: var(--paper-line-strong);
+  background-color: var(--pearl-200);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .curriculum-page .btn:not(.tab-switcher__tab),
   .curriculum-page .btn:not(.tab-switcher__tab):hover:not(:disabled),
-  .curriculum-page .btn:not(.tab-switcher__tab):active:not(:disabled) {
+  .curriculum-page .btn:not(.tab-switcher__tab):active:not(:disabled),
+  .learn-hero__cta,
+  .learn-topic-pill,
+  .learn-course-card {
     transform: none;
     transition: none;
   }
