@@ -50,6 +50,8 @@ export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { ErrorState, type ErrorStateProps } from './ErrorState';
 export { LoadingState } from './LoadingState';
 export { LogoLoader, type LogoLoaderProps } from './LogoLoader';
+export { ParticleLogoLoader, BootLoader, type ParticleLogoLoaderProps } from './ParticleLogoLoader';
+export { ParticleImage, type ParticleImageProps } from './ParticleImage';
 export {
   Skeleton,
   SkeletonText,
@@ -92,8 +94,10 @@ export {
 export { Tree, TreeItem, useTreeKeyboard, type TreeProps, type TreeItemProps } from './Tree';
 export { Markdown, CodeBlock, type MarkdownProps, type CodeBlockProps } from './Markdown';
 export { ProgressBar, type ProgressBarProps } from './ProgressBar';
-export { LazyPage, RouteErrorBoundary, type LazyPageProps } from './LazyPage';
+export { RouteErrorBoundary } from './LazyPage';
 export { OfflineBanner } from './OfflineBanner';
 export { Countdown, type CountdownProps } from './Countdown';
 export { SortableHeader } from './SortableHeader/SortableHeader';
 export type { SortableHeaderProps, SortDirection } from './SortableHeader/SortableHeader';
+export { Starfield, type StarfieldProps } from './Starfield';
+export * from './Notion';

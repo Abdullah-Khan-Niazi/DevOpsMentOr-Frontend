@@ -48,7 +48,7 @@ const ASSERTIONS = [
 function GradingReportMock() {
   return (
     <div className="dc-report">
-      <p className="dc-report__title">Pod affinity rules · Module 07 · Run 2</p>
+      <p className="dc-report__title">Pod affinity rules, Module 07, Run 2</p>
       {ASSERTIONS.map((assertion) => (
         <div key={assertion.text} className="dc-report__row">
           <span
@@ -63,7 +63,7 @@ function GradingReportMock() {
           </span>
         </div>
       ))}
-      <p className="dc-report__score">4/5 assertions passed · 1 retry remaining</p>
+      <p className="dc-report__score">4/5 assertions passed, 1 retry remaining</p>
     </div>
   );
 }
@@ -113,7 +113,7 @@ export default function DocumentationPage() {
               </h2>
               <div className="ssp-card-grid site-stagger">
                 {GUIDES.map((guide) => (
-                  <article key={guide.title} className="ssp-card spot">
+                  <article key={guide.title} className="ssp-card">
                     <h3 className="ssp-card__title">{guide.title}</h3>
                     <p className="ssp-card__body">{guide.body}</p>
                     <div className="ssp-card__link">
@@ -137,7 +137,7 @@ export default function DocumentationPage() {
               </h2>
               <div className="dc-ref-list site-stagger">
                 {REFERENCE.map((item) => (
-                  <div key={item.title} className="dc-ref-row spot">
+                  <div key={item.title} className="dc-ref-row">
                     <h3 className="dc-ref-row__title">{item.title}</h3>
                     <div className="dc-ref-row__actions">
                       <p className="dc-ref-row__meta">{item.meta}</p>

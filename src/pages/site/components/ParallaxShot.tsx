@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useReducedMotion } from '../hooks';
 import './ParallaxShot.css';
+import { ParticleImage } from '@/shared/components';
 
 // Layered product screenshot: a soft shape behind, the screenshot in its frame, and a zoomed crop
 // of the same image floating in front as a detail card. Scroll depth and the idle float live in
@@ -90,7 +91,7 @@ export function ParallaxShot({
   } as CSSProperties;
 
   const image = (
-    <img
+    <ParticleImage
       className="pshot__img"
       src={src}
       alt={alt}
@@ -116,7 +117,7 @@ export function ParallaxShot({
       <div className="pshot__layer pshot__layer--detail" aria-hidden="true">
         <div className="pshot__float">
           <div className="pshot__detail">
-            <img
+            <ParticleImage
               className="pshot__detail-img"
               src={src}
               alt=""

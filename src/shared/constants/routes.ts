@@ -6,7 +6,7 @@ export const ROUTES = {
   ONBOARDING: '/onboarding',
   FORGOT_PASSWORD: '/forgot-password',
   RESET_PASSWORD: '/reset-password',
-  OAUTH_CALLBACK: '/api/auth/callback/:provider',
+  AUTH_COMPLETE: '/auth/complete',
   DASHBOARD: '/dashboard',
   USERS: '/users',
   ROLES: '/roles',
@@ -57,6 +57,7 @@ export const ROUTES = {
   LEARN_LAB: '/learn/labs/:labId',
   // ─── F5 learning experience & progress tracking ────────────────────────────
   LEARN_QUIZ: '/learn/quizzes/:quizId',
+  PROFESSOR_DASHBOARD: '/professor/dashboard',
   PROFESSOR_CLASS_PROGRESS: '/professor/classes/:classId/progress',
   ORG_STUDENTS_PROGRESS: '/org/students/progress',
   ADMIN_USER_PROGRESS: '/admin/users/:userId/progress',
@@ -107,6 +108,7 @@ export const ROUTES = {
   FAQ: '/faq',
   // ─── Secondary site pages (footer destinations, no orphans) ───────────────
   CAREERS: '/careers',
+  ORGANIZATIONS: '/organizations',
   DOCUMENTATION: '/docs',
   MODULE_CATALOG: '/catalog',
   LEARNING_PATH: '/learning-path',

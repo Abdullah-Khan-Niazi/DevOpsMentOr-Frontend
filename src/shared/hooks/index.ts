@@ -12,4 +12,6 @@ export { useCountUp } from './useCountUp';
 export { useCopyToClipboard, type CopyStatus } from './useCopyToClipboard';
 export { useAttentionPulse } from './useAttentionPulse';
 export { useStages } from './useStages';
-export { usePointerSpotlight } from './usePointerSpotlight';
+export { useDwellSteps, type DwellStepsOptions } from './useDwellSteps';
+export { usePointerTilt, type PointerTiltOptions } from './usePointerTilt';
+export { useProximityWobble, type ProximityWobbleOptions } from './useProximityWobble';

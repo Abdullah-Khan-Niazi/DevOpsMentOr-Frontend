@@ -1,0 +1,10 @@
+/* Starfield: decorative canvas behind a container's content. The parent must be
+   positioned; content siblings should sit above (position: relative). */
+.starfield {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}

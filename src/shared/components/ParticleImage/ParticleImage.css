@@ -1,0 +1,16 @@
+.pimg-canvas {
+  position: absolute;
+  pointer-events: none;
+  transition: opacity 400ms ease;
+}
+.pimg-canvas[data-state='done'] {
+  opacity: 0;
+}
+.pimg-canvas[data-state='error'] {
+  opacity: 0.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pimg-canvas {
+    transition-duration: 1ms;
+  }
+}

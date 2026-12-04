@@ -266,7 +266,7 @@ export function AdminBadgesPage() {
           busy={saving}
           footer={(requestClose) => (
             <>
-              <Button variant="ghost" onClick={requestClose}>
+              <Button variant="ghost" onClick={requestClose} disabled={saving}>
                 Cancel
               </Button>
               <Button

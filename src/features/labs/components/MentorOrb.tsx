@@ -8,6 +8,12 @@ interface MentorOrbProps {
   state?: MentorOrbState;
   size?: 'sm' | 'md' | 'lg';
   hovered?: boolean;
+  /**
+   * Cursor position normalised to -1..1 around the orb's tracking area (null = not tracking).
+   * The core gazes toward it, the orb swells slightly on approach (max 1.06) and a pointer near
+   * the centre switches it to its hovered state. Ignored under reduced motion.
+   */
+  pointer?: { x: number; y: number } | null;
   className?: string;
 }
 
@@ -213,12 +219,14 @@ export function MentorOrb({
   state = 'rest',
   size = 'md',
   hovered = false,
+  pointer = null,
   className = '',
 }: MentorOrbProps) {
   const dotsRef = useRef<Array<HTMLSpanElement | null>>([]);
   const ringDotsRef = useRef<Array<HTMLSpanElement | null>>([]);
   const stateRef = useRef<MentorOrbState>(state);
   const hoveredRef = useRef<boolean>(hovered);
+  const pointerRef = useRef<{ x: number; y: number } | null>(pointer);
   const drawOnceRef = useRef<(() => void) | null>(null);
   const rootRef = useRef<HTMLSpanElement | null>(null);
 
@@ -227,6 +235,10 @@ export function MentorOrb({
     hoveredRef.current = hovered;
     drawOnceRef.current?.();
   }, [state, hovered]);
+
+  useEffect(() => {
+    pointerRef.current = pointer;
+  }, [pointer]);
 
   useEffect(() => {
     const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -238,6 +250,9 @@ export function MentorOrb({
     let ringAngle = 0;
     let hoverBlend = hoveredRef.current ? 1 : 0;
     let lastTime = performance.now();
+    let gazeX = 0;
+    let gazeY = 0;
+    let swell = 1;
 
     const paintFrame = (now: number, singleStatic: boolean) => {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -252,7 +267,18 @@ export function MentorOrb({
         } else {
           angle += dt * motion.dialSpeed;
         }
-        const targetBlend = hoveredRef.current && currentState !== 'disabled' ? 1 : 0;
+        const ptr = pointerRef.current;
+        const dist = ptr ? Math.hypot(ptr.x, ptr.y) : 2;
+        const near = ptr !== null && dist < 0.28;
+        const targetBlend = (hoveredRef.current || near) && currentState !== 'disabled' ? 1 : 0;
+        const gazeLerp = 1 - Math.exp(-dt * 8);
+        gazeX += ((ptr ? ptr.x : 0) - gazeX) * gazeLerp;
+        gazeY += ((ptr ? ptr.y : 0) - gazeY) * gazeLerp;
+        const targetSwell = ptr ? 1 + 0.06 * Math.max(0, 1 - dist / 1.2) : 1;
+        swell += (targetSwell - swell) * gazeLerp;
+        if (rootRef.current) {
+          rootRef.current.style.transform = swell > 1.0005 ? `scale(${swell.toFixed(4)})` : '';
+        }
         const lerp = 1 - Math.exp(-dt * 12);
         hoverBlend += (targetBlend - hoverBlend) * lerp;
         const baseRingSpeed = Math.max(1.8, motion.dialSpeed * 3.0);
@@ -301,8 +327,8 @@ export function MentorOrb({
         const z1 = y0 * sinTilt + z0 * cosTilt;
 
         const scale = fov / (fov - z1);
-        const px = 18 + x0 * scale;
-        const py = 18 + y1 * scale;
+        const px = 18 + x0 * scale + gazeX * 2.4;
+        const py = 18 + y1 * scale + gazeY * 2.4;
 
         const depthNorm = Math.max(-1, Math.min(1, z1 / baseRadius));
         const sizePulse =

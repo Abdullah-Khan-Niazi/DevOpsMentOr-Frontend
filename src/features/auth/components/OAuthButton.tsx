@@ -1,28 +1,92 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { useEffect, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { Button } from '@/shared/components/Button';
 import { GoogleIcon, GitHubIcon } from '@/shared/components/Icon/BrandIcons';
-
-type OAuthProvider = 'google' | 'github';
+import { ENV } from '@/shared/constants/env';
+import { safeRedirectPath } from '@/shared/utils';
+import type { OAuthIntent, OAuthProvider } from '../types';
 
 const providerConfig: Record<OAuthProvider, { label: string; icon: ReactNode }> = {
   google: { label: 'Google', icon: <GoogleIcon width={18} height={18} /> },
   github: { label: 'GitHub', icon: <GitHubIcon width={18} height={18} /> },
 };
 
-export interface OAuthButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  provider: OAuthProvider;
+/* The whole provider round-trip is one transient state: once one button is pressed every
+   auth button looks and acts disabled until the browser leaves (or returns from bfcache). */
+let busyProvider: OAuthProvider | null = null;
+const listeners = new Set<() => void>();
+function setBusy(next: OAuthProvider | null) {
+  busyProvider = next;
+  listeners.forEach((listener) => listener());
+}
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
-export function OAuthButton({ provider, className, ...props }: OAuthButtonProps) {
+/** Provider currently being contacted, or null. Use it to disable sibling auth controls. */
+export function useOAuthBusy(): OAuthProvider | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => busyProvider,
+    () => null,
+  );
+}
+
+export function oauthStartUrl(
+  provider: OAuthProvider,
+  intent: OAuthIntent,
+  redirect?: string | null,
+): string {
+  const params = new URLSearchParams({ intent });
+  const safe = safeRedirectPath(redirect ?? null);
+  if (safe) params.set('redirect', safe);
+  return `${ENV.API_BASE_URL}/auth/oauth/${provider}/start?${params.toString()}`;
+}
+
+export interface OAuthButtonProps {
+  provider: OAuthProvider;
+  intent?: OAuthIntent;
+  /** Relative path to open after sign in. Defaults to the current `?redirect=` value. */
+  redirect?: string | null;
+  className?: string;
+}
+
+/** Plain link to the backend, which runs the whole OAuth dance. No client-side OAuth. */
+export function OAuthButton({ provider, intent = 'login', redirect, className }: OAuthButtonProps) {
   const config = providerConfig[provider];
+  const busy = useOAuthBusy();
+
+  useEffect(() => {
+    const reset = () => setBusy(null);
+    window.addEventListener('pageshow', reset);
+    return () => window.removeEventListener('pageshow', reset);
+  }, []);
+
+  const target =
+    redirect ?? new URLSearchParams(window.location.search).get('redirect') ?? undefined;
+  const mine = busy === provider;
+
+  const onClick = (event: MouseEvent<HTMLElement>) => {
+    if (busy) {
+      event.preventDefault();
+      return;
+    }
+    setBusy(provider);
+  };
 
   return (
     <Button
-      type="button"
+      href={oauthStartUrl(provider, intent, target)}
       variant="secondary"
       icon={config.icon}
+      status={mine ? 'loading' : 'idle'}
+      statusLabels={{ loading: `Opening ${config.label}…` }}
+      aria-busy={mine || undefined}
+      aria-disabled={busy ? true : undefined}
+      onClick={onClick}
       className={`w-full justify-center ${className ?? ''}`}
-      {...props}
     >
       Continue with {config.label}
     </Button>

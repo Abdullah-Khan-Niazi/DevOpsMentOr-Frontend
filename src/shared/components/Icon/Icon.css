@@ -146,34 +146,48 @@
 }
 
 /* ═══ Disclosure chevrons ═════════════════════════════════════════════════════════════════
-   `<Icon disclosure />` rotates to the opposite direction while its control is expanded
-   (down -> up). The control is the icon's parent or grandparent, so a chevron inside a collapsed
-   row nested in an expanded row never follows the outer one. `rotate` is an individual property:
-   it composes with the hover/press `scale` and never fights a `transform`. */
-.icon.icon-disclosure {
-  transition:
-    rotate var(--motion-icon),
-    scale var(--motion-icon),
-    color var(--motion-color);
+   `<Icon disclosure />` renders the closed glyph (chevron-down, or chevron-right) and the open
+   glyph (chevron-up, or chevron-down) and crossfades between them while its control is expanded.
+   The control is the icon's parent or grandparent, so a chevron inside a collapsed row nested in
+   an expanded row never follows the outer one. */
+.icon-disclosure .icon__open {
+  opacity: 0;
+  transition: opacity var(--motion-fade);
+}
+
+.icon-disclosure .icon__outlined {
+  transition: opacity var(--motion-fade);
 }
 
 :is([aria-expanded='true'], [data-state='open'], [data-open='true'], details[open])
-  > .icon-disclosure,
+  > .icon-disclosure
+  .icon__open,
 :is([aria-expanded='true'], [data-state='open'], [data-open='true'], details[open])
   > *
-  > .icon-disclosure,
-.icon-disclosure[data-expanded='true'] {
-  rotate: 180deg;
+  > .icon-disclosure
+  .icon__open,
+.icon-disclosure[data-expanded='true'] .icon__open {
+  opacity: 1;
 }
 
-/* A right chevron turns to point up. */
 :is([aria-expanded='true'], [data-state='open'], [data-open='true'], details[open])
-  > .icon-disclosure--right,
+  > .icon-disclosure
+  .icon__outlined,
 :is([aria-expanded='true'], [data-state='open'], [data-open='true'], details[open])
   > *
-  > .icon-disclosure--right,
-.icon-disclosure--right[data-expanded='true'] {
-  rotate: -90deg;
+  > .icon-disclosure
+  .icon__outlined,
+.icon-disclosure[data-expanded='true'] .icon__outlined {
+  opacity: 0;
+}
+
+/* An explicit expanded=false wins over an ancestor that happens to be open. */
+.icon-disclosure[data-expanded='false'] .icon__open {
+  opacity: 0;
+}
+
+.icon-disclosure[data-expanded='false'] .icon__outlined {
+  opacity: 1;
 }
 
 /* ═══ Directional nudge ═══════════════════════════════════════════════════════════════════
@@ -236,10 +250,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .icon.icon-disclosure {
-    transition: none;
-  }
-
   .icon-nudge-e,
   .icon-nudge-ne {
     translate: none !important;

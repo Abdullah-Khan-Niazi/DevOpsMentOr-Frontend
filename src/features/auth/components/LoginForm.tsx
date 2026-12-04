@@ -10,9 +10,9 @@ import { safeRedirectPath } from '@/shared/utils';
 import { describeAuthFailure } from '@/shared/utils';
 import { TWO_FACTOR_CODE } from '../utils/authErrors';
 import { useAuthStore } from '../stores/authStore';
-import { useLogin, useOAuthLogin, useVerifyEmail, useResendVerification } from '../hooks';
+import { useLogin, useVerifyEmail, useResendVerification } from '../hooks';
 import { getDefaultRouteForUser } from '../utils/rbac';
-import { OAuthButton } from './OAuthButton';
+import { OAuthButton, useOAuthBusy } from './OAuthButton';
 import { OtpInputGroup } from './OtpInputGroup';
 
 const loginSchema = z.object({
@@ -27,7 +27,7 @@ export function LoginForm() {
   const location = useLocation();
   const setSession = useAuthStore((state) => state.setSession);
   const { mutate: doLogin, isPending, error, isError, reset, data, isSuccess } = useLogin();
-  const { initiateOAuth, feedback } = useOAuthLogin();
+  const oauthBusy = useOAuthBusy();
   const verify = useVerifyEmail();
   const resend = useResendVerification();
   const [totpCode, setTotpCode] = useState('');
@@ -51,6 +51,7 @@ export function LoginForm() {
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     mode: 'onTouched',
+    reValidateMode: 'onChange',
     defaultValues: { email: '', password: '' },
   });
 
@@ -227,8 +228,17 @@ export function LoginForm() {
 
   // ── Main credential form ─────────────────────────────────────────────────
   return (
-    <div className="flex flex-col gap-6">
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+    <div className="auth-stack">
+      <div className="auth-stack__group">
+        <OAuthButton provider="google" intent="login" />
+        <OAuthButton provider="github" intent="login" />
+      </div>
+
+      <p className="auth-or" aria-hidden="true">
+        or
+      </p>
+
+      <form onSubmit={handleSubmit(onSubmit)} className="auth-stack__group" noValidate>
         {signInFailure ? (
           <InlineAlert tone="error" title="Couldn't sign in">
             {signInFailure}
@@ -260,6 +270,7 @@ export function LoginForm() {
         <Button
           type="submit"
           className="w-full"
+          disabled={Boolean(oauthBusy)}
           status={isPending ? 'loading' : 'idle'}
           statusLabels={{ loading: 'Signing in…' }}
         >
@@ -267,25 +278,10 @@ export function LoginForm() {
         </Button>
       </form>
 
-      {feedback ? (
-        <p className="auth-alert" role="status">
-          {feedback}
-        </p>
-      ) : null}
-
-      <div className="auth-divider" aria-hidden="true">
-        <span className="auth-divider__label">or continue with</span>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <OAuthButton provider="google" onClick={() => initiateOAuth('google')} />
-        <OAuthButton provider="github" onClick={() => initiateOAuth('github')} />
-      </div>
-
       <p className="auth-link-row">
-        Do not have an account?{' '}
+        New here?{' '}
         <Link to={ROUTES.SIGNUP} className="auth-link">
-          Sign up
+          Create a free account
         </Link>
       </p>
     </div>

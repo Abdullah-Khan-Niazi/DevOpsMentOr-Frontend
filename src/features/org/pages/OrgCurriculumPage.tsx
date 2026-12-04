@@ -57,7 +57,7 @@ function itemMeta(item: ModuleItemDto): string {
     const duration = formatDuration({ seconds: item.videoDurationSeconds ?? 0 });
     if (duration) parts.push(duration);
   }
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 interface ItemNodeProps {
@@ -156,7 +156,7 @@ function CourseNode({ course, onPreview, onAssign }: CourseNodeProps) {
       id={`org-curriculum-course-${course.courseId}`}
       level={1}
       label={course.title}
-      meta={`${pluralize(course.moduleCount, 'module', 'modules')} · ${pluralize(course.itemCount, 'item', 'items')}`}
+      meta={`${pluralize(course.moduleCount, 'module', 'modules')}, ${pluralize(course.itemCount, 'item', 'items')}`}
       icon="course"
       expandable
       open={open}
@@ -281,7 +281,11 @@ export function OrgCurriculumPage() {
         busy={createAssignment.isPending}
         footer={(requestClose) => (
           <div className="flex justify-end gap-3">
-            <Button variant="secondary" onClick={requestClose}>
+            <Button
+              variant="secondary"
+              onClick={requestClose}
+              disabled={createAssignment.isPending}
+            >
               Close
             </Button>
             <Button

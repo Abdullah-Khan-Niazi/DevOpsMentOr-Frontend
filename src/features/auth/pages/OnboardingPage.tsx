@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, InlineAlert, toast } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { useAuthStore } from '@/features/auth';
 import { extractInvitationToken } from '../utils/invitation';
 import { useOnboardingStore, getStepOrder } from '../stores/onboardingStore';
-import { useOAuthComplete } from '../hooks/useOAuth';
+import { useOAuthComplete } from '../hooks/useOAuthComplete';
+import type { AuthScene } from '../components/AuthContextPanel';
 import { AuthLayout } from '../components/AuthLayout';
 import {
   AccountTypeStep,
@@ -18,7 +19,7 @@ import type { AccountType, LoginResponse, OAuthCompleteCredentials, OAuthProvide
 import '../styles/auth.css';
 
 interface OAuthPending {
-  pendingToken: string;
+  ticket: string;
   provider: OAuthProvider;
   email: string;
   name: string;
@@ -26,44 +27,44 @@ interface OAuthPending {
 
 interface OnboardingCopy {
   title: string;
+  subtitle: string;
+  scene: AuthScene;
 }
 
-function getOnboardingCopy(
-  flow: 'email' | 'oauth' | null | undefined,
-  step: string,
-): OnboardingCopy {
-  if (flow === 'oauth') {
-    switch (step) {
-      case 'account-type':
-        return { title: 'One last step' };
-      case 'organization':
-        return {
-          title: 'Name your organization',
-        };
-      case 'invitation':
-        return {
-          title: 'Join your organization',
-        };
-      default:
-        return { title: 'Finishing up' };
-    }
-  }
-
+function getOnboardingCopy(step: string): OnboardingCopy {
   switch (step) {
     case 'credentials':
-      return { title: 'Create your account' };
+      return {
+        title: 'Create your account',
+        subtitle: 'Two minutes, then your first lab.',
+        scene: 'signup',
+      };
     case 'account-type':
       return {
-        title: 'What best describes you?',
+        title: 'What brings you here?',
+        subtitle: 'Pick one. You can always change it.',
+        scene: 'account-type',
       };
     case 'organization':
-      return { title: 'Set up your organization' };
+      return {
+        title: 'Name your team',
+        subtitle: 'People will see this when they join.',
+        scene: 'organization',
+      };
     case 'invitation':
       return {
-        title: 'Join your organization',
+        title: 'Paste your invite',
+        subtitle: 'The code or the whole link works.',
+        scene: 'invitation',
       };
+    case 'finish':
+      return { title: "You're in", subtitle: 'Setting up your workspace.', scene: 'finish' };
     default:
-      return { title: 'Verify your email' };
+      return {
+        title: 'Check your inbox',
+        subtitle: 'One last step before your first lab.',
+        scene: 'verify',
+      };
   }
 }
 
@@ -86,13 +87,13 @@ function FinishStep({
     if (started.current) return;
     started.current = true;
 
-    if (!oauth?.pendingToken) {
+    if (!oauth?.ticket) {
       reset();
       void navigate(ROUTES.LOGIN, {
         replace: true,
         state: {
           notice:
-            'Your Google or GitHub sign-in session expired before setup finished. Sign in with that provider again to continue.',
+            'Your sign in took too long and expired. Start again with Google or GitHub and it will take seconds.',
         },
       });
       return;
@@ -117,7 +118,7 @@ function FinishStep({
       }
       payload = {
         accountType: 'organization',
-        pendingToken: oauth.pendingToken,
+        ticket: oauth.ticket,
         ...(validFullName ? { fullName: validFullName } : {}),
         organization: {
           name: org.name.trim(),
@@ -140,14 +141,14 @@ function FinishStep({
       }
       payload = {
         accountType: 'member',
-        pendingToken: oauth.pendingToken,
+        ticket: oauth.ticket,
         ...(validFullName ? { fullName: validFullName } : {}),
         invitationCode: invitationCode.trim(),
       };
     } else {
       payload = {
         accountType: 'individual',
-        pendingToken: oauth.pendingToken,
+        ticket: oauth.ticket,
         ...(validFullName ? { fullName: validFullName } : {}),
       };
     }
@@ -156,8 +157,10 @@ function FinishStep({
   }, [oauth, accountType, complete, reset, navigate]);
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="auth-status">Finishing your account...</p>
+    <div className="auth-step">
+      <p className="auth-status auth-celebrate" role="status">
+        {complete.isError ? 'That did not go through.' : 'Finishing your account…'}
+      </p>
       {complete.isError ? (
         <p className="auth-alert auth-alert--error" role="alert">
           {complete.error.message}
@@ -230,7 +233,7 @@ export default function OnboardingPage() {
   if (isAuthenticated) {
     return (
       <div className="auth-page auth-page--center">
-        <p className="auth-status">Redirecting to your dashboard...</p>
+        <p className="auth-status">Taking you to your dashboard…</p>
       </div>
     );
   }
@@ -238,7 +241,7 @@ export default function OnboardingPage() {
   if (flow !== 'oauth' && !oauth && flow !== 'email') {
     return (
       <div className="auth-page auth-page--center">
-        <p className="auth-status">Redirecting to sign in...</p>
+        <p className="auth-status">Taking you to sign in…</p>
       </div>
     );
   }
@@ -259,7 +262,7 @@ export default function OnboardingPage() {
   const onVerified = (data: LoginResponse) => {
     useAuthStore.getState().setSession(data);
     reset();
-    toast.success('Email verified. You are signed in.');
+    toast.success('Email verified. Welcome aboard.');
     void navigate(ROUTES.DASHBOARD, { replace: true });
   };
 
@@ -291,46 +294,41 @@ export default function OnboardingPage() {
     }
     return (
       <div className="flex flex-col gap-4">
-        <p className="auth-status">Setting up your workspace...</p>
+        <p className="auth-status">Setting up your workspace…</p>
       </div>
     );
   };
 
+  const copy = getOnboardingCopy(step);
+  const goBackOrExit = () => {
+    if (currentIndex > 0) {
+      goBack();
+      return;
+    }
+    reset();
+    void navigate(flow === 'oauth' ? ROUTES.LOGIN : ROUTES.HOME, { replace: true });
+  };
+
   return (
-    <AuthLayout title={getOnboardingCopy(flow, step).title}>
+    <AuthLayout
+      title={copy.title}
+      subtitle={copy.subtitle}
+      scene={copy.scene}
+      progress={{
+        value: step === 'finish' ? order.length : currentIndex,
+        max: order.length,
+        label: 'Sign up progress',
+        onBack: goBackOrExit,
+      }}
+    >
       <div className="auth-onboarding-body">
         {stepNotice && (step === 'organization' || step === 'invitation') ? (
           <InlineAlert tone="warning">{stepNotice}</InlineAlert>
         ) : null}
-        {renderStep()}
+        <div key={step} className="motion-axis-x-enter">
+          {renderStep()}
+        </div>
       </div>
-
-      {step !== 'finish' ? (
-        <>
-          {step !== 'credentials' ? (
-            <button
-              type="button"
-              className="auth-link auth-link--end"
-              onClick={() => {
-                if (currentIndex > 0) {
-                  goBack();
-                  return;
-                }
-                reset();
-                void navigate(ROUTES.LOGIN, { replace: true });
-              }}
-            >
-              Back
-            </button>
-          ) : null}
-          <p className="auth-link-row">
-            Already have an account?{' '}
-            <Link to={ROUTES.LOGIN} className="auth-link">
-              Sign in
-            </Link>
-          </p>
-        </>
-      ) : null}
     </AuthLayout>
   );
 }

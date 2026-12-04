@@ -164,7 +164,7 @@ export function useSessionValidator() {
         ROUTES.VERIFY_EMAIL,
         ROUTES.FORGOT_PASSWORD,
         ROUTES.RESET_PASSWORD,
-        ROUTES.OAUTH_CALLBACK,
+        ROUTES.AUTH_COMPLETE,
         ROUTES.CURRICULUM,
         ROUTES.PRICING,
         ROUTES.ABOUT,

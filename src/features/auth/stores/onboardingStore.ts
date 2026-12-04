@@ -7,12 +7,12 @@ export type OnboardingStep =
   'account-type' | 'credentials' | 'organization' | 'invitation' | 'verify' | 'finish';
 
 export const STEP_LABELS: Record<OnboardingStep, string> = {
-  'account-type': 'Account type',
-  credentials: 'Your details',
-  organization: 'Organization',
-  invitation: 'Invitation code',
+  'account-type': 'Your path',
+  credentials: 'About you',
+  organization: 'Your team',
+  invitation: 'Invite code',
   verify: 'Verify email',
-  finish: 'Finish',
+  finish: 'All set',
 };
 
 export function getStepOrder(
@@ -20,10 +20,6 @@ export function getStepOrder(
   accountType: AccountType | null,
 ): OnboardingStep[] {
   if (flow === 'oauth') {
-    // Frictionless solo onboarding: individual learners skip straight to finish
-    if (accountType === 'individual' || !accountType) {
-      return ['finish'];
-    }
     const steps: OnboardingStep[] = ['account-type'];
     if (accountType === 'organization') steps.push('organization');
     if (accountType === 'member') steps.push('invitation');
@@ -44,7 +40,7 @@ export function getStepOrder(
 }
 
 interface OAuthPending {
-  pendingToken: string;
+  ticket: string;
   provider: OAuthProvider;
   email: string;
   name: string;
@@ -105,14 +101,13 @@ export const useOnboardingStore = create<OnboardingState>()(
         }),
       startOAuth: (oauth, data) => {
         const accType = data?.accountType ?? 'individual';
-        const isOrgOrMember = accType === 'organization' || accType === 'member';
         return set({
           ...EMPTY,
           ...data,
           oauth,
           flow: 'oauth',
           accountType: accType,
-          step: isOrgOrMember ? 'account-type' : 'finish',
+          step: 'account-type',
         });
       },
       setAccountType: (accountType) => set({ accountType }),

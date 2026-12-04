@@ -61,3 +61,12 @@ export function useDeleteAssignment(classId: string | number) {
     },
   });
 }
+
+export function useMyClassAssignments(classId: number | null) {
+  return useQuery({
+    queryKey: [...assignmentKeys.courses, 'mine', classId],
+    queryFn: () => assignmentService.listMine(classId ?? undefined),
+    enabled: classId !== null,
+    retry: false,
+  });
+}

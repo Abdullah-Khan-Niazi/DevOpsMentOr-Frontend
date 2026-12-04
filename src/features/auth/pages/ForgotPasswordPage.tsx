@@ -47,7 +47,7 @@ export default function ForgotPasswordPage() {
 
   if (sentTo) {
     return (
-      <AuthLayout title="Check your email">
+      <AuthLayout title="Check your email" subtitle="The reset link is on its way." scene="verify">
         <div className="flex flex-col gap-4">
           <p className="auth-alert" role="status">
             If an account exists for <strong>{sentTo}</strong>, a reset code is on its way. It
@@ -81,7 +81,11 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <AuthLayout title="Forgot password">
+    <AuthLayout
+      title="Forgot your password?"
+      subtitle="Tell us your email and we will send a reset link."
+      scene="recover"
+    >
       <div className="flex flex-col gap-4">
         <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
           {failure ? (

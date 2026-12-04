@@ -3,7 +3,6 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants';
 import { useAuthStore } from '../stores/authStore';
 import { useOnboardingStore } from '../stores/onboardingStore';
-import { useOAuthLogin } from '../hooks/useOAuth';
 import { extractInvitationToken } from '../utils/invitation';
 import OnboardingPage from './OnboardingPage';
 import '../styles/auth.css';
@@ -13,18 +12,11 @@ export default function SignupPage() {
   const flow = useOnboardingStore((state) => state.flow);
   const oauth = useOnboardingStore((state) => state.oauth);
   const [searchParams] = useSearchParams();
-  const { initiateOAuth } = useOAuthLogin();
 
-  const provider = searchParams.get('provider');
   const rawInvite =
     searchParams.get('token') || searchParams.get('code') || searchParams.get('invite');
 
   useEffect(() => {
-    if (provider === 'google' || provider === 'github') {
-      initiateOAuth(provider);
-      return;
-    }
-
     const emailParam = searchParams.get('email');
 
     if (rawInvite) {
@@ -45,7 +37,7 @@ export default function SignupPage() {
         email: emailParam ?? undefined,
       });
     }
-  }, [flow, oauth, provider, rawInvite, searchParams, initiateOAuth]);
+  }, [flow, oauth, rawInvite, searchParams]);
 
   if (isAuthenticated) {
     return <Navigate to={ROUTES.DASHBOARD} replace />;

@@ -1,15 +1,17 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants';
 import { SiteLayout } from './components/SiteLayout';
+import { useParticleReveal } from '@/shared/motion';
 import { MentorOrb } from '@/features/labs/components/MentorOrb';
 import { ProductFrame } from './components/ProductFrame';
 import { ParallaxShot } from './components/ParallaxShot';
 import { Button } from '@/shared/components/Button';
 import { Icon } from '@/shared/components/Icon';
+import { useDwellSteps, usePointerTilt, useProximityWobble } from '@/shared/hooks';
 import { SiteLogo } from '@/shared/components/Logo';
+import { BootLoader } from '@/shared/components/ParticleLogoLoader';
 import { useAuthStore } from '@/features/auth/stores/authStore';
-import { useOAuthLogin } from '@/features/auth/hooks/useOAuth';
 import { OAuthButton } from '@/features/auth/components/OAuthButton';
 import { useInView, useReducedMotion, useScrollReveal } from './hooks';
 import './HomePage.css';
@@ -18,14 +20,14 @@ import audienceSelfTaught from '@/assets/home/audience-self-taught.webp';
 import audienceUniversity from '@/assets/home/audience-university.webp';
 import audienceTeam from '@/assets/home/audience-team.webp';
 import educatorClassProgress from '@/assets/home/educator-class-progress.webp';
-import loopSvg from '@/assets/hero/loop.svg';
-import serverSvg from '@/assets/hero/server.svg';
-import terminalSvg from '@/assets/hero/terminal.svg';
-import containersSvg from '@/assets/hero/containers.svg';
-import k8Svg from '@/assets/hero/k8.svg';
-import cloud1Svg from '@/assets/hero/cloud-1.svg';
-import cloud2Svg from '@/assets/hero/cloud-2.svg';
-import cloud3Svg from '@/assets/hero/cloud-3.svg';
+import loopImg from '@/assets/hero/loop.webp';
+import serverImg from '@/assets/hero/server.webp';
+import terminalImg from '@/assets/hero/terminal.webp';
+import containersImg from '@/assets/hero/containers.webp';
+import k8Img from '@/assets/hero/k8.webp';
+import cloud1Img from '@/assets/hero/cloud-1.webp';
+import cloud2Img from '@/assets/hero/cloud-2.webp';
+import cloud3Img from '@/assets/hero/cloud-3.webp';
 
 // 3D Isometric Module Icons
 import linux3d from '@/assets/3D-icons/linux.svg';
@@ -43,6 +45,7 @@ import python3d from '@/assets/3D-icons/python.svg';
 import pythonAuto3d from '@/assets/3D-icons/automation-with-python.svg';
 import ansible3d from '@/assets/3D-icons/ansible.svg';
 import prometheus3d from '@/assets/3D-icons/prometheus.svg';
+import { ParticleImage } from '@/shared/components';
 
 // ─── 15 Module Roadmap Checkpoints (3-Row Serpentine Path) ───────────────────
 export interface RoadmapModule {
@@ -252,6 +255,8 @@ function HeroSection() {
   }, [clickedAsset]);
 
   const triggerClick = (id: string) => setClickedAsset(id);
+  const stageRef = useRef<HTMLDivElement>(null);
+  useProximityWobble(stageRef, '.hp-hero__asset', { radius: 140, pull: 12, tilt: 18 });
 
   // Pointer, keyboard and focus all drive the same hover / press state, so keyboard users get the
   // shadow pairing and the press feedback too (Enter or Space presses the asset).
@@ -301,7 +306,7 @@ function HeroSection() {
 
         {/* Right Column: Isometric visual cluster */}
         <div className="hp-hero__visual">
-          <div className="hp-hero__stage">
+          <div className="hp-hero__stage" ref={stageRef}>
             {/* Ambient Floor Shadows */}
             <div className="hp-hero__shadows" aria-hidden="true">
               <div
@@ -361,13 +366,14 @@ function HeroSection() {
               tabIndex={0}
               aria-label="Multi-Cloud Infrastructure"
             >
-              <img
-                src={cloud3Svg}
+              <ParticleImage
+                src={cloud3Img}
                 alt=""
                 width={212}
                 height={152}
                 decoding="async"
                 className="hp-hero__drift hp-hero__drift--cloud-3"
+                syncClassName="hp-hero__drift hp-hero__drift--cloud-3"
               />
             </div>
 
@@ -381,13 +387,14 @@ function HeroSection() {
               tabIndex={0}
               aria-label="Edge Mesh Infrastructure"
             >
-              <img
-                src={cloud1Svg}
+              <ParticleImage
+                src={cloud1Img}
                 alt=""
                 width={130}
                 height={103}
                 decoding="async"
                 className="hp-hero__drift hp-hero__drift--cloud-1"
+                syncClassName="hp-hero__drift hp-hero__drift--cloud-1"
               />
             </div>
 
@@ -401,13 +408,14 @@ function HeroSection() {
               tabIndex={0}
               aria-label="Serverless Cloud"
             >
-              <img
-                src={cloud2Svg}
+              <ParticleImage
+                src={cloud2Img}
                 alt=""
                 width={178}
                 height={132}
                 decoding="async"
                 className="hp-hero__drift hp-hero__drift--cloud-2"
+                syncClassName="hp-hero__drift hp-hero__drift--cloud-2"
               />
             </div>
 
@@ -421,13 +429,14 @@ function HeroSection() {
               tabIndex={0}
               aria-label="Production Bare-Metal Server Cluster"
             >
-              <img
-                src={serverSvg}
+              <ParticleImage
+                src={serverImg}
                 alt=""
                 width={291}
                 height={336}
                 decoding="async"
                 className="hp-hero__drift hp-hero__drift--server"
+                syncClassName="hp-hero__drift hp-hero__drift--server"
               />
             </div>
 
@@ -441,13 +450,14 @@ function HeroSection() {
               tabIndex={0}
               aria-label="Continuous DevOps Delivery Loop"
             >
-              <img
-                src={loopSvg}
+              <ParticleImage
+                src={loopImg}
                 alt=""
                 width={553}
                 height={246}
                 decoding="async"
                 className="hp-hero__drift hp-hero__drift--loop"
+                syncClassName="hp-hero__drift hp-hero__drift--loop"
               />
             </div>
 
@@ -461,13 +471,14 @@ function HeroSection() {
               tabIndex={0}
               aria-label="Interactive Kubernetes Terminal Lab"
             >
-              <img
-                src={terminalSvg}
+              <ParticleImage
+                src={terminalImg}
                 alt=""
                 width={313}
                 height={265}
                 decoding="async"
                 className="hp-hero__drift hp-hero__drift--terminal"
+                syncClassName="hp-hero__drift hp-hero__drift--terminal"
               />
             </div>
 
@@ -481,13 +492,14 @@ function HeroSection() {
               tabIndex={0}
               aria-label="Docker Containerized Microservices"
             >
-              <img
-                src={containersSvg}
+              <ParticleImage
+                src={containersImg}
                 alt=""
                 width={319}
                 height={228}
                 decoding="async"
                 className="hp-hero__drift hp-hero__drift--containers"
+                syncClassName="hp-hero__drift hp-hero__drift--containers"
               />
             </div>
 
@@ -501,13 +513,14 @@ function HeroSection() {
               tabIndex={0}
               aria-label="Kubernetes Cluster Control Plane"
             >
-              <img
-                src={k8Svg}
+              <ParticleImage
+                src={k8Img}
                 alt=""
                 width={282}
                 height={248}
                 decoding="async"
                 className="hp-hero__drift hp-hero__drift--k8"
+                syncClassName="hp-hero__drift hp-hero__drift--k8"
               />
             </div>
           </div>
@@ -965,6 +978,8 @@ function LearningDashboardSection() {
 // ─── Section 3: Module Catalog & Serpentine Learning Path ────────────────────
 function ModuleCatalogTeaserSection() {
   const revealRef = useScrollReveal<HTMLDivElement>();
+  const nodesRef = useRef<HTMLDivElement>(null);
+  useProximityWobble(nodesRef, '.hp-road-node__img', { radius: 90, pull: 6, tilt: 18, fit: true });
 
   return (
     <section className="hp-catalog-teaser site-section--paper" aria-labelledby="hp-cat-title">
@@ -1020,7 +1035,7 @@ function ModuleCatalogTeaserSection() {
               </svg>
 
               {/* Checkpoint Nodes: Floating 3D Icons over Numbered Platforms */}
-              <div className="hp-road-nodes" role="list">
+              <div className="hp-road-nodes" role="list" ref={nodesRef}>
                 {ROADMAP_MODULES.map((mod, idx) => (
                   <Link
                     key={mod.num}
@@ -1039,7 +1054,7 @@ function ModuleCatalogTeaserSection() {
                   >
                     {/* Floating 3D Icon above Platform */}
                     <div className="hp-road-node__icon-wrap">
-                      <img
+                      <ParticleImage
                         src={mod.icon}
                         alt={mod.condensedName}
                         className="hp-road-node__img"
@@ -1079,7 +1094,7 @@ function ModuleCatalogTeaserSection() {
                     <span className="hp-road-mobile__platform-num">{mod.num}</span>
                   </div>
                   <div className="hp-road-mobile__icon-wrap">
-                    <img
+                    <ParticleImage
                       src={mod.icon}
                       alt={mod.condensedName}
                       className="hp-road-mobile__img"
@@ -1090,7 +1105,7 @@ function ModuleCatalogTeaserSection() {
                     />
                   </div>
                   <div className="hp-road-mobile__info">
-                    <span className="hp-road-mobile__badge">Module {mod.num}</span>
+                    <span className="hp-road-mobile__module">Module {mod.num}</span>
                     <span className="hp-road-mobile__name">{mod.condensedName}</span>
                   </div>
                 </Link>
@@ -1104,8 +1119,71 @@ function ModuleCatalogTeaserSection() {
 }
 
 // ─── Section 4: Full-bleed cut/overflow showcase ─────────────────────────────
+/** Mentor panel: the orb gazes at the cursor anywhere over the panel (fine pointers only). */
+function MentorPanel() {
+  const panelRef = useRef<HTMLElement>(null);
+  const orbRef = useRef<HTMLDivElement>(null);
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    if (
+      !window.matchMedia('(hover: hover) and (pointer: fine)').matches ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    let raf = 0;
+    let last: PointerEvent | null = null;
+    const apply = () => {
+      raf = 0;
+      const orb = orbRef.current;
+      if (!last || !orb) return;
+      const box = panel.getBoundingClientRect();
+      const o = orb.getBoundingClientRect();
+      const half = Math.max(box.width, box.height) / 2;
+      const clamp = (v: number) => Math.max(-1, Math.min(1, v));
+      setPointer({
+        x: clamp((last.clientX - (o.left + o.width / 2)) / half),
+        y: clamp((last.clientY - (o.top + o.height / 2)) / half),
+      });
+    };
+    const onMove = (event: PointerEvent) => {
+      last = event;
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+    const onLeave = () => {
+      last = null;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      setPointer(null);
+    };
+    panel.addEventListener('pointermove', onMove, { passive: true });
+    panel.addEventListener('pointerleave', onLeave);
+    return () => {
+      panel.removeEventListener('pointermove', onMove);
+      panel.removeEventListener('pointerleave', onLeave);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  return (
+    <article ref={panelRef} className="hp-tut__panel hp-tut__panel--mentor">
+      <div className="hp-tut__subhead hp-tut__subhead--inset">
+        <h3 className="hp-tut__item-title">A mentor that hints, never spoils</h3>
+      </div>
+      <div ref={orbRef} className="hp-tut__mentor-zoom" aria-hidden="true">
+        <MentorOrb state="rest" size="lg" pointer={pointer} />
+      </div>
+    </article>
+  );
+}
+
 function TutorialsLabsSection() {
   const revealRef = useScrollReveal<HTMLDivElement>();
+  const certBodyRef = useRef<HTMLDivElement>(null);
+  const certRef = usePointerTilt<HTMLDivElement>({ max: 8, scale: 1.02, trackRef: certBodyRef });
 
   return (
     <section className="hp-tut" aria-labelledby="hp-tut-title">
@@ -1120,407 +1198,405 @@ function TutorialsLabsSection() {
                 </h2>
               </div>
 
-              <article className="hp-tut__panel hp-tut__panel--terminal">
-                <div className="hp-tut__subhead">
-                  <h3 className="hp-tut__item-title">A real terminal, right in your browser</h3>
-                </div>
-
-                <div className="hp-tut__term-fill">
-                  <div className="grid h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 bg-ink-deep px-3">
-                    <div className="flex min-w-0 items-center gap-2 justify-self-start">
-                      <div className="flex items-center gap-1 rounded-md bg-ink-soft/40 p-0.5">
-                        <span className="rounded bg-pearl-100/10 px-2 py-0.5 font-mono text-xs text-pearl-100">
-                          Terminal
-                        </span>
-                        <span className="rounded px-2 py-0.5 font-mono text-xs text-pearl-200">
-                          Slides
-                        </span>
-                        <span className="rounded px-2 py-0.5 font-mono text-xs text-pearl-200">
-                          Walkthrough
+              <div className="hp-tut__item hp-tut__item--terminal">
+                <article className="hp-tut__panel hp-tut__panel--terminal">
+                  <div className="hp-tut__subhead hp-tut__subhead--inset">
+                    <h3 className="hp-tut__item-title">A real terminal, right in your browser</h3>
+                  </div>
+                  <div className="hp-tut__term-fill">
+                    <div className="grid h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 bg-ink-deep px-3">
+                      <div className="flex min-w-0 items-center gap-2 justify-self-start">
+                        <div className="flex items-center gap-1 rounded-md bg-ink-soft/40 p-0.5">
+                          <span className="rounded bg-pearl-100/10 px-2 py-0.5 font-mono text-xs text-pearl-100">
+                            Terminal
+                          </span>
+                          <span className="rounded px-2 py-0.5 font-mono text-xs text-pearl-200">
+                            Slides
+                          </span>
+                          <span className="rounded px-2 py-0.5 font-mono text-xs text-pearl-200">
+                            Walkthrough
+                          </span>
+                        </div>
+                      </div>
+                      <div className="hidden items-center justify-center justify-self-center md:flex">
+                        <div
+                          className="flex items-center gap-1.5"
+                          role="group"
+                          aria-label="Lab steps"
+                        >
+                          <span className="h-1.5 w-8 rounded-full bg-check-success" />
+                          <span className="h-1.5 w-8 rounded-full bg-check-success" />
+                          <span className="h-1.5 w-8 rounded-full bg-pearl-100" />
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2 justify-self-end">
+                        <span className="lab-run-checks-btn hp-tut__run-checks h-7 items-center rounded-md px-3 font-mono text-xs font-semibold">
+                          Run Checks
                         </span>
                       </div>
                     </div>
-                    <div className="hidden items-center justify-center justify-self-center md:flex">
-                      <div
-                        className="flex items-center gap-1.5"
-                        role="group"
-                        aria-label="Lab steps"
-                      >
-                        <span className="h-1.5 w-8 rounded-full bg-check-success" />
-                        <span className="h-1.5 w-8 rounded-full bg-check-success" />
-                        <span className="h-1.5 w-8 rounded-full bg-pearl-100" />
+
+                    <div className="hp-ld__term-body hp-tut__term-body">
+                      <p className="hp-ld__term-prompt-line">
+                        <span className="hp-ld__term-user">mentor@lab</span>
+                        <span className="hp-ld__term-sep">:</span>
+                        <span className="hp-ld__term-path">~</span>
+                        <span className="hp-ld__term-sym">$</span>{' '}
+                        <span className="hp-ld__term-cmd">sudo -i</span>
+                      </p>
+                      <div className="hp-ld__term-output">
+                        <p className="hp-ld__term-lecture-text">
+                          [sudo] password for mentor: [authorized]
+                        </p>
+                        <p className="hp-ld__term-lecture-rule">root@lab-vm:~# whoami</p>
+                        <p className="hp-ld__term-pass">root</p>
+                        <p className="hp-ld__term-lecture-rule">root@lab-vm:~# uname -a</p>
+                        <p className="hp-ld__term-lecture-text">
+                          Linux lab-vm 6.8.0-45-generic #45-Ubuntu SMP x86_64 GNU/Linux
+                        </p>
+                        <p className="hp-ld__term-lecture-rule">root@lab-vm:~# lsb_release -a</p>
+                        <p className="hp-ld__term-lecture-text">Ubuntu 24.04.1 LTS</p>
+                        <p className="hp-ld__term-lecture-rule">
+                          root@lab-vm:~# cat /proc/version
+                          <span className="hp-ld__term-cursor">█</span>
+                        </p>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2 justify-self-end">
-                      <span className="lab-run-checks-btn hp-tut__run-checks h-7 items-center rounded-md px-3 font-mono text-xs font-semibold">
-                        Run Checks
-                      </span>
-                    </div>
                   </div>
 
-                  <div className="hp-ld__term-body hp-tut__term-body">
-                    <p className="hp-ld__term-prompt-line">
-                      <span className="hp-ld__term-user">mentor@lab</span>
-                      <span className="hp-ld__term-sep">:</span>
-                      <span className="hp-ld__term-path">~</span>
-                      <span className="hp-ld__term-sym">$</span>{' '}
-                      <span className="hp-ld__term-cmd">sudo -i</span>
-                    </p>
-                    <div className="hp-ld__term-output">
-                      <p className="hp-ld__term-lecture-text">
-                        [sudo] password for mentor: [authorized]
-                      </p>
-                      <p className="hp-ld__term-lecture-rule">root@lab-vm:~# whoami</p>
-                      <p className="hp-ld__term-pass">root</p>
-                      <p className="hp-ld__term-lecture-rule">root@lab-vm:~# uname -a</p>
-                      <p className="hp-ld__term-lecture-text">
-                        Linux lab-vm 6.8.0-45-generic #45-Ubuntu SMP x86_64 GNU/Linux
-                      </p>
-                      <p className="hp-ld__term-lecture-rule">root@lab-vm:~# lsb_release -a</p>
-                      <p className="hp-ld__term-lecture-text">Ubuntu 24.04.1 LTS</p>
-                      <p className="hp-ld__term-lecture-rule">
-                        root@lab-vm:~# cat /proc/version
-                        <span className="hp-ld__term-cursor">█</span>
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <span className="hp-tut__term-orb" aria-hidden="true">
-                  <MentorOrb state="rest" size="md" />
-                </span>
-              </article>
+                  <span className="hp-tut__term-orb" aria-hidden="true">
+                    <MentorOrb state="rest" size="md" />
+                  </span>
+                </article>
+              </div>
             </div>
 
-            <article className="hp-tut__panel hp-tut__panel--steps">
-              <div className="hp-tut__subhead">
-                <h3 className="hp-tut__item-title">Know instantly if you got it right</h3>
-              </div>
-
-              <div className="hp-tut__pane-wrap">
-                <div className="hp-tut__pane">
-                  <div className="hp-tut__pane-head">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="hp-tut__pane-back" aria-hidden="true">
-                        <Icon name="arrow-left" size={16} />
-                      </span>
-                      <span className="truncate text-sm font-semibold text-card-foreground">
-                        Provisioning &amp; Exploring the Linux Filesystem
-                      </span>
-                    </div>
-                    <span className="shrink-0 font-mono text-micro text-muted">145 XP</span>
-                  </div>
-
-                  <div className="hp-tut__pane-body">
-                    <section>
-                      <div className="flex items-center justify-between text-sm font-semibold text-card-foreground">
-                        Scenario
-                        <span aria-hidden="true" className="inline-flex text-muted">
-                          <Icon name="chevron-down" size={16} />
+            <div className="hp-tut__item hp-tut__item--steps">
+              <article className="hp-tut__panel hp-tut__panel--steps">
+                <div className="hp-tut__subhead hp-tut__subhead--inset">
+                  <h3 className="hp-tut__item-title">Know instantly if you got it right</h3>
+                </div>
+                <div className="hp-tut__pane-wrap">
+                  <div className="hp-tut__pane">
+                    <div className="hp-tut__pane-head">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="hp-tut__pane-back" aria-hidden="true">
+                          <Icon name="arrow-left" size={16} />
+                        </span>
+                        <span className="truncate text-sm font-semibold text-card-foreground">
+                          Provisioning &amp; Exploring the Linux Filesystem
                         </span>
                       </div>
-                      <p className="m-0 pt-2 text-[0.8rem] leading-relaxed text-card-foreground">
-                        Your Linux server starts successfully, but its operating system properties
-                        have not been verified. Confirm the kernel version before deploying
-                        workloads.
-                      </p>
-                    </section>
+                      <span className="shrink-0 font-mono text-micro text-muted">145 XP</span>
+                    </div>
 
-                    <div className="flex flex-col gap-2">
-                      <span className="font-mono text-micro font-bold text-card-foreground">
-                        Steps
-                      </span>
-
-                      <div className="rounded-md bg-check-success/10 p-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="flex min-w-0 items-start gap-2">
-                            <span
-                              aria-hidden="true"
-                              className="flex size-5 shrink-0 items-center justify-center rounded-full bg-check-success font-mono text-caption font-bold text-pearl-100"
-                            >
-                              <Icon name="check" size={12} />
-                            </span>
-                            <span className="pt-0.5 text-xs font-medium text-card-foreground">
-                              OS &amp; Kernel Identity Baseline
-                            </span>
-                          </span>
-                          <span className="shrink-0 font-mono text-micro text-muted tabular-nums">
-                            20 XP
+                    <div className="hp-tut__pane-body">
+                      <section>
+                        <div className="flex items-center justify-between text-sm font-semibold text-card-foreground">
+                          Scenario
+                          <span aria-hidden="true" className="inline-flex text-muted">
+                            <Icon name="chevron-down" size={16} />
                           </span>
                         </div>
-                      </div>
-
-                      <div className="rounded-md bg-paper p-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="flex min-w-0 items-start gap-2">
-                            <span
-                              aria-hidden="true"
-                              className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ink font-mono text-caption font-bold text-pearl-100"
-                            >
-                              2
-                            </span>
-                            <span className="pt-0.5 text-xs font-medium text-card-foreground">
-                              Kernel Release &amp; Distribution
-                            </span>
-                          </span>
-                          <span className="lab-hint-trigger">
-                            <Icon name="hint" size={13} />
-                            <span>Hint</span>
-                          </span>
-                        </div>
-                        <p className="m-0 pt-2 pl-7 text-xs leading-relaxed text-card-foreground">
-                          Verify the release using <code className="font-mono">uname -a</code> and{' '}
-                          <code className="font-mono">lsb_release -a</code>, then save the output.
+                        <p className="m-0 pt-2 text-[0.8rem] leading-relaxed text-card-foreground">
+                          Your Linux server starts successfully, but its operating system properties
+                          have not been verified. Confirm the kernel version before deploying
+                          workloads.
                         </p>
-                        <div className="flex flex-col gap-1 pt-2 pl-7">
-                          <p className="m-0 font-mono text-micro text-check-success">
-                            <Icon
-                              name="check"
-                              size={12}
-                              className="inline-block align-[-0.125em]"
-                            />{' '}
-                            uname -a output captured
+                      </section>
+
+                      <div className="flex flex-col gap-2">
+                        <span className="font-mono text-micro font-bold text-card-foreground">
+                          Steps
+                        </span>
+
+                        <div className="rounded-md bg-check-success/10 p-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="flex min-w-0 items-start gap-2">
+                              <span
+                                aria-hidden="true"
+                                className="flex size-5 shrink-0 items-center justify-center rounded-full bg-check-success font-mono text-caption font-bold text-pearl-100"
+                              >
+                                <Icon name="check" size={12} />
+                              </span>
+                              <span className="pt-0.5 text-xs font-medium text-card-foreground">
+                                OS &amp; Kernel Identity Baseline
+                              </span>
+                            </span>
+                            <span className="shrink-0 font-mono text-micro text-muted tabular-nums">
+                              20 XP
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="rounded-md bg-paper p-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="flex min-w-0 items-start gap-2">
+                              <span
+                                aria-hidden="true"
+                                className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ink font-mono text-caption font-bold text-pearl-100"
+                              >
+                                2
+                              </span>
+                              <span className="pt-0.5 text-xs font-medium text-card-foreground">
+                                Kernel Release &amp; Distribution
+                              </span>
+                            </span>
+                            <span className="lab-hint-trigger">
+                              <Icon name="hint" size={13} />
+                              <span>Hint</span>
+                            </span>
+                          </div>
+                          <p className="m-0 pt-2 pl-7 text-xs leading-relaxed text-card-foreground">
+                            Verify the release using <code className="font-mono">uname -a</code> and{' '}
+                            <code className="font-mono">lsb_release -a</code>, then save the output.
                           </p>
-                          <p className="m-0 font-mono text-micro text-check-success">
-                            <Icon
-                              name="check"
-                              size={12}
-                              className="inline-block align-[-0.125em]"
-                            />{' '}
-                            lsb_release -a output saved
-                          </p>
+                          <div className="flex flex-col gap-1 pt-2 pl-7">
+                            <p className="m-0 font-mono text-micro text-check-success">
+                              <Icon
+                                name="check"
+                                size={12}
+                                className="inline-block align-[-0.125em]"
+                              />{' '}
+                              uname -a output captured
+                            </p>
+                            <p className="m-0 font-mono text-micro text-check-success">
+                              <Icon
+                                name="check"
+                                size={12}
+                                className="inline-block align-[-0.125em]"
+                              />{' '}
+                              lsb_release -a output saved
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="rounded-md bg-paper/55 p-3 opacity-55">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="flex min-w-0 items-start gap-2">
+                              <span
+                                aria-hidden="true"
+                                className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface font-mono text-caption font-bold text-card-foreground"
+                              >
+                                3
+                              </span>
+                              <span className="select-none pt-0.5 text-xs font-medium text-card-foreground blur-[0.04rem]">
+                                Disk &amp; Block Device Report
+                              </span>
+                            </span>
+                            <span className="shrink-0 font-mono text-micro text-muted tabular-nums">
+                              15 XP
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="rounded-md bg-paper/55 p-3 opacity-45">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="flex min-w-0 items-start gap-2">
+                              <span
+                                aria-hidden="true"
+                                className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface font-mono text-caption font-bold text-card-foreground"
+                              >
+                                4
+                              </span>
+                              <span className="select-none pt-0.5 text-xs font-medium text-card-foreground blur-[0.04rem]">
+                                Filesystem Hierarchy Audit
+                              </span>
+                            </span>
+                            <span className="shrink-0 font-mono text-micro text-muted tabular-nums">
+                              20 XP
+                            </span>
+                          </div>
                         </div>
                       </div>
 
-                      <div className="rounded-md bg-paper/55 p-3 opacity-55">
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="flex min-w-0 items-start gap-2">
-                            <span
-                              aria-hidden="true"
-                              className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface font-mono text-caption font-bold text-card-foreground"
-                            >
-                              3
-                            </span>
-                            <span className="select-none pt-0.5 text-xs font-medium text-card-foreground blur-[0.04rem]">
-                              Disk &amp; Block Device Report
-                            </span>
+                      <div className="flex flex-col gap-2">
+                        <span className="font-mono text-micro font-bold text-card-foreground">
+                          Assertions
+                        </span>
+                        <div className="flex items-start gap-2 text-xs text-card-foreground">
+                          <span aria-hidden="true" className="inline-flex text-check-success">
+                            <Icon name="check" size={14} />
                           </span>
-                          <span className="shrink-0 font-mono text-micro text-muted tabular-nums">
-                            15 XP
+                          <span>
+                            Kernel release saved to{' '}
+                            <code className="font-mono">os_identity.txt</code>
                           </span>
                         </div>
-                      </div>
-
-                      <div className="rounded-md bg-paper/55 p-3 opacity-45">
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="flex min-w-0 items-start gap-2">
-                            <span
-                              aria-hidden="true"
-                              className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface font-mono text-caption font-bold text-card-foreground"
-                            >
-                              4
-                            </span>
-                            <span className="select-none pt-0.5 text-xs font-medium text-card-foreground blur-[0.04rem]">
-                              Filesystem Hierarchy Audit
-                            </span>
+                        <div className="flex items-start gap-2 text-xs text-card-foreground">
+                          <span aria-hidden="true" className="inline-flex text-check-success">
+                            <Icon name="check" size={14} />
                           </span>
-                          <span className="shrink-0 font-mono text-micro text-muted tabular-nums">
-                            20 XP
-                          </span>
+                          <span>Distribution release saved</span>
                         </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-2">
-                      <span className="font-mono text-micro font-bold text-card-foreground">
-                        Assertions
-                      </span>
-                      <div className="flex items-start gap-2 text-xs text-card-foreground">
-                        <span aria-hidden="true" className="inline-flex text-check-success">
-                          <Icon name="check" size={14} />
-                        </span>
-                        <span>
-                          Kernel release saved to <code className="font-mono">os_identity.txt</code>
-                        </span>
-                      </div>
-                      <div className="flex items-start gap-2 text-xs text-card-foreground">
-                        <span aria-hidden="true" className="inline-flex text-check-success">
-                          <Icon name="check" size={14} />
-                        </span>
-                        <span>Distribution release saved</span>
-                      </div>
-                      <div className="flex items-start gap-2 text-xs text-muted">
-                        <span aria-hidden="true" className="inline-flex">
-                          <Icon name="circle" size={14} />
-                        </span>
-                        <span>Disk layout not verified yet</span>
+                        <div className="flex items-start gap-2 text-xs text-muted">
+                          <span aria-hidden="true" className="inline-flex">
+                            <Icon name="circle" size={14} />
+                          </span>
+                          <span>Disk layout not verified yet</span>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="hp-tut__peek" aria-hidden="true">
-                  <span className="hp-tut__peek-cmd">root@lab-vm:~# lsblk</span>
+                  <div className="hp-tut__peek" aria-hidden="true">
+                    <span className="hp-tut__peek-cmd">root@lab-vm:~# lsblk</span>
+                  </div>
                 </div>
-              </div>
-            </article>
+              </article>
+            </div>
           </div>
 
           {/* Row 2 — mentor starts at the row top; certificate fills available height */}
           <div className="hp-tut__row hp-tut__row--invert">
-            <article className="hp-tut__panel hp-tut__panel--mentor">
-              <div className="hp-tut__subhead">
-                <h3 className="hp-tut__item-title">A mentor that hints, never spoils</h3>
-              </div>
+            <div className="hp-tut__item hp-tut__item--mentor">
+              <MentorPanel />
+            </div>
 
-              <div className="hp-tut__mentor-zoom" aria-hidden="true">
-                <MentorOrb state="rest" size="lg" />
-              </div>
-            </article>
-
-            <article className="hp-tut__panel hp-tut__panel--cert">
-              <div className="hp-tut__subhead">
-                <h3 className="hp-tut__item-title">Certificates anyone can verify</h3>
-              </div>
-
-              <div className="hp-tut__cert-body">
-                <div className="hp-tut__cert">
-                  <svg
-                    className="hp-tut__cert-waves"
-                    viewBox="0 0 600 492"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                  >
-                    {/* Top-left & Bottom-right: Layer 1 (back light charcoal) */}
-                    <path
-                      d="M0 0 H112 C86 52, 74 112, 48 168 C28 212, 12 242, 0 264 Z"
-                      fill="#14140f"
-                      fillOpacity="0.08"
-                    />
-                    <path
-                      d="M600 492 H360 C425 420, 435 335, 495 270 C540 222, 572 198, 600 180 Z"
-                      fill="#14140f"
-                      fillOpacity="0.08"
-                    />
-
-                    {/* Top-left & Bottom-right: Layer 2 (mid charcoal) */}
-                    <path
-                      d="M0 0 H76 C56 44, 48 96, 32 142 C18 180, 8 202, 0 218 Z"
-                      fill="#14140f"
-                      fillOpacity="0.16"
-                    />
-                    <path
-                      d="M600 492 H425 C475 432, 480 360, 528 308 C558 275, 582 256, 600 242 Z"
-                      fill="#14140f"
-                      fillOpacity="0.18"
-                    />
-
-                    {/* Top-left & Bottom-right: Layer 3 (front primary black) */}
-                    <path
-                      d="M0 0 H44 C32 34, 28 72, 18 108 C10 134, 4 150, 0 162 Z"
-                      fill="#14140f"
-                    />
-                    <path
-                      d="M600 492 H488 C522 446, 526 392, 560 356 C578 336, 590 326, 600 318 Z"
-                      fill="#14140f"
-                    />
-
-                    {/* Bottom-left & Top-right: Layer 1 (back charcoal) */}
-                    <path
-                      d="M0 492 V320 C48 345, 86 388, 120 432 C142 460, 162 478, 192 492 Z"
-                      fill="#14140f"
-                      fillOpacity="0.14"
-                    />
-                    <path
-                      d="M600 0 H430 C465 36, 502 68, 544 92 C568 106, 586 116, 600 124 Z"
-                      fill="#14140f"
-                      fillOpacity="0.14"
-                    />
-
-                    {/* Bottom-left & Top-right: Layer 2 (front primary black portion on edges) */}
-                    <path
-                      d="M0 492 V382 C30 400, 54 428, 78 456 C92 472, 106 484, 126 492 Z"
-                      fill="#14140f"
-                    />
-                    <path
-                      d="M600 0 H492 C518 26, 546 48, 574 64 C586 70, 594 74, 600 78 Z"
-                      fill="#14140f"
-                    />
-                  </svg>
-                  <div className="hp-tut__cert-dots" aria-hidden="true" />
-                  <svg className="hp-tut__cert-noise" aria-hidden="true">
-                    <filter id="cert-paper-noise">
-                      <feTurbulence
-                        type="fractalNoise"
-                        baseFrequency="0.85"
-                        numOctaves="3"
-                        stitchTiles="stitch"
+            <div className="hp-tut__item hp-tut__item--cert">
+              <article className="hp-tut__panel hp-tut__panel--cert">
+                <div className="hp-tut__subhead hp-tut__subhead--inset">
+                  <h3 className="hp-tut__item-title">Certificates anyone can verify</h3>
+                </div>
+                <div className="hp-tut__cert-body" ref={certBodyRef}>
+                  <div className="hp-tut__cert tilt-surface" ref={certRef}>
+                    <svg
+                      className="hp-tut__cert-waves"
+                      viewBox="0 0 600 492"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      {/* Top-left & Bottom-right: Layer 1 (back light charcoal) */}
+                      <path
+                        d="M0 0 H112 C86 52, 74 112, 48 168 C28 212, 12 242, 0 264 Z"
+                        fill="#14140f"
+                        fillOpacity="0.08"
                       />
-                    </filter>
-                    <rect width="100%" height="100%" filter="url(#cert-paper-noise)" />
-                  </svg>
+                      <path
+                        d="M600 492 H360 C425 420, 435 335, 495 270 C540 222, 572 198, 600 180 Z"
+                        fill="#14140f"
+                        fillOpacity="0.08"
+                      />
 
-                  <div className="hp-tut__cert-inner">
-                    <div className="hp-tut__cert-head">
-                      <SiteLogo className="hp-tut__cert-logo" />
-                      <span className="hp-tut__cert-id">ID · DM-2026-9F4A</span>
-                    </div>
+                      {/* Top-left & Bottom-right: Layer 2 (mid charcoal) */}
+                      <path
+                        d="M0 0 H76 C56 44, 48 96, 32 142 C18 180, 8 202, 0 218 Z"
+                        fill="#14140f"
+                        fillOpacity="0.16"
+                      />
+                      <path
+                        d="M600 492 H425 C475 432, 480 360, 528 308 C558 275, 582 256, 600 242 Z"
+                        fill="#14140f"
+                        fillOpacity="0.18"
+                      />
 
-                    <div className="hp-tut__cert-main">
-                      <p className="hp-tut__cert-statement">This certifies that</p>
-                      <p className="hp-tut__cert-name">Abdullah Khan Niazi</p>
-                      <p className="hp-tut__cert-course">
-                        has completed <strong>Linux Fundamentals</strong>
-                      </p>
-                    </div>
+                      {/* Top-left & Bottom-right: Layer 3 (front primary black) */}
+                      <path
+                        d="M0 0 H44 C32 34, 28 72, 18 108 C10 134, 4 150, 0 162 Z"
+                        fill="#14140f"
+                      />
+                      <path
+                        d="M600 492 H488 C522 446, 526 392, 560 356 C578 336, 590 326, 600 318 Z"
+                        fill="#14140f"
+                      />
 
-                    <div className="hp-tut__cert-foot">
-                      <div className="hp-tut__cert-sig-block">
-                        <svg
-                          className="hp-tut__cert-sig"
-                          viewBox="0 0 180 48"
-                          fill="none"
-                          aria-hidden="true"
-                        >
-                          <path
-                            d="M10 34 C 18 14, 28 10, 32 28 C 35 38, 42 18, 48 22 C 53 25, 52 34, 60 28 C 68 22, 74 12, 78 24 C 81 33, 88 26, 98 22 C 110 17, 124 26, 138 22 C 148 19, 158 17, 170 20"
-                            stroke="currentColor"
-                            strokeWidth="1.75"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                        <span className="hp-tut__cert-sig-label">Program Director</span>
+                      {/* Bottom-left & Top-right: Layer 1 (back charcoal) */}
+                      <path
+                        d="M0 492 V320 C48 345, 86 388, 120 432 C142 460, 162 478, 192 492 Z"
+                        fill="#14140f"
+                        fillOpacity="0.14"
+                      />
+                      <path
+                        d="M600 0 H430 C465 36, 502 68, 544 92 C568 106, 586 116, 600 124 Z"
+                        fill="#14140f"
+                        fillOpacity="0.14"
+                      />
+
+                      {/* Bottom-left & Top-right: Layer 2 (front primary black portion on edges) */}
+                      <path
+                        d="M0 492 V382 C30 400, 54 428, 78 456 C92 472, 106 484, 126 492 Z"
+                        fill="#14140f"
+                      />
+                      <path
+                        d="M600 0 H492 C518 26, 546 48, 574 64 C586 70, 594 74, 600 78 Z"
+                        fill="#14140f"
+                      />
+                    </svg>
+                    <div className="hp-tut__cert-dots" aria-hidden="true" />
+                    <svg className="hp-tut__cert-noise" aria-hidden="true">
+                      <filter id="cert-paper-noise">
+                        <feTurbulence
+                          type="fractalNoise"
+                          baseFrequency="0.85"
+                          numOctaves="3"
+                          stitchTiles="stitch"
+                        />
+                      </filter>
+                      <rect width="100%" height="100%" filter="url(#cert-paper-noise)" />
+                    </svg>
+
+                    <div className="hp-tut__cert-inner">
+                      <div className="hp-tut__cert-head">
+                        <SiteLogo className="hp-tut__cert-logo" />
+                        <span className="hp-tut__cert-id">ID · DM-2026-9F4A</span>
                       </div>
 
-                      <div className="hp-tut__cert-verify">
-                        <div className="hp-tut__cert-meta">
-                          <span>Issued 12 Nov 2026</span>
-                          <span className="hp-tut__cert-link">
-                            devopsmentor.io/verify/dm-9f4a-82c1-b7e0
-                          </span>
+                      <div className="hp-tut__cert-main">
+                        <p className="hp-tut__cert-statement">This certifies that</p>
+                        <p className="hp-tut__cert-name">Abdullah Khan Niazi</p>
+                        <p className="hp-tut__cert-course">
+                          has completed <strong>Linux Fundamentals</strong>
+                        </p>
+                      </div>
+
+                      <div className="hp-tut__cert-foot">
+                        <div className="hp-tut__cert-sig-block">
+                          <svg
+                            className="hp-tut__cert-sig"
+                            viewBox="0 0 180 48"
+                            fill="none"
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="M10 34 C 18 14, 28 10, 32 28 C 35 38, 42 18, 48 22 C 53 25, 52 34, 60 28 C 68 22, 74 12, 78 24 C 81 33, 88 26, 98 22 C 110 17, 124 26, 138 22 C 148 19, 158 17, 170 20"
+                              stroke="currentColor"
+                              strokeWidth="1.75"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                          <span className="hp-tut__cert-sig-label">Program Director</span>
                         </div>
-                        <svg
-                          className="hp-tut__cert-qr"
-                          viewBox="0 0 21 21"
-                          fill="currentColor"
-                          aria-hidden="true"
-                        >
-                          {/* Top-left finder */}
-                          <path d="M0 0h7v7H0V0zm1 1v5h5V1H1zm1 1h3v3H2V2z" />
-                          {/* Top-right finder */}
-                          <path d="M14 0h7v7h-7V0zm1 1v5h5V1h-5zm1 1h3v3h-3V2z" />
-                          {/* Bottom-left finder */}
-                          <path d="M0 14h7v7H0v-7zm1 1v5h5v-5H1zm1 1h3v3H2v-3z" />
-                          {/* Timing & data modules */}
-                          <path d="M8 1h1v1H8V1zm2 0h2v1h-2V1zm-1 2h1v1H9V3zm2 0h1v2h-1V3zM8 5h1v1H8V5zm2 1h2v1h-2V6zM1 8h1v1H1V8zm2 0h2v1H3V8zm3 0h1v2H6V8zm2 0h2v1H8V8zm3 0h1v1h-1V8zm2 0h2v1h-2V8zm3 0h1v1h-1V8zm2 0h2v1h-2V8zM0 10h2v1H0v-1zm3 0h1v1H3v-1zm2 0h2v1H5v-1zm3 0h1v2H8v-2zm2 0h2v1h-2v-1zm3 0h1v1h-1v-1zm2 0h2v1h-2v-1zm3 0h2v1h-2v-1zM1 12h1v1H1v-1zm2 0h1v1H3v-1zm3 0h1v1H6v-1zm4 0h2v1h-2v-1zm3 0h1v1h-1v-1zm2 0h1v1h-1v-1zm3 0h2v1h-2v-1zM8 14h2v1H8v-1zm3 0h1v1h-1v-1zm2 0h2v2h-2v-2zm3 0h1v1h-1v-1zm2 0h2v1h-2v-1zM9 16h1v2H9v-2zm2 0h1v1h-1v-1zm4 0h2v1h-2v-1zm3 0h1v2h-1v-2zM8 18h1v2H8v-2zm2 0h2v1h-2v-1zm3 0h1v2h-1v-2zm2 0h2v1h-2v-1zm3 1h2v1h-2v-1zM10 20h1v1h-1v-1zm5 0h2v1h-2v-1z" />
-                        </svg>
+
+                        <div className="hp-tut__cert-verify">
+                          <div className="hp-tut__cert-meta">
+                            <span>Issued 12 Nov 2026</span>
+                            <span className="hp-tut__cert-link">
+                              devopsmentor.io/verify/dm-9f4a-82c1-b7e0
+                            </span>
+                          </div>
+                          <svg
+                            className="hp-tut__cert-qr"
+                            viewBox="0 0 21 21"
+                            fill="currentColor"
+                            aria-hidden="true"
+                          >
+                            {/* Top-left finder */}
+                            <path d="M0 0h7v7H0V0zm1 1v5h5V1H1zm1 1h3v3H2V2z" />
+                            {/* Top-right finder */}
+                            <path d="M14 0h7v7h-7V0zm1 1v5h5V1h-5zm1 1h3v3h-3V2z" />
+                            {/* Bottom-left finder */}
+                            <path d="M0 14h7v7H0v-7zm1 1v5h5v-5H1zm1 1h3v3H2v-3z" />
+                            {/* Timing & data modules */}
+                            <path d="M8 1h1v1H8V1zm2 0h2v1h-2V1zm-1 2h1v1H9V3zm2 0h1v2h-1V3zM8 5h1v1H8V5zm2 1h2v1h-2V6zM1 8h1v1H1V8zm2 0h2v1H3V8zm3 0h1v2H6V8zm2 0h2v1H8V8zm3 0h1v1h-1V8zm2 0h2v1h-2V8zm3 0h1v1h-1V8zm2 0h2v1h-2V8zM0 10h2v1H0v-1zm3 0h1v1H3v-1zm2 0h2v1H5v-1zm3 0h1v2H8v-2zm2 0h2v1h-2v-1zm3 0h1v1h-1v-1zm2 0h2v1h-2v-1zm3 0h2v1h-2v-1zM1 12h1v1H1v-1zm2 0h1v1H3v-1zm3 0h1v1H6v-1zm4 0h2v1h-2v-1zm3 0h1v1h-1v-1zm2 0h1v1h-1v-1zm3 0h2v1h-2v-1zM8 14h2v1H8v-1zm3 0h1v1h-1v-1zm2 0h2v2h-2v-2zm3 0h1v1h-1v-1zm2 0h2v1h-2v-1zM9 16h1v2H9v-2zm2 0h1v1h-1v-1zm4 0h2v1h-2v-1zm3 0h1v2h-1v-2zM8 18h1v2H8v-2zm2 0h2v1h-2v-1zm3 0h1v2h-1v-2zm2 0h2v1h-2v-1zm3 1h2v1h-2v-1zM10 20h1v1h-1v-1zm5 0h2v1h-2v-1z" />
+                          </svg>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            </article>
+              </article>
+            </div>
           </div>
         </div>
 
@@ -1580,6 +1656,43 @@ const TARGET_AUDIENCES: AudienceItem[] = [
   },
 ];
 
+/**
+ * Two-step attention: step 1 (card + image zoom) on engage, step 2 after a dwell where the image
+ * breaks out over the whole card (and ~7% beyond) while the copy drops to the bottom over a scrim.
+ * Step 2 is FLIP-style: geometry is measured once into CSS variables, then only transform and
+ * clip-path animate.
+ */
+function AudienceCard({ item }: { item: AudienceItem }) {
+  const { ref, step } = useDwellSteps<HTMLDivElement>([0]);
+
+  return (
+    <div ref={ref} className="hp-audiences-card" data-step={step}>
+      <div className="hp-audiences-card__top">
+        <div className="hp-audiences-card__media">
+          <ParallaxShot
+            src={item.image}
+            alt={item.alt}
+            width={1280}
+            height={800}
+            detail={item.detail}
+          />
+        </div>
+        <h3 className="hp-audiences-card__title">{item.title}</h3>
+        <p className="hp-audiences-card__body">{item.body}</p>
+      </div>
+
+      {item.linkTo && item.linkLabel && (
+        <div className="hp-audiences-card__bottom">
+          <Link to={item.linkTo} className="hp-audiences-card__link">
+            <span>{item.linkLabel}</span>
+            <Icon name="arrow-right" size={14} />
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TargetAudiencesSection() {
   const revealRef = useScrollReveal<HTMLDivElement>();
   return (
@@ -1594,30 +1707,7 @@ function TargetAudiencesSection() {
 
           <div className="hp-audiences__grid site-stagger">
             {TARGET_AUDIENCES.map((item) => (
-              <div key={item.id} className="hp-audiences-card spot">
-                <div className="hp-audiences-card__top">
-                  <div className="hp-audiences-card__media">
-                    <ParallaxShot
-                      src={item.image}
-                      alt={item.alt}
-                      width={1280}
-                      height={800}
-                      detail={item.detail}
-                    />
-                  </div>
-                  <h3 className="hp-audiences-card__title">{item.title}</h3>
-                  <p className="hp-audiences-card__body">{item.body}</p>
-                </div>
-
-                {item.linkTo && item.linkLabel && (
-                  <div className="hp-audiences-card__bottom">
-                    <Link to={item.linkTo} className="hp-audiences-card__link">
-                      <span>{item.linkLabel}</span>
-                      <Icon name="arrow-right" size={14} />
-                    </Link>
-                  </div>
-                )}
-              </div>
+              <AudienceCard key={item.id} item={item} />
             ))}
           </div>
         </div>
@@ -1643,25 +1733,25 @@ function EducatorSpotlightSection() {
             {/* Left Column: 2x2 feature card grid + CTA */}
             <div className="hp-educator__copy">
               <ul className="hp-educator__bullets site-stagger">
-                <li className="hp-educator__bullet spot">
+                <li className="hp-educator__bullet">
                   <span className="hp-educator__bullet-title">Ready in seconds</span>
                   <span className="hp-educator__bullet-body">
                     Students open a lab and start. Nothing to install.
                   </span>
                 </li>
-                <li className="hp-educator__bullet spot">
+                <li className="hp-educator__bullet">
                   <span className="hp-educator__bullet-title">Checked automatically</span>
                   <span className="hp-educator__bullet-body">
                     Every lab verifies the student’s work for you.
                   </span>
                 </li>
-                <li className="hp-educator__bullet spot">
+                <li className="hp-educator__bullet">
                   <span className="hp-educator__bullet-title">See who’s stuck</span>
                   <span className="hp-educator__bullet-body">
                     Track progress and spot where the class struggles.
                   </span>
                 </li>
-                <li className="hp-educator__bullet spot">
+                <li className="hp-educator__bullet">
                   <span className="hp-educator__bullet-title">Your class, your roster</span>
                   <span className="hp-educator__bullet-body">
                     Create classes, invite students, assign modules.
@@ -1702,7 +1792,6 @@ function EducatorSpotlightSection() {
 function FinalCtaSection() {
   const revealRef = useScrollReveal<HTMLDivElement>();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const { initiateOAuth } = useOAuthLogin();
 
   return (
     <section className="hp-final" aria-labelledby="hp-final-title">
@@ -1738,10 +1827,10 @@ function FinalCtaSection() {
                   <h3 className="hp-final-card__heading">Create Your Free Account</h3>
 
                   <div className="hp-final-card__actions flex flex-col gap-3">
-                    <OAuthButton provider="google" onClick={() => initiateOAuth('google')} />
-                    <OAuthButton provider="github" onClick={() => initiateOAuth('github')} />
+                    <OAuthButton provider="google" intent="signup" />
+                    <OAuthButton provider="github" intent="signup" />
 
-                    <p className="hp-final-card__divider" aria-hidden="true">
+                    <p className="hp-final-card__or" aria-hidden="true">
                       or
                     </p>
 
@@ -1778,7 +1867,17 @@ function FinalCtaSection() {
 }
 
 // ─── Main Homepage Composition ────────────────────────────────────────────────
+/** Homepage image assets that assemble from their own pixels as they scroll into view. */
+const PARTICLE_REVEAL = [
+  '.hp-hero img',
+  '.hp-road-node__img',
+  '.hp-audiences-card__media .pshot__img',
+  '.hp-educator__visual-col .pshot__img',
+].join(', ');
+
 export default function HomePage() {
+  const rootRef = useRef<HTMLDivElement>(null);
+  useParticleReveal(rootRef, PARTICLE_REVEAL);
   useIdleCue();
   useEffect(() => {
     document.documentElement.classList.add('site-home');
@@ -1787,13 +1886,16 @@ export default function HomePage() {
 
   return (
     <SiteLayout>
-      <HeroSection />
-      <LearningDashboardSection />
-      <ModuleCatalogTeaserSection />
-      <TutorialsLabsSection />
-      <TargetAudiencesSection />
-      <EducatorSpotlightSection />
-      <FinalCtaSection />
+      <BootLoader />
+      <div ref={rootRef} className="hp-root">
+        <HeroSection />
+        <LearningDashboardSection />
+        <ModuleCatalogTeaserSection />
+        <TutorialsLabsSection />
+        <TargetAudiencesSection />
+        <EducatorSpotlightSection />
+        <FinalCtaSection />
+      </div>
     </SiteLayout>
   );
 }

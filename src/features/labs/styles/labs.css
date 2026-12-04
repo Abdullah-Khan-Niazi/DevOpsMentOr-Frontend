@@ -640,12 +640,12 @@
   max-width: 34rem;
 }
 
-.ai-mentor-modal__prompt-chip {
+.ai-mentor-modal__prompt {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   border: 0.0625rem solid var(--paper-line);
   background-color: var(--pearl-100);
   color: var(--ink);
@@ -659,14 +659,14 @@
     box-shadow var(--motion-color);
 }
 
-.ai-mentor-modal__prompt-chip:hover:not(:disabled) {
+.ai-mentor-modal__prompt:hover:not(:disabled) {
   transform: translateY(-0.0625rem);
   border-color: var(--ink);
   background-color: var(--pearl-200);
   box-shadow: var(--shadow-xs);
 }
 
-.ai-mentor-modal__prompt-chip:active:not(:disabled) {
+.ai-mentor-modal__prompt:active:not(:disabled) {
   transform: scale(var(--press-scale));
 }
 

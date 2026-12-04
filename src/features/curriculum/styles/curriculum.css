@@ -218,49 +218,6 @@
   color: var(--pearl-200);
 }
 
-/* Topic filter: a toggle button with a selected state, not a pill. */
-.learn-topic-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 2rem;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-md);
-  border: 0.0625rem solid var(--paper-line);
-  background-color: var(--pearl-100);
-  color: var(--text-secondary);
-  font-size: var(--text-body-s);
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    scale var(--motion-press),
-    border-color var(--motion-color),
-    background-color var(--motion-color),
-    color var(--motion-color);
-}
-
-.learn-topic-pill:hover {
-  border-color: var(--paper-line-strong);
-  color: var(--ink);
-}
-
-.learn-topic-pill:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.learn-topic-pill[data-active='true'] {
-  --state-color: var(--pearl-100);
-  background-color: var(--ink);
-  border-color: var(--ink);
-  color: var(--pearl-100);
-}
-
-.learn-topic-pill:active {
-  scale: var(--press-scale);
-}
-
 .learn-course-card {
   display: flex;
   flex-direction: column;
@@ -326,7 +283,6 @@ a:active > .learn-course-card {
 @media (prefers-reduced-motion: reduce) {
   .learn-hero__cta,
   .learn-hero__cta .icon,
-  .learn-topic-pill,
   .learn-course-card,
   .learn-hero__bar-fill {
     translate: none;

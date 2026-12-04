@@ -50,6 +50,15 @@ export function SiteHeader() {
     location.pathname,
   );
 
+  // A clicked nav link keeps focus after the route changes; drop it so it cannot hold the bar open
+  // (keyboard users keep their place: only pointer-given focus is cleared).
+  useEffect(() => {
+    const el = document.activeElement;
+    if (el instanceof HTMLElement && navRef.current?.closest('header')?.contains(el)) {
+      if (!el.matches(':focus-visible')) el.blur();
+    }
+  }, [location.pathname]);
+
   useEffect(() => {
     function handleScroll() {
       if (ticking.current) return;
@@ -57,8 +66,12 @@ export function SiteHeader() {
       requestAnimationFrame(() => {
         const y = window.scrollY;
         setScrolled(y > 80);
-        // Hide on scroll-down past 600px, show immediately on scroll-up
-        if (y > 600 && y > lastScrollY.current) {
+        // Immersive pages (About sets data-site-header-dark) keep the bar hidden past the top in
+        // both directions: programmatic snap/autoplay scrolls must not pop it back in. It returns
+        // via the pointer-at-top peek or keyboard focus (SiteHeader.css).
+        const immersive = document.documentElement.hasAttribute('data-site-header-dark');
+        // Otherwise: hide on scroll-down past 600px, show immediately on scroll-up
+        if (immersive ? y > 80 : y > 600 && y > lastScrollY.current) {
           setHidden(true);
         } else {
           setHidden(false);

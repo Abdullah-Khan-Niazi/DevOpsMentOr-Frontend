@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { Route, Routes, Navigate, useParams } from 'react-router-dom';
 import { ProtectedRoute } from '@/features/auth/components/ProtectedRoute';
 import { LogoLoader } from '@/shared/components/LogoLoader';
+import { ParticleLogoLoader } from '@/shared/components/ParticleLogoLoader';
 import {
   AdminDashboardSkeleton,
   AnalyticsPageSkeleton,
@@ -49,7 +50,7 @@ const VerifyEmailPage = lazy(() => import('@/features/auth/pages/VerifyEmailPage
 const OnboardingPage = lazy(() => import('@/features/auth/pages/OnboardingPage'));
 const ForgotPasswordPage = lazy(() => import('@/features/auth/pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('@/features/auth/pages/ResetPasswordPage'));
-const OAuthCallbackPage = lazy(() => import('@/features/auth/pages/OAuthCallbackPage'));
+const AuthCompletePage = lazy(() => import('@/features/auth/pages/AuthCompletePage'));
 const AdminAcceptInvitePage = lazy(() => import('@/features/admin/pages/AdminAcceptInvitePage'));
 const AdminPlatformAdminsPage = lazy(
   () => import('@/features/admin/pages/AdminPlatformAdminsPage'),
@@ -89,7 +90,10 @@ const OrgClassInvitePage = lazy(() => import('@/features/org/pages/OrgClassInvit
 const OrgProfessorsPage = lazy(() => import('@/features/org/pages/OrgProfessorsPage'));
 const OrgSettingsPage = lazy(() => import('@/features/org/pages/OrgSettingsPage'));
 const EnrollAcceptPage = lazy(() => import('@/features/enrollment/pages/EnrollAcceptPage'));
-const StudentMyClassPage = lazy(() => import('@/features/enrollment/pages/StudentMyClassPage'));
+const StudentClassDashboardPage = lazy(
+  () => import('@/features/org/pages/StudentClassDashboardPage'),
+);
+const ProfessorDashboardPage = lazy(() => import('@/features/org/pages/ProfessorDashboardPage'));
 // ─── F4 canonical curriculum (admin + learner) ─────────────────────────────
 const AdminCurriculumPage = lazy(() => import('@/features/curriculum/pages/AdminCurriculumPage'));
 const LearnPage = lazy(() => import('@/features/curriculum/pages/LearnPage'));
@@ -164,6 +168,7 @@ const FaqPage = lazy(() => import('@/pages/site/FaqPage'));
 const NotFoundPage = lazy(() => import('@/pages/site/NotFoundPage'));
 // ─── Secondary site pages (footer destinations) ──────────────────────────────
 const CareersPage = lazy(() => import('@/pages/site/CareersPage'));
+const OrganizationsPage = lazy(() => import('@/pages/site/OrganizationsPage'));
 const DocumentationPage = lazy(() => import('@/pages/site/DocumentationPage'));
 const PrivacyPage = lazy(() => import('@/pages/site/PrivacyPage'));
 const TermsPage = lazy(() => import('@/pages/site/TermsPage'));
@@ -190,6 +195,11 @@ function LazyPage({
   label?: string;
 }) {
   return <Suspense fallback={skeleton ?? <LogoLoader fill label={label} />}>{children}</Suspense>;
+}
+
+/** Suspense boundary for public site pages: the particle-morph logo loader. */
+function SiteLazyPage({ children, label = 'the page' }: { children: ReactNode; label?: string }) {
+  return <Suspense fallback={<ParticleLogoLoader label={label} />}>{children}</Suspense>;
 }
 
 export function AppRoutes() {
@@ -250,10 +260,10 @@ export function AppRoutes() {
       />
 
       <Route
-        path={ROUTES.OAUTH_CALLBACK}
+        path={ROUTES.AUTH_COMPLETE}
         element={
           <LazyPage skeleton={<AuthPageSkeleton />}>
-            <OAuthCallbackPage />
+            <AuthCompletePage />
           </LazyPage>
         }
       />
@@ -410,7 +420,7 @@ export function AppRoutes() {
             element={
               <PermissionRouteGuard permission="enrollment:read" roles="org_student">
                 <LazyPage skeleton={<LearnPageSkeleton />}>
-                  <StudentMyClassPage />
+                  <StudentClassDashboardPage />
                 </LazyPage>
               </PermissionRouteGuard>
             }
@@ -921,6 +931,22 @@ export function AppRoutes() {
 
       {/* ─── F3 org workspace (OrgAdminShell, permission-gated) ─────────── */}
       <Route
+        path={ROUTES.PROFESSOR_DASHBOARD}
+        element={
+          <PermissionRouteGuard
+            permission={['org:manage', 'org:classes:manage', 'class:manage', 'progress.class.read']}
+          >
+            <Suspense fallback={<OrgDashboardSkeleton />}>
+              <OrgAdminShell>
+                <LazyPage skeleton={<OrgDashboardSkeleton />}>
+                  <ProfessorDashboardPage />
+                </LazyPage>
+              </OrgAdminShell>
+            </Suspense>
+          </PermissionRouteGuard>
+        }
+      />
+      <Route
         path={ROUTES.ORG_DASHBOARD}
         element={
           <PermissionRouteGuard permission={['org:manage', 'org:classes:manage', 'class:manage']}>
@@ -1097,65 +1123,73 @@ export function AppRoutes() {
         <Route
           path={ROUTES.CURRICULUM}
           element={
-            <LazyPage label="Loading the curriculum">
+            <SiteLazyPage label="Loading the curriculum">
               <CurriculumPage />
-            </LazyPage>
+            </SiteLazyPage>
           }
         />
         <Route
           path={ROUTES.PRICING}
           element={
-            <LazyPage label="Loading plans and pricing">
+            <SiteLazyPage label="Loading plans and pricing">
               <PricingPage />
-            </LazyPage>
+            </SiteLazyPage>
           }
         />
         <Route
           path={ROUTES.ABOUT}
           element={
-            <LazyPage label="Opening the About page">
+            <SiteLazyPage label="Opening the About page">
               <AboutPage />
-            </LazyPage>
+            </SiteLazyPage>
           }
         />
         <Route
           path={ROUTES.CONTACT}
           element={
-            <LazyPage label="Opening the contact form">
+            <SiteLazyPage label="Opening the contact form">
               <ContactPage />
-            </LazyPage>
+            </SiteLazyPage>
           }
         />
         <Route
           path={ROUTES.SECURITY_TRUST}
           element={
-            <LazyPage label="Opening Security and trust">
+            <SiteLazyPage label="Opening Security and trust">
               <SecurityTrustPage />
-            </LazyPage>
+            </SiteLazyPage>
           }
         />
         <Route
           path={ROUTES.FAQ}
           element={
-            <LazyPage label="Loading frequently asked questions">
+            <SiteLazyPage label="Loading frequently asked questions">
               <FaqPage />
+            </SiteLazyPage>
+          }
+        />
+        <Route
+          path={ROUTES.ORGANIZATIONS}
+          element={
+            <LazyPage label="Opening Organizations">
+              <OrganizationsPage />
             </LazyPage>
           }
         />
         <Route
           path={ROUTES.CAREERS}
           element={
-            <LazyPage label="Opening Careers">
+            <SiteLazyPage label="Opening Careers">
               <CareersPage />
-            </LazyPage>
+            </SiteLazyPage>
           }
         />
         <Route
           path={ROUTES.DOCUMENTATION}
           element={
-            <LazyPage label="Opening the documentation">
+            <SiteLazyPage label="Opening the documentation">
               <DocumentationPage />
-            </LazyPage>
+            </SiteLazyPage>
           }
         />
         <Route path={ROUTES.MODULE_CATALOG} element={<Navigate to={ROUTES.CURRICULUM} replace />} />
@@ -1163,25 +1197,25 @@ export function AppRoutes() {
         <Route
           path={ROUTES.PRIVACY}
           element={
-            <LazyPage label="Opening the privacy policy">
+            <SiteLazyPage label="Opening the privacy policy">
               <PrivacyPage />
-            </LazyPage>
+            </SiteLazyPage>
           }
         />
         <Route
           path={ROUTES.TERMS}
           element={
-            <LazyPage label="Opening the terms of service">
+            <SiteLazyPage label="Opening the terms of service">
               <TermsPage />
-            </LazyPage>
+            </SiteLazyPage>
           }
         />
         <Route
           path="*"
           element={
-            <LazyPage label="Looking for that page">
+            <SiteLazyPage label="Looking for that page">
               <NotFoundPage />
-            </LazyPage>
+            </SiteLazyPage>
           }
         />
       </Route>

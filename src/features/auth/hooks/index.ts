@@ -1,7 +1,7 @@
 export { useLogin } from './useLogin';
 export { useSignup } from './useSignup';
 export { useLogout } from './useLogout';
-export { useOAuthLogin, useOAuthSignup } from './useOAuth';
+export { useOAuthComplete } from './useOAuthComplete';
 export { useSessionValidator } from './useSessionValidator';
 export { useAuthBootstrap, useAuthReady } from './useAuthBootstrap';
 export { useVerifyEmail, useResendVerification } from './useVerifyEmail';

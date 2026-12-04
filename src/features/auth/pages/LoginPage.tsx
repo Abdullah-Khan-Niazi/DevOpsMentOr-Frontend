@@ -18,7 +18,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Welcome back">
+    <AuthLayout title="Welcome back" subtitle="Pick up where you left off." scene="login">
       {notice ? (
         <InlineAlert tone="error" title="Sign-in not completed">
           {notice}

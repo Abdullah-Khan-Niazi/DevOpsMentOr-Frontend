@@ -96,7 +96,7 @@ export default function VerifyEmailPage() {
 
   if (verified) {
     return (
-      <AuthLayout title="Email verified">
+      <AuthLayout title="Email verified" scene="finish">
         <div className="flex flex-col gap-6">
           {info ? (
             <p className="auth-alert auth-alert--success auth-alert--margin" role="status">
@@ -116,7 +116,7 @@ export default function VerifyEmailPage() {
   }
 
   return (
-    <AuthLayout title="Verify your email">
+    <AuthLayout title="Verify your email" scene="verify">
       <div className="flex flex-col gap-4">
         <Input
           label="Email address"

@@ -1,0 +1,25 @@
+/* Page-transition overlay (see PageTransitionProvider.tsx). Fixed, above the header, inert by default. */
+.page-transition {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-transition);
+  visibility: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.page-transition[data-blocking='true'] {
+  pointer-events: auto;
+  cursor: progress;
+}
+
+.page-transition__fade,
+.page-transition__pixels,
+.page-transition__warp {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+

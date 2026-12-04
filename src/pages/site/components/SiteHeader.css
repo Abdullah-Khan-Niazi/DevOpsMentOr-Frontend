@@ -102,7 +102,6 @@
   user-select: none;
   transition:
     color var(--duration-fast) var(--ease-standard),
-    background-color var(--duration-fast) var(--ease-standard),
     transform var(--duration-fast) var(--ease-standard);
   white-space: nowrap;
 }
@@ -121,42 +120,45 @@
   opacity: 0;
   transition:
     transform var(--duration-base) var(--ease-standard),
+    height var(--motion-press),
     opacity var(--duration-fast) var(--ease-standard);
 }
 
+/* Nav exception: no fill on any state. Hover = full-contrast text + ghost underline;
+   pressed = underline thickens; selected = the sliding indicator below. */
 .site-header__nav-item:hover:not(:disabled):not([aria-disabled='true']) {
   color: var(--ink);
-  background-color: color-mix(in srgb, var(--pearl-200) 70%, transparent);
-  transform: translateY(-0.0625rem);
 }
 
-.site-header__nav-item:hover:not(.site-header__nav-item--active):not(:disabled):not([aria-disabled='true'])::after {
-  transform: scaleX(0.45);
-  opacity: 0.35;
+.site-header__nav-item:hover:not(.site-header__nav-item--active):not(:disabled):not(
+    [aria-disabled='true']
+  )::after {
+  transform: scaleX(1);
+  opacity: 0.3;
 }
 
 .site-header__nav-item:focus-visible {
   color: var(--ink);
-  background-color: color-mix(in srgb, var(--pearl-200) 70%, transparent);
   outline: 0.125rem solid var(--ink);
   outline-offset: 0.125rem;
   border-radius: var(--radius-sm);
 }
 
-.site-header__nav-item:active:not(:disabled):not([aria-disabled='true']) {
-  transform: translateY(0) scale(0.97);
-  background-color: color-mix(in srgb, var(--pearl-300) 80%, transparent);
+.site-header__nav-item:active:not(:disabled):not([aria-disabled='true'])::after {
+  height: 0.25rem;
+  transform: scaleX(1);
+  opacity: 0.5;
+}
+
+.site-header:has(.site-header__nav-item:active:not([aria-disabled='true']))
+  .site-header__nav-indicator {
+  height: 0.25rem;
 }
 
 /* `--active` follows the click (optimistic), aria-current follows the route. The weight stays at
    500 so item widths never shift while the indicator slides. */
 .site-header__nav-item--active {
   color: var(--ink);
-}
-
-.site-header__nav-item--active:hover:not(:disabled):not([aria-disabled='true']) {
-  transform: translateY(0);
-  background-color: color-mix(in srgb, var(--pearl-200) 55%, transparent);
 }
 
 /* The active underline is the shared sliding indicator (TabRow.css `.tab-row__indicator`), which
@@ -507,4 +509,115 @@
   .site-header__menu-toggle {
     display: inline-flex;
   }
+}
+
+/* ─── Opt-in hide (useHideSiteHeader): slides away while a page plays a full-viewport scene and
+   stays away (the pointer peek does not apply there). Keyboard focus (:focus-visible) still brings
+   it back; focus left on a clicked link does not. ── */
+html[data-site-header-hidden] .site-header:not(:has(:focus-visible)) {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.site-header {
+  transition:
+    transform var(--duration-base) var(--ease-standard),
+    opacity var(--duration-base) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard),
+    height var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+/* ─── About: black top bar (useDarkSiteHeader sets data-site-header-dark on <html>) ───────────────
+   Ink-deep surface, pearl text and logo, matching hover/active states. */
+html[data-site-header-dark] .site-header,
+html[data-site-header-dark] .site-header--scrolled {
+  background: var(--ink-deep);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom-color: color-mix(in srgb, var(--pearl-100) 10%, transparent);
+  box-shadow: none;
+}
+html[data-site-header-dark] .site-header .logo,
+html[data-site-header-dark] .site-header .logo--full {
+  color: var(--pearl-100);
+}
+html[data-site-header-dark] .site-header__nav-item {
+  color: color-mix(in srgb, var(--pearl-100) 72%, transparent);
+}
+html[data-site-header-dark] .site-header__nav-item::after {
+  background-color: var(--pearl-100);
+}
+html[data-site-header-dark] .site-header__nav-item:hover:not(:disabled):not([aria-disabled='true']),
+html[data-site-header-dark] .site-header__nav-item:focus-visible {
+  color: var(--pearl-100);
+  background-color: transparent;
+}
+html[data-site-header-dark] .site-header__nav-item:focus-visible,
+html[data-site-header-dark] .site-header__login:focus-visible,
+html[data-site-header-dark] .site-header__signup:focus-visible,
+html[data-site-header-dark] .site-header .btn:focus-visible {
+  outline-color: var(--pearl-100);
+}
+html[data-site-header-dark] .site-header__nav-item--active,
+html[data-site-header-dark]
+  .site-header__nav-item--active:hover:not(:disabled):not([aria-disabled='true']) {
+  color: var(--pearl-100);
+}
+html[data-site-header-dark] .site-header__nav-indicator {
+  background-color: var(--pearl-100);
+}
+html[data-site-header-dark] .site-header__login {
+  color: var(--pearl-100);
+}
+/* Log in CTA (shared ghost Button) on ink-deep: pearl text, transparent fill, 20% pearl border. */
+html[data-site-header-dark] .site-header__actions .btn--ghost {
+  height: 2.25rem;
+  background-color: transparent;
+  color: var(--pearl-100);
+  border: 0.0625rem solid color-mix(in srgb, var(--pearl-100) 20%, transparent);
+  box-shadow: none;
+}
+html[data-site-header-dark]
+  .site-header__actions
+  .btn--ghost:hover:not(:disabled, [aria-busy='true']) {
+  background-color: color-mix(in srgb, var(--pearl-100) 10%, transparent);
+  border-color: var(--pearl-100);
+  color: var(--pearl-100);
+}
+html[data-site-header-dark]
+  .site-header__actions
+  .btn--ghost:active:not(:disabled, [aria-busy='true']) {
+  background-color: color-mix(in srgb, var(--pearl-100) 16%, transparent);
+  border-color: var(--pearl-100);
+  color: var(--pearl-100);
+}
+html[data-site-header-dark] .site-header__actions .btn--ghost:focus-visible {
+  box-shadow:
+    0 0 0 0.125rem var(--ink-deep),
+    0 0 0 0.25rem var(--pearl-100);
+}
+html[data-site-header-dark] .site-header__signup {
+  background-color: var(--pearl-100);
+  color: var(--ink);
+  border-color: var(--pearl-300);
+}
+html[data-site-header-dark] .site-header__signup:hover {
+  background-color: var(--pearl-200);
+  border-color: var(--pearl-300);
+  color: var(--ink);
+}
+html[data-site-header-dark] .site-header__signup:active {
+  background-color: var(--pearl-300);
+}
+html[data-site-header-dark] .site-header:not(:has(.site-mobile-menu--open)) .site-header__menu-bar {
+  background-color: var(--pearl-100);
+}
+
+/* Immersive pages: the scroll-hidden bar comes back only on a top-edge peek (not during a
+   playing scene, see useHideSiteHeader) or keyboard focus. */
+html[data-site-header-dark][data-site-header-peek]:not([data-site-header-hidden]) .site-header--hidden,
+html[data-site-header-dark] .site-header--hidden:has(:focus-visible) {
+  transform: none;
 }

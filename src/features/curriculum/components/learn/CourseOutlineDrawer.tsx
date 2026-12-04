@@ -123,7 +123,7 @@ function ModuleNode({
             {module.title}
           </span>
           <span className="truncate text-xs font-normal text-muted-foreground">
-            {[pluralize(module.lessonCount, 'item', 'items'), duration].filter(Boolean).join(' · ')}
+            {[pluralize(module.lessonCount, 'item', 'items'), duration].filter(Boolean).join(', ')}
           </span>
         </span>
       }

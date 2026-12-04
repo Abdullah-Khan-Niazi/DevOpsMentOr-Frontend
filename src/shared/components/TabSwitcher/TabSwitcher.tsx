@@ -13,7 +13,8 @@ import './TabSwitcher.css';
 export interface TabSwitcherItem<T extends string> {
   id: T;
   label: string;
-  icon: IconName;
+  /** Optional glyph; it always follows the tab's text colour. */
+  icon?: IconName;
   disabled?: boolean;
   /** Native tooltip for the tab button (use when the label alone is ambiguous). */
   title?: string;

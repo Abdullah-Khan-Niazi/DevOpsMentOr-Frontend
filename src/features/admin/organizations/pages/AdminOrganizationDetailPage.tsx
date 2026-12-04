@@ -1185,7 +1185,11 @@ export function OrgDetailForm({
         busy={inviteMembersMutation.isPending}
         footer={(requestClose) => (
           <>
-            <Button variant="secondary" onClick={requestClose}>
+            <Button
+              variant="secondary"
+              onClick={requestClose}
+              disabled={inviteMembersMutation.isPending}
+            >
               Cancel
             </Button>
             <Button

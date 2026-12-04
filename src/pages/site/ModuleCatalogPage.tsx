@@ -44,7 +44,7 @@ export default function ModuleCatalogPage() {
                     {modulesForPhase(phase.moduleNums).map((module) => (
                       <article
                         key={module.num}
-                        className="mc-module-card spot"
+                        className="mc-module-card"
                         aria-label={`Module ${module.num}: ${module.title}`}
                       >
                         <span className="mc-module-card__num">{module.num}</span>

@@ -1,0 +1,55 @@
+.particle-logo-loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 60vh;
+  padding: var(--space-6);
+  background: var(--paper);
+  color: var(--ink);
+  opacity: 0;
+  cursor: progress;
+}
+
+.particle-logo-loader[data-visible] {
+  opacity: 1;
+  transition: opacity 200ms ease;
+}
+
+.particle-logo-loader__canvas {
+  display: block;
+  width: min(80vw, 30rem);
+  aspect-ratio: 825 / 642;
+  height: auto;
+}
+
+svg.particle-logo-loader__canvas {
+  width: min(50vw, 16rem);
+  aspect-ratio: 525 / 342;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .particle-logo-loader[data-visible] {
+    transition: none;
+  }
+}
+
+/* First-load overlay (BootLoader): covers the page until it has loaded, then fades out. */
+.boot-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  transition: opacity 400ms var(--ease-out);
+}
+
+.boot-loader[data-phase='fading'] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.boot-loader .particle-logo-loader {
+  min-height: 100vh;
+}
