@@ -7,7 +7,9 @@ import {
   ErrorState,
   InlineAlert,
   LoadingState,
+  TabSwitcher,
   type ButtonStatus,
+  type TabSwitcherItem,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { useAuthStore } from '@/features/auth/stores/authStore';
@@ -20,6 +22,11 @@ import { StripeElementsWrapper } from './StripeElementsWrapper';
 import { useCreateCheckout, usePricingPlans } from '../hooks/useCheckout';
 import type { BillingCycle, PlanTier } from '../types';
 import './pricing-checkout.css';
+
+const CYCLE_ITEMS: ReadonlyArray<TabSwitcherItem<BillingCycle>> = [
+  { id: 'monthly', label: 'Monthly', icon: 'calendar' },
+  { id: 'annual', label: 'Annual', icon: 'calendar' },
+];
 
 type PaidPlanTier = PlanTier & { planType: Exclude<PlanTier['planType'], 'free'> };
 
@@ -148,24 +155,13 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
 
       <section className="pricing-checkout__section">
         <h3 className="pricing-checkout__section-title">Billing cycle</h3>
-        <div className="pricing-checkout__cycle">
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-pressed={cycle === 'monthly'}
-            onClick={() => setCycle('monthly')}
-          >
-            Monthly
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-pressed={cycle === 'annual'}
-            onClick={() => setCycle('annual')}
-          >
-            Annual
-          </Button>
-        </div>
+        <TabSwitcher
+          items={CYCLE_ITEMS}
+          value={cycle}
+          onChange={setCycle}
+          ariaLabel="Billing cycle"
+          size="md"
+        />
       </section>
 
       <section className="pricing-checkout__section">

@@ -1,4 +1,4 @@
-/* ─── §5.5 Pricing Page Styles ─────────────────────────────────────────────── */
+/* Pricing page: plan cards, comparison table, organizations block, FAQ. */
 
 .prc-page {
   display: flex;
@@ -6,108 +6,121 @@
   width: 100%;
 }
 
-/* ── §5.5.1 Header Section ────────────────────────────────────────────────── */
 .prc-header-section {
   padding-top: var(--space-24);
   padding-bottom: var(--space-16);
 }
 
-.prc-headline {
-  margin: 0 0 var(--space-4) 0;
-  font-family: var(--font-display);
-  font-size: var(--text-display-l);
-  line-height: var(--leading-tight);
-  color: var(--color-text-primary);
-  letter-spacing: var(--tracking-tight);
+.prc-plans-section {
+  padding: var(--space-16) 0 var(--space-24);
 }
 
-.prc-subhead {
+.prc-cycle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-12);
+}
+
+.prc-cycle__note {
   margin: 0;
-  max-width: 40rem;
   font-family: var(--font-body);
-  font-size: var(--text-body-l);
-  line-height: var(--leading-normal);
+  font-size: var(--text-body-m);
   color: var(--color-text-secondary);
 }
 
-/* ── §5.5.2 Two-Column Comparison ────────────────────────────────────────── */
-.prc-comparison-section {
-  padding-top: var(--space-16);
-  padding-bottom: var(--space-24);
-}
-
-.prc-comparison-grid {
+/* ── Plan cards ──────────────────────────────────────────────────────────── */
+.prc-plans {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-8);
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-6);
   align-items: stretch;
 }
 
-@media (max-width: 768px) {
-  .prc-comparison-grid {
-    grid-template-columns: 1fr;
-    gap: var(--space-6);
-  }
+.prc-plan-skeleton {
+  height: 22rem;
+  border-radius: var(--radius-md);
 }
 
-.prc-tier-card {
+.prc-plan {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  height: 100%;
+  gap: var(--space-4);
   padding: var(--space-8);
+  background-color: var(--color-bg-raised);
+  border: 0.0625rem solid var(--paper-line);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  transition:
+    border-color var(--motion-color),
+    box-shadow var(--motion-color),
+    transform var(--motion-lift);
 }
 
-.prc-tier-header {
-  margin-bottom: var(--space-6);
+.prc-plan:hover,
+.prc-plan:focus-within {
+  border-color: var(--paper-line-strong);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-0.125rem);
 }
 
-.prc-tier-price {
-  margin: 0 0 var(--space-2) 0;
+/* Recommended plan: inverted ink surface, scaled and elevated. No badge. */
+.prc-plan--raised {
+  background-color: var(--ink);
+  border-color: var(--ink);
+  color: var(--pearl-100);
+  box-shadow: var(--shadow-lg);
+  transform: scale(1.04);
+  z-index: 1;
+}
+
+.prc-plan--raised:hover,
+.prc-plan--raised:focus-within {
+  background-color: var(--ink-soft);
+  border-color: var(--ink-soft);
+  transform: scale(1.05);
+}
+
+.prc-plan__name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-heading-m);
+  font-weight: 400;
+  color: inherit;
+}
+
+.prc-plan__price {
+  margin: 0;
   font-family: var(--font-display);
   font-size: var(--text-display-m);
   line-height: var(--leading-tight);
-  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  color: inherit;
 }
 
-.prc-tier-audience {
-  margin: 0;
+.prc-plan__cycle {
   font-family: var(--font-body);
   font-size: var(--text-body-m);
-  color: var(--color-text-secondary);
+  opacity: 0.72;
 }
 
-/* Flat Feature List — Contract §2.2: NO card-in-card nesting. §2.3: no
-   icon-before-every-list-item — features render as plain rows separated by spacing. */
-.prc-feature-list {
-  list-style: none;
-  margin: 0 0 var(--space-8) 0;
-  padding: 0;
+.prc-plan__features {
+  flex-grow: 1;
   display: flex;
   flex-direction: column;
-  flex-grow: 1;
-}
-
-.prc-feature-item {
-  display: flex;
-  align-items: flex-start;
-  padding: var(--space-3) 0;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
   font-family: var(--font-body);
   font-size: var(--text-body-m);
-  color: var(--color-text-primary);
   line-height: var(--leading-normal);
+  color: inherit;
 }
 
-.prc-feature-item:first-child {
-  padding-top: 0;
-}
-
-.prc-feature-item:last-child {
-  padding-bottom: 0;
-}
-
-.prc-tier-cta {
-  margin-top: auto;
+.prc-plan__cta {
+  margin-top: var(--space-4);
 }
 
 .prc-btn-full {
@@ -115,22 +128,100 @@
   justify-content: center;
 }
 
-/* ── §5.5.3 FAQ Full Accordion ────────────────────────────────────────────── */
-.prc-faq-section {
-  padding-top: var(--space-24);
-  padding-bottom: var(--space-32);
+/* ── Comparison table: zebra rows, hover, no row lines ───────────────────── */
+.prc-table-section {
+  padding: var(--space-24) 0;
 }
 
-.prc-faq-container {
-  max-width: 52.5rem;
+.prc-table-wrap {
+  overflow-x: auto;
+  border-radius: var(--radius-md);
 }
 
-.prc-faq-headline {
-  margin: 0 0 var(--space-12) 0;
+.prc-table {
+  width: 100%;
+  min-width: 32rem;
+  border-collapse: collapse;
+  font-family: var(--font-body);
+  font-size: var(--text-body-m);
+  color: var(--text-primary);
+}
+
+.prc-table th,
+.prc-table td {
+  padding: var(--space-4) var(--space-6);
+  text-align: left;
+  font-weight: 400;
+}
+
+.prc-table thead th {
   font-family: var(--font-display);
-  font-size: var(--text-display-m);
-  color: var(--color-text-primary);
-  letter-spacing: var(--tracking-tight);
+  font-size: var(--text-body-l);
+  color: var(--text-primary);
+}
+
+.prc-table tbody th {
+  color: var(--color-text-secondary);
+}
+
+.prc-table tbody tr {
+  transition: background-color var(--motion-color);
+}
+
+.prc-table tbody tr:nth-child(odd) {
+  background-color: var(--paper-dim);
+}
+
+.prc-table tbody tr:hover {
+  background-color: var(--pearl-300);
+}
+
+.prc-sr {
+  position: absolute;
+  width: 0.0625rem;
+  height: 0.0625rem;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Organizations block ─────────────────────────────────────────────────── */
+.prc-org-section {
+  padding: var(--space-24) 0;
+}
+
+.prc-org {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  background-color: var(--paper-dim);
+  border-radius: var(--radius-md);
+  transition: box-shadow var(--motion-color);
+}
+
+.prc-org:hover {
+  box-shadow: var(--shadow-sm);
+}
+
+.prc-org__copy {
+  max-width: 38rem;
+}
+
+.prc-org__title {
+  margin-bottom: var(--space-3);
+}
+
+/* ── Checkout + FAQ ──────────────────────────────────────────────────────── */
+.prc-checkout-section {
+  padding: var(--space-16) 0;
+  scroll-margin-top: var(--space-24);
+}
+
+.prc-faq-section {
+  padding: var(--space-24) 0;
 }
 
 .prc-faq-categories {
@@ -145,66 +236,32 @@
   gap: var(--space-4);
 }
 
-/* FAQ category label: mono caption, quiet tertiary, sentence case */
 .prc-faq-category-label {
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--text-caption);
   font-weight: 400;
-  letter-spacing: var(--tracking-normal);
   color: var(--color-text-tertiary);
 }
 
-.prc-faq-footer {
-  margin-top: var(--space-12);
-  padding-top: var(--space-6);
-}
-
 .prc-faq-footer-text {
-  margin: 0;
+  margin: var(--space-12) 0 0;
   font-family: var(--font-body);
   font-size: var(--text-body-m);
   color: var(--color-text-secondary);
 }
 
-/* Body-text link per §6.5 — underline draws in from left on hover */
-.prc-faq-contact-link {
-  color: var(--color-text-link);
-  text-decoration: none;
-  font-weight: 500;
-  background-image: linear-gradient(var(--color-text-link), var(--color-text-link));
-  background-position: 0 100%;
-  background-size: 0% 0.0625rem;
-  background-repeat: no-repeat;
-  transition:
-    color var(--motion-color),
-    background-size var(--motion-lift);
-}
-
-.prc-faq-contact-link:hover {
-  color: var(--color-accent-400);
-  background-size: 100% 0.0625rem;
-}
-
-.prc-faq-contact-link:active {
-  background-size: 100% 0.125rem;
-}
-
-.prc-faq-contact-link:focus-visible {
-  outline: 0.125rem solid var(--color-accent-500);
-  outline-offset: 0.125rem;
-  border-radius: var(--radius-xs);
-}
-
-/* ─── F9 SCR-F9-01: Subscribe / checkout section ─────────────────────── */
-.prc-checkout-section {
-  padding: var(--space-16) 0;
-}
-
-.prc-checkout-headline {
-  margin: 0 0 var(--space-8) 0;
-  font-family: var(--font-display);
-  font-size: var(--text-display-m);
-  line-height: var(--leading-tight);
-  color: var(--color-text-primary);
+@media (prefers-reduced-motion: reduce) {
+  .prc-plan,
+  .prc-plan:hover,
+  .prc-plan:focus-within {
+    transition: none;
+    transform: none;
+  }
+  .prc-plan--raised,
+  .prc-plan--raised:hover,
+  .prc-plan--raised:focus-within {
+    transition: none;
+    transform: scale(1.04);
+  }
 }
