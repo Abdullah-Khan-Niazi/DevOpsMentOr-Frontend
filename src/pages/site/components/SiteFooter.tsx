@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants';
 import { SiteLogo } from '@/shared/components/Logo';
 import { Button } from '@/shared/components/Button';
+import { Starfield } from '@/shared/components/Starfield';
 import './SiteFooter.css';
 
 interface FooterLink {
@@ -15,6 +16,7 @@ const footerColumns: { heading: string; links: FooterLink[] }[] = [
     links: [
       { label: 'Curriculum', to: ROUTES.CURRICULUM },
       { label: 'Pricing', to: ROUTES.PRICING },
+      { label: 'For organizations', to: ROUTES.ORGANIZATIONS },
     ],
   },
   {
@@ -23,13 +25,6 @@ const footerColumns: { heading: string; links: FooterLink[] }[] = [
       { label: 'Documentation', to: ROUTES.DOCUMENTATION },
       { label: 'FAQ', to: ROUTES.FAQ },
       { label: 'Security', to: ROUTES.SECURITY_TRUST },
-    ],
-  },
-  {
-    heading: 'Organizations',
-    links: [
-      { label: 'For universities', to: ROUTES.CONTACT },
-      { label: 'For teams', to: ROUTES.CONTACT },
     ],
   },
   {
@@ -58,8 +53,27 @@ export function SiteFooter() {
 
   return (
     <footer className="site-footer">
+      <Starfield />
+      <svg className="site-footer__defs" aria-hidden="true" focusable="false">
+        <filter id="site-footer-refract" x="0" y="0" width="100%" height="100%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.012 0.02"
+            numOctaves="2"
+            seed="4"
+            result="noise"
+          />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="noise"
+            scale="14"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
+      </svg>
       <div className="site-footer__inner site-container site-container--wide">
-        <div className="site-footer__cta">
+        <div className="site-footer__cta glass-liquid">
           <p className="site-footer__headline">Learn DevOps by running real infrastructure.</p>
           <div className="site-footer__actions">
             <Button href={ROUTES.SIGNUP} variant="primary" size="lg">
@@ -90,8 +104,9 @@ export function SiteFooter() {
                     <li key={link.label}>
                       <Link
                         to={link.to}
-                        className="site-footer__link"
+                        className="site-footer__link state-layer"
                         aria-current={current(link.to)}
+                        data-page-transition={link.to === ROUTES.ABOUT ? 'hyperspace' : undefined}
                       >
                         <span className="site-footer__link-text">{link.label}</span>
                       </Link>
@@ -110,7 +125,11 @@ export function SiteFooter() {
           <ul className="site-footer__legal-links">
             {legalLinks.map((link) => (
               <li key={link.label}>
-                <Link to={link.to} className="site-footer__link" aria-current={current(link.to)}>
+                <Link
+                  to={link.to}
+                  className="site-footer__link state-layer"
+                  aria-current={current(link.to)}
+                >
                   <span className="site-footer__link-text">{link.label}</span>
                 </Link>
               </li>

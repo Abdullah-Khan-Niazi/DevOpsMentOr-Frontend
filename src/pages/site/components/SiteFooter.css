@@ -11,6 +11,24 @@
   color: var(--sf-text);
   font-family: var(--font-body);
   padding-top: clamp(var(--space-12), 7vw, var(--space-20));
+  position: relative;
+  /* Above page-level fixed backdrops (e.g. the About starfield, z-index 0). */
+  z-index: 1;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+/* Content sits above the Starfield canvas (first child, absolutely positioned). */
+.site-footer > :not(.starfield, .site-footer__defs) {
+  position: relative;
+  z-index: 1;
+}
+
+.site-footer__defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
 }
 
 .site-footer__inner {
@@ -21,18 +39,32 @@
 }
 
 /* ─── Closing CTA panel ───────────────────────────────────────────────────── */
-.site-footer__cta {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  padding: clamp(var(--space-6), 5vw, var(--space-16));
+.site-footer__cta.glass-liquid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: clamp(var(--space-8), 5vw, var(--space-14));
   border-radius: var(--radius-xl);
-  background-color: var(--ink-soft);
+  /* Lighter glass than the default so the starfield stays visible through the pane. */
+  background: color-mix(in srgb, var(--pearl-100) 4%, transparent);
+  backdrop-filter: blur(0.3rem) saturate(160%);
+  -webkit-backdrop-filter: blur(0.3rem) saturate(160%);
+}
+
+/* Subtle refraction of the starfield where backdrop-filter accepts url() filters. */
+@supports (backdrop-filter: url(#site-footer-refract)) {
+  .site-footer__cta {
+    backdrop-filter: url(#site-footer-refract) blur(0.3rem) saturate(160%);
+  }
 }
 
 .site-footer__headline {
   margin: 0;
-  max-width: 20ch;
+  max-width: 18ch;
   font-size: var(--text-display-l);
   font-weight: 600;
   line-height: 1.1;
@@ -44,7 +76,15 @@
 .site-footer__actions {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  align-items: stretch;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.site-footer__actions .btn {
+  justify-content: center;
+  min-height: 3rem;
+  height: 3rem;
 }
 
 /* Shared Button re-toned for the ink surface. */
@@ -184,6 +224,9 @@
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem; /* 44px tap target */
+  padding-inline: var(--space-2);
+  margin-inline: calc(var(--space-2) * -1);
+  border-radius: var(--radius-xs);
   font-size: var(--text-body-s);
   color: var(--sf-text-2);
   text-decoration: none;
@@ -198,7 +241,12 @@
   padding-block: 0.125rem;
 }
 
-/* Underline grows in from the left; transform only, so it stays on the compositor. */
+/* Nav exception: no fill. Hover = full-contrast text + ghost underline (thin, low alpha);
+   current page = solid 2px underline; pressed = underline thickens. The state layer is off. */
+.site-footer__link.state-layer::before {
+  display: none;
+}
+
 .site-footer__link-text::after {
   content: '';
   position: absolute;
@@ -207,11 +255,13 @@
   bottom: 0;
   height: 0.0625rem;
   background-color: currentColor;
+  opacity: 0;
   transform: scaleX(0);
   transform-origin: left center;
   transition:
     transform var(--motion-lift),
-    opacity var(--motion-color);
+    opacity var(--motion-color),
+    height var(--motion-press);
 }
 
 .site-footer__link:hover {
@@ -219,17 +269,18 @@
 }
 
 .site-footer__link:hover .site-footer__link-text::after {
+  opacity: 0.3;
   transform: scaleX(1);
 }
 
 .site-footer__link:active {
   color: var(--sf-text);
-  transform: scale(0.97);
 }
 
 .site-footer__link:active .site-footer__link-text::after {
+  height: 0.1875rem;
+  opacity: 0.6;
   transform: scaleX(1);
-  opacity: 0.7;
 }
 
 .site-footer__link:focus-visible {
@@ -238,23 +289,19 @@
   border-radius: var(--radius-xs);
 }
 
-/* Current page: bright, heavier, soft persistent underline; hover brightens it (dedicated state). */
+/* Current page: full-contrast text, solid 2px pearl underline. Weight is unchanged. */
 .site-footer__link[aria-current='page'] {
   color: var(--sf-text);
-  font-weight: 600;
 }
 
 .site-footer__link[aria-current='page'] .site-footer__link-text::after {
-  transform: scaleX(1);
-  opacity: 0.45;
-}
-
-.site-footer__link[aria-current='page']:hover .site-footer__link-text::after {
+  height: 0.125rem;
   opacity: 1;
+  transform: scaleX(1);
 }
 
-.site-footer__link[aria-current='page']:active {
-  transform: scale(0.97);
+.site-footer__link[aria-current='page']:active .site-footer__link-text::after {
+  height: 0.25rem;
 }
 
 /* ─── Legal bar (tonal step, full bleed) ──────────────────────────────────── */
@@ -332,6 +379,7 @@
 @media (min-width: 40rem) {
   .site-footer__actions {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
   }
 
@@ -348,11 +396,15 @@
 }
 
 @media (min-width: 64rem) {
-  .site-footer__cta {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-12);
+  .site-footer__cta.glass-liquid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-12);
+  }
+
+  .site-footer__actions {
+    justify-self: end;
+    flex-wrap: nowrap;
+    gap: var(--space-4);
   }
 
   .site-footer__main {
@@ -372,4 +424,9 @@
     animation: none !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* No pointer-following highlight on the footer pane. */
+.site-footer__cta.glass-liquid::after {
+  content: none;
 }
