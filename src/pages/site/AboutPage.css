@@ -1,282 +1,566 @@
-/* ═══════════════ About page (§5.4) ═══════════════ */
+/* ═══════════════ About page: dark scope + team cast roll ═══════════════ */
 
-.abt-page {
-  padding-top: var(--space-16);
+/* Dark scope: local surface/text variables, set on the page root only. */
+.abt-root {
+  --abt-bg: var(--ink-deep);
+  --abt-text: var(--pearl-100);
+  --abt-muted: color-mix(in srgb, var(--pearl-100) 68%, transparent);
+  --abt-soft: color-mix(in srgb, var(--pearl-100) 10%, transparent);
+  position: relative;
+  color: var(--abt-text);
+  overflow-x: clip;
 }
 
-/* ─── §5.4.1 Opening — editorial pull-quote ───────────────────────────────── */
-.abt-opening {
-  padding: var(--space-12) 0 var(--space-24);
+/* Page-wide starfield (shared Starfield, same as the footer): fixed behind all About content. */
+.abt-stars {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: var(--abt-bg);
+  pointer-events: none;
+}
+.abt-root > section {
+  position: relative;
+  z-index: 1;
 }
 
-.abt-opening__quote {
+.abt-container {
+  width: 100%;
+  max-width: var(--container-content);
+  margin-inline: auto;
+  padding-inline: var(--gutter-site);
+}
+
+.abt-h2 {
   font-family: var(--font-display);
-  font-size: var(--text-display-m);
-  font-weight: 400;
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-tight);
-  color: var(--color-text-primary);
+  font-size: var(--text-3xl, 2rem);
+  line-height: 1.1;
+  color: var(--abt-text);
+  margin: 0 0 var(--space-10);
+}
+
+/* Buttons sit on the dark surface: invert the two filled variants locally. */
+.abt-root .btn--primary {
+  background-color: var(--pearl-100);
+  color: var(--ink);
+  border-color: var(--pearl-300);
+}
+.abt-root .btn--primary:active:not(:disabled, [aria-busy='true']) {
+  background-color: var(--pearl-300);
+}
+.abt-root .btn--secondary {
+  background-color: transparent;
+  color: var(--pearl-100);
+  border-color: color-mix(in srgb, var(--pearl-100) 36%, transparent);
+}
+.abt-root .btn--secondary:hover:not(:disabled, [aria-busy='true']) {
+  border-color: var(--pearl-100);
+  color: var(--pearl-100);
+}
+
+/* ─── Hero ─────────────────────────────────────────────────────────────────── */
+.abt-hero {
+  padding-block: var(--space-24) var(--space-20);
+}
+.abt-hero__title {
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 8vw, 6.5rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  max-width: 16ch;
+  margin: 0 0 var(--space-8);
+}
+.abt-hero__lead {
+  max-width: 40rem;
+  font-size: var(--text-lg, 1.125rem);
+  line-height: 1.6;
+  color: var(--abt-muted);
+}
+
+/* Lenis (About only: the class exists on <html> while the page is mounted). */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+
+/* ═══ Cast roll: a real-time film played by one GSAP master timeline (see AboutPage.tsx) ═══
+   GSAP drives transforms and the --blur / --gray / --bright variables on each .abt-m. */
+.abt-cast {
+  position: relative; /* ScrollTrigger adds the pin spacer inside this section */
+}
+
+.abt-cast__stage {
+  position: relative;
+  height: 100vh;
+  height: 100dvh; /* full viewport, no header offset: the site header hides while pinned */
+  overflow: hidden;
+  contain: paint;
+  background: transparent; /* the page starfield shows through */
+}
+
+.abt-cast__bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.abt-cast__intro {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
   margin: 0;
-  max-width: 65ch;
-}
-
-.abt-opening__body {
-  font-size: var(--text-body-l);
-  line-height: var(--leading-normal);
-  color: var(--color-text-secondary);
-  margin: var(--space-6) 0 0;
-  max-width: 65ch;
-}
-
-/* ─── §5.4.2 Team — 3 full-width zig-zag rows ─────────────────────────────── */
-.abt-team {
-  padding: var(--space-16) 0;
-}
-
-.abt-team__title {
+  padding-inline: var(--gutter-site);
+  text-align: center;
   font-family: var(--font-display);
-  font-size: var(--text-display-l);
-  font-weight: 400;
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-tight);
-  color: var(--color-text-primary);
-  margin: 0 0 var(--space-12);
+  font-size: clamp(2rem, 5vw, 4rem);
+  z-index: 6;
+  letter-spacing: -0.02em;
+  pointer-events: none;
 }
 
-.abt-team__rows {
-  display: flex;
-  flex-direction: column;
+/* Light streak: horizontal line at mid height behind the people, with a moving bright head */
+.abt-cast__streak {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.abt-streak__line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -0.0625rem;
+  height: 0.125rem;
+  background: linear-gradient(90deg, transparent, var(--rib) 12%, var(--rib) 88%, transparent);
+  box-shadow: 0 0 1rem var(--rib);
+  opacity: 0;
+}
+.abt-streak__comet {
+  position: absolute;
+  left: 0;
+  top: -0.125rem;
+  width: 45vw;
+  height: 0.25rem;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--rib) 75%, transparent) 65%,
+    color-mix(in srgb, var(--rib) 35%, var(--pearl-100))
+  );
+  filter: drop-shadow(0 0 0.6rem var(--rib));
+  opacity: 0;
+}
+.abt-streak__comet::before {
+  /* soft glow trail around the line */
+  content: '';
+  position: absolute;
+  inset: -1.25rem 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rib) 35%, transparent));
+  filter: blur(1rem);
+}
+.abt-streak__comet::after {
+  /* bright head */
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 5rem;
+  height: 5rem;
+  translate: 50% -50%;
+  background: radial-gradient(closest-side, var(--pearl-100), var(--rib) 40%, transparent);
+}
+
+/* Portraits */
+.abt-cast__members {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.abt-m {
+  --blur: 0;
+  --gray: 0;
+  --bright: 1;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(46vw, 80vh);
+  width: min(46vw, 80dvh);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  opacity: 0; /* the film brings each member in */
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+.is-final .abt-m {
+  pointer-events: auto;
+}
+.is-final .abt-m:is(:hover, :focus-within) {
+  z-index: 40 !important;
+}
+
+.abt-m__frame {
+  position: relative;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  transition: transform var(--duration-base) var(--ease-apple-out);
+  outline: none;
+}
+.is-final .abt-m__frame:is(:hover, :focus-visible) {
+  transform: scale(1.04);
+}
+
+.abt-m__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  filter: blur(calc(var(--blur) * 1px)) grayscale(var(--gray)) brightness(var(--bright));
+  /* Vignette: the photo melts into the stage, no hard edges. Mask colour is irrelevant, only alpha. */
+  mask-image: radial-gradient(ellipse 60% 62% at 50% 46%, var(--ink) 40%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 60% 62% at 50% 46%, var(--ink) 40%, transparent 100%);
+}
+.is-final .abt-m__img {
+  transition: filter var(--duration-base) var(--ease-apple-out);
+}
+.is-final .abt-m__frame:is(:hover, :focus-visible) .abt-m__img {
+  filter: none;
+}
+
+.abt-m__caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4%;
+  text-align: center;
+  font-size: var(--text-base, 1rem);
+  color: var(--abt-muted);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+.is-final .abt-m__caption {
+  opacity: 1;
+}
+.is-final .abt-m__frame:is(:hover, :focus-visible) .abt-m__caption {
+  opacity: 0;
+}
+
+/* Bio card, lineup only */
+.abt-m__card {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  translate: -50% 0.5rem;
+  width: 90%;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--ink-deep) 82%, transparent);
+  backdrop-filter: blur(0.5rem);
+  color: var(--abt-text);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--duration-fast) var(--ease-standard),
+    translate var(--duration-base) var(--ease-apple-out);
+}
+.abt-m__card-name {
+  font-size: 1.25rem;
+}
+.abt-m__card-role,
+.abt-m__card-bio {
+  color: var(--abt-muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.is-final .abt-m__frame:is(:hover, :focus-visible) .abt-m__card {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* Name label: small, beside the hero's chest. Tracking collapse, underline and role are timeline
+   driven; everything starts hidden. Heroes on the right get the label on the left, and vice versa. */
+.abt-n {
+  position: absolute;
+  top: 58%;
+  left: max(var(--gutter-site), calc((100vw - var(--container-content)) / 2 + var(--gutter-site)));
+  width: min(30vw, 26rem);
+  display: grid;
+  justify-items: start;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 30;
+  text-shadow: 0 0 1.25rem var(--ink-deep);
+}
+.abt-n[data-side='right'] {
+  left: auto;
+  right: max(var(--gutter-site), calc((100vw - var(--container-content)) / 2 + var(--gutter-site)));
+}
+.abt-n__name {
+  margin: 0;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 2.4vw, 2.5rem);
+  line-height: 1.1;
+  font-weight: 500;
+}
+.abt-n__name > div {
+  will-change: opacity;
+}
+.abt-n__rule {
+  display: block;
+  height: 0.125rem;
+  width: 100%;
+  margin: var(--space-3) 0;
+  background: var(--rib);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+.abt-n__role {
+  margin: 0;
+  color: var(--abt-text);
+  font-size: var(--text-lg, 1.125rem);
+  line-height: 1.4;
+  opacity: 0;
+}
+.abt-n__more {
+  opacity: 0;
+}
+.abt-n__bio {
+  margin: var(--space-4) 0 0;
+  color: var(--abt-muted);
+  font-size: var(--text-base, 1rem);
+  line-height: 1.5;
+}
+.abt-n__work {
+  margin: var(--space-2) 0 0;
+  color: var(--abt-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.abt-n__count {
+  margin-top: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  color: var(--abt-muted);
+}
+
+/* Progress rail along the left stage edge: segments fill (via --fill) with the real time of each hold */
+.abt-cast__rail {
+  position: absolute;
+  left: var(--space-4);
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  gap: var(--space-3);
+  z-index: 50;
+}
+.abt-rail__seg {
+  --fill: 0;
+  position: relative;
+  display: block;
+  width: 1rem; /* wide hit area, thin visual */
+  height: 3.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--abt-text);
+}
+.abt-rail__seg::before,
+.abt-rail__fill {
+  content: '';
+  position: absolute;
+  left: 0.375rem;
+  top: 0;
+  bottom: 0;
+  width: 0.25rem;
+  border-radius: var(--radius-xs, 0.125rem);
+}
+.abt-rail__seg::before {
+  background: color-mix(in srgb, var(--pearl-100) 18%, transparent);
+}
+.abt-rail__fill {
+  background: var(--pearl-100);
+  transform-origin: top;
+  transform: scaleY(var(--fill));
+  opacity: 0.85;
+}
+.abt-rail__seg:focus-visible {
+  outline: 0.125rem solid var(--pearl-100);
+  outline-offset: 0.125rem;
+}
+
+.abt-stack {
+  position: relative;
+  overflow: hidden;
+}
+.abt-stack > .abt-container {
+  position: relative;
+}
+
+/* ═══ Grid (reduced motion) and one-per-screen stack (mobile) ═════════════════ */
+.abt-stack {
+  padding-block: var(--space-16);
+}
+.abt-stack__list {
+  display: grid;
   gap: var(--space-16);
 }
-
-.abt-row {
+.abt-stack--grid .abt-stack__list {
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--space-10);
+}
+.abt-stack--screens .abt-stack__item {
+  min-height: 85vh;
+  min-height: 85svh;
+  align-content: center;
+}
+.abt-stack__item {
+  --pn: 0;
+  --e: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-12);
-  align-items: center;
-}
-
-/* Zig-zag: flipped rows put the visual on the left, text on the right */
-.abt-row--flip .abt-row__visual {
-  order: -1;
-}
-
-/* ─── Zig-zag entrance (§6.4) ───────────────────────────────────────────────
-   Text slides in from its origin side (translateX ±24px), visual scales
-   0.9 → 1, both fade in, text leads visual by 100ms, --duration-slow,
-   --ease-decelerate. Driven by .is-visible from useScrollReveal. */
-.abt-row__text,
-.abt-row__visual {
+  gap: var(--space-6);
   opacity: 0;
-  animation: none;
-}
-
-.abt-row.is-visible .abt-row__text {
-  animation: abt-text-in-left var(--duration-slow) var(--ease-decelerate) forwards;
-}
-
-.abt-row.is-visible.abt-row--flip .abt-row__text {
-  animation-name: abt-text-in-right;
-}
-
-.abt-row.is-visible .abt-row__visual {
-  animation: abt-visual-in var(--duration-slow) var(--ease-decelerate) 100ms forwards;
-}
-
-@keyframes abt-text-in-left {
-  from {
-    opacity: 0;
-    transform: translateX(-1.5rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes abt-text-in-right {
-  from {
-    opacity: 0;
-    transform: translateX(1.5rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes abt-visual-in {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-/* ─── Row text content ─────────────────────────────────────────────────────── */
-.abt-row__role {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  letter-spacing: var(--tracking-normal);
-  color: var(--color-accent-500);
-  margin: 0;
-}
-
-.abt-row__name {
-  font-family: var(--font-display);
-  font-size: var(--text-heading-l);
-  font-weight: 400;
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-tight);
-  color: var(--color-text-primary);
-  margin: var(--space-3) 0 0;
-}
-
-.abt-row__contribution {
-  font-size: var(--text-body-m);
-  line-height: var(--leading-normal);
-  color: var(--color-text-secondary);
-  margin: var(--space-3) 0 0;
-  max-width: 52ch;
-}
-
-/* ─── §5.4 real photography, no Product Frame chrome ──────────────────────── */
-.abt-row__visual {
-  display: flex;
-  justify-content: center;
-  min-width: 0;
-}
-
-.abt-row__photo {
-  width: 100%;
-  max-width: 21.25rem;
-  aspect-ratio: 1 / 1;
-  object-fit: cover;
-  border-radius: var(--radius-md);
-  border: 0.0625rem solid var(--color-border-default);
-  /* Desaturated 10–15% at rest → full color on hover (--duration-base) */
-  filter: saturate(0.87);
+  transform: translateY(1.5rem);
   transition:
-    filter var(--motion-fade),
-    scale var(--motion-lift),
-    box-shadow var(--motion-color);
+    opacity var(--duration-slow) var(--ease-apple-out),
+    transform var(--duration-slow) var(--ease-apple-out);
 }
-
-.abt-row__visual:hover .abt-row__photo {
-  filter: saturate(1);
-  scale: 1.02;
-  box-shadow: var(--shadow-md);
+.abt-stack__item.is-visible {
+  --pn: 1;
+  --e: 1;
+  opacity: 1;
+  transform: none;
 }
-
-/* Monogram fallback tile — only when the team photo cannot be fetched */
-.abt-row__monogram {
-  width: 100%;
-  max-width: 21.25rem;
-  aspect-ratio: 1 / 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-size: var(--text-display-m);
-  color: var(--color-accent-500);
-  background-color: var(--color-bg-raised);
-  border-radius: var(--radius-md);
-  border: 0.0625rem solid var(--color-border-default);
-}
-
-/* ─── §5.4.3 Institutional context strip — plain centered text, no card ──── */
-.abt-context {
-  padding: var(--space-16) 0;
-}
-
-.abt-context__text {
-  text-align: center;
-  font-size: var(--text-body-l);
-  line-height: var(--leading-normal);
-  color: var(--color-text-secondary);
+.abt-stack__role {
   margin: 0;
-  max-width: 52ch;
-  margin-left: auto;
-  margin-right: auto;
+  color: var(--abt-muted);
+  font-size: var(--text-lg, 1.125rem);
+  line-height: 1.4;
+}
+.abt-stack__rule {
+  display: block;
+  height: 0.125rem;
+  width: 3rem;
+  margin: var(--space-4) 0;
+  background: var(--rib);
+}
+.abt-stack__name {
+  margin: 0;
+  font-family: var(--font-display);
+  line-height: 1.05;
+  font-weight: 500;
+  letter-spacing: calc((1 - var(--pn, 1)) * 0.6em);
+  font-size: clamp(1.75rem, 6vw, 2.5rem);
+  transition: letter-spacing var(--duration-slower) var(--ease-apple-out);
+}
+.abt-stack__item:not(.is-visible) .abt-stack__name {
+  letter-spacing: 0.6em;
+}
+.abt-stack__rule {
+  transition: width var(--duration-slower) var(--ease-apple-out);
+}
+.abt-stack__item:not(.is-visible) .abt-stack__rule {
+  width: 0;
+}
+.abt-stack__img {
+  width: 100%;
+  max-width: 28rem;
+  aspect-ratio: 1;
+  object-fit: cover;
+  mask-image: radial-gradient(ellipse 60% 62% at 50% 46%, var(--ink) 40%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 60% 62% at 50% 46%, var(--ink) 40%, transparent 100%);
+}
+.abt-stack__bio {
+  margin: var(--space-3) 0 0;
+  color: var(--abt-muted);
+  line-height: 1.5;
 }
 
-/* ─── §5.4.4 Closing — soft CTA ───────────────────────────────────────────── */
+/* Silhouette fallback */
+.abt-silhouette__bg {
+  fill: var(--ink-soft);
+}
+.abt-silhouette__shape {
+  fill: var(--ink-faint);
+}
+.abt-silhouette__mono {
+  fill: var(--pearl-100);
+  font-family: var(--font-display);
+  font-size: 40px;
+  letter-spacing: 0.15em;
+  opacity: 0.8;
+}
+
+/* ─── Beliefs, story, CTA (spacing, no dividers) ───────────────────────────── */
+.abt-section {
+  padding-block: var(--space-20);
+}
+.abt-beliefs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--space-12);
+}
+.abt-beliefs__item {
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--abt-soft);
+}
+.abt-beliefs__title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+}
+.abt-beliefs__text {
+  margin: 0;
+  color: var(--abt-muted);
+  line-height: 1.6;
+}
+.abt-story__body {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 40rem;
+  color: var(--abt-muted);
+  font-size: var(--text-lg, 1.125rem);
+  line-height: 1.7;
+}
+.abt-story__body p {
+  margin: 0;
+}
 .abt-cta {
   padding-bottom: var(--space-24);
 }
-
-.abt-cta-inner {
+.abt-cta__title {
+  margin: 0 0 var(--space-8);
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  letter-spacing: -0.02em;
+}
+.abt-cta__actions {
   display: flex;
-  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
 }
 
-.abt-cta-link {
-  text-decoration: none;
-  display: inline-block;
-}
-
-/* ═══════════════ Responsive ═══════════════ */
-
-/* §7: zig-zag rows collapse to stacked (text above visual) below 768px */
-@media (max-width: 768px) {
-  .abt-page {
-    padding-top: var(--space-8);
-  }
-
-  .abt-opening {
-    padding: var(--space-8) 0 var(--space-16);
-  }
-
-  .abt-row {
-    grid-template-columns: 1fr;
-    gap: var(--space-8);
-  }
-
-  .abt-row--flip .abt-row__visual {
-    order: 0;
-  }
-
-  /* Stacked: no sideways slide — rise in place instead */
-  .abt-row.is-visible .abt-row__text {
-    animation-name: abt-text-in-up;
-  }
-
-  .abt-row__photo,
-  .abt-row__monogram {
-    max-width: 17.5rem;
-  }
-}
-
-@keyframes abt-text-in-up {
-  from {
-    opacity: 0;
-    transform: translateY(1.25rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* §6.4: prefers-reduced-motion — disable all About entrance animations */
 @media (prefers-reduced-motion: reduce) {
-  .abt-row__text,
-  .abt-row__visual,
-  .abt-row.is-visible .abt-row__text,
-  .abt-row.is-visible .abt-row__visual {
-    opacity: 1;
-    animation: none;
+  .abt-stack__item {
     transform: none;
-  }
-
-  .abt-row__photo {
-    transition: none;
-  }
-
-  .abt-row__visual:hover .abt-row__photo {
-    scale: 1;
   }
 }
