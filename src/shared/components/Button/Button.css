@@ -99,6 +99,7 @@
 /* Loading: keeps its look and size; no hover / press (disabled attr is set by the component). */
 .btn[aria-busy='true'] {
   cursor: progress;
+  opacity: 0.7;
 }
 
 /* ─── Sizes ─────────────────────────────────────────────────────────────────── */

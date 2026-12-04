@@ -2,8 +2,8 @@
    - icon STACKED above the label at every width (LinkedIn style)
    - one sliding underline (`.tab-row__indicator`) that springs between items (--motion-indicator)
    - selected icon is filled (Icon fill morph); label keeps the same weight so nothing shifts
-   - states come from the shared state layer: hover .08, focus .10, pressed .12,
-     selected .08, selected + hover .14, selected + pressed .20; disabled 38% and inert */
+   - NAV EXCEPTION: no chip/fill on any state. Selected = ink underline + filled icon; hover =
+     full-contrast text + ghost underline; pressed = underline thickens; disabled 38% and inert */
 
 .tab-row {
   position: relative;
@@ -24,6 +24,7 @@
 }
 
 .tab-row__item {
+  position: relative;
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -31,7 +32,7 @@
   gap: 0.125rem;
   min-width: 4.5rem;
   padding: 0.375rem var(--space-3);
-  border: none;
+  border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary);
@@ -45,53 +46,65 @@
   user-select: none;
   transition:
     color var(--motion-color),
-    translate var(--motion-lift),
     scale var(--motion-press);
 }
 
-/* Ghost underline preview: a short bar that grows under a hovered item that is not the active
-   route, hinting where the sliding indicator will land. */
-.tab-row__item::after {
-  content: '';
-  position: absolute;
-  inset: auto var(--space-3) 0.0625rem;
-  height: 0.125rem;
-  border-radius: var(--radius-full);
-  background-color: var(--ink);
-  opacity: 0;
-  scale: 0.45 1;
-  pointer-events: none;
-  transition:
-    opacity var(--motion-fade),
-    scale var(--motion-indicator);
+/* Nav exception to the tab contract: no fill on any state. Selection is the underline plus the
+   filled icon; hover is a ghost underline preview. The state layer is off. */
+.tab-row__item.state-layer::before {
+  display: none;
 }
 
-.tab-row__item:hover:not(
-    [aria-disabled='true'],
-    [aria-current]:not([aria-current='false']),
-    [aria-selected='true']
-  )::after {
-  opacity: 0.35;
-  scale: 1 1;
+.tab-row .tab-row__item .icon {
+  color: inherit;
 }
 
 .tab-row__item--stacked {
   flex-direction: column;
 }
 
-.tab-row__item:hover:not([aria-disabled='true']) {
-  color: var(--ink);
-  translate: 0 -1px;
+/* Ghost underline: same footprint as the indicator, low alpha, grows in on hover. */
+.tab-row__item::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  /* Sits where the sliding indicator does (the row's bottom padding). */
+  bottom: -0.25rem;
+  height: 0.0625rem;
+  border-radius: var(--radius-full);
+  background-color: currentColor;
+  opacity: 0;
+  transform: scaleX(0.4);
+  transform-origin: center;
+  pointer-events: none;
+  transition:
+    transform var(--motion-lift),
+    opacity var(--motion-color),
+    height var(--motion-press);
 }
 
-/* Icon rises a touch more than the shared 1.06 on hover; pressed squishes it below rest. */
-.tab-row__item:hover:not([aria-disabled='true']) .icon {
+.tab-row__item:hover:not([aria-disabled='true'], [aria-busy='true']) {
+  color: var(--ink);
+}
+
+.tab-row__item:hover:not([aria-disabled='true'], [aria-busy='true'])::after {
+  opacity: 0.3;
+  transform: scaleX(1);
+}
+
+.tab-row__item:hover:not([aria-disabled='true'], [aria-busy='true']) .icon {
   --icon-scale: 1.1;
 }
 
-.tab-row__item:active:not([aria-disabled='true']) {
-  translate: 0 0;
-  scale: 0.97;
+/* Pressed: the underline thickens briefly. */
+.tab-row__item:active:not([aria-disabled='true'])::after {
+  opacity: 0.5;
+  transform: scaleX(1);
+  height: 0.125rem;
+}
+
+.tab-row:has(.tab-row__item:active:not([aria-disabled='true'])) .tab-row__indicator {
+  height: 0.25rem;
 }
 
 .tab-row__item:active:not([aria-disabled='true']) .icon {
@@ -103,28 +116,25 @@
   box-shadow: var(--focus-ring);
 }
 
-/* Selected: ink text. The indicator and the filled icon carry the rest. `data-pending` is the
-   item just clicked while its route loads, so the selection lands on click, not after the fetch. */
+/* Selected: full-contrast text, no fill. The sliding indicator is the underline; the icon is the
+   filled glyph. `data-pending` is the item just clicked while its route loads. The ghost is hidden
+   because the indicator already marks it. */
 .tab-row__item[aria-current]:not([aria-current='false']),
 .tab-row__item[aria-selected='true'],
 .tab-row__item[data-pending] {
   color: var(--ink);
 }
 
-/* Hand the selection over on click: the clicked item takes the selected tint, the outgoing
-   route's item drops back to rest while the next route loads. */
-.tab-row__item[data-pending] {
-  --state-layer-opacity: var(--state-selected);
+.tab-row__item[aria-current]:not([aria-current='false'])::after,
+.tab-row__item[aria-selected='true']::after,
+.tab-row__item[data-pending]::after {
+  opacity: 0;
 }
 
-.tab-row__item[data-pending]:hover {
-  --state-layer-opacity: var(--state-selected-hover);
-}
-
+/* The outgoing route's item drops back to rest while the next route loads. */
 .tab-row:has(.tab-row__item[data-pending])
   .tab-row__item[aria-current]:not([aria-current='false'], [data-pending]) {
   color: var(--text-secondary);
-  --state-layer-opacity: 0;
 }
 
 .tab-row__item[aria-disabled='true'] {
@@ -151,21 +161,11 @@
   pointer-events: none;
   transform-origin: 0 50%;
   will-change: transform;
-  transition: transform var(--motion-expressive-spatial-fast-duration)
-    var(--motion-expressive-spatial-fast);
+  transition:
+    transform var(--motion-expressive-spatial-fast-duration) var(--motion-expressive-spatial-fast),
+    height var(--motion-press);
 }
 
 .tab-row__indicator[data-ready='false'] {
   transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tab-row__item:hover:not([aria-disabled='true']) {
-    translate: none;
-  }
-
-  .tab-row__item::after {
-    scale: 1 1;
-    transition: opacity var(--motion-fade);
-  }
 }

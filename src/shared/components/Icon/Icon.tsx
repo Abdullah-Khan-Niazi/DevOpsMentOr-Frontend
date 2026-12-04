@@ -23,10 +23,10 @@ interface IconProps {
   /** Accessible name. Without it the icon is decorative (`aria-hidden`). */
   title?: string;
   /**
-   * Disclosure chevron: rotates to point the other way when its control is expanded, with the
-   * icon spring. It follows the nearest control (its parent or grandparent) that has
+   * Disclosure chevron: swaps glyph (chevron-down to chevron-up, right to down) with a short
+   * crossfade when its control is expanded. It follows the nearest control (its parent or grandparent) that has
    * `aria-expanded="true"`, `data-state="open"` or `data-open="true"`, or the `expanded` prop.
-   * `true` / `'down'` is for a down chevron (flips to up), `'right'` for a right chevron (turns up).
+   * `true` / `'down'` is for a down chevron (becomes up), `'right'` for a right chevron (becomes down).
    */
   disclosure?: boolean | 'down' | 'right';
   /** Drives a disclosure chevron directly when no ancestor carries the expanded attribute. */
@@ -57,6 +57,9 @@ export function Icon({
   const rem = `${size / 16}rem`;
   const paths = ICON_PATHS[name];
   const morphs = Boolean(paths.filled);
+  const openPaths = disclosure
+    ? ICON_PATHS[disclosure === 'right' ? 'chevron-down' : 'chevron-up']
+    : null;
 
   return (
     <svg
@@ -81,6 +84,7 @@ export function Icon({
     >
       {title ? <title>{title}</title> : null}
       <path className="icon__outlined" d={paths.outlined} />
+      {openPaths ? <path className="icon__open" d={openPaths.outlined} /> : null}
       {paths.filled ? <path className="icon__filled" d={paths.filled} /> : null}
     </svg>
   );
