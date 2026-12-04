@@ -131,6 +131,19 @@ html {
   background-color: var(--text-tertiary);
 }
 
+/* Site (marketing) pages: hide the visual scrollbar; scrolling still works. SiteShell sets the class. */
+html.site-no-scrollbar,
+html.site-no-scrollbar * {
+  scrollbar-width: none;
+}
+
+html.site-no-scrollbar::-webkit-scrollbar,
+html.site-no-scrollbar *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 /* Suppress all scrollbar chevrons and stepper buttons globally */
 ::-webkit-scrollbar-button,
 ::-webkit-scrollbar-button:single-button,
@@ -212,6 +225,7 @@ body {
   --ink: #14140f; /* pearl black: PRIMARY color, replaces the old accent-green role */
   --ink-soft: #232320; /* secondary ink, one step lighter */
   --ink-faint: #3a3a35; /* tertiary ink, for de-emphasized dark text/icons */
+  --warp-star: #dbe6ff; /* hyperspace streak tint: cool blue-white, page transition only */
   --ink-deep: #0c0c09; /* pressed state: deepest step of the ink ramp */
 
   /* ---- Neutral text scale ---- */
@@ -335,7 +349,13 @@ body {
   --color-info: #2a628f;
 
   --container-max: 90rem;
-  --container-content: 70rem;
+  --container-content: 75rem; /* site page content width (homepage section 2) */
+  --gutter-site: clamp(1.25rem, 2.5vw, 2rem); /* site page side gutter */
+
+  /* About page cast-roll light ribbons: one subtle hue per team member (dark stage only) */
+  --about-ribbon-1: #3fae7a;
+  --about-ribbon-2: #c4504e;
+  --about-ribbon-3: #4f84c7;
   --gutter: clamp(1.5rem, 4vw, 4rem);
 
   --z-base: 0;
@@ -353,6 +373,8 @@ body {
   --z-popover: 650;
   --z-tooltip: 800;
   --z-toast: 900;
+  --z-transition: 1000; /* full-screen site page-transition overlay: above header and toasts */
+  --z-reveal: 150; /* particle-reveal canvas: above page content, below the top bar */
 
   /* Focus ring (logged-in UI and overlays) */
   --focus-ring-color: var(--ink);
@@ -939,48 +961,6 @@ body {
   .hover-lift:hover:not(:disabled, [aria-disabled='true'], [aria-busy='true']) {
     translate: 0 var(--lift-y);
     box-shadow: var(--shadow-sm);
-  }
-
-  /* Pointer spotlight: add `.spot` to a rich card. `usePointerSpotlight` (mounted once in App)
-     writes --spot-x / --spot-y (px, relative to the card) on the `.spot` under the pointer.
-     Fine pointers only; touch and keyboard users get the regular hover / focus styling. The glow
-     sits above the card's own background (the card is an isolated stacking context) and below its
-     content. `--spot-alpha` tunes the strength. */
-  .spot {
-    position: relative;
-    isolation: isolate;
-  }
-
-  .spot::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
-    background: radial-gradient(
-      20rem circle at var(--spot-x, 50%) var(--spot-y, 0%),
-      color-mix(in srgb, var(--color-accent-500) var(--spot-alpha, 12%), transparent),
-      transparent 70%
-    );
-    transition: opacity var(--motion-fade, 200ms ease-out);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .spot:hover::after {
-      opacity: 1;
-    }
-  }
-
-  .spot:focus-within::after {
-    opacity: 0.6;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .spot::after {
-      display: none;
-    }
   }
 
   /* Legacy helpers (transform based), now on the M3 press / lift roles. */
@@ -1711,6 +1691,25 @@ body {
   pointer-events: none;
 }
 
+/* Particle reveal (useParticleReveal): the element waits hidden, then resolves out of its particles. */
+[data-preveal='pending'] {
+  opacity: 0 !important;
+  filter: blur(0.375rem);
+}
+[data-preveal='in'] {
+  transition:
+    opacity var(--duration-slow) var(--ease-decelerate),
+    filter var(--duration-slower) var(--ease-decelerate);
+}
+.preveal-layer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: var(--z-reveal);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .menu-content {
     animation: fade-in var(--motion-reduced) backwards !important;
@@ -1722,6 +1721,91 @@ body {
 
   .menu-item:active:not([data-disabled]) {
     scale: 1;
+  }
+}
+
+/* ─── Pointer tilt + liquid glass (driven by usePointerTilt) ────────────────────
+   `.tilt-surface` reads --tilt-x/--tilt-y/--tilt-scale/--tilt-active; `.tilt-surface__glare`
+   paints a highlight at --glare-x/--glare-y. `.glass-liquid` is the translucent pane used on
+   dark surfaces (footer); its specular highlight follows the same glare vars when present. */
+.tilt-surface {
+  transform: perspective(60rem) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg))
+    scale(calc(1 + (var(--tilt-scale, 1) - 1) * var(--tilt-active, 0)));
+  transform-style: preserve-3d;
+  transition: transform var(--duration-slow) var(--ease-out);
+  will-change: transform;
+}
+.tilt-surface:hover {
+  transition-duration: var(--duration-instant);
+}
+.tilt-surface__glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    color-mix(in srgb, var(--pearl-100) 55%, transparent),
+    transparent 55%
+  );
+  mix-blend-mode: soft-light;
+  opacity: var(--tilt-active, 0);
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.glass-liquid {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--pearl-100) 7%, transparent);
+  backdrop-filter: blur(1.25rem) saturate(180%);
+  -webkit-backdrop-filter: blur(1.25rem) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--pearl-100) 22%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--pearl-100) 6%, transparent),
+    inset 0 0 2rem color-mix(in srgb, var(--pearl-100) 5%, transparent),
+    0 1.5rem 3rem color-mix(in srgb, var(--ink-deep) 45%, transparent);
+}
+.glass-liquid::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--pearl-100) 30%, transparent),
+    color-mix(in srgb, var(--pearl-100) 4%, transparent) 45%,
+    color-mix(in srgb, var(--pearl-100) 14%, transparent)
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.glass-liquid::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    40rem circle at var(--glare-x, 30%) var(--glare-y, 0%),
+    color-mix(in srgb, var(--pearl-100) 10%, transparent),
+    transparent 40%
+  );
+  transition: background-position var(--duration-base) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tilt-surface {
+    transform: none !important;
+  }
+  .tilt-surface__glare {
+    display: none;
   }
 }
 
