@@ -358,15 +358,38 @@
   filter: blur(0.75rem);
   animation: hp-shadow-containers 5s ease-in-out infinite alternate;
 }
+/*
+ * Asset motion is composed from the individual translate / rotate / scale properties, so it stacks
+ * on top of the entrance keyframes (which own `transform`). Variables come from :hover / press
+ * (--lift, --sc) and from useProximityWobble (--hx, --hy pull; --ax, --ay, --ang tilt), which only
+ * moves an asset while the cursor is near it. The expressive spring gives the wobble.
+ */
+.hp-hero__stage {
+  perspective: 50rem;
+}
+
 .hp-hero__asset {
+  --hx: 0px;
+  --hy: 0px;
+  --lift: 0rem;
+  --sc: 1;
+  --ax: 0;
+  --ay: 1;
+  --ang: 0deg;
   position: absolute;
   transform-origin: center center;
   cursor: pointer;
   pointer-events: auto;
   user-select: none;
+  translate: var(--hx) calc(var(--hy) - var(--lift));
+  scale: var(--sc);
+  rotate: var(--ax) var(--ay) 0 var(--ang);
+  transform-style: preserve-3d;
   transition:
-    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
-    filter 220ms ease;
+    translate var(--motion-expressive-spatial-slow-duration) var(--motion-expressive-spatial-slow),
+    scale var(--motion-expressive-spatial-default-duration) var(--motion-expressive-spatial-default),
+    rotate var(--motion-expressive-spatial-slow-duration) var(--motion-expressive-spatial-slow),
+    filter 260ms ease;
 }
 
 .hp-hero__asset img {
@@ -378,7 +401,7 @@
   backface-visibility: hidden;
   transition:
     transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
-    filter 220ms ease;
+    filter 320ms ease;
 }
 
 /* Hover Elevation & Focus Ring States — Matching Module Catalog Teaser Physics */
@@ -386,61 +409,61 @@
 .hp-hero__asset:focus-visible,
 .hp-hero__asset--hovered {
   z-index: 38 !important;
+  --lift: 1rem;
+  --sc: 1.14;
+}
+
+/* The hovered asset pops in full colour; its neighbours stay exactly as they are. */
+.hp-hero__asset--hovered img {
+  filter: saturate(1.2) brightness(1.06);
 }
 
 .hp-hero__asset--cloud-3:hover,
 .hp-hero__asset--cloud-3.hp-hero__asset--hovered {
-  transform: translate3d(0, -0.5rem, 0) scale(1.08);
   filter: drop-shadow(0 1.125rem 1.75rem rgba(80, 110, 160, 0.26)) brightness(1.05);
 }
 
 .hp-hero__asset--cloud-1:hover,
 .hp-hero__asset--cloud-1.hp-hero__asset--hovered {
-  transform: translate3d(0, -0.5rem, 0) scale(1.08);
   filter: drop-shadow(0 1rem 1.5rem rgba(80, 110, 160, 0.22)) brightness(1.05);
 }
 
 .hp-hero__asset--cloud-2:hover,
 .hp-hero__asset--cloud-2.hp-hero__asset--hovered {
-  transform: translate3d(0, -0.5rem, 0) scale(1.08);
   filter: drop-shadow(0 1rem 1.5rem rgba(80, 110, 160, 0.22)) brightness(1.05);
 }
 
 .hp-hero__asset--server:hover,
 .hp-hero__asset--server.hp-hero__asset--hovered {
-  transform: translate3d(0, -0.5rem, 0) scale(1.08);
   filter: drop-shadow(0 1.375rem 2rem rgba(15, 35, 75, 0.24)) brightness(1.05);
 }
 
 .hp-hero__asset--loop:hover,
 .hp-hero__asset--loop.hp-hero__asset--hovered {
-  transform: translate3d(0, -0.375rem, 0) scale(1.04);
   filter: drop-shadow(0 1.625rem 2.375rem rgba(15, 35, 75, 0.25)) brightness(1.04);
 }
 
 .hp-hero__asset--terminal:hover,
 .hp-hero__asset--terminal.hp-hero__asset--hovered {
-  transform: translate3d(0, -0.5rem, 0) scale(1.08);
   filter: drop-shadow(0 1.375rem 2rem rgba(15, 35, 75, 0.24)) brightness(1.05);
 }
 
 .hp-hero__asset--containers:hover,
 .hp-hero__asset--containers.hp-hero__asset--hovered {
-  transform: translate3d(0, -0.5rem, 0) scale(1.08);
   filter: drop-shadow(0 1.375rem 2rem rgba(15, 35, 75, 0.24)) brightness(1.05);
 }
 
 .hp-hero__asset--k8:hover,
 .hp-hero__asset--k8.hp-hero__asset--hovered {
-  transform: translate3d(0, -0.5rem, 0) scale(1.08);
   filter: drop-shadow(0 1.375rem 2rem rgba(30, 110, 220, 0.32)) brightness(1.06);
 }
 
 /* Active / Click Tactile Micro-interaction */
 .hp-hero__asset:active,
 .hp-hero__asset.hp-hero__asset--active {
-  transform: translate3d(0, -0.125rem, 0) scale(0.96) !important;
-  transition-duration: 80ms !important;
+  --lift: 0.125rem;
+  --sc: 0.95;
+  transition-duration: 80ms;
 }
 
 /* ─── Asset Placements & Entrance Animations (staggered ~60-100ms) ────────── */
@@ -842,14 +865,19 @@
     transform: none !important;
     opacity: 1 !important;
   }
+
+  /* Hover stays visible as colour and shadow only: no lift, scale or tilt. */
+  .hp-hero__asset {
+    translate: none;
+    scale: none;
+    rotate: none;
+  }
 }
 
 /* ═══════════════ Section 3: Trust Bar ═══════════════ */
 
 /* Quietest section on the page (§6.6) — no motion, no decoration. */
 .hp-trust {
-  border-top: 0.0625rem solid var(--color-border-subtle);
-  border-bottom: 0.0625rem solid var(--color-border-subtle);
   padding: var(--space-12) 0; /* §5.1.2: --space-12, never enlarged */
 }
 
@@ -881,20 +909,6 @@
   background-color: var(--paper-dim);
   box-sizing: border-box;
   overflow: hidden;
-}
-
-/* Unified container side margins and padding for all sections below Hero */
-.hp-ld .site-container,
-.hp-catalog-teaser .site-container,
-.hp-eval .site-container,
-.hp-fm .site-container,
-.hp-tut .site-container,
-.hp-audiences .site-container,
-.hp-educator .site-container,
-.hp-final .site-container {
-  max-width: 75rem;
-  padding-left: clamp(1.25rem, 2.5vw, 2rem);
-  padding-right: clamp(1.25rem, 2.5vw, 2rem);
 }
 
 .hp-ld__heading-wrap {
@@ -1565,7 +1579,6 @@
   flex-direction: column;
   gap: 0.625rem;
   padding-top: var(--space-3);
-  border-top: 0.0625rem solid var(--paper-line);
 }
 
 .hp-ld__walkthrough-list {
@@ -1815,6 +1828,7 @@
 
 /* 3D Floating Icon above the Platform */
 .hp-road-node__icon-wrap {
+  perspective: 30rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1840,8 +1854,21 @@
   image-rendering: -webkit-optimize-contrast;
   backface-visibility: hidden;
   filter: drop-shadow(0 0.625rem 1.125rem color-mix(in srgb, var(--ink) 16%, transparent));
+  /* Same wobble as the hero assets: hover/press set --lift/--sc, useProximityWobble the rest. */
+  --hx: 0px;
+  --hy: 0px;
+  --lift: 0rem;
+  --sc: 1;
+  --ax: 0;
+  --ay: 1;
+  --ang: 0deg;
+  translate: var(--hx) calc(var(--hy) - var(--lift));
+  scale: var(--sc);
+  rotate: var(--ax) var(--ay) 0 var(--ang);
   transition:
-    transform var(--duration-base) var(--ease-standard),
+    translate var(--motion-expressive-spatial-slow-duration) var(--motion-expressive-spatial-slow),
+    scale var(--motion-expressive-spatial-default-duration) var(--motion-expressive-spatial-default),
+    rotate var(--motion-expressive-spatial-slow-duration) var(--motion-expressive-spatial-slow),
     filter var(--duration-base) var(--ease-standard);
   cursor: pointer;
   pointer-events: auto;
@@ -1915,7 +1942,9 @@
 }
 
 .hp-road-node:hover .hp-road-node__img {
-  transform: scale(1.18) translateY(-0.375rem);
+  /* Grow only as far as the free space around this icon allows (useProximityWobble fit). */
+  --sc: min(1.18, var(--fit-sc, 1.18));
+  --lift: 0.375rem;
   filter: drop-shadow(0 1.25rem 1.875rem color-mix(in srgb, var(--ink) 26%, transparent));
 }
 
@@ -1947,12 +1976,14 @@
 }
 
 .hp-road-node:active .hp-road-node__img {
-  transform: scale(1.05) translateY(-0.125rem);
+  --sc: 1.05;
+  --lift: 0.125rem;
 }
 
 /* Keyboard focus mirrors the hover lift */
 .hp-road-node:focus-visible .hp-road-node__img {
-  transform: scale(1.18) translateY(-0.375rem);
+  --sc: min(1.18, var(--fit-sc, 1.18));
+  --lift: 0.375rem;
 }
 
 /* ─── Mobile Road Timeline (< 768px) ─── */
@@ -2088,7 +2119,7 @@
     gap: 0.0625rem;
   }
 
-  .hp-road-mobile__badge {
+  .hp-road-mobile__module {
     font-family: var(--font-mono);
     font-size: 0.6rem;
     font-weight: 700;
@@ -2589,12 +2620,6 @@
   gap: var(--space-5);
 }
 
-/* Wider than the other sections so the screenshots start out larger. */
-.hp-audiences .site-container,
-.hp-educator .site-container {
-  max-width: 87.5rem;
-}
-
 .hp-audiences-card {
   background-color: var(--pearl-100);
   border: 0.0625rem solid var(--paper-line);
@@ -2629,8 +2654,7 @@
   transform-origin: right center;
 }
 
-.hp-audiences-card:hover,
-.hp-audiences-card:focus-within {
+.hp-audiences-card[data-step='1'] {
   z-index: 6;
   border-color: var(--ink-soft);
   box-shadow:
@@ -2646,14 +2670,21 @@
       box-shadow var(--motion-color);
   }
 
-  .hp-audiences-card:hover,
-  .hp-audiences-card:focus-within {
+  .hp-audiences-card[data-step='1'] {
     scale: 1.2;
     transition:
       scale var(--motion-expressive-spatial-default-duration)
-        var(--motion-expressive-spatial-default) 120ms,
+        var(--motion-expressive-spatial-default),
       border-color var(--motion-color),
-      box-shadow var(--motion-color) 120ms;
+      box-shadow var(--motion-color);
+  }
+}
+
+/* Reduced motion: the hover state shows as an outline instead of a scale. */
+@media (prefers-reduced-motion: reduce) {
+  .hp-audiences-card[data-step='1'] {
+    outline: 0.125rem solid var(--ink-soft);
+    outline-offset: -0.125rem;
   }
 }
 
@@ -2846,15 +2877,6 @@
   box-sizing: border-box;
 }
 
-.hp-educator-panel__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: var(--space-4);
-  border-bottom: 0.0625rem solid var(--paper-line);
-  margin-bottom: var(--space-6);
-}
-
 .hp-educator-panel__meta {
   display: flex;
   align-items: center;
@@ -2929,33 +2951,6 @@
   color: var(--text-tertiary);
 }
 
-.hp-educator-panel__footer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding-top: var(--space-4);
-  border-top: 0.0625rem solid var(--paper-line);
-  margin-top: var(--space-6);
-}
-
-.hp-educator-panel__feature-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  color: var(--text-secondary);
-  background-color: var(--paper);
-  border: 0.0625rem solid var(--paper-line);
-  padding: var(--space-1) var(--space-2);
-}
-
-.hp-educator-panel__feature-bullet {
-  width: 0.3125rem;
-  height: 0.3125rem;
-  background-color: var(--accent);
-}
-
 .hp-educator__cta {
   display: flex;
   justify-content: center;
@@ -2970,8 +2965,6 @@
   background-image: radial-gradient(var(--paper-line) 0.09375rem, transparent 0.09375rem);
   background-size: 1.5rem 1.5rem;
   background-position: 0 0;
-  min-height: 100dvh;
-  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3080,7 +3073,7 @@
   display: block;
 }
 
-.hp-final-card__divider {
+.hp-final-card__or {
   margin: var(--space-1) 0;
   text-align: center;
   font-family: var(--font-mono);
@@ -3175,6 +3168,11 @@
   }
 }
 
+/* Wrapper that scopes the particle reveal; adds no box of its own. */
+.hp-root {
+  display: contents;
+}
+
 /* ═══════════════ Section 4: Full-bleed cut/overflow showcase ═══════════════ */
 .hp-tut {
   width: 100%;
@@ -3240,8 +3238,8 @@
   overflow: hidden;
   isolation: isolate;
   box-shadow:
-    0 1.25rem 3rem -0.75rem rgba(15, 20, 30, 0.14),
-    0 0.375rem 1rem -0.25rem rgba(15, 20, 30, 0.08);
+    0 1.25rem 3rem -0.75rem color-mix(in srgb, var(--ink) 8%, transparent),
+    0 0.375rem 1rem -0.25rem color-mix(in srgb, var(--ink) 4%, transparent);
 }
 
 @media (min-width: 900px) {
@@ -3268,78 +3266,39 @@
   border-radius: var(--radius-xl) 0 0 var(--radius-xl);
 }
 
-/* Glass subhead overlays the card. */
-.hp-tut__subhead {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 4;
+/* Each subsection: heading + one supporting sentence in normal flow above the panel. */
+.hp-tut__item {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  min-height: clamp(6.25rem, 9.5vw, 8.25rem);
-  padding: clamp(2rem, 3.5vw, 3rem) clamp(1.5rem, 3vw, 2.75rem);
-  pointer-events: none;
-  backdrop-filter: blur(16px) saturate(1.15);
+  flex-direction: column;
+  min-width: 0;
 }
 
-/* Subsection #1 & #2 headers: overlaid on the top, straight (counter-rotated), unwrapped, ultra-low opacity. */
-.hp-tut__panel--terminal .hp-tut__subhead {
-  inset: 0 0 auto;
-  background-color: color-mix(in srgb, var(--ink-deep) 8%, transparent);
-  transform: rotate(1.2deg);
-  transform-origin: center center;
+.hp-tut__item > .hp-tut__panel {
+  flex: 1 1 auto;
 }
 
-.hp-tut__panel--mentor .hp-tut__subhead {
-  inset: 0 0 auto;
-  background-color: color-mix(in srgb, var(--ink-deep) 16%, transparent);
-  transform: rotate(-1.2deg);
-  transform-origin: center center;
+.hp-tut__subhead {
+  padding: 0 clamp(1.5rem, 3vw, 2.75rem) var(--space-5);
 }
 
-/* Subsection #2 header: brought down slightly, straight, wider and taller blur box, ultra-low opacity. */
-.hp-tut__panel--steps .hp-tut__subhead {
-  inset: clamp(1rem, 2vw, 1.75rem) auto auto 50%;
-  width: fit-content;
-  min-width: min(88%, 24rem);
-  max-width: calc(100% - 1.5rem);
-  min-height: clamp(7.5rem, 11vw, 9.75rem);
-  padding: clamp(2.5rem, 4.2vw, 3.5rem) clamp(2.5rem, 4.5vw, 4rem);
-  transform: translateX(-50%) rotate(1.2deg);
-  transform-origin: center center;
-  border-radius: var(--radius-lg);
-  background-color: color-mix(in srgb, var(--paper) 8%, transparent);
-}
-
-.hp-tut__panel--terminal .hp-tut__item-title,
-.hp-tut__panel--steps .hp-tut__item-title,
-.hp-tut__panel--mentor .hp-tut__item-title,
-.hp-tut__panel--cert .hp-tut__item-title {
-  max-width: none;
-  white-space: nowrap;
-}
-
-/* Subsection #4 subhead sits at the top outside the certificate, straight, no blurred background. */
-.hp-tut__panel--cert .hp-tut__subhead {
-  position: static;
-  min-height: auto;
-  padding: clamp(1.5rem, 2.5vw, 2.25rem) clamp(1.5rem, 3vw, 2.75rem) 0;
-  background: transparent;
-  backdrop-filter: none;
-  transform: rotate(-1.2deg);
-  transform-origin: center center;
-}
 
 .hp-tut__item-title {
   max-width: 34rem;
-  margin: 0;
+  margin: 0 0 var(--space-3);
   font-family: var(--font-display);
-  font-size: clamp(1rem, 1.35vw, 1.4rem);
+  font-size: var(--text-heading-m);
   font-weight: 600;
   line-height: var(--leading-snug);
   letter-spacing: var(--tracking-tight);
-  color: var(--text-primary);
+  color: var(--ink);
+}
+
+
+/* Every subsection's heading lives inside its own panel, in the panel's text colour. */
+.hp-tut__subhead--inset {
+  position: relative;
+  z-index: 2;
+  padding: clamp(1.5rem, 3vw, 2.75rem) clamp(1.5rem, 3vw, 2.75rem) var(--space-5);
 }
 
 .hp-tut__panel--terminal .hp-tut__item-title,
@@ -3353,10 +3312,8 @@
   margin-left: -0.75rem;
   background-color: var(--ink-deep);
   box-shadow:
-    0 1.5rem 3.5rem -0.75rem rgba(10, 14, 22, 0.28),
-    0 0.5rem 1.25rem -0.25rem rgba(10, 14, 22, 0.16);
-  transform: rotate(-1.2deg);
-  transform-origin: left center;
+    0 1.5rem 3.5rem -0.75rem color-mix(in srgb, var(--ink-deep) 14%, transparent),
+    0 0.5rem 1.25rem -0.25rem color-mix(in srgb, var(--ink-deep) 7%, transparent);
 }
 
 .hp-tut__term-fill {
@@ -3391,6 +3348,7 @@
   display: inline-flex;
 }
 
+/* Dark panels: orb stays white. */
 .hp-tut__term-orb .mentor-orb.mentor-orb--rest,
 .hp-tut__mentor-zoom .mentor-orb.mentor-orb--rest {
   color: #ffffff;
@@ -3400,8 +3358,6 @@
 .hp-tut__panel--steps {
   width: calc(100% + 0.75rem);
   background-color: var(--paper);
-  transform: rotate(-1.2deg);
-  transform-origin: right center;
 }
 
 .hp-tut__pane-wrap {
@@ -3472,10 +3428,8 @@
   margin-left: -0.75rem;
   background-color: var(--ink-deep);
   box-shadow:
-    0 1.5rem 3.5rem -0.75rem rgba(10, 14, 22, 0.28),
-    0 0.5rem 1.25rem -0.25rem rgba(10, 14, 22, 0.16);
-  transform: rotate(1.2deg);
-  transform-origin: left center;
+    0 1.5rem 3.5rem -0.75rem color-mix(in srgb, var(--ink-deep) 14%, transparent),
+    0 0.5rem 1.25rem -0.25rem color-mix(in srgb, var(--ink-deep) 7%, transparent);
 }
 
 .hp-tut__mentor-zoom {
@@ -3486,7 +3440,7 @@
   justify-content: center;
   min-height: 0;
   overflow: hidden;
-  padding: clamp(5rem, 7vw, 6.5rem) clamp(1.5rem, 3vw, 2.75rem) 0;
+  padding: var(--space-6) clamp(1.5rem, 3vw, 2.75rem) 0;
   background-color: var(--ink-deep);
 }
 
@@ -3504,10 +3458,8 @@
   width: calc(100% + 0.75rem);
   background-color: var(--paper-dim);
   box-shadow:
-    0 1.5rem 3.5rem -0.75rem rgba(15, 20, 30, 0.16),
-    0 0.5rem 1.25rem -0.25rem rgba(15, 20, 30, 0.08);
-  transform: rotate(1.2deg);
-  transform-origin: right center;
+    0 1.5rem 3.5rem -0.75rem color-mix(in srgb, var(--ink) 8%, transparent),
+    0 0.5rem 1.25rem -0.25rem color-mix(in srgb, var(--ink) 4%, transparent);
 }
 
 .hp-tut__cert-body {
@@ -3531,10 +3483,10 @@
   border-radius: var(--radius-md);
   background-color: #ffffff;
   box-shadow:
-    0 1.5rem 3.25rem -0.75rem rgba(15, 20, 30, 0.16),
-    0 0.375rem 1rem rgba(15, 20, 30, 0.08);
-  /* Tilted in the opposite direction relative to the panel (+1.2deg - 2.4deg = -1.2deg) */
-  transform: rotate(-2.4deg);
+    0 1.25rem 2.75rem -1rem color-mix(in srgb, var(--ink) 9%, transparent),
+    0 0.25rem 0.75rem color-mix(in srgb, var(--ink) 4%, transparent);
+  /* Resting tilt; `rotate` composes with the pointer tilt from `.tilt-surface` (transform). */
+  rotate: -1.6deg;
   overflow: hidden;
 }
 
@@ -3734,22 +3686,6 @@
     transform: none;
   }
 
-  .hp-tut__panel--terminal .hp-tut__subhead,
-  .hp-tut__panel--mentor .hp-tut__subhead,
-  .hp-tut__panel--cert .hp-tut__subhead {
-    transform: none;
-  }
-
-  .hp-tut__panel--steps .hp-tut__subhead {
-    transform: translateX(-50%);
-  }
-
-  .hp-tut__panel--terminal .hp-tut__item-title,
-  .hp-tut__panel--steps .hp-tut__item-title,
-  .hp-tut__panel--mentor .hp-tut__item-title,
-  .hp-tut__panel--cert .hp-tut__item-title {
-    white-space: normal;
-  }
 
   .hp-tut__term-body {
     padding: var(--space-5);
@@ -3760,10 +3696,6 @@
     height: 13rem;
   }
 
-  .hp-tut__cert {
-    width: min(94%, 28rem);
-    transform: rotate(-1.2deg);
-  }
 }
 
 /* ─── Educator section: real labs copy + instructor dashboard shot ─────────── */
