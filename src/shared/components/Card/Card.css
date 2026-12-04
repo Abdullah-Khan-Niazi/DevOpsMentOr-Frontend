@@ -1,4 +1,13 @@
-/* Global Card — token-referenced with subtle elevation and refined corners */
+/* Global Card: token-referenced, subtle elevation, refined corners.
+   Interactive cards (`.card--interactive`, also a `.state-layer`):
+     rest        raised shadow
+     hover       lifts 2px (spatial-default spring), border -> ink, deeper shadow, layer .08
+     pressed     settles back and squishes slightly, layer .12, shadow tightens
+     focus       ring (box-shadow) + layer .10
+     selected    ink border, tinted layer .08 (`.card--selected` / data-selected / aria-selected)
+     selected+hover  dedicated: layer .14 and the lifted shadow
+     disabled    `aria-disabled="true"`: 38% content, no response
+     busy        `aria-busy="true"`: progress cursor, no response */
 
 .card {
   background-color: var(--pearl-100);
@@ -11,9 +20,10 @@
     0 0.0625rem 0.125rem color-mix(in srgb, var(--ink) 3%, transparent),
     0 0.25rem 0.75rem color-mix(in srgb, var(--ink) 4%, transparent);
   transition:
-    transform var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-fast) var(--ease-standard);
+    translate var(--motion-lift),
+    scale var(--motion-press),
+    border-color var(--motion-color),
+    box-shadow var(--motion-color);
 }
 
 .card--interactive {
@@ -21,23 +31,37 @@
   outline: none;
 }
 
-.card--interactive:hover {
-  transform: translateY(-0.125rem);
+.card--interactive:hover:not([aria-disabled='true'], [aria-busy='true']) {
+  translate: 0 -0.125rem;
   border-color: var(--ink);
   box-shadow:
     0 0.125rem 0.25rem color-mix(in srgb, var(--ink) 4%, transparent),
     0 0.5rem 1.5rem color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
-.card--interactive:active {
-  transform: translateY(0) scale(0.998);
+.card--interactive:active:not([aria-disabled='true'], [aria-busy='true']) {
+  translate: 0 0;
+  scale: 0.992;
   box-shadow: 0 0.0625rem 0.125rem color-mix(in srgb, var(--ink) 5%, transparent);
-  transition-duration: 80ms;
 }
 
 .card--interactive:focus-visible {
-  outline: 0.125rem solid var(--ink);
-  outline-offset: 0.125rem;
+  box-shadow: var(--focus-ring);
+}
+
+/* Selected */
+.card--selected,
+.card--interactive[aria-selected='true'],
+.card--interactive[aria-pressed='true'],
+.card--interactive[aria-current]:not([aria-current='false']) {
+  border-color: var(--ink);
+}
+
+/* Selected + hover keeps the lift and adds the dedicated deeper layer (see --state-selected-hover). */
+.card--selected.card--interactive:hover:not([aria-disabled='true'], [aria-busy='true']) {
+  box-shadow:
+    0 0.25rem 0.5rem color-mix(in srgb, var(--ink) 8%, transparent),
+    0 0.75rem 1.75rem color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .card--highlighted {
@@ -47,17 +71,18 @@
     0 0.5rem 1.5rem color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
+.card--interactive[aria-disabled='true'] {
+  cursor: not-allowed;
+  color: var(--content-disabled);
+  box-shadow: none;
+}
+
+.card--interactive[aria-busy='true'] {
+  cursor: progress;
+}
+
 @media (max-width: 767px) {
   .card {
     padding: var(--space-5);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card {
-    transition: none;
-  }
-  .card--interactive:hover {
-    transform: none;
   }
 }

@@ -1,0 +1,39 @@
+.copy-button__glyphs {
+  display: grid;
+}
+
+.copy-button__glyph {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  transition:
+    opacity var(--motion-fade),
+    scale var(--motion-icon),
+    filter var(--motion-fade);
+}
+
+.copy-button__glyph--done {
+  opacity: 0;
+  scale: 0.5;
+  filter: blur(0.125rem);
+  color: var(--accent-success);
+}
+
+.copy-button[data-copied='true'] .copy-button__glyph--copy {
+  opacity: 0;
+  scale: 0.5;
+  filter: blur(0.125rem);
+}
+
+.copy-button[data-copied='true'] .copy-button__glyph--done {
+  opacity: 1;
+  scale: 1;
+  filter: blur(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy-button__glyph {
+    scale: 1 !important;
+    filter: none !important;
+    transition: opacity 120ms linear;
+  }
+}

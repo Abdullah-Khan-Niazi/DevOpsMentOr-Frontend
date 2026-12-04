@@ -7,7 +7,8 @@ import { useScrollLock } from '@/shared/hooks/useScrollLock';
 import { cn } from '@/shared/utils';
 import './Modal.css';
 
-const EXIT_MS = 160;
+/** Matches `--motion-sheet-exit` (200ms). */
+const EXIT_MS = 200;
 
 export interface ModalProps {
   open: boolean;

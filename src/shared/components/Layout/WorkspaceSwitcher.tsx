@@ -95,9 +95,7 @@ function WorkspaceItem({
       disabled={disabled}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex cursor-pointer select-none items-center justify-between gap-3 rounded-lg px-3 py-2 text-xs outline-none transition-colors',
-        'data-[highlighted]:bg-surface-hover data-[disabled]:cursor-default data-[disabled]:opacity-60',
-        active && 'bg-surface',
+        'menu-item flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-xs',
       )}
     >
       <span className="flex min-w-0 items-center gap-2.5">
@@ -126,7 +124,7 @@ function WorkspaceAction({ icon, label, onSelect }: WorkspaceActionProps) {
   return (
     <DropdownMenu.Item
       onSelect={onSelect}
-      className="flex cursor-pointer select-none items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-muted outline-none transition-colors data-[highlighted]:bg-surface-hover data-[highlighted]:text-card-foreground"
+      className="menu-item flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-muted data-[highlighted]:text-card-foreground"
     >
       <Icon name={icon} size={14} className="shrink-0" />
       <span>{label}</span>
@@ -365,16 +363,16 @@ export function WorkspaceSwitcher({
         <Icon name={workspaceIcon(activeKind)} size={14} className="shrink-0 text-muted" />
         <span className="truncate font-medium">{activeLabel}</span>
       </span>
-      <Icon name="chevron-down" size={12} className="shrink-0 text-muted" />
+      <Icon name="chevron-down" size={12} className="shrink-0 text-muted" disclosure />
     </>
   );
 
   const triggerClassName =
     variant === 'topbar'
-      ? 'flex max-w-48 cursor-pointer items-center gap-2 rounded-lg border border-border bg-transparent px-3 py-1.5 text-xs text-card-foreground transition-colors hover:border-paper-line-strong hover:bg-surface-hover'
+      ? 'flex max-w-48 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-card-foreground transition-colors hover:border-paper-line-strong hover:bg-surface-hover'
       : isCollapsed
-        ? 'mx-auto flex size-10 cursor-pointer items-center justify-center rounded-lg bg-transparent text-card-foreground transition-colors hover:bg-surface-hover'
-        : 'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-transparent px-3 py-2 text-xs text-card-foreground transition-colors hover:border-paper-line-strong hover:bg-surface-hover';
+        ? 'mx-auto flex size-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-card-foreground transition-colors hover:bg-surface-hover'
+        : 'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs text-card-foreground transition-colors hover:border-paper-line-strong hover:bg-surface-hover';
 
   const createOrgErrors = createOrgForm.formState.errors;
 
@@ -402,7 +400,7 @@ export function WorkspaceSwitcher({
             align="start"
             sideOffset={8}
             onCloseAutoFocus={(event) => event.preventDefault()}
-            className="z-(--z-dropdown) min-w-72 rounded-xl border border-border bg-card p-1.5 text-card-foreground shadow-xl"
+            className="menu-content z-(--z-dropdown) min-w-72 origin-(--radix-dropdown-menu-content-transform-origin) rounded-xl border border-border bg-card p-1.5 text-card-foreground shadow-xl"
           >
             <WorkspaceItem
               icon="dashboard"

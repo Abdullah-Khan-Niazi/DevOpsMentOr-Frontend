@@ -1,4 +1,5 @@
 export { cn } from './cn';
+export { mergeRefs } from './mergeRefs';
 export { storage } from './storage';
 export { safeHttpUrl, safeLinkUrl, safeRedirectPath, isSameOrigin } from './safeUrl';
 export {
@@ -9,3 +10,4 @@ export {
   formatRelativeTime,
   pluralize,
 } from './format';
+export { describeAuthFailure, asApiError } from './apiFailure';

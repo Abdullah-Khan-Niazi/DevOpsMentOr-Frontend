@@ -33,8 +33,7 @@ const listeners = new Set<AccessTokenListener>();
 
 export function broadcastAuthSync(
   payload:
-    | { type: 'LOGOUT' }
-    | { type: 'TOKEN_REFRESHED'; accessToken: string; expiresInSeconds: number },
+    { type: 'LOGOUT' } | { type: 'TOKEN_REFRESHED'; accessToken: string; expiresInSeconds: number },
 ): void {
   try {
     const channel = new BroadcastChannel('auth_sync');

@@ -1,14 +1,12 @@
-import { Icon } from '@/shared/components/Icon';
+import { PageBanner } from '@/shared/components/PageBanner';
 import { useOnlineStatus } from '@/shared/hooks/useOnlineStatus';
 
-/** Bar shown under the top bar while the browser is offline (`.app-chrome__offline`). */
+/** Bar shown under the top bar while the browser is offline. A `PageBanner` with the neutral tone. */
 export function OfflineBanner() {
   const online = useOnlineStatus();
-  if (online) return null;
   return (
-    <div className="app-chrome__offline motion-fade-in" role="status" aria-live="polite">
-      <Icon name="offline" size={16} />
-      <span>You are offline. Changes will not be saved until you reconnect.</span>
-    </div>
+    <PageBanner open={!online} tone="neutral" icon="offline">
+      You are offline. Changes will not be saved until you reconnect.
+    </PageBanner>
   );
 }

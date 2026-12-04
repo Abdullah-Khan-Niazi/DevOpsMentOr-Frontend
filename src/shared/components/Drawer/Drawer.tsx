@@ -8,8 +8,8 @@ import { useScrollLock } from '@/shared/hooks/useScrollLock';
 import { cn } from '@/shared/utils';
 import './Drawer.css';
 
-/** Matches `--duration-page` used by the exit animation. */
-const EXIT_MS = 320;
+/** Matches `--motion-sheet-exit` (200ms) used by the exit animation. */
+const EXIT_MS = 200;
 
 export interface DrawerProps {
   open: boolean;

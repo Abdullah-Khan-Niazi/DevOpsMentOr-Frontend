@@ -17,7 +17,6 @@ export {
   DashboardSkeleton,
   CurriculumSkeleton,
   LabWorkspaceSkeleton,
-  PublicPageSkeleton,
   AuthPageSkeleton,
   type SkeletonProps,
 } from './Skeleton';

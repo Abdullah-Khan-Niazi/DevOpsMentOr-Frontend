@@ -226,7 +226,9 @@ async function requestAccessToken(): Promise<string | null> {
           });
           return data.data.accessToken;
         } catch (retryError) {
-          const retryStatus = axios.isAxiosError(retryError) ? retryError.response?.status : undefined;
+          const retryStatus = axios.isAxiosError(retryError)
+            ? retryError.response?.status
+            : undefined;
           if (retryStatus === 400 || retryStatus === 401 || retryStatus === 403) {
             lastRefreshRejected = true;
             clearAccessToken();
@@ -343,7 +345,7 @@ interface ErrorEnvelope {
 }
 
 const DEFAULT_MESSAGES: Record<ApiErrorKind, string> = {
-  http: 'Something went wrong.',
+  http: 'The server could not complete the request.',
   network: 'You appear to be offline.',
   timeout: 'The request timed out.',
   canceled: 'Request canceled.',

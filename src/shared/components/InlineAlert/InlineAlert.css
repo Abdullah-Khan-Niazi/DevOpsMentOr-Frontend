@@ -1,0 +1,118 @@
+/* InlineAlert: tonal surface (tone colour mixed into the card surface), no border, no pill. */
+
+.inline-alert {
+  --alert-tone: var(--color-info);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background-color: color-mix(in srgb, var(--alert-tone) 9%, var(--pearl-100));
+  color: var(--color-text-primary);
+  font-size: var(--text-body-s);
+  line-height: var(--leading-normal);
+  animation: enter-rise var(--motion-page) backwards;
+}
+
+.inline-alert--info {
+  --alert-tone: var(--color-info);
+}
+
+.inline-alert--warning {
+  --alert-tone: var(--color-warning);
+}
+
+.inline-alert--error {
+  --alert-tone: var(--color-error);
+}
+
+.inline-alert--success {
+  --alert-tone: var(--accent-success);
+}
+
+.inline-alert__icon {
+  flex-shrink: 0;
+  margin-top: 0.0625rem;
+  color: var(--alert-tone);
+}
+
+.inline-alert__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.inline-alert__title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.inline-alert__message {
+  overflow-wrap: anywhere;
+}
+
+.inline-alert__action {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.inline-alert__dismiss {
+  margin: -0.25rem -0.5rem -0.25rem 0;
+}
+
+@media (max-width: 30rem) {
+  .inline-alert {
+    flex-wrap: wrap;
+  }
+
+  .inline-alert__action {
+    margin-left: calc(20px + var(--space-3));
+  }
+}
+
+/* Where `interpolate-size` exists the alert grows from height 0 (and fades) the first time it
+   renders, so the content below glides down instead of jumping. Other browsers keep the rise. */
+@supports (interpolate-size: allow-keywords) {
+  .inline-alert {
+    animation: none;
+    height: auto;
+    opacity: 1;
+    overflow: clip;
+    overflow-clip-margin: 0.25rem;
+    transition:
+      height var(--motion-expand),
+      padding-block var(--motion-expand),
+      opacity var(--motion-fade);
+  }
+
+  @starting-style {
+    .inline-alert {
+      height: 0;
+      padding-block: 0;
+      opacity: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inline-alert {
+    animation: fade-in var(--motion-reduced) backwards;
+  }
+
+  @supports (interpolate-size: allow-keywords) {
+    .inline-alert {
+      animation: none;
+      transition: opacity var(--motion-reduced) !important;
+    }
+  }
+
+  @starting-style {
+    .inline-alert {
+      height: auto;
+      padding-block: var(--space-3);
+    }
+  }
+}

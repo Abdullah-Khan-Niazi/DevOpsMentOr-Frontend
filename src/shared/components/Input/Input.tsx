@@ -1,51 +1,90 @@
-import { forwardRef, type InputHTMLAttributes } from 'react';
+import { useMemo, type InputHTMLAttributes, type Ref } from 'react';
+import { FieldCounter } from '@/shared/components/Field/FieldCounter';
 import { FieldError } from '@/shared/components/Field/FieldError';
-import { cn } from '@/shared/utils';
+import { FieldHint } from '@/shared/components/Field/FieldHint';
+import { FieldLabel } from '@/shared/components/Field/FieldLabel';
+import { FieldSuccess } from '@/shared/components/Field/FieldSuccess';
+import { useFieldFeedback, type FieldValidator } from '@/shared/components/Field/useFieldFeedback';
+import { cn, mergeRefs } from '@/shared/utils';
 import './Input.css';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
+  /** Error message from the form library or the server. Wins over `validate`. */
   error?: string;
-  /** @deprecated Helper text is being removed app-wide (F1b deletes this prop). */
+  /** Short field hint (format, limits). Replaced by the error message while invalid. */
   hint?: string;
+  /**
+   * Local validation: runs on blur, then on every change once the field was touched, so an error
+   * clears the moment it is fixed. Use `precise.validator(precise.email())` for exact messages.
+   */
+  validate?: (value: string) => string | null | undefined;
+  /** Shows `length / limit` next to the label (limit = `softMaxLength ?? maxLength`). */
+  showCount?: boolean;
+  /** Character limit that is counted and reported as "3 characters too many" but not enforced natively. */
+  softMaxLength?: number;
+  /** Subtle check when an invalid field becomes valid (default true). */
+  showSuccess?: boolean;
+  ref?: Ref<HTMLInputElement>;
 }
 
-export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, hint, className, id, ...props }, ref) => {
-    const inputId = id ?? props.name;
-    const errorId = inputId ? `${inputId}-error` : undefined;
-    const hintId = inputId ? `${inputId}-hint` : undefined;
+export function Input({
+  label,
+  error,
+  hint,
+  validate,
+  showCount,
+  softMaxLength,
+  showSuccess = true,
+  className,
+  id,
+  ref,
+  onBlur,
+  onChange,
+  ...props
+}: InputProps) {
+  const { attachControl, attachShake, ...field } = useFieldFeedback<HTMLInputElement>({
+    id,
+    name: props.name,
+    error,
+    hint,
+    validate: validate as FieldValidator | undefined,
+    value: props.value,
+    defaultValue: props.defaultValue,
+    maxLength: props.maxLength,
+    softMaxLength,
+    showCount,
+    onBlur,
+    onChange,
+  });
+  const setControl = useMemo(() => mergeRefs(ref, attachControl), [ref, attachControl]);
+  const describedBy =
+    [props['aria-describedby'], field.describedBy].filter(Boolean).join(' ') || undefined;
 
-    return (
-      <div className="input-root">
-        {label ? (
-          <label htmlFor={inputId} className="input-label">
-            {label}
-            {props.required ? (
-              <span className="text-signal ml-0.5" aria-hidden="true">
-                *
-              </span>
-            ) : null}
-          </label>
-        ) : null}
+  return (
+    <div className="input-root">
+      <FieldLabel
+        htmlFor={field.fieldId}
+        label={label}
+        required={props.required}
+        aside={<FieldCounter id={field.counterId} counter={field.counter} />}
+      />
+      <div ref={attachShake} className="field-control" data-success={field.recovered || undefined}>
         <input
-          ref={ref}
-          id={inputId}
-          className={cn('input-field', error && 'input-field--error', className)}
-          aria-invalid={Boolean(error) || undefined}
-          aria-errormessage={error ? errorId : undefined}
-          aria-describedby={error ? errorId : hint ? hintId : undefined}
           {...props}
+          ref={setControl}
+          id={field.fieldId}
+          className={cn('input-field', field.invalid && 'input-field--error', className)}
+          aria-invalid={field.invalid || undefined}
+          aria-errormessage={field.invalid ? field.errorId : undefined}
+          aria-describedby={describedBy}
+          onBlur={field.handleBlur}
+          onChange={field.handleChange}
         />
-        <FieldError id={errorId} message={error} />
-        {!error && hint ? (
-          <p id={hintId} className="input-hint">
-            {hint}
-          </p>
-        ) : null}
+        <FieldSuccess show={showSuccess && field.recovered} />
       </div>
-    );
-  },
-);
-
-Input.displayName = 'Input';
+      <FieldError id={field.errorId} message={field.message} />
+      <FieldHint id={field.hintId}>{field.message ? null : hint}</FieldHint>
+    </div>
+  );
+}

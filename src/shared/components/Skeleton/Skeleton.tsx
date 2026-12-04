@@ -94,7 +94,7 @@ export function TreeSkeleton({ rows = 3, depth = 0 }: { rows?: number; depth?: n
     <div
       className="space-y-1 py-1"
       style={{ paddingInlineStart: `${depth * 1.25}rem` }}
-      aria-label="Loading"
+      aria-label="Loading content"
       role="status"
     >
       {Array.from({ length: rows }, (_, i) => (
@@ -185,7 +185,7 @@ export function QuizSkeleton() {
 /** Drawer form body: labelled fields and a text area. */
 export function DrawerFormSkeleton({ fields = 4 }: { fields?: number }) {
   return (
-    <div className="space-y-5" aria-label="Loading" role="status">
+    <div className="space-y-5" aria-label="Loading content" role="status">
       {Array.from({ length: fields }, (_, i) => (
         <div key={i} className="space-y-2">
           <Skeleton className="h-3.5 w-24 rounded-xs" />
@@ -824,70 +824,6 @@ export function LabWorkspaceSkeleton() {
           <div className="h-3.5 w-44 rounded-xs bg-pearl-100/20" />
         </div>
       </div>
-    </div>
-  );
-}
-
-/** Public Subpage Skeleton: Header mockup, breadcrumb/tag, title, subtitle, content grid, and footer */
-export function PublicPageSkeleton() {
-  return (
-    <div
-      className="min-h-screen bg-background text-foreground flex flex-col"
-      aria-label="Loading page"
-      role="status"
-    >
-      {/* Header Skeleton */}
-      <header className="h-16 bg-card/80 backdrop-blur-sm sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-full flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Skeleton className="h-8 w-8 rounded-sm" />
-            <Skeleton className="h-5 w-32 rounded-xs" />
-          </div>
-          <div className="hidden md:flex items-center gap-6">
-            <Skeleton className="h-4 w-20 rounded-xs" />
-            <Skeleton className="h-4 w-24 rounded-xs" />
-            <Skeleton className="h-4 w-16 rounded-xs" />
-            <Skeleton className="h-4 w-16 rounded-xs" />
-            <Skeleton className="h-4 w-24 rounded-xs" />
-          </div>
-          <div className="flex items-center gap-3">
-            <Skeleton className="h-8 w-16 rounded-sm" />
-            <Skeleton className="h-8 w-24 rounded-sm" />
-          </div>
-        </div>
-      </header>
-
-      {/* Main Page Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-12 space-y-8">
-        <div className="space-y-3 max-w-2xl">
-          <Skeleton className="h-4 w-28 rounded-xs" />
-          <Skeleton className="h-9 md:h-11 w-4/5 rounded-md" />
-          <Skeleton className="h-4 w-full rounded-xs" />
-          <Skeleton className="h-4 w-3/4 rounded-xs" />
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="rounded-md bg-card p-6 shadow-sm space-y-4">
-              <Skeleton className="h-6 w-36 rounded-sm" />
-              <Skeleton className="h-4 w-full rounded-xs" />
-              <Skeleton className="h-4 w-4/5 rounded-xs" />
-              <div className="pt-2 flex items-center justify-between">
-                <Skeleton className="h-4 w-20 rounded-xs" />
-                <Skeleton className="h-8 w-24 rounded-sm" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </main>
-
-      {/* Footer Skeleton */}
-      <footer className="bg-card py-8">
-        <div className="max-w-7xl mx-auto px-4 flex items-center justify-between">
-          <Skeleton className="h-4 w-40 rounded-xs" />
-          <Skeleton className="h-4 w-60 rounded-xs" />
-        </div>
-      </footer>
     </div>
   );
 }

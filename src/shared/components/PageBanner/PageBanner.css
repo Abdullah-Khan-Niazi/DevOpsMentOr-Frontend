@@ -1,0 +1,114 @@
+/* PageBanner: full-width tonal bar. The grid-rows trick animates its height in and out. */
+
+.page-banner {
+  --banner-bg: var(--ink);
+  --banner-fg: var(--pearl-100);
+  display: grid;
+  grid-template-rows: 1fr;
+  width: 100%;
+  flex: none;
+  background-color: var(--banner-bg);
+  color: var(--banner-fg);
+  transition: grid-template-rows var(--motion-expand);
+  animation: page-banner-in var(--motion-expand) backwards;
+}
+
+.page-banner--sticky {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-topbar);
+}
+
+.page-banner[data-state='closed'] {
+  grid-template-rows: 0fr;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-exit);
+}
+
+.page-banner--info {
+  --banner-bg: color-mix(in srgb, var(--color-info) 14%, var(--pearl-100));
+  --banner-fg: var(--ink);
+}
+
+.page-banner--warning {
+  --banner-bg: color-mix(in srgb, var(--color-warning) 16%, var(--pearl-100));
+  --banner-fg: var(--ink);
+}
+
+.page-banner--error {
+  --banner-bg: color-mix(in srgb, var(--color-error) 14%, var(--pearl-100));
+  --banner-fg: var(--ink);
+}
+
+.page-banner--success {
+  --banner-bg: color-mix(in srgb, var(--accent-success) 14%, var(--pearl-100));
+  --banner-fg: var(--ink);
+}
+
+.page-banner__clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.page-banner__row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--gutter);
+  font-size: var(--text-body-s);
+  font-weight: 500;
+}
+
+.page-banner--info .page-banner__icon {
+  color: var(--color-info);
+}
+
+.page-banner--warning .page-banner__icon {
+  color: var(--color-warning);
+}
+
+.page-banner--error .page-banner__icon {
+  color: var(--color-error);
+}
+
+.page-banner--success .page-banner__icon {
+  color: var(--accent-success);
+}
+
+.page-banner__icon {
+  flex-shrink: 0;
+}
+
+.page-banner__message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-banner__action {
+  flex-shrink: 0;
+  margin-left: var(--space-2);
+}
+
+.page-banner__dismiss {
+  margin-left: var(--space-2);
+  color: inherit;
+}
+
+@keyframes page-banner-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-banner {
+    transition: none;
+    animation: fade-in var(--motion-reduced) backwards;
+  }
+}

@@ -1,0 +1,7 @@
+.confirm-dialog__consequence {
+  margin-top: var(--space-3);
+}
+
+.confirm-dialog__typed {
+  margin-top: var(--space-4);
+}

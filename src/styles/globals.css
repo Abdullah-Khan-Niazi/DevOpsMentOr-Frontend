@@ -22,6 +22,11 @@
 
   --color-surface: var(--pearl-100);
   --color-surface-hover: var(--pearl-200);
+  /* State fills as utilities: bg-surface-selected, bg-surface-selected-hover, bg-surface-pressed ... */
+  --color-surface-selected: var(--surface-selected);
+  --color-surface-selected-hover: var(--surface-selected-hover);
+  --color-surface-selected-pressed: var(--surface-selected-pressed);
+  --color-surface-pressed: var(--surface-pressed);
   --color-muted: var(--text-secondary);
   --color-border: var(--paper-line);
 
@@ -91,6 +96,8 @@
 }
 
 html {
+  /* Lets `height: auto` animate (Collapsible, toasts). Inherited; ignored where unsupported. */
+  interpolate-size: allow-keywords;
   scroll-behavior: smooth;
   /* Fluid root type scale: 16px at <=1440px, growing to 18px at >=1920px.
      Every rem-based token, utility, and component size follows this scale, so
@@ -266,9 +273,11 @@ body {
   --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
+  --space-10: 2.5rem;
   --space-12: 3rem;
   --space-14: 3.5rem;
   --space-16: 4rem;
+  --space-20: 5rem;
   --space-24: 6rem;
   --space-32: 8rem;
   --space-48: 12rem;
@@ -368,97 +377,402 @@ body {
   --ease-apple-out: cubic-bezier(0.25, 1, 0.5, 1); /* content reveal */
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
-  /* Spring micro-interactions (precomputed damped springs, stiffness k / damping c) */
-  --spring-snappy: linear(
+  /* ═══ Motion system: Material 3 Expressive physics (precomputed springs) ═══════
+     spatial  = position / size / shape (may overshoot in the expressive variants)
+     effects  = color / opacity / blur / state layers (never overshoot)
+     fast = small parts (buttons, switches, icons), default = medium (cards, menus,
+     tabs), slow = large surfaces (pages, sheets). Every token is a `linear()`
+     easing; its settle time lives in the matching `-duration` token. */
+  --motion-spatial-fast: linear(
     0,
-    0.052,
+    0.0256,
+    0.0885,
+    0.1726,
+    0.2663,
+    0.3618,
+    0.4538,
+    0.5393,
+    0.6164,
+    0.6844,
+    0.7434,
+    0.7937,
+    0.836,
+    0.8711,
+    0.8999,
+    0.9233,
+    0.942,
+    0.9569,
+    0.9685,
+    0.9776,
+    0.9845,
+    0.9896,
+    0.9935,
+    0.9963,
+    1
+  );
+  --motion-spatial-fast-duration: 156ms;
+  --motion-spatial-default: linear(
+    0,
+    0.0254,
+    0.0881,
+    0.1718,
+    0.2652,
+    0.3605,
+    0.4523,
+    0.5377,
+    0.6147,
+    0.6828,
+    0.7419,
+    0.7923,
+    0.8347,
+    0.87,
+    0.8989,
+    0.9224,
+    0.9413,
+    0.9563,
+    0.968,
+    0.9771,
+    0.9841,
+    0.9894,
+    0.9933,
+    0.9961,
+    1
+  );
+  --motion-spatial-default-duration: 220ms;
+  --motion-spatial-slow: linear(
+    0,
+    0.0253,
+    0.0876,
     0.171,
-    0.316,
-    0.463,
-    0.597,
-    0.711,
-    0.803,
-    0.873,
-    0.925,
-    0.962,
-    0.986,
-    1.001,
-    1.009,
-    1.013,
-    1.014,
-    1.013,
-    1.012,
-    1.01,
-    1.007,
-    1.006,
-    1.004,
-    1.003,
-    1.002,
+    0.2641,
+    0.359,
+    0.4506,
+    0.5359,
+    0.6129,
+    0.681,
+    0.7402,
+    0.7907,
+    0.8332,
+    0.8687,
+    0.8978,
+    0.9214,
+    0.9404,
+    0.9556,
+    0.9674,
+    0.9767,
+    0.9837,
+    0.9891,
+    0.993,
+    0.9959,
     1
-  ); /* k500 c36, 380ms */
-  --spring-bouncy: linear(
+  );
+  --motion-spatial-slow-duration: 335ms;
+  --motion-effects-fast: linear(
     0,
-    0.11,
-    0.35,
-    0.613,
-    0.837,
+    0.0498,
+    0.1589,
+    0.2875,
+    0.4143,
+    0.5289,
+    0.6272,
+    0.7088,
+    0.7749,
+    0.8275,
+    0.8687,
+    0.9007,
+    0.9253,
+    0.9441,
+    0.9583,
+    0.969,
+    0.977,
+    0.983,
+    0.9875,
+    0.9908,
+    0.9933,
+    0.9951,
+    0.9964,
+    0.9974,
+    1
+  );
+  --motion-effects-fast-duration: 138ms;
+  --motion-effects-default: linear(
+    0,
+    0.0495,
+    0.1581,
+    0.2863,
+    0.4128,
+    0.5272,
+    0.6255,
+    0.7072,
+    0.7734,
+    0.8262,
+    0.8676,
+    0.8998,
+    0.9245,
+    0.9434,
+    0.9577,
+    0.9686,
+    0.9767,
+    0.9827,
+    0.9873,
+    0.9906,
+    0.9931,
+    0.995,
+    0.9963,
+    0.9973,
+    1
+  );
+  --motion-effects-default-duration: 212ms;
+  --motion-effects-slow: linear(
+    0,
+    0.0496,
+    0.1583,
+    0.2865,
+    0.4131,
+    0.5275,
+    0.6258,
+    0.7075,
+    0.7737,
+    0.8264,
+    0.8678,
+    0.8999,
+    0.9247,
+    0.9435,
+    0.9578,
+    0.9686,
+    0.9767,
+    0.9828,
+    0.9873,
+    0.9907,
+    0.9931,
+    0.995,
+    0.9963,
+    0.9973,
+    1
+  );
+  --motion-effects-slow-duration: 300ms;
+  --motion-expressive-spatial-fast: linear(
+    0,
+    0.0274,
+    0.0985,
+    0.1984,
+    0.3147,
+    0.4369,
+    0.5573,
+    0.67,
+    0.7711,
+    0.8582,
+    0.9305,
+    0.988,
+    1.0313,
+    1.062,
+    1.0816,
+    1.0919,
+    1.0948,
+    1.092,
+    1.0851,
+    1.0755,
+    1.0645,
+    1.0529,
+    1.0415,
+    1.0309,
+    1.0213,
+    1.0131,
+    1.0063,
+    1.0009,
+    0.9969,
     0.994,
-    1.083,
-    1.115,
-    1.11,
-    1.085,
-    1.054,
-    1.026,
-    1.005,
-    0.993,
-    0.987,
-    0.987,
-    0.989,
-    0.993,
-    0.996,
-    0.999,
-    1,
-    1.001,
-    1.002,
-    1.001,
-    1
-  ); /* k380 c22, 640ms */
-  --spring-gentle: linear(
-    0,
-    0.057,
-    0.178,
-    0.317,
-    0.451,
-    0.568,
-    0.667,
-    0.746,
-    0.809,
-    0.858,
-    0.895,
-    0.922,
-    0.943,
-    0.959,
-    0.97,
-    0.978,
-    0.984,
-    0.989,
+    0.9922,
+    0.9913,
+    0.991,
+    0.9913,
     0.992,
-    0.994,
-    0.996,
-    0.997,
-    0.998,
-    0.999,
+    0.9929,
+    0.9939,
+    0.995,
+    0.9961,
+    0.9971,
     1
-  ); /* k170 c26, 700ms */
+  );
+  --motion-expressive-spatial-fast-duration: 348ms;
+  --motion-expressive-spatial-default: linear(
+    0,
+    0.0181,
+    0.065,
+    0.1311,
+    0.2089,
+    0.2925,
+    0.3775,
+    0.4605,
+    0.5392,
+    0.6122,
+    0.6784,
+    0.7375,
+    0.7893,
+    0.8342,
+    0.8724,
+    0.9045,
+    0.9311,
+    0.9527,
+    0.9701,
+    0.9836,
+    0.9941,
+    1.0018,
+    1.0074,
+    1.0112,
+    1.0135,
+    1.0148,
+    1.0152,
+    1.0149,
+    1.0142,
+    1.0133,
+    1.0121,
+    1.0108,
+    1.0095,
+    1.0083,
+    1.0071,
+    1.006,
+    1.005,
+    1.004,
+    1.0033,
+    1.0026,
+    1
+  );
+  --motion-expressive-spatial-default-duration: 412ms;
+  --motion-expressive-spatial-slow: linear(
+    0,
+    0.0181,
+    0.065,
+    0.1311,
+    0.209,
+    0.2926,
+    0.3776,
+    0.4606,
+    0.5393,
+    0.6123,
+    0.6785,
+    0.7376,
+    0.7894,
+    0.8343,
+    0.8725,
+    0.9046,
+    0.9312,
+    0.9528,
+    0.9701,
+    0.9837,
+    0.9941,
+    1.0018,
+    1.0074,
+    1.0112,
+    1.0135,
+    1.0148,
+    1.0152,
+    1.0149,
+    1.0142,
+    1.0133,
+    1.0121,
+    1.0108,
+    1.0095,
+    1.0083,
+    1.0071,
+    1.006,
+    1.0049,
+    1.004,
+    1.0032,
+    1.0026,
+    1
+  );
+  --motion-expressive-spatial-slow-duration: 568ms;
 
+  /* ---- Semantic roles: `duration easing` shorthand fragments --------------------
+     Use as `transition: transform var(--motion-press)` or `animation: x var(--motion-page)`.
+     Pick by ROLE, not by feel, so the whole app moves consistently. */
+  --motion-press: var(--motion-spatial-fast-duration) var(--motion-spatial-fast); /* press squish, shape morph */
+  --motion-shape: var(--motion-spatial-fast-duration) var(--motion-spatial-fast); /* radius changes */
+  --motion-icon: var(--motion-spatial-fast-duration) var(--motion-spatial-fast); /* icon scale / fill morph */
+  --motion-lift: var(--motion-spatial-default-duration) var(--motion-spatial-default); /* hover raise */
+  --motion-indicator: var(--motion-spatial-default-duration) var(--motion-spatial-default); /* sliding tab / segment indicator */
+  --motion-expand: var(--motion-spatial-default-duration) var(--motion-spatial-default); /* height expand / collapse */
+  --motion-toggle: var(--motion-expressive-spatial-fast-duration)
+    var(--motion-expressive-spatial-fast); /* switch thumb, checkbox pop */
+  --motion-toast: var(--motion-expressive-spatial-fast-duration)
+    var(--motion-expressive-spatial-fast); /* toast stack enter */
+  --motion-sheet: var(--motion-expressive-spatial-default-duration)
+    var(--motion-expressive-spatial-default); /* centered modal / popover enter (slight overshoot) */
+  --motion-drawer: var(--motion-spatial-slow-duration) var(--motion-spatial-slow); /* edge-anchored drawer enter (no overshoot, never detaches from the edge) */
+  --motion-sheet-exit: 200ms var(--ease-exit); /* every overlay exit */
+  --motion-page: var(--motion-spatial-slow-duration) var(--motion-spatial-slow); /* page / section entrance movement */
+  --motion-color: var(--motion-effects-fast-duration) var(--motion-effects-fast); /* color, border, shadow */
+  --motion-state: var(--motion-effects-fast-duration) var(--motion-effects-fast); /* state-layer opacity */
+  --motion-fade: var(--motion-effects-default-duration) var(--motion-effects-default); /* opacity / fade-through */
+  --motion-reveal: var(--motion-effects-slow-duration) var(--motion-effects-slow); /* blur-in, scroll reveal opacity + blur */
+  --motion-reduced: 120ms linear; /* prefers-reduced-motion: short opacity fades only */
+  --stagger-step: 40ms; /* delay between staggered siblings */
+
+  /* ---- Legacy spring aliases (kept so existing call sites keep working) ---- */
+  --spring-snappy: var(--motion-spatial-default);
+  --spring-bouncy: var(--motion-expressive-spatial-fast);
+  --spring-gentle: var(--motion-spatial-slow);
+
+  --duration-spring-snappy: var(--motion-spatial-default-duration);
+  --duration-spring-bouncy: var(--motion-expressive-spatial-fast-duration);
   --duration-press: 90ms;
   --duration-micro: 140ms;
-  --duration-spring-snappy: 380ms;
-  --duration-spring-bouncy: 640ms;
   --duration-page: 320ms;
   --duration-drawer: 360ms;
   --press-scale: 0.96;
   --lift-y: -0.0625rem;
+
+  /* ═══ State system (Material 3 state layers) ═══════════════════════════════════
+     Opacity of a `currentColor` (or --state-color) overlay painted over the element.
+     Selected states are DEDICATED (a resting tint plus their own hover/focus/press
+     steps), never the same value as the unselected hover. */
+  --state-hover: 0.08;
+  --state-focus: 0.1;
+  --state-pressed: 0.12;
+  --state-dragged: 0.16;
+  --state-selected: 0.08; /* selected, at rest */
+  --state-selected-hover: 0.14; /* selected + hover */
+  --state-selected-focus: 0.16; /* selected + keyboard focus */
+  --state-selected-pressed: 0.2; /* selected + pressed */
+  --state-disabled-content: 0.38; /* text / icon alpha when disabled */
+  --state-disabled-container: 0.12; /* fill / border alpha when disabled */
+
+  /* The same steps as ready-made fills, for surfaces that cannot host a ::before
+     (inputs, table rows, list rows). Ink on transparent, so they work on any surface. */
+  --surface-hover: color-mix(in srgb, var(--ink) calc(var(--state-hover) * 100%), transparent);
+  --surface-focus: color-mix(in srgb, var(--ink) calc(var(--state-focus) * 100%), transparent);
+  --surface-pressed: color-mix(in srgb, var(--ink) calc(var(--state-pressed) * 100%), transparent);
+  --surface-selected: color-mix(
+    in srgb,
+    var(--ink) calc(var(--state-selected) * 100%),
+    transparent
+  );
+  --surface-selected-hover: color-mix(
+    in srgb,
+    var(--ink) calc(var(--state-selected-hover) * 100%),
+    transparent
+  );
+  --surface-selected-pressed: color-mix(
+    in srgb,
+    var(--ink) calc(var(--state-selected-pressed) * 100%),
+    transparent
+  );
+  --surface-selected-focus: color-mix(
+    in srgb,
+    var(--ink) calc(var(--state-selected-focus) * 100%),
+    transparent
+  );
+  --surface-disabled: color-mix(
+    in srgb,
+    var(--ink) calc(var(--state-disabled-container) * 100%),
+    transparent
+  );
+  --content-disabled: color-mix(
+    in srgb,
+    var(--ink) calc(var(--state-disabled-content) * 100%),
+    transparent
+  );
 
   /* Gradients purged */
   --gradient-atmosphere: none;
@@ -471,13 +785,12 @@ body {
   --node-canvas-bg: var(--pearl-100);
 }
 
-/* ─── Motion, focus and shared utility layer ───────────────────────────────
+/* ─── Motion, state and shared utility layer ──────────────────────────────
    One source for micro-interactions used by every shared component. The
    preserved marketing site (`.site-root`) keeps its own motion rules. */
 @layer components {
   .icon {
     flex-shrink: 0;
-    transition: transform var(--duration-micro) var(--spring-snappy);
   }
 
   /* Focus parity: one ring for every interactive element in the app and overlays. */
@@ -488,22 +801,201 @@ body {
     border-radius: var(--radius-sm);
   }
 
-  /* Press: quick scale down, spring release. */
+  /* Cursor contract: disabled never responds (no hover, no press) and says so; busy says "wait". */
+  :where(button, [role='button'], [role='tab'], [role='switch'], a[href], select, summary):is(
+    :disabled,
+    [aria-disabled='true']
+  ) {
+    cursor: not-allowed;
+  }
+
+  [aria-busy='true']:where(button, [role='button'], a, input, select, textarea) {
+    cursor: progress;
+  }
+
+  /* ═══ State layer ════════════════════════════════════════════════════════════
+     Add `.state-layer` to any interactive element. A ::before overlay paints
+     `--state-color` (default currentColor) at an opacity driven by the state tokens:
+       rest 0 | hover .08 | focus-visible .10 | pressed .12
+       selected .08 | selected+hover .14 | selected+focus .16 | selected+pressed .20
+     "Selected" = [aria-selected=true] [aria-pressed=true] [aria-checked=true]
+     [aria-current] .is-selected [data-selected=true] [data-state=active].
+     Disabled and aria-busy never react. [aria-invalid=true] tints the layer red.
+     The element must have a border-radius (the overlay inherits it) and keeps its own
+     background; content paints above the overlay (z-index -1 inside an isolated context). */
+  .state-layer {
+    --state-color: currentColor;
+    --state-layer-opacity: 0;
+    position: relative;
+    isolation: isolate;
+  }
+
+  .state-layer::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-color: var(--state-color);
+    opacity: var(--state-layer-opacity);
+    pointer-events: none;
+    transition: opacity var(--motion-state);
+  }
+
+  .state-layer:hover:not(:disabled, [aria-disabled='true'], [aria-busy='true']) {
+    --state-layer-opacity: var(--state-hover);
+  }
+
+  .state-layer:focus-visible:not(:disabled, [aria-disabled='true']) {
+    --state-layer-opacity: var(--state-focus);
+  }
+
+  .state-layer:active:not(:disabled, [aria-disabled='true'], [aria-busy='true']) {
+    --state-layer-opacity: var(--state-pressed);
+  }
+
+  /* Selected: its own resting tint, then dedicated hover / focus / pressed steps. */
+  .state-layer:is(
+    [aria-selected='true'],
+    [aria-pressed='true'],
+    [aria-checked='true'],
+    [aria-current]:not([aria-current='false']),
+    .is-selected,
+    [data-selected='true'],
+    [data-state='active']
+  ) {
+    --state-layer-opacity: var(--state-selected);
+  }
+
+  .state-layer:is(
+      [aria-selected='true'],
+      [aria-pressed='true'],
+      [aria-checked='true'],
+      [aria-current]:not([aria-current='false']),
+      .is-selected,
+      [data-selected='true'],
+      [data-state='active']
+    ):hover:not(:disabled, [aria-disabled='true'], [aria-busy='true']) {
+    --state-layer-opacity: var(--state-selected-hover);
+  }
+
+  .state-layer:is(
+      [aria-selected='true'],
+      [aria-pressed='true'],
+      [aria-checked='true'],
+      [aria-current]:not([aria-current='false']),
+      .is-selected,
+      [data-selected='true'],
+      [data-state='active']
+    ):focus-visible:not(:disabled, [aria-disabled='true']) {
+    --state-layer-opacity: var(--state-selected-focus);
+  }
+
+  .state-layer:is(
+      [aria-selected='true'],
+      [aria-pressed='true'],
+      [aria-checked='true'],
+      [aria-current]:not([aria-current='false']),
+      .is-selected,
+      [data-selected='true'],
+      [data-state='active']
+    ):active:not(:disabled, [aria-disabled='true'], [aria-busy='true']) {
+    --state-layer-opacity: var(--state-selected-pressed);
+  }
+
+  .state-layer[aria-invalid='true'],
+  .state-layer.is-invalid {
+    --state-color: var(--accent-signal);
+  }
+
+  .state-layer:is(:disabled, [aria-disabled='true']) {
+    --state-layer-opacity: 0;
+  }
+
+  /* Dragged (sortable rows, draggable cards): `data-dragging` (or `data-dragging="true"`) lifts the
+     layer to --state-dragged. Wins over hover / selected steps. */
+  :is(.state-layer)[data-dragging]:not([data-dragging='false']):not(
+      :disabled,
+      [aria-disabled='true']
+    ) {
+    --state-layer-opacity: var(--state-dragged);
+  }
+
+  /* ─── Press / lift helpers (transform-free: they use the `scale` / `translate` properties) ─ */
+  .press-squish {
+    transition: scale var(--motion-press);
+  }
+
+  .press-squish:active:not(:disabled, [aria-disabled='true'], [aria-busy='true']) {
+    scale: var(--press-scale);
+  }
+
+  .hover-lift {
+    transition:
+      translate var(--motion-lift),
+      box-shadow var(--motion-color);
+  }
+
+  .hover-lift:hover:not(:disabled, [aria-disabled='true'], [aria-busy='true']) {
+    translate: 0 var(--lift-y);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Pointer spotlight: add `.spot` to a rich card. `usePointerSpotlight` (mounted once in App)
+     writes --spot-x / --spot-y (px, relative to the card) on the `.spot` under the pointer.
+     Fine pointers only; touch and keyboard users get the regular hover / focus styling. The glow
+     sits above the card's own background (the card is an isolated stacking context) and below its
+     content. `--spot-alpha` tunes the strength. */
+  .spot {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .spot::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      20rem circle at var(--spot-x, 50%) var(--spot-y, 0%),
+      color-mix(in srgb, var(--color-accent-500) var(--spot-alpha, 12%), transparent),
+      transparent 70%
+    );
+    transition: opacity var(--motion-fade, 200ms ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .spot:hover::after {
+      opacity: 1;
+    }
+  }
+
+  .spot:focus-within::after {
+    opacity: 0.6;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spot::after {
+      display: none;
+    }
+  }
+
+  /* Legacy helpers (transform based), now on the M3 press / lift roles. */
   .motion-press {
-    transition: transform var(--duration-spring-snappy) var(--spring-snappy);
+    transition: transform var(--motion-press);
   }
 
   .motion-press:active:not(:disabled):not([aria-disabled='true']) {
     transform: scale(var(--press-scale));
-    transition-duration: var(--duration-press);
-    transition-timing-function: var(--ease-standard);
   }
 
-  /* Lift: hover raise with a soft shadow. */
   .motion-lift {
     transition:
-      transform var(--duration-spring-snappy) var(--spring-snappy),
-      box-shadow var(--duration-fast) var(--ease-standard);
+      transform var(--motion-lift),
+      box-shadow var(--motion-color);
   }
 
   .motion-lift:hover {
@@ -511,23 +1003,184 @@ body {
     box-shadow: var(--shadow-sm);
   }
 
+  /* ═══ Entrances ═════════════════════════════════════════════════════════════
+     All use the individual `translate` / `scale` properties so they never fight a
+     component's own `transform`, and `backwards` fill so nothing is left stuck
+     (filter / stacking contexts) after the animation ends. */
   .motion-page {
-    animation: page-enter var(--duration-page) var(--ease-apple-out) both;
+    animation: page-enter var(--motion-page) backwards;
   }
 
   .motion-fade-in {
-    animation: fade-in var(--duration-base) var(--ease-apple-out) both;
+    animation: fade-in var(--motion-fade) backwards;
   }
 
   .motion-pop-in {
-    animation: pop-in var(--duration-spring-bouncy) var(--spring-bouncy) both;
+    animation: pop-in var(--motion-toggle) backwards;
   }
 
-  /* Height animation without measuring: grid rows 0fr -> 1fr. */
+  /* Single element: rises 0.75rem while fading in. Optional `--i` (index) staggers it. */
+  .enter-rise {
+    animation:
+      enter-rise var(--motion-page) backwards,
+      fade-in var(--motion-fade) backwards;
+    animation-delay: calc(var(--i, 0) * var(--stagger-step));
+  }
+
+  /* Single element: scales up from 0.94 while fading in (cards, popovers, empty states). */
+  .enter-scale {
+    animation:
+      enter-scale var(--motion-sheet) backwards,
+      fade-in var(--motion-fade) backwards;
+    animation-delay: calc(var(--i, 0) * var(--stagger-step));
+  }
+
+  /* Staggered list / grid: put on the parent; each child enters 40ms after the previous.
+     First 12 children are indexed in CSS; set an inline `--i` on a child to override. */
+  .enter-stagger > * {
+    animation:
+      enter-rise var(--motion-page) backwards,
+      fade-in var(--motion-fade) backwards;
+    animation-delay: calc(var(--i, 0) * var(--stagger-step));
+  }
+
+  .enter-stagger > :nth-child(1) {
+    --i: 0;
+  }
+  .enter-stagger > :nth-child(2) {
+    --i: 1;
+  }
+  .enter-stagger > :nth-child(3) {
+    --i: 2;
+  }
+  .enter-stagger > :nth-child(4) {
+    --i: 3;
+  }
+  .enter-stagger > :nth-child(5) {
+    --i: 4;
+  }
+  .enter-stagger > :nth-child(6) {
+    --i: 5;
+  }
+  .enter-stagger > :nth-child(7) {
+    --i: 6;
+  }
+  .enter-stagger > :nth-child(8) {
+    --i: 7;
+  }
+  .enter-stagger > :nth-child(9) {
+    --i: 8;
+  }
+  .enter-stagger > :nth-child(10) {
+    --i: 9;
+  }
+  .enter-stagger > :nth-child(11) {
+    --i: 10;
+  }
+  .enter-stagger > :nth-child(n + 12) {
+    --i: 11;
+  }
+
+  /* Fade-through (unrelated content swap): outgoing fades quickly, incoming fades and
+     scales up from 0.92 after a short gap. Re-trigger by changing the element `key`. */
+  .motion-fade-through {
+    animation: fade-through-in var(--motion-fade) 60ms backwards;
+  }
+
+  .motion-fade-through-out {
+    animation: fade-out 90ms linear forwards;
+  }
+
+  /* Shared axis X / Y (related content swap: steps, tabs, drill-in). The incoming view
+     travels from where it came from; set `data-direction="back"` on any ancestor (or
+     `--axis-dir: -1`) to reverse. `--axis-distance` tunes the travel. */
+  [data-direction='back'] {
+    --axis-dir: -1;
+  }
+
+  .motion-axis-x-enter {
+    animation:
+      axis-x-in var(--motion-page) 60ms backwards,
+      fade-in var(--motion-fade) 60ms backwards;
+  }
+
+  .motion-axis-x-exit {
+    animation:
+      axis-x-out 90ms var(--ease-exit) forwards,
+      fade-out 90ms linear forwards;
+  }
+
+  .motion-axis-y-enter {
+    animation:
+      axis-y-in var(--motion-page) 60ms backwards,
+      fade-in var(--motion-fade) 60ms backwards;
+  }
+
+  .motion-axis-y-exit {
+    animation:
+      axis-y-out 90ms var(--ease-exit) forwards,
+      fade-out 90ms linear forwards;
+  }
+
+  /* Blur-in reveal (hero copy, large media): fades up out of a soft blur. */
+  .motion-blur-in {
+    animation: blur-in var(--motion-reveal) backwards;
+    animation-delay: calc(var(--i, 0) * var(--stagger-step));
+  }
+
+  /* Scroll-driven reveal: progressive. Without animation-timeline support the element is
+     simply visible. Plays once as the element enters the viewport. */
+  @supports (animation-timeline: view()) {
+    .reveal-on-scroll {
+      animation: reveal-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+
+    .reveal-on-scroll-blur {
+      animation: reveal-blur linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+
+  /* @starting-style entry helpers. `.starting-fade` / `.starting-rise` / `.starting-scale`
+     animate an element the first time it is rendered (no keyframes, so they stay
+     interruptible). `.motion-popover` is for `[popover]` and `<dialog>`: it also animates
+     the exit with `transition-behavior: allow-discrete` (display / overlay). */
+  .starting-fade,
+  .starting-rise,
+  .starting-scale {
+    transition:
+      opacity var(--motion-fade),
+      translate var(--motion-page),
+      scale var(--motion-sheet);
+  }
+
+  .motion-popover:is([popover], dialog) {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+    transition:
+      opacity var(--motion-fade),
+      scale var(--motion-sheet),
+      translate var(--motion-sheet),
+      display var(--motion-fade) allow-discrete,
+      overlay var(--motion-fade) allow-discrete;
+  }
+
+  .motion-popover:is([popover], dialog):not(:popover-open, [open]) {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 0.25rem;
+  }
+
+  /* Height animation without measuring. Modern browsers animate `height: auto` through
+     `interpolate-size`; the grid-rows (0fr -> 1fr) technique is the fallback. */
   .collapsible {
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows var(--duration-base) var(--ease-apple);
+    transition: grid-template-rows var(--motion-expand);
   }
 
   .collapsible[data-open='true'] {
@@ -539,14 +1192,24 @@ body {
     min-height: 0;
   }
 
-  .chevron-rotate {
-    transition: transform var(--duration-spring-snappy) var(--spring-snappy);
+  @supports (interpolate-size: allow-keywords) {
+    .collapsible {
+      display: block;
+      height: 0;
+      overflow: clip;
+      opacity: 0;
+      transition:
+        height var(--motion-expand),
+        opacity var(--motion-fade);
+    }
+
+    .collapsible[data-open='true'] {
+      height: auto;
+      opacity: 1;
+    }
   }
 
-  .chevron-rotate[data-open='true'] {
-    transform: rotate(180deg);
-  }
-
+  /* Skeleton shimmer: a lighter band sweeping across the paper-dim base. */
   .shimmer {
     background: linear-gradient(
       90deg,
@@ -585,7 +1248,7 @@ body {
 
   .has-tooltip[data-tooltip]::after {
     content: attr(data-tooltip);
-    display: none;
+    visibility: hidden;
     position: absolute;
     left: 50%;
     top: calc(100% + 0.375rem);
@@ -602,9 +1265,11 @@ body {
     pointer-events: none;
     opacity: 0;
     transform: translate(-50%, -0.125rem);
+    /* `visibility` flips at the end of the fade-out, so the tooltip exits as well as enters. */
     transition:
-      opacity var(--duration-micro) var(--ease-standard),
-      transform var(--duration-micro) var(--ease-standard);
+      opacity var(--motion-fade),
+      transform var(--motion-lift),
+      visibility var(--motion-fade);
     transition-delay: 0ms;
   }
 
@@ -616,7 +1281,7 @@ body {
 
   .has-tooltip[data-tooltip]:hover::after,
   .has-tooltip[data-tooltip]:focus-visible::after {
-    display: block;
+    visibility: visible;
     opacity: 1;
     transform: translate(-50%, 0);
     transition-delay: 400ms;
@@ -731,6 +1396,19 @@ body {
   }
 }
 
+/* Container transform (progressive): when a page calls `document.startViewTransition`,
+   morphing groups use the default spatial spring. */
+::view-transition-group(*) {
+  animation-duration: var(--motion-spatial-default-duration);
+  animation-timing-function: var(--motion-spatial-default);
+}
+
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--motion-effects-default-duration);
+  animation-timing-function: var(--motion-effects-default);
+}
+
 @keyframes page-enter {
   from {
     opacity: 0;
@@ -751,14 +1429,125 @@ body {
   }
 }
 
+@keyframes fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes pop-in {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    scale: 0.9;
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    scale: 1;
+  }
+}
+
+@keyframes enter-rise {
+  from {
+    translate: 0 0.75rem;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+@keyframes enter-scale {
+  from {
+    scale: 0.94;
+  }
+  to {
+    scale: 1;
+  }
+}
+
+@keyframes fade-through-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes axis-x-in {
+  from {
+    translate: calc(var(--axis-distance, 1.875rem) * var(--axis-dir, 1)) 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+@keyframes axis-x-out {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: calc(var(--axis-distance, 1.875rem) * var(--axis-dir, 1) * -1) 0;
+  }
+}
+
+@keyframes axis-y-in {
+  from {
+    translate: 0 calc(var(--axis-distance, 1.875rem) * var(--axis-dir, 1));
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+@keyframes axis-y-out {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 calc(var(--axis-distance, 1.875rem) * var(--axis-dir, 1) * -1);
+  }
+}
+
+@keyframes blur-in {
+  from {
+    opacity: 0;
+    filter: blur(0.5rem);
+    translate: 0 0.5rem;
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    translate: 0 0;
+  }
+}
+
+@keyframes reveal-rise {
+  from {
+    opacity: 0;
+    translate: 0 2rem;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes reveal-blur {
+  from {
+    opacity: 0;
+    filter: blur(0.5rem);
+    translate: 0 1.5rem;
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    translate: 0 0;
   }
 }
 
@@ -786,7 +1575,160 @@ body {
   }
 }
 
-/* Single reduced-motion override for the app (the marketing site keeps its own rules). */
+@keyframes soft-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* @starting-style entry values (kept outside the layer so they apply to the final rule). */
+@starting-style {
+  .starting-fade {
+    opacity: 0;
+  }
+
+  .starting-rise {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+
+  .starting-scale {
+    opacity: 0;
+    scale: 0.94;
+  }
+
+  .motion-popover:is([popover], dialog):is(:popover-open, [open]) {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 0.25rem;
+  }
+}
+
+/* ─── Menus (Radix DropdownMenu and any role=menu surface) ───────────────────────────────
+   `.menu-content` enters from the trigger (scale + fade, popover spring) and exits faster.
+   Radix keeps the node mounted until the exit animation ends, so both are keyframes keyed on
+   `data-state`. `.menu-item` states: rest, hover .08, highlighted (keyboard or pointer) .10,
+   pressed .12, current (`aria-current`) .08 / hover .14 / pressed .20, danger tint, disabled 38%. */
+.menu-content {
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin, top left);
+  animation: menu-in var(--motion-sheet) backwards;
+}
+
+.menu-content[data-state='closed'] {
+  animation: menu-out var(--motion-sheet-exit) both;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 -0.25rem;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes menu-out {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+.menu-item {
+  --state-color: currentColor;
+  position: relative;
+  isolation: isolate;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition:
+    color var(--motion-color),
+    scale var(--motion-press);
+}
+
+.menu-item::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: var(--state-color);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-state);
+}
+
+.menu-item:hover:not([data-disabled]) {
+  --menu-layer: var(--state-hover);
+}
+
+.menu-item[data-highlighted] {
+  --menu-layer: var(--state-focus);
+}
+
+.menu-item:active:not([data-disabled]) {
+  --menu-layer: var(--state-pressed);
+  scale: 0.985;
+}
+
+.menu-item[aria-current]:not([aria-current='false']) {
+  --menu-layer: var(--state-selected);
+}
+
+.menu-item[aria-current]:not([aria-current='false']):hover:not([data-disabled]),
+.menu-item[aria-current]:not([aria-current='false'])[data-highlighted] {
+  --menu-layer: var(--state-selected-hover);
+}
+
+.menu-item[aria-current]:not([aria-current='false']):active:not([data-disabled]) {
+  --menu-layer: var(--state-selected-pressed);
+}
+
+.menu-item::before {
+  opacity: var(--menu-layer, 0);
+}
+
+.menu-item--danger {
+  --state-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.menu-item[data-disabled] {
+  cursor: not-allowed;
+  color: var(--content-disabled);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-content {
+    animation: fade-in var(--motion-reduced) backwards !important;
+  }
+
+  .menu-content[data-state='closed'] {
+    animation: fade-out var(--motion-reduced) both !important;
+  }
+
+  .menu-item:active:not([data-disabled]) {
+    scale: 1;
+  }
+}
+
+/* ─── Reduced motion ─────────────────────────────────────────────────────────
+   One override for the app (the marketing site keeps its own rules). Everything
+   collapses to instant changes, except: state layers and entrances become a short
+   opacity fade, and loaders keep a gentle non-spatial cue. No element travels or scales. */
 @media (prefers-reduced-motion: reduce) {
   :where(:not(.site-root, .site-root *)),
   :where(:not(.site-root, .site-root *))::before,
@@ -797,14 +1739,65 @@ body {
     scroll-behavior: auto !important;
   }
 
+  /* Entrance utilities: 120ms opacity fade only. */
+  .motion-page,
+  .motion-pop-in,
+  .enter-rise,
+  .enter-scale,
+  .enter-stagger > *,
+  .motion-fade-through,
+  .motion-axis-x-enter,
+  .motion-axis-y-enter,
+  .motion-blur-in {
+    animation: fade-in var(--motion-reduced) backwards !important;
+    animation-delay: 0ms !important;
+  }
+
+  .motion-fade-through-out,
+  .motion-axis-x-exit,
+  .motion-axis-y-exit {
+    animation: fade-out var(--motion-reduced) forwards !important;
+  }
+
+  /* Scroll-driven reveals are skipped: content is simply there. */
+  .reveal-on-scroll,
+  .reveal-on-scroll-blur {
+    animation: none !important;
+  }
+
+  .starting-fade,
+  .starting-rise,
+  .starting-scale {
+    transition: opacity var(--motion-reduced) !important;
+  }
+
+  .motion-popover:is([popover], dialog) {
+    transition:
+      opacity var(--motion-reduced),
+      display var(--motion-reduced) allow-discrete,
+      overlay var(--motion-reduced) allow-discrete !important;
+    scale: 1 !important;
+    translate: 0 0 !important;
+  }
+
+  /* State layers keep a short fade so hover / press still read. */
+  .state-layer::before {
+    transition-duration: 120ms !important;
+  }
+
+  /* Expand / collapse and loaders. */
+  .collapsible {
+    transition-duration: 1ms !important;
+  }
+
   .shimmer {
-    animation: none;
+    animation: none !important;
     background: var(--skeleton-base);
   }
 
-  /* Loading indicators stay readable without rotation. */
+  /* Loading indicators stay readable without rotation: a soft pulse instead. */
   .spin-ring {
-    animation: none;
-    border-right-color: color-mix(in srgb, currentColor 35%, transparent);
+    animation: soft-pulse 1.4s ease-in-out infinite !important;
+    border-right-color: currentColor;
   }
 }

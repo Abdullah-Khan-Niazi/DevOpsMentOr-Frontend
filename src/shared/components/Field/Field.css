@@ -1,18 +1,160 @@
 /* Shared form fields (Textarea, Select, Switch, Checkbox, RadioGroup, SearchInput,
    NumberInput). Base field surface comes from Input.css (`.input-field`). */
 
-.field-error {
-  animation: field-error-in var(--duration-base) var(--ease-apple-out) both;
+.field-control {
+  position: relative;
+  display: block;
+  width: 100%;
 }
 
-@keyframes field-error-in {
+/* Submit shake: one short, damped horizontal shake of the whole control. */
+.is-shaking {
+  animation: field-shake 420ms var(--ease-standard) 1;
+}
+
+@keyframes field-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  18% {
+    translate: -0.3125rem 0;
+  }
+  38% {
+    translate: 0.25rem 0;
+  }
+  58% {
+    translate: -0.1875rem 0;
+  }
+  78% {
+    translate: 0.0625rem 0;
+  }
+}
+
+/* ─── Message under a field (error / hint) ─────────────────────────────────────────────────
+   Height animates through grid rows (0fr <-> 1fr). The negative top margin cancels the flex gap
+   of `.input-root` so a closed message takes no room at all; the gap lives inside the clip. */
+.field-message {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-top: calc(var(--space-1) * -1);
+  transition:
+    grid-template-rows var(--motion-expand),
+    opacity var(--motion-fade);
+  animation: field-message-in var(--motion-expand) backwards;
+}
+
+.field-message[data-state='closed'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-exit);
+}
+
+.field-message__clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.field-message > .field-message__clip > .field-message__text {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3125rem;
+  margin: 0;
+  padding-top: var(--space-1);
+}
+
+.field-message__text > .icon {
+  margin-top: 0.1875rem;
+}
+
+.field-message__copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  animation: fade-in var(--motion-fade) backwards;
+}
+
+@keyframes field-message-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    translate: 0 -0.25rem;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* Success: a previously invalid field is valid now. */
+.field-success {
+  position: absolute;
+  top: 50%;
+  right: 0.75rem;
+  display: inline-flex;
+  translate: 0 -50%;
+  color: var(--accent-success);
+  pointer-events: none;
+  animation: field-success-in var(--motion-toggle) backwards;
+}
+
+.field-control[data-success] > .input-field:not(select, textarea),
+.pw-field[data-success] > .input-field {
+  padding-right: 2.25rem;
+}
+
+.field-select[data-success] > select.input-field {
+  padding-right: 3.5rem;
+}
+
+.field-select .field-success {
+  right: 2.25rem;
+}
+
+.field-control:has(> textarea) .field-success {
+  top: 0.875rem;
+  translate: 0 0;
+}
+
+/* The check draws in left to right (clip reveal) as the badge scales up. */
+.field-success > .icon {
+  animation: field-success-draw var(--motion-effects-slow-duration) var(--ease-standard) 80ms
+    backwards;
+}
+
+@keyframes field-success-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes field-success-in {
   from {
     opacity: 0;
-    transform: translateY(-0.25rem);
+    scale: 0.4;
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-shaking,
+  .field-message,
+  .field-success,
+  .field-success > .icon,
+  .field-counter--warn,
+  .field-counter--over {
+    animation: none;
+  }
+
+  .field-message {
+    transition: none;
   }
 }
 
@@ -40,11 +182,34 @@
   font-variant-numeric: tabular-nums;
 }
 
-.field-counter--over {
-  color: var(--accent-signal);
+.field-counter {
+  transition: color var(--motion-color);
 }
 
-/* Select: native select with a Material chevron. */
+/* Entering a warn or over state nudges the counter once and cross-fades its colour. */
+.field-counter--warn {
+  color: var(--color-warning);
+  animation: field-counter-nudge var(--motion-toggle);
+}
+
+.field-counter--over {
+  color: var(--color-error);
+  font-weight: 600;
+  animation: field-counter-nudge var(--motion-toggle);
+}
+
+@keyframes field-counter-nudge {
+  from {
+    scale: 1.18;
+    opacity: 0.4;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+
+/* Select: native select with a Material chevron. The chevron firms up on hover and focus. */
 .field-select {
   position: relative;
   display: flex;
@@ -58,11 +223,34 @@
   cursor: pointer;
 }
 
+.field-select select.input-field:disabled {
+  cursor: not-allowed;
+}
+
 .field-select__chevron {
   position: absolute;
   right: 0.625rem;
   color: var(--color-text-tertiary);
   pointer-events: none;
+  transition:
+    color var(--motion-color),
+    translate var(--motion-icon);
+}
+
+.field-select:hover .field-select__chevron {
+  color: var(--ink-faint);
+}
+
+.field-select:focus-within .field-select__chevron {
+  color: var(--ink);
+}
+
+.field-select:has(select:open) .field-select__chevron {
+  rotate: 180deg;
+}
+
+.field-select:has(select:disabled) .field-select__chevron {
+  color: var(--content-disabled);
 }
 
 .field-select--sm select.input-field {
@@ -72,7 +260,15 @@
   font-size: var(--text-body-s);
 }
 
-/* Switch */
+/* ─── Switch ─────────────────────────────────────────────────────────────────
+   rest       pearl-300 track, pearl thumb
+   hover      thumb halo (state layer .08), unchecked track one step darker
+   pressed    thumb stretches (expressive spring), halo .12
+   checked    ink track; hover lightens to ink-soft (dedicated), pressed deepens
+   focus      ring on the track + halo .10
+   invalid    red ring
+   loading    thumb shows a spinner, progress cursor, no response
+   disabled   container 12% / content 38%, no response */
 .field-switch {
   display: inline-flex;
   align-items: center;
@@ -83,7 +279,10 @@
 
 .field-switch--disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+}
+
+.field-switch--disabled:has([aria-busy='true']) {
+  cursor: progress;
 }
 
 .field-switch__track {
@@ -97,11 +296,29 @@
   border-radius: var(--radius-full);
   background-color: var(--pearl-300);
   cursor: inherit;
-  transition: background-color var(--duration-micro) var(--ease-standard);
+  transition:
+    background-color var(--motion-color),
+    box-shadow var(--motion-color);
+}
+
+.field-switch__track:hover:not(:disabled) {
+  background-color: var(--paper-line-strong);
+}
+
+.field-switch__track:active:not(:disabled) {
+  background-color: var(--ink-faint);
 }
 
 .field-switch__track[aria-checked='true'] {
   background-color: var(--ink);
+}
+
+.field-switch__track[aria-checked='true']:hover:not(:disabled) {
+  background-color: var(--ink-faint);
+}
+
+.field-switch__track[aria-checked='true']:active:not(:disabled) {
+  background-color: var(--ink-deep);
 }
 
 .field-switch__track:focus-visible {
@@ -109,8 +326,19 @@
   box-shadow: var(--focus-ring);
 }
 
+.field-switch__track[aria-invalid='true'] {
+  box-shadow:
+    0 0 0 0.125rem var(--paper),
+    0 0 0 0.25rem var(--accent-signal);
+}
+
 .field-switch__track:disabled {
-  cursor: not-allowed;
+  cursor: inherit;
+  background-color: var(--surface-disabled);
+}
+
+.field-switch__track[aria-checked='true']:disabled {
+  background-color: var(--content-disabled);
 }
 
 .field-switch__thumb {
@@ -126,7 +354,48 @@
   background-color: var(--pearl-100);
   color: var(--ink);
   box-shadow: var(--shadow-sm);
-  transition: transform var(--duration-spring-bouncy) var(--spring-bouncy);
+  /* Position and stretch use the expressive spatial spring: a little overshoot reads as physical. */
+  transition:
+    transform var(--motion-toggle),
+    width var(--motion-toggle),
+    box-shadow var(--motion-state);
+}
+
+/* Thumb halo = state layer on the thumb, drawn as a spread shadow so it sits behind the thumb. */
+.field-switch__track:hover:not(:disabled) .field-switch__thumb {
+  box-shadow:
+    var(--shadow-sm),
+    0 0 0 0.4375rem var(--surface-hover);
+}
+
+.field-switch__track:focus-visible .field-switch__thumb {
+  box-shadow:
+    var(--shadow-sm),
+    0 0 0 0.4375rem var(--surface-focus);
+}
+
+.field-switch__track[aria-checked='true']:focus-visible .field-switch__thumb {
+  box-shadow:
+    var(--shadow-sm),
+    0 0 0 0.4375rem var(--surface-selected-focus);
+}
+
+.field-switch__track:active:not(:disabled) .field-switch__thumb {
+  box-shadow:
+    var(--shadow-sm),
+    0 0 0 0.4375rem var(--surface-pressed);
+}
+
+.field-switch__track[aria-checked='true']:hover:not(:disabled) .field-switch__thumb {
+  box-shadow:
+    var(--shadow-sm),
+    0 0 0 0.4375rem var(--surface-selected-hover);
+}
+
+.field-switch__track[aria-checked='true']:active:not(:disabled) .field-switch__thumb {
+  box-shadow:
+    var(--shadow-sm),
+    0 0 0 0.4375rem var(--surface-selected-pressed);
 }
 
 .field-switch__track[aria-checked='true'] .field-switch__thumb {
@@ -135,6 +404,15 @@
 
 .field-switch__track:active:not(:disabled) .field-switch__thumb {
   width: 1.125rem;
+}
+
+.field-switch__track[aria-checked='true']:active:not(:disabled) .field-switch__thumb {
+  transform: translateX(0.875rem);
+}
+
+.field-switch__track:disabled .field-switch__thumb {
+  box-shadow: none;
+  background-color: var(--pearl-100);
 }
 
 .field-switch__thumb .spin-ring {
@@ -155,13 +433,31 @@
   transform: translateX(0.875rem);
 }
 
+.field-switch--sm
+  .field-switch__track[aria-checked='true']:active:not(:disabled)
+  .field-switch__thumb {
+  transform: translateX(0.75rem);
+}
+
 .field-switch__label {
   font-size: var(--text-body-s);
   font-weight: 500;
   color: var(--color-text-primary);
 }
 
-/* Checkbox and radio */
+.field-switch--disabled .field-switch__label {
+  color: var(--content-disabled);
+}
+
+/* ─── Checkbox and radio ─────────────────────────────────────────────────────
+   rest      pearl box, strong hairline
+   hover     circular halo behind the box (state layer .08), border darkens
+   pressed   halo .12, box squishes
+   checked   ink fill, mark pops in with the expressive spring; hover / pressed use the
+             dedicated selected halo (.14 / .20)
+   focus     ring + halo .10
+   invalid   red border / halo
+   disabled  38% content, no response, not-allowed */
 .field-check {
   display: inline-flex;
   align-items: flex-start;
@@ -173,7 +469,7 @@
 
 .field-check--disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  color: var(--content-disabled);
 }
 
 .field-check__input {
@@ -188,18 +484,71 @@
   background-color: var(--pearl-100);
   cursor: inherit;
   transition:
-    background-color var(--duration-micro) var(--ease-standard),
-    border-color var(--duration-micro) var(--ease-standard),
-    transform var(--duration-spring-snappy) var(--spring-snappy);
+    background-color var(--motion-color),
+    border-color var(--motion-color),
+    box-shadow var(--motion-color),
+    scale var(--motion-press);
+}
+
+/* Halo: the state layer, a circle larger than the box. */
+.field-check__input::before {
+  content: '';
+  position: absolute;
+  inset: -0.5rem;
+  border-radius: 50%;
+  background-color: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-state);
+}
+
+.field-check:hover:not(.field-check--disabled) .field-check__input:not(:disabled) {
+  border-color: var(--ink-faint);
+}
+
+.field-check:hover:not(.field-check--disabled) .field-check__input:not(:disabled)::before {
+  opacity: var(--state-hover);
+}
+
+.field-check__input:focus-visible::before {
+  opacity: var(--state-focus);
+}
+
+.field-check__input:checked:focus-visible::before,
+.field-check__input[type='checkbox']:indeterminate:focus-visible::before {
+  opacity: var(--state-selected-focus);
+}
+
+.field-check:active:not(.field-check--disabled) .field-check__input:not(:disabled)::before {
+  opacity: var(--state-pressed);
 }
 
 .field-check__input[type='radio'] {
   border-radius: var(--radius-full);
 }
 
-.field-check__input:checked {
+.field-check__input:checked,
+.field-check__input[type='checkbox']:indeterminate {
   background-color: var(--ink);
   border-color: var(--ink);
+}
+
+/* Selected + hover / pressed: dedicated halo steps and a lighter fill. */
+.field-check:hover:not(.field-check--disabled) .field-check__input:checked:not(:disabled),
+.field-check:hover:not(.field-check--disabled)
+  .field-check__input[type='checkbox']:indeterminate:not(:disabled) {
+  background-color: var(--ink-faint);
+  border-color: var(--ink-faint);
+}
+
+.field-check:hover:not(.field-check--disabled) .field-check__input:checked:not(:disabled)::before,
+.field-check:hover:not(.field-check--disabled)
+  .field-check__input[type='checkbox']:indeterminate:not(:disabled)::before {
+  opacity: var(--state-selected-hover);
+}
+
+.field-check:active:not(.field-check--disabled) .field-check__input:checked:not(:disabled)::before {
+  opacity: var(--state-selected-pressed);
 }
 
 .field-check__input[type='checkbox']:checked::after {
@@ -212,11 +561,7 @@
   border: solid var(--pearl-100);
   border-width: 0 0.125rem 0.125rem 0;
   transform: rotate(45deg);
-}
-
-.field-check__input[type='checkbox']:indeterminate {
-  background-color: var(--ink);
-  border-color: var(--ink);
+  animation: check-pop var(--motion-toggle) backwards;
 }
 
 .field-check__input[type='checkbox']:indeterminate::after {
@@ -227,6 +572,7 @@
   top: calc(50% - 0.0625rem);
   height: 0.125rem;
   background-color: var(--pearl-100);
+  animation: check-pop var(--motion-toggle) backwards;
 }
 
 .field-check__input[type='radio']:checked::after {
@@ -235,10 +581,22 @@
   inset: 0.21875rem;
   border-radius: var(--radius-full);
   background-color: var(--pearl-100);
+  animation: check-pop var(--motion-toggle) backwards;
+}
+
+@keyframes check-pop {
+  from {
+    scale: 0;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
 }
 
 .field-check__input:active:not(:disabled) {
-  transform: scale(0.9);
+  scale: 0.9;
 }
 
 .field-check__input:focus-visible {
@@ -248,6 +606,29 @@
 
 .field-check__input[aria-invalid='true'] {
   border-color: var(--accent-signal);
+}
+
+.field-check__input[aria-invalid='true']:focus-visible {
+  box-shadow: var(--focus-ring-danger);
+}
+
+.field-check__input[aria-invalid='true']::before {
+  background-color: var(--accent-signal);
+}
+
+.field-check__input[aria-invalid='true']:checked {
+  background-color: var(--accent-signal);
+}
+
+.field-check__input:disabled {
+  border-color: var(--surface-disabled);
+  background-color: var(--surface-disabled);
+}
+
+.field-check__input:disabled:checked,
+.field-check__input[type='checkbox']:disabled:indeterminate {
+  background-color: var(--content-disabled);
+  border-color: transparent;
 }
 
 .field-radio-group {
@@ -264,6 +645,10 @@
   flex-direction: row;
   flex-wrap: wrap;
   gap: var(--space-4);
+}
+
+.field-radio-group[aria-invalid='true'] .field-check__input:not(:checked) {
+  border-color: var(--accent-signal);
 }
 
 .field-radio-group legend {
@@ -286,6 +671,19 @@
   left: 0.625rem;
   color: var(--color-text-tertiary);
   pointer-events: none;
+  transition: color var(--motion-color);
+}
+
+.field-search:hover .field-search__icon {
+  color: var(--ink-faint);
+}
+
+.field-search:focus-within .field-search__icon {
+  color: var(--ink);
+}
+
+.field-search:has(input:disabled) .field-search__icon {
+  color: var(--content-disabled);
 }
 
 .field-search input.input-field {

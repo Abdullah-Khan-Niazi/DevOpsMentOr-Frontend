@@ -1,4 +1,4 @@
-export { Button, type ButtonProps } from './Button';
+export { Button, type ButtonProps, type ButtonStatus, type ButtonStatusLabels } from './Button';
 export { Card, type CardProps } from './Card';
 export { Logo, SiteLogo } from './Logo';
 export { Icon, iconNames, type IconName, GoogleIcon, GitHubIcon } from './Icon';
@@ -14,6 +14,11 @@ export {
   SearchInput,
   NumberInput,
   FieldError,
+  FieldHint,
+  FieldCounter,
+  FieldSuccess,
+  useFieldFeedback,
+  type FieldValidator,
   type TextareaProps,
   type SelectProps,
   type SelectOptionItem,
@@ -25,15 +30,26 @@ export {
   type NumberInputProps,
 } from './Field';
 export { Modal, type ModalProps } from './Modal';
-export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
+export {
+  ConfirmDialog,
+  useAlertDialog,
+  type ConfirmDialogProps,
+  type ConfirmTone,
+  type AlertOptions,
+} from './ConfirmDialog';
+export { InlineAlert, type InlineAlertProps, type InlineAlertTone } from './InlineAlert';
+export { PageBanner, type PageBannerProps, type PageBannerTone } from './PageBanner';
+export { PasswordRules, type PasswordRulesProps } from './PasswordRules';
+export { CopyButton, type CopyButtonProps } from './CopyButton';
 export { Drawer, type DrawerProps } from './Drawer';
 export { useOverlayLayer, usePresence } from './Overlay';
-export { ToastViewport, toast, type ToastOptions, type ToastAction } from './Toast';
+export { ToastViewport, toast, type ToastOptions, type ToastAction, type ToastType } from './Toast';
 export { XpDelta, type XpDeltaProps } from './XpDelta';
 export { Spinner } from './Spinner';
-export { EmptyState } from './EmptyState';
-export { ErrorState } from './ErrorState';
+export { EmptyState, type EmptyStateProps } from './EmptyState';
+export { ErrorState, type ErrorStateProps } from './ErrorState';
 export { LoadingState } from './LoadingState';
+export { LogoLoader, type LogoLoaderProps } from './LogoLoader';
 export {
   Skeleton,
   SkeletonText,
@@ -53,7 +69,6 @@ export {
   DashboardSkeleton,
   CurriculumSkeleton,
   LabWorkspaceSkeleton,
-  PublicPageSkeleton,
   AuthPageSkeleton,
   type SkeletonProps,
 } from './Skeleton';
@@ -68,10 +83,17 @@ export {
   type TabSwitcherProps,
   type TabPanelProps,
 } from './TabSwitcher';
-export { Collapsible, type CollapsibleProps } from './Collapsible';
+export {
+  Collapsible,
+  DisclosureChevron,
+  type CollapsibleProps,
+  type DisclosureChevronProps,
+} from './Collapsible';
 export { Tree, TreeItem, useTreeKeyboard, type TreeProps, type TreeItemProps } from './Tree';
 export { Markdown, CodeBlock, type MarkdownProps, type CodeBlockProps } from './Markdown';
 export { ProgressBar, type ProgressBarProps } from './ProgressBar';
 export { LazyPage, RouteErrorBoundary, type LazyPageProps } from './LazyPage';
 export { OfflineBanner } from './OfflineBanner';
 export { Countdown, type CountdownProps } from './Countdown';
+export { SortableHeader } from './SortableHeader/SortableHeader';
+export type { SortableHeaderProps, SortDirection } from './SortableHeader/SortableHeader';

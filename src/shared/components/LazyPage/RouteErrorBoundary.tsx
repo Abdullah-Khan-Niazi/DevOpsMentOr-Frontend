@@ -71,7 +71,7 @@ export class RouteErrorBoundary extends Component<
       <div className="py-16">
         <ErrorState
           title="This page failed to load"
-          message="Something went wrong while showing this page."
+          message="This page hit an unexpected error. Try again, or reload if it keeps happening."
           onRetry={() => this.setState({ error: null })}
         />
       </div>

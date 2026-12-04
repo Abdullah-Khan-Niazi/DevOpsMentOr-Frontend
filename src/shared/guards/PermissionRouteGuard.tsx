@@ -2,7 +2,6 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { ErrorState } from '@/shared/components/ErrorState';
 import { LoadingState } from '@/shared/components/LoadingState';
-import { DashboardSkeleton } from '@/shared/components/Skeleton';
 import { ROUTES } from '@/shared/constants';
 import { useAuthReady } from '@/features/auth/hooks/useAuthBootstrap';
 import {
@@ -12,6 +11,15 @@ import {
 import { useAuthStore } from '@/features/auth/stores/authStore';
 
 const NotFoundPage = lazy(() => import('@/pages/site/NotFoundPage'));
+
+/** Inline pending state for the access check. Sits in the page slot, never a full-page skeleton. */
+function GuardPending() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Checking access">
+      <LoadingState label="Checking access…" />
+    </div>
+  );
+}
 
 /**
  * Permission-based route guard (F2). The guarded page chunk is wrapped in a
@@ -39,7 +47,7 @@ export function PermissionRouteGuard({
   const validationError = useSessionValidationError();
 
   if (!ready) {
-    return <DashboardSkeleton />;
+    return <GuardPending />;
   }
 
   if (!isAuthenticated) {
@@ -50,7 +58,7 @@ export function PermissionRouteGuard({
     if (validationError) {
       return <ErrorState error={validationError} onRetry={retrySessionValidation} />;
     }
-    return <DashboardSkeleton />;
+    return <GuardPending />;
   }
 
   const required = Array.isArray(permission) ? permission : [permission];
@@ -58,7 +66,7 @@ export function PermissionRouteGuard({
 
   if (!allowed) {
     return (
-      <Suspense fallback={<LoadingState />}>
+      <Suspense fallback={<LoadingState stages={['Checking your access', 'Opening this page']} />}>
         <NotFoundPage />
       </Suspense>
     );
@@ -71,7 +79,9 @@ export function PermissionRouteGuard({
 
     if (!roleAllowed) {
       return (
-        <Suspense fallback={<LoadingState />}>
+        <Suspense
+          fallback={<LoadingState stages={['Checking your access', 'Opening this page']} />}
+        >
           <NotFoundPage />
         </Suspense>
       );

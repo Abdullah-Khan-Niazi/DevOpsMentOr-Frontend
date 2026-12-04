@@ -77,7 +77,8 @@ export function TreeItem({
       <div
         className={cn(
           'tree-row',
-          selected && 'tree-row--selected',
+          'state-layer',
+          selected && 'tree-row--selected is-selected',
           muted && 'tree-row--muted',
           rowClassName,
         )}
@@ -91,7 +92,7 @@ export function TreeItem({
         {expandable ? (
           <button
             type="button"
-            className="tree-row__toggle"
+            className="tree-row__toggle state-layer"
             tabIndex={-1}
             aria-hidden="true"
             data-tree-toggle=""
@@ -101,7 +102,7 @@ export function TreeItem({
               onToggle();
             }}
           >
-            <Icon name="chevron-right" size={18} />
+            <Icon name="chevron-right" size={18} disclosure="right" />
           </button>
         ) : (
           <span className="tree-row__spacer" aria-hidden="true" />

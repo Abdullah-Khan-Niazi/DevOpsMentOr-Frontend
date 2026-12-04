@@ -1,13 +1,33 @@
 /* Global Button
-   Multi-layer elevation shadows, refined border radius, and token-driven hues. */
+   Multi-layer elevation shadows, token-driven hues and the shared M3 state system:
+   - state layer (::before from globals.css `.state-layer`): hover .08, focus .10, pressed .12,
+     selected (`aria-pressed="true"`) .08 / .14 / .20
+   - press squish (`scale`, spatial-fast spring) and shape morph (radius tightens while pressed)
+   - hover lift (`translate`, spatial-default spring)
+   - disabled: container 12% / content 38%, no hover or press, not-allowed cursor
+   - loading (`aria-busy`): same width (label stays in flow, hidden), centered spinner, progress cursor */
+
+/* Registered colours let the danger gradient stops transition (gradients themselves cannot). */
+@property --btn-grad-from {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
+@property --btn-grad-to {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
 
 .btn {
+  --btn-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--btn-radius);
   font-family: var(--font-body);
   font-weight: 500;
   letter-spacing: var(--tracking-normal);
@@ -19,50 +39,66 @@
   overflow: hidden;
   user-select: none;
   transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard),
-    opacity var(--duration-fast) var(--ease-standard);
+    background-color var(--motion-color),
+    border-color var(--motion-color),
+    color var(--motion-color),
+    box-shadow var(--motion-color),
+    border-radius var(--motion-shape),
+    --btn-grad-from var(--motion-color),
+    --btn-grad-to var(--motion-color),
+    translate var(--motion-lift),
+    scale var(--motion-press),
+    opacity var(--motion-color);
 }
 
+/* Logged-in UI: focus ring that fades in with the colour transition. */
 .btn:focus-visible {
-  outline: 0.125rem solid var(--ink);
-  outline-offset: 0.125rem;
-}
-
-/* Logged-in UI: shared focus ring and spring press (the marketing site keeps the rules above). */
-.btn:not(.site-root *) {
-  transition:
-    background-color var(--duration-micro) var(--ease-standard),
-    border-color var(--duration-micro) var(--ease-standard),
-    box-shadow var(--duration-micro) var(--ease-standard),
-    color var(--duration-micro) var(--ease-standard),
-    transform var(--duration-spring-snappy) var(--spring-snappy),
-    opacity var(--duration-micro) var(--ease-standard);
-}
-
-.btn:not(.site-root *):focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-.btn--danger:not(.site-root *):focus-visible {
+.btn--danger:focus-visible {
   box-shadow: var(--focus-ring-danger);
 }
 
-.btn:not(.site-root *):active:not(:disabled) {
-  transform: scale(var(--press-scale));
-  transition-duration: var(--duration-press);
+/* Pressed: squish + shape morph (radius tightens to half). */
+.btn:active:not(:disabled, [aria-disabled='true'], [aria-busy='true']) {
+  --btn-radius: calc(var(--radius-sm) * 0.5);
+  scale: var(--press-scale);
 }
 
-.btn:disabled,
-.btn[aria-disabled='true'] {
-  opacity: 0.55;
+/* Hover lift (raised variants only; see variant rules). */
+.btn:hover:not(:disabled, [aria-disabled='true'], [aria-busy='true']) {
+  translate: 0 var(--lift-y);
+}
+
+.btn:active:not(:disabled, [aria-disabled='true'], [aria-busy='true']) {
+  translate: 0 0;
+}
+
+/* Disabled: container 12%, content 38%, no shadow, no response. Specificity beats every variant. */
+.btn:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
+  background: var(--surface-disabled);
+  color: var(--content-disabled);
+  border-color: transparent;
+  box-shadow: none;
   cursor: not-allowed;
-  pointer-events: none;
-  transform: none !important;
-  box-shadow: none !important;
+  translate: none;
+  scale: none;
+}
+
+.btn--ghost:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
+  background: transparent;
+}
+
+.btn--secondary:is(:disabled, [aria-disabled='true']):not([aria-busy='true']),
+.btn--tertiary:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
+  border-color: var(--surface-disabled);
+}
+
+/* Loading: keeps its look and size; no hover / press (disabled attr is set by the component). */
+.btn[aria-busy='true'] {
+  cursor: progress;
 }
 
 /* ─── Sizes ─────────────────────────────────────────────────────────────────── */
@@ -99,10 +135,8 @@
     inset 0 0.0625rem 0 color-mix(in srgb, var(--pearl-100) 16%, transparent);
 }
 
-.btn--primary:hover:not(:disabled) {
-  background-color: var(--ink-soft);
+.btn--primary:hover:not(:disabled, [aria-busy='true']) {
   border-color: var(--ink);
-  transform: translateY(-0.0625rem);
   box-shadow:
     0 0.125rem 0.25rem color-mix(in srgb, var(--ink) 14%, transparent),
     0 0.25rem 0.5rem color-mix(in srgb, var(--ink) 10%, transparent),
@@ -110,8 +144,7 @@
     inset 0 0.0625rem 0 color-mix(in srgb, var(--pearl-100) 22%, transparent);
 }
 
-.btn--primary:active:not(:disabled) {
-  transform: translateY(0);
+.btn--primary:active:not(:disabled, [aria-busy='true']) {
   background-color: var(--ink-deep);
   box-shadow:
     0 0.0625rem 0.0625rem color-mix(in srgb, var(--ink) 10%, transparent),
@@ -120,7 +153,7 @@
 
 /* ─── Secondary Variant ────────────────────────────────────────────────────
    Bordered and filled, built like primary in the secondary palette: pearl fill
-   and a hairline border at rest, one step darker on hover and press. */
+   and a hairline border at rest, border one step stronger on hover. */
 .btn--secondary {
   background-color: var(--pearl-200);
   color: var(--ink);
@@ -131,21 +164,21 @@
     inset 0 0.0625rem 0 color-mix(in srgb, var(--pearl-100) 80%, transparent);
 }
 
-.btn--secondary:hover:not(:disabled) {
-  background-color: var(--pearl-300);
+.btn--secondary:hover:not(:disabled, [aria-busy='true']) {
   border-color: var(--paper-line-strong);
   color: var(--ink);
 }
 
-.btn--secondary:active:not(:disabled) {
-  background-color: var(--pearl-300);
+.btn--secondary:active:not(:disabled, [aria-busy='true']) {
   border-color: var(--paper-line);
   box-shadow: inset 0 0.0625rem 0.125rem color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 /* ─── Danger Variant ───────────────────────────────────────────────────────── */
 .btn--danger {
-  background: linear-gradient(180deg, var(--signal-400) 0%, var(--signal-600) 100%);
+  --btn-grad-from: var(--signal-400);
+  --btn-grad-to: var(--signal-600);
+  background: linear-gradient(180deg, var(--btn-grad-from) 0%, var(--btn-grad-to) 100%);
   color: var(--pearl-100);
   border: 0.0625rem solid color-mix(in srgb, var(--signal-900) 40%, transparent);
   box-shadow:
@@ -154,19 +187,19 @@
     inset 0 0.0625rem 0 color-mix(in srgb, var(--pearl-100) 20%, transparent);
 }
 
-.btn--danger:hover:not(:disabled) {
-  background: linear-gradient(180deg, var(--signal-300) 0%, var(--signal-800) 100%);
+.btn--danger:hover:not(:disabled, [aria-busy='true']) {
+  --btn-grad-from: var(--signal-300);
+  --btn-grad-to: var(--signal-800);
   border-color: color-mix(in srgb, var(--signal-900) 50%, transparent);
-  transform: translateY(-0.0625rem);
   box-shadow:
     0 0.125rem 0.25rem color-mix(in srgb, var(--accent-signal) 25%, transparent),
     0 0.25rem 0.5rem color-mix(in srgb, var(--accent-signal) 16%, transparent),
     inset 0 0.0625rem 0 color-mix(in srgb, var(--pearl-100) 25%, transparent);
 }
 
-.btn--danger:active:not(:disabled) {
-  transform: translateY(0);
-  background: var(--signal-900);
+.btn--danger:active:not(:disabled, [aria-busy='true']) {
+  --btn-grad-from: var(--signal-900);
+  --btn-grad-to: var(--signal-900);
   box-shadow:
     0 0.0625rem 0.0625rem color-mix(in srgb, var(--accent-signal) 15%, transparent),
     inset 0 0.0625rem 0.125rem color-mix(in srgb, var(--ink-deep) 30%, transparent);
@@ -180,14 +213,15 @@
   box-shadow: none;
 }
 
-.btn--tertiary:hover:not(:disabled) {
-  background-color: var(--pearl-200);
+.btn--tertiary:hover:not(:disabled, [aria-busy='true']),
+.btn--tertiary:active:not(:disabled, [aria-busy='true']) {
   color: var(--ink);
 }
 
-.btn--tertiary:active:not(:disabled) {
-  background-color: var(--pearl-300);
-  color: var(--ink);
+/* Quiet variants do not lift: the state layer alone carries hover. */
+.btn--tertiary:hover:not(:disabled, [aria-busy='true']),
+.btn--ghost:hover:not(:disabled, [aria-busy='true']) {
+  translate: none;
 }
 
 /* ─── Ghost Variant ──────────────────────────────────────────────────────────
@@ -199,13 +233,15 @@
   box-shadow: none;
 }
 
-.btn--ghost:hover:not(:disabled) {
-  background-color: var(--pearl-200);
+.btn--ghost:hover:not(:disabled, [aria-busy='true']),
+.btn--ghost:active:not(:disabled, [aria-busy='true']) {
   color: var(--ink);
 }
 
-.btn--ghost:active:not(:disabled) {
-  background-color: var(--pearl-300);
+/* Selected toggle (`aria-pressed="true"`): tinted layer plus the ink text, dedicated hover / press. */
+.btn--ghost[aria-pressed='true'],
+.btn--tertiary[aria-pressed='true'],
+.btn--secondary[aria-pressed='true'] {
   color: var(--ink);
 }
 
@@ -216,13 +252,10 @@
   gap: inherit;
 }
 
-/* Loading keeps the width when no loadingLabel is set; with loadingLabel, show spinner + message cleanly. */
+/* Loading keeps the exact width: the content stays in flow (hidden) and the spinner is centered over it.
+   `loadingLabel` is announced through a visually hidden status, never shown, so nothing shifts. */
 .btn--loading .btn__content {
   visibility: hidden;
-}
-
-.btn--has-loading-label .btn__content {
-  display: none;
 }
 
 .btn__spinner-wrap {
@@ -234,17 +267,6 @@
   gap: var(--space-2);
   line-height: 1;
   pointer-events: none;
-}
-
-.btn--has-loading-label .btn__spinner-wrap {
-  position: static;
-  inset: auto;
-}
-
-.btn__loading-label {
-  display: inline-flex;
-  align-items: center;
-  line-height: 1.2;
 }
 
 .btn__spinner {
@@ -271,7 +293,7 @@
 }
 
 .btn--success .btn__icon {
-  animation: pop-in var(--duration-spring-bouncy) var(--spring-bouncy) both;
+  animation: pop-in var(--motion-toggle) backwards;
 }
 
 .btn__arrow {
@@ -281,108 +303,109 @@
 }
 
 .btn__arrow-icon {
-  transition: transform var(--duration-spring-snappy) var(--spring-snappy);
+  transition: translate var(--motion-lift);
 }
 
-.btn:hover:not(:disabled) .btn__arrow-icon {
-  transform: translateX(0.125rem);
+.btn:hover:not(:disabled, [aria-busy='true']) .btn__arrow-icon {
+  translate: 0.125rem 0;
 }
 
-/* The legacy arrow glyph is only shown on the marketing site. */
-.btn__arrow-svg {
-  display: none;
+/* ─── Transient status (status / statusLabels) ────────────────────────────────────────────
+   `.btn__morph` is a one-cell grid whose explicit width (measured in JS) animates with the
+   spatial spring, so "Save" -> "Saving…" glides instead of jumping. The leaving label and the
+   entering label share the cell and crossfade with blur + scale. Reduced motion: instant swap. */
+.btn__morph {
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
+  transition: width var(--motion-press);
 }
 
-/* ─── Marketing site preservation ──────────────────────────────────────────────
-   The public site (`.site-root`) keeps the previous button look byte for byte:
-   original transitions, focus outline, press transforms, filled secondary,
-   bordered ghost hover and the original arrow glyph. */
-.site-root .btn {
-  transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard),
-    opacity var(--duration-fast) var(--ease-standard);
+.btn__morph-item {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+  width: max-content;
+  white-space: nowrap;
 }
 
-.site-root .btn--secondary {
-  background: var(--pearl-100);
-  color: var(--ink);
-  font-weight: 500;
-  border: 0.0625rem solid var(--paper-line);
-  box-shadow:
-    0 0.0625rem 0.125rem color-mix(in srgb, var(--ink) 5%, transparent),
-    0 0.0625rem 0.1875rem color-mix(in srgb, var(--ink) 3%, transparent),
-    0 0.125rem 0.25rem color-mix(in srgb, var(--ink) 2%, transparent),
-    inset 0 0.0625rem 0 color-mix(in srgb, var(--pearl-100) 95%, transparent);
+.btn__morph-item--in {
+  animation: btn-morph-in var(--motion-fade) backwards;
 }
 
-.site-root .btn--secondary:hover:not(:disabled) {
-  background: linear-gradient(180deg, var(--pearl-100) 0%, var(--pearl-200) 100%);
-  border-color: var(--paper-line-strong);
-  color: var(--ink);
-  transform: translateY(-0.0625rem);
-  box-shadow:
-    0 0.125rem 0.25rem color-mix(in srgb, var(--ink) 8%, transparent),
-    0 0.25rem 0.5rem color-mix(in srgb, var(--ink) 4%, transparent),
-    inset 0 0.0625rem 0 color-mix(in srgb, var(--pearl-100) 95%, transparent);
+.btn__morph-item--out {
+  pointer-events: none;
+  animation: btn-morph-out var(--motion-fade) forwards;
 }
 
-.site-root .btn--secondary:active:not(:disabled) {
-  transform: translateY(0);
-  background: var(--paper-dim);
-  border-color: var(--paper-line);
-  box-shadow:
-    0 0.0625rem 0.0625rem color-mix(in srgb, var(--ink) 4%, transparent),
-    inset 0 0.0625rem 0.125rem color-mix(in srgb, var(--ink) 8%, transparent);
+@keyframes btn-morph-in {
+  from {
+    opacity: 0;
+    filter: blur(0.25rem);
+    scale: 0.88;
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    scale: 1;
+  }
 }
 
-.site-root .btn--ghost {
-  background-color: transparent;
-  color: var(--text-secondary);
-  border: 0.0625rem solid transparent;
-  box-shadow: none;
+@keyframes btn-morph-out {
+  from {
+    opacity: 1;
+    filter: blur(0);
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    filter: blur(0.25rem);
+    scale: 0.88;
+  }
 }
 
-.site-root .btn--ghost:hover:not(:disabled) {
-  background-color: var(--pearl-100);
-  border-color: var(--paper-line);
-  color: var(--ink);
-  transform: translateY(-0.0625rem);
-  box-shadow:
-    0 0.0625rem 0.125rem color-mix(in srgb, var(--ink) 4%, transparent),
-    0 0.125rem 0.375rem color-mix(in srgb, var(--ink) 2%, transparent);
+/* Success pops its check; error shakes once. */
+.btn[data-status='success'] .btn__morph-item--in .btn__icon {
+  animation: pop-in var(--motion-toggle) backwards;
 }
 
-.site-root .btn--ghost:active:not(:disabled) {
-  background-color: var(--pearl-200);
-  border-color: var(--paper-line);
-  transform: translateY(0);
-  box-shadow: inset 0 0.0625rem 0.125rem color-mix(in srgb, var(--ink) 4%, transparent);
+.btn[data-status='error'] {
+  animation: btn-shake 420ms var(--ease-standard) 1;
 }
 
-.site-root .btn__arrow-icon {
-  display: none;
-}
-
-.site-root .btn__arrow-svg {
-  display: block;
-  width: 0.875rem;
-  height: 0.875rem;
-  transition: transform var(--duration-fast) var(--ease-standard);
-}
-
-.site-root .btn:hover:not(:disabled) .btn__arrow-svg {
-  transform: translateX(0.125rem);
+@keyframes btn-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  20% {
+    translate: -0.25rem 0;
+  }
+  40% {
+    translate: 0.25rem 0;
+  }
+  60% {
+    translate: -0.1875rem 0;
+  }
+  80% {
+    translate: 0.125rem 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .site-root .btn,
-  .site-root .btn__arrow-svg {
+  .btn__morph {
     transition: none;
   }
-  .site-root .btn:hover:not(:disabled) {
-    transform: none;
+
+  .btn__morph-item--in,
+  .btn[data-status='success'] .btn__morph-item--in .btn__icon,
+  .btn[data-status='error'] {
+    animation: none;
+  }
+
+  .btn__morph-item--out {
+    display: none;
   }
 }

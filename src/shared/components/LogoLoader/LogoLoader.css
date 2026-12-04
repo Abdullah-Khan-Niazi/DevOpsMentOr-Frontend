@@ -1,0 +1,92 @@
+/* LogoLoader: faint outline of the mark + a copy that wipes in from the bottom (clip-path),
+   holds, fades, repeats. Reduced motion: the filled copy pulses gently instead. */
+
+.logo-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  color: var(--ink);
+  /* Appear after a beat so fast loads never flash the loader. */
+  opacity: 0;
+  animation: fade-in var(--motion-fade) 150ms forwards;
+}
+
+.logo-loader--fill {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 60dvh;
+}
+
+.logo-loader__mark {
+  display: grid;
+  height: var(--logo-loader-size, 3.5rem);
+}
+
+.logo-loader__mark > .logo {
+  grid-area: 1 / 1;
+  height: 100%;
+  color: inherit;
+}
+
+.logo-loader__label {
+  max-width: 24rem;
+  padding-inline: var(--space-4);
+  text-align: center;
+  font-size: var(--text-body-s);
+  color: var(--text-secondary);
+  animation: logo-loader-label var(--motion-reveal) backwards;
+}
+
+@keyframes logo-loader-label {
+  from {
+    opacity: 0;
+    filter: blur(0.25rem);
+    translate: 0 0.25rem;
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    translate: 0 0;
+  }
+}
+
+.logo-loader__ghost {
+  opacity: 0.14;
+}
+
+.logo-loader__fill {
+  clip-path: inset(100% 0 0 0);
+  animation: logo-loader-fill 1.8s var(--ease-apple) infinite;
+}
+
+@keyframes logo-loader-fill {
+  0% {
+    clip-path: inset(100% 0 0 0);
+    opacity: 1;
+  }
+  55% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+  80% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-loader__label {
+    animation: fade-in var(--motion-reduced) backwards;
+  }
+
+  .logo-loader__fill {
+    clip-path: none;
+    animation: soft-pulse 1.8s ease-in-out infinite !important;
+  }
+}

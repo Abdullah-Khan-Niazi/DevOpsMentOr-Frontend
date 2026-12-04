@@ -1,30 +1,251 @@
-/* Selected (active) icon: accent colour, filled glyph (set in Icon.tsx), heavier stroke and a soft spring scale.
-   Ancestor selectors cover active nav links, tabs, tree rows and toggles; the path can only be filled when the
-   component passes `selected`. */
+/* Icon states.
+   rest      outlined glyph, inherited colour
+   hover     parent control hovered: soft scale up (colour comes from the parent)
+   pressed   parent control pressed: squish
+   selected  `selected` / `filled` prop, or any selected ancestor: glyph morphs outlined -> filled
+             (crossfade + scale-in) and takes --accent-icon
+   disabled  icons inherit the disabled text colour of their control
+   Scale uses the individual `scale` property, so it never fights a component's own `transform`
+   (for example the chevron rotation in Tree). */
 
-.icon--selected,
-[aria-current='page'] > .icon,
-[aria-selected='true'] .icon,
-[aria-pressed='true'] .icon,
-[data-state='active'] .icon {
-  color: var(--accent-icon, var(--ink));
-  transform: scale(1.08);
-  transition: transform var(--duration-spring-bouncy, 640ms) var(--spring-bouncy, ease);
+.icon {
+  --icon-scale: 1;
+  scale: var(--icon-scale);
+  transition:
+    scale var(--motion-icon),
+    color var(--motion-color);
 }
 
-.icon--selected path {
+/* Fill morph: both glyphs are in the SVG; only opacity + scale change. */
+.icon__outlined {
+  opacity: 1;
+  transition: opacity var(--motion-fade);
+}
+
+.icon__filled {
+  opacity: 0;
+  scale: 0.78;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    opacity var(--motion-fade),
+    scale var(--motion-icon);
+}
+
+/* Interactive ancestors drive hover / press on their icons. */
+:is(
+    button,
+    a,
+    summary,
+    label,
+    [role='tab'],
+    [role='button'],
+    [role='menuitem'],
+    [role='switch'],
+    .state-layer
+  ):hover:not(:disabled, [aria-disabled='true'], [aria-busy='true'])
+  .icon {
+  --icon-scale: 1.06;
+}
+
+:is(
+    button,
+    a,
+    summary,
+    label,
+    [role='tab'],
+    [role='button'],
+    [role='menuitem'],
+    [role='switch'],
+    .state-layer
+  ):active:not(:disabled, [aria-disabled='true'], [aria-busy='true'])
+  .icon {
+  --icon-scale: 0.9;
+}
+
+/* Selected: the icon prop, or any selected ancestor. A selected treeitem is excluded because
+   its subtree holds other rows (tree rows carry `.is-selected` instead). */
+.icon--on,
+:is(
+    [aria-current]:not([aria-current='false']),
+    [aria-selected='true']:not([role='treeitem']),
+    [aria-pressed='true'],
+    [aria-checked='true'],
+    [data-state='active'],
+    [data-selected='true'],
+    .is-selected
+  )
+  .icon {
+  color: var(--accent-icon, var(--ink));
+}
+
+.icon--morph.icon--on .icon__filled,
+:is(
+    [aria-current]:not([aria-current='false']),
+    [aria-selected='true']:not([role='treeitem']),
+    [aria-pressed='true'],
+    [aria-checked='true'],
+    [data-state='active'],
+    [data-selected='true'],
+    .is-selected
+  )
+  .icon--morph
+  .icon__filled {
+  opacity: 1;
+  scale: 1;
+}
+
+.icon--morph.icon--on .icon__outlined,
+:is(
+    [aria-current]:not([aria-current='false']),
+    [aria-selected='true']:not([role='treeitem']),
+    [aria-pressed='true'],
+    [aria-checked='true'],
+    [data-state='active'],
+    [data-selected='true'],
+    .is-selected
+  )
+  .icon--morph
+  .icon__outlined {
+  opacity: 0;
+}
+
+/* Selected + hover is a step further than hover alone. */
+:is(button, a, [role='tab'], [role='button'], .state-layer):is(
+    [aria-current]:not([aria-current='false']),
+    [aria-selected='true'],
+    [aria-pressed='true'],
+    [aria-checked='true'],
+    .is-selected
+  ):hover:not(:disabled, [aria-disabled='true'])
+  .icon {
+  --icon-scale: 1.1;
+}
+
+/* Symbols without a filled variant fall back to a heavier stroke when selected. */
+.icon--outline-only.icon--selected path {
   stroke: currentColor;
   stroke-width: 18;
   paint-order: stroke;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .icon--selected,
-  [aria-current='page'] > .icon,
-  [aria-selected='true'] .icon,
-  [aria-pressed='true'] .icon,
-  [data-state='active'] .icon {
-    transform: none;
+  .icon {
+    --icon-scale: 1 !important;
+  }
+
+  /* Fill morph is a plain crossfade. */
+  .icon__filled {
+    scale: 1;
+  }
+
+  .icon__outlined,
+  .icon__filled {
+    transition: opacity 120ms linear !important;
+  }
+}
+
+/* ═══ Disclosure chevrons ═════════════════════════════════════════════════════════════════
+   `<Icon disclosure />` rotates to the opposite direction while its control is expanded
+   (down -> up). The control is the icon's parent or grandparent, so a chevron inside a collapsed
+   row nested in an expanded row never follows the outer one. `rotate` is an individual property:
+   it composes with the hover/press `scale` and never fights a `transform`. */
+.icon.icon-disclosure {
+  transition:
+    rotate var(--motion-icon),
+    scale var(--motion-icon),
+    color var(--motion-color);
+}
+
+:is([aria-expanded='true'], [data-state='open'], [data-open='true'], details[open])
+  > .icon-disclosure,
+:is([aria-expanded='true'], [data-state='open'], [data-open='true'], details[open])
+  > *
+  > .icon-disclosure,
+.icon-disclosure[data-expanded='true'] {
+  rotate: 180deg;
+}
+
+/* A right chevron turns to point up. */
+:is([aria-expanded='true'], [data-state='open'], [data-open='true'], details[open])
+  > .icon-disclosure--right,
+:is([aria-expanded='true'], [data-state='open'], [data-open='true'], details[open])
+  > *
+  > .icon-disclosure--right,
+.icon-disclosure--right[data-expanded='true'] {
+  rotate: -90deg;
+}
+
+/* ═══ Directional nudge ═══════════════════════════════════════════════════════════════════
+   arrow-right and external-link move a little toward where they point while their control is
+   hovered (a "next" or "open" affordance). Automatic for every Icon of those names. */
+.icon-nudge-e,
+.icon-nudge-ne {
+  transition:
+    translate var(--motion-lift),
+    scale var(--motion-icon),
+    color var(--motion-color);
+}
+
+:is(button, a, [role='button'], [role='menuitem'], .state-layer):hover:not(
+    :disabled,
+    [aria-disabled='true'],
+    [aria-busy='true']
+  )
+  .icon-nudge-e {
+  translate: 0.1875rem 0;
+}
+
+:is(button, a, [role='button'], [role='menuitem'], .state-layer):hover:not(
+    :disabled,
+    [aria-disabled='true'],
+    [aria-busy='true']
+  )
+  .icon-nudge-ne {
+  translate: 0.125rem -0.125rem;
+}
+
+/* ═══ Attention wiggle (bell on a new notification) ═══════════════════════════════════════
+   Add `.icon-wiggle` once per event (see `useAttentionPulse`). It swings from the top like a
+   bell clapper, then settles. */
+.icon-wiggle {
+  transform-origin: 50% 12%;
+  animation: icon-wiggle 800ms var(--ease-standard) 1;
+}
+
+@keyframes icon-wiggle {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  15% {
+    rotate: 16deg;
+  }
+  30% {
+    rotate: -13deg;
+  }
+  45% {
+    rotate: 9deg;
+  }
+  60% {
+    rotate: -6deg;
+  }
+  78% {
+    rotate: 3deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon.icon-disclosure {
     transition: none;
+  }
+
+  .icon-nudge-e,
+  .icon-nudge-ne {
+    translate: none !important;
+  }
+
+  .icon-wiggle {
+    animation: none;
   }
 }

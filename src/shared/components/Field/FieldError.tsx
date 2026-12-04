@@ -1,4 +1,5 @@
 import { Icon } from '@/shared/components/Icon';
+import { AnimatedMessage } from './AnimatedMessage';
 import '../Input/Input.css';
 import './Field.css';
 
@@ -7,13 +8,18 @@ interface FieldErrorProps {
   message?: string | null;
 }
 
-/** Field-level validation message; animates in, announced via the field's `aria-errormessage`. */
+/**
+ * Field-level validation message: error icon plus the exact fix, slides in and out (height
+ * animates) and is announced when it appears. Wire it with `aria-errormessage={id}`.
+ */
 export function FieldError({ id, message }: FieldErrorProps) {
-  if (!message) return null;
   return (
-    <p id={id} className="input-error field-error">
-      <Icon name="error" size={14} />
-      <span>{message}</span>
-    </p>
+    <AnimatedMessage
+      id={id}
+      message={message}
+      role="alert"
+      className="input-error field-error"
+      leading={<Icon name="error" size={14} />}
+    />
   );
 }

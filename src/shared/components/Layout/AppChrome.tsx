@@ -19,6 +19,7 @@ import { AnnouncementBanner } from '@/features/notifications/components/Announce
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { usePublishedAnnouncements } from '@/features/notifications/hooks/useNotifications';
 import { gamificationService } from '@/features/achievements/services/gamificationService';
+import { XpChip } from '@/features/achievements/components/XpChip';
 import { buildNavItems, type AppNavItem } from './navigation';
 import {
   isPlatformAdmin as isPlatformAdminUser,
@@ -143,6 +144,7 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
   }, [mobileMenuOpen]);
 
   const profileName = user?.fullName ?? user?.username ?? 'Account';
+  const profileFirstName = profileName.split(/\s+/)[0] ?? profileName;
   const profileTo = user?.userId
     ? ROUTES.PROFILE_VIEW.replace(':userId', String(user.userId))
     : ROUTES.PROFILE_EDIT;
@@ -210,19 +212,21 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
 
             {/* Right: notifications & profile menu */}
             <div className="flex items-center gap-3">
+              {canSeeGamification && <XpChip />}
               {canSeeNotifications && <NotificationBell />}
 
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger asChild>
                   <button
                     type="button"
-                    className="app-chrome__profile-trigger"
+                    className="app-chrome__profile-trigger state-layer"
                     aria-label="User menu"
                   >
                     <span className="w-8 h-8 rounded-full bg-ink text-pearl-100 flex items-center justify-center font-bold text-xs shrink-0">
                       {userInitials(profileName)}
                     </span>
-                    <Icon name="chevron-down" size={12} className="text-muted" />
+                    <span className="app-chrome__profile-name-short">{profileFirstName}</span>
+                    <Icon name="chevron-down" size={12} className="text-muted" disclosure />
                   </button>
                 </DropdownMenu.Trigger>
 
@@ -230,17 +234,24 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
                   <DropdownMenu.Content
                     align="end"
                     sideOffset={8}
-                    className="z-(--z-dropdown) w-56 rounded-xl border border-border bg-card shadow-lg py-1.5 text-card-foreground"
+                    className="menu-content z-(--z-dropdown) w-60 origin-(--radix-dropdown-menu-content-transform-origin) rounded-xl border border-border bg-card shadow-lg py-1.5 text-card-foreground"
                   >
-                    <DropdownMenu.Label className="px-3.5 py-2 text-xs font-semibold text-card-foreground truncate">
-                      {profileName}
+                    <DropdownMenu.Label className="px-3.5 py-2">
+                      <span className="block truncate text-xs font-semibold text-card-foreground">
+                        {profileName}
+                      </span>
+                      {user?.email ? (
+                        <span className="block truncate font-mono text-xs text-muted">
+                          {user.email}
+                        </span>
+                      ) : null}
                     </DropdownMenu.Label>
 
                     <div className="py-1">
                       <DropdownMenu.Item asChild>
                         <Link
                           to={profileTo}
-                          className="flex cursor-pointer select-none items-center gap-2.5 px-3.5 py-2 text-xs outline-none data-[highlighted]:bg-surface-hover transition-colors"
+                          className="menu-item flex items-center gap-2.5 px-3.5 py-2 text-xs"
                         >
                           <Icon name="users" size={14} className="text-muted" />
                           <span>View Profile</span>
@@ -250,7 +261,7 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
                       <DropdownMenu.Item asChild>
                         <Link
                           to={ROUTES.SETTINGS}
-                          className="flex cursor-pointer select-none items-center gap-2.5 px-3.5 py-2 text-xs outline-none data-[highlighted]:bg-surface-hover transition-colors"
+                          className="menu-item flex items-center gap-2.5 px-3.5 py-2 text-xs"
                         >
                           <Icon name="settings" size={14} className="text-muted" />
                           <span>Account Settings</span>
@@ -262,7 +273,7 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
                       <DropdownMenu.Item
                         disabled={logout.isPending}
                         onSelect={() => logout.mutate()}
-                        className="flex w-full cursor-pointer select-none items-center gap-2.5 px-3.5 py-2 text-xs text-error outline-none data-[highlighted]:bg-surface-hover transition-colors data-[disabled]:opacity-50"
+                        className="menu-item menu-item--danger flex w-full items-center gap-2.5 px-3.5 py-2 text-xs"
                       >
                         <Icon name="logout" size={14} />
                         <span>Sign Out</span>
@@ -284,7 +295,13 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
         >
           <SiteLogo />
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Below 30rem the XP chip would push the menu toggle off-screen; XP stays on the dashboard. */}
+          {canSeeGamification && (
+            <span className="hidden min-[30rem]:flex">
+              <XpChip />
+            </span>
+          )}
           {canSeeNotifications && <NotificationBell />}
           <Link to={profileTo} className="app-chrome__mobile-avatar" title={profileName}>
             {userInitials(profileName)}
@@ -367,7 +384,10 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
                       to={item.to}
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
-                        cn('app-chrome__nav-item', isActive && 'app-chrome__nav-item--active')
+                        cn(
+                          'app-chrome__nav-item state-layer',
+                          isActive && 'app-chrome__nav-item--active',
+                        )
                       }
                     >
                       {({ isActive }) => (
@@ -390,7 +410,7 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
               <Link
                 to={profileTo}
                 onClick={() => setMobileMenuOpen(false)}
-                className="app-chrome__profile"
+                className="app-chrome__profile state-layer"
               >
                 <span className="app-chrome__avatar" aria-hidden="true">
                   {userInitials(profileName)}
@@ -399,7 +419,7 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
               </Link>
               <button
                 type="button"
-                className="app-chrome__logout"
+                className="app-chrome__logout state-layer"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   logout.mutate();
@@ -458,7 +478,10 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
                     key={item.to}
                     to={item.to}
                     className={({ isActive }) =>
-                      cn('app-chrome__nav-item', isActive && 'app-chrome__nav-item--active')
+                      cn(
+                        'app-chrome__nav-item state-layer',
+                        isActive && 'app-chrome__nav-item--active',
+                      )
                     }
                     onMouseEnter={(e) => {
                       if (!isSidebarOpen) {
@@ -488,7 +511,7 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
           <div className="app-chrome__footer">
             <Link
               to={profileTo}
-              className="app-chrome__profile"
+              className="app-chrome__profile state-layer"
               onMouseEnter={(e) => {
                 if (!isSidebarOpen) {
                   const rect = e.currentTarget.getBoundingClientRect();
@@ -509,7 +532,7 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
             {isSidebarOpen && (
               <button
                 type="button"
-                className="app-chrome__logout"
+                className="app-chrome__logout state-layer"
                 onClick={() => {
                   setHoveredTooltip(null);
                   logout.mutate();

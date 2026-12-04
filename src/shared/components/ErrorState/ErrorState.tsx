@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Button } from '@/shared/components/Button';
 import { Icon } from '@/shared/components/Icon';
 import { getErrorMessage, isApiError } from '@/shared/services/apiError';
 import { cn } from '@/shared/utils';
 
-interface ErrorStateProps {
+export interface ErrorStateProps {
   title?: string;
   /** The thrown value (query/mutation error); its message is shown. */
   error?: unknown;
@@ -12,6 +12,10 @@ interface ErrorStateProps {
   message?: string;
   onRetry?: () => void;
   retrying?: boolean;
+  /** Label of the retry button (default "Try again"; "Retry" in compact mode). */
+  retryLabel?: string;
+  /** Extra or alternative action next to retry (for example "Contact support" or "Go back"). */
+  action?: ReactNode;
   /** Inline variant for tree rows and panels. */
   compact?: boolean;
   className?: string;
@@ -27,12 +31,14 @@ export function ErrorState({
   message,
   onRetry,
   retrying = false,
+  retryLabel,
+  action,
   compact = false,
   className,
 }: ErrorStateProps) {
   // Timeouts keep the generic title (the server may be slow, not unreachable).
   const offline = isApiError(error) && error.kind === 'network';
-  const resolvedTitle = title ?? (offline ? 'You are offline' : 'Something went wrong');
+  const resolvedTitle = title ?? (offline ? 'You are offline' : "Couldn't load this content");
   const resolvedMessage = message ?? (error !== undefined ? getErrorMessage(error) : undefined);
 
   useEffect(() => {
@@ -45,15 +51,19 @@ export function ErrorState({
     return (
       <div
         role="alert"
-        className={cn('flex flex-wrap items-center gap-2 py-1 text-sm text-signal', className)}
+        className={cn(
+          'motion-fade-in flex flex-wrap items-center gap-2 py-1 text-sm text-signal',
+          className,
+        )}
       >
         <Icon name={offline ? 'offline' : 'error'} size={16} />
         <span className="min-w-0">{resolvedMessage ?? resolvedTitle}</span>
         {onRetry ? (
           <Button variant="ghost" size="sm" onClick={onRetry} isLoading={retrying}>
-            Retry
+            {retryLabel ?? 'Retry'}
           </Button>
         ) : null}
+        {action}
       </div>
     );
   }
@@ -70,11 +80,14 @@ export function ErrorState({
       <h3 className="max-w-md text-base font-semibold text-card-foreground">
         {resolvedMessage ?? resolvedTitle}
       </h3>
-      {onRetry ? (
-        <div className="mt-3">
-          <Button variant="secondary" onClick={onRetry} isLoading={retrying} iconName="refresh">
-            Try again
-          </Button>
+      {onRetry || action ? (
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          {onRetry ? (
+            <Button variant="secondary" onClick={onRetry} isLoading={retrying} iconName="refresh">
+              {retryLabel ?? 'Try again'}
+            </Button>
+          ) : null}
+          {action}
         </div>
       ) : null}
     </div>

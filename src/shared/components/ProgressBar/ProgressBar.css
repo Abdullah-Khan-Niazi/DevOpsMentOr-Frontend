@@ -1,23 +1,56 @@
-.progress-bar {
-  position: relative;
-  width: 100%;
-  overflow: hidden;
-  border-radius: var(--radius-full);
-  background-color: var(--pearl-300);
-}
+/* ProgressBar: pearl track, ink fill. Width springs with the spatial-slow token (no overshoot,
+   so it never exceeds the value). Indeterminate sweeps a segment across the track. */
+/* In the components layer so Tailwind utilities (w-24, hidden, ...) on the root can override. */
+@layer components {
+  .progress-bar {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border-radius: var(--radius-full);
+    background-color: var(--pearl-300);
+  }
 
-.progress-bar--sm {
-  height: 0.25rem;
-}
+  .progress-bar--sm {
+    height: 0.25rem;
+  }
 
-.progress-bar--md {
-  height: 0.5rem;
-}
+  .progress-bar--md {
+    height: 0.5rem;
+  }
 
-.progress-bar__fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background-color: var(--ink);
-  transition: width var(--duration-slow) var(--ease-apple);
+  .progress-bar__fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background-color: var(--ink);
+    transition:
+      width var(--motion-page),
+      background-color var(--motion-color);
+  }
+
+  .progress-bar[data-complete='true'] .progress-bar__fill {
+    background-color: var(--accent-success);
+  }
+
+  .progress-bar--indeterminate .progress-bar__fill {
+    width: 40%;
+    transition: none;
+    animation: progress-sweep 1.4s var(--ease-apple) infinite;
+  }
+
+  @keyframes progress-sweep {
+    from {
+      translate: -100% 0;
+    }
+    to {
+      translate: 250% 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .progress-bar--indeterminate .progress-bar__fill {
+      width: 100%;
+      animation: soft-pulse 1.4s ease-in-out infinite !important;
+    }
+  }
 }

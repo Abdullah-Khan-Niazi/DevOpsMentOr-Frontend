@@ -45,17 +45,10 @@
   border-radius: var(--radius-sm);
   color: var(--color-text-primary);
   cursor: pointer;
-  transition: background-color var(--duration-micro) var(--ease-standard);
 }
 
-.tree-row:hover {
-  background-color: var(--pearl-200);
-}
-
-.tree-row--selected,
-.tree-row--selected:hover {
-  background-color: var(--pearl-200);
-}
+/* Hover .08, pressed .12, selected .08, selected + hover .14 come from `.state-layer`
+   (the row carries it; `.is-selected` marks the selected row and fills its icon). */
 
 .tree-row--muted .tree-row__label,
 .tree-row--muted .tree-row__icon {
@@ -75,19 +68,15 @@
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
+  transition: color var(--motion-color);
 }
 
 .tree-row__toggle:hover {
   color: var(--ink);
 }
 
-.tree-row__toggle .icon {
-  transition: transform var(--duration-spring-snappy) var(--spring-snappy);
-}
-
-.tree-row__toggle[data-open='true'] .icon {
-  transform: rotate(90deg);
-}
+/* The chevron is a disclosure icon (`<Icon disclosure="right" />`): it turns to point up while the
+   row is open, driven by `data-open` on the toggle (see Icon.css). */
 
 .tree-row__spacer {
   flex-shrink: 0;
@@ -131,7 +120,7 @@
 .tree-row__actions--reveal {
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--duration-micro) var(--ease-standard);
+  transition: opacity var(--motion-fade);
 }
 
 .tree-row:hover .tree-row__actions--reveal,

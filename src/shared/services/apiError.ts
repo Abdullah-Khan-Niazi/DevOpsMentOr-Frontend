@@ -1,7 +1,7 @@
 import type { ErrorCode } from '@/shared/constants/errorCodes';
 import type { ApiError } from '@/shared/types';
 
-const FALLBACK_MESSAGE = 'Something went wrong.';
+const FALLBACK_MESSAGE = 'The request could not be completed.';
 
 export function isApiError(error: unknown): error is ApiError {
   return (

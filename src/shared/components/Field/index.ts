@@ -6,3 +6,7 @@ export { RadioGroup, type RadioGroupProps, type RadioOption } from './RadioGroup
 export { SearchInput, type SearchInputProps } from './SearchInput';
 export { NumberInput, type NumberInputProps } from './NumberInput';
 export { FieldError } from './FieldError';
+export { FieldHint } from './FieldHint';
+export { FieldCounter } from './FieldCounter';
+export { FieldSuccess } from './FieldSuccess';
+export { useFieldFeedback, type FieldValidator, type FieldCounterState } from './useFieldFeedback';

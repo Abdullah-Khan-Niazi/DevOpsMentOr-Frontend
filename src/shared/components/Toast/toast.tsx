@@ -35,4 +35,5 @@ export const toast = {
       options,
     ),
   dismiss: (id: string) => useToastStore.getState().dismiss(id),
+  dismissAll: () => useToastStore.getState().dismissAll(),
 };

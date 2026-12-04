@@ -19,7 +19,11 @@
   background-color: color-mix(in srgb, var(--ink) 40%, transparent);
   backdrop-filter: blur(0.125rem);
   -webkit-backdrop-filter: blur(0.125rem);
-  animation: drawer-backdrop-in var(--duration-drawer) var(--ease-apple) both;
+  opacity: 1;
+  transition:
+    opacity var(--motion-fade),
+    backdrop-filter var(--motion-fade),
+    -webkit-backdrop-filter var(--motion-fade);
 }
 
 .drawer-panel {
@@ -32,7 +36,9 @@
   background-color: var(--pearl-100);
   box-shadow: var(--shadow-xl);
   outline: none;
-  animation: drawer-slide-in var(--duration-drawer) var(--ease-apple) both;
+  /* Edge-anchored sheet: spatial-slow spring, no overshoot (it never detaches from the edge). */
+  translate: 0 0;
+  transition: translate var(--motion-drawer);
 }
 
 .drawer-panel--lg {
@@ -44,11 +50,28 @@
 }
 
 .drawer-root[data-state='closed'] .drawer-backdrop {
-  animation: drawer-backdrop-out var(--duration-page) var(--ease-exit) both;
+  opacity: 0;
+  backdrop-filter: blur(0);
+  -webkit-backdrop-filter: blur(0);
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-exit);
 }
 
 .drawer-root[data-state='closed'] .drawer-panel {
-  animation: drawer-slide-out var(--duration-page) var(--ease-exit) both;
+  translate: 100% 0;
+  transition: translate var(--motion-sheet-exit);
+}
+
+@starting-style {
+  .drawer-backdrop {
+    opacity: 0;
+    backdrop-filter: blur(0);
+    -webkit-backdrop-filter: blur(0);
+  }
+
+  .drawer-panel {
+    translate: 100% 0;
+  }
 }
 
 .drawer-panel__header {
@@ -102,38 +125,30 @@
   }
 }
 
-@keyframes drawer-slide-in {
-  from {
-    transform: translateX(100%);
+/* Reduced motion: opacity only, no slide. */
+@media (prefers-reduced-motion: reduce) {
+  .drawer-backdrop,
+  .drawer-root[data-state='closed'] .drawer-backdrop {
+    transition: opacity var(--motion-reduced) !important;
   }
-  to {
-    transform: translateX(0);
-  }
-}
 
-@keyframes drawer-slide-out {
-  from {
-    transform: translateX(0);
+  .drawer-panel,
+  .drawer-root[data-state='closed'] .drawer-panel {
+    translate: 0 0;
+    opacity: 1;
+    transition: opacity var(--motion-reduced) !important;
   }
-  to {
-    transform: translateX(100%);
-  }
-}
 
-@keyframes drawer-backdrop-in {
-  from {
+  .drawer-root[data-state='closed'] .drawer-panel {
     opacity: 0;
   }
-  to {
-    opacity: 1;
-  }
 }
 
-@keyframes drawer-backdrop-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+  @starting-style {
+    .drawer-panel {
+      translate: 0 0;
+      opacity: 0;
+    }
   }
 }

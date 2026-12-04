@@ -1,9 +1,11 @@
-/* Icon-only control: no box at rest. The tinted circle (::before) appears on hover
-   and press; the focus ring is drawn on that circle. */
+/* Icon-only control: no box at rest. The tinted circle is the shared state layer
+   (globals.css `.state-layer::before`, resized to a circle here) so the states are:
+   rest -> hover .08 -> focus .10 -> pressed .12, and for toggles / selected buttons
+   (`aria-pressed="true"` or `data-selected="true"`) the dedicated selected tint,
+   selected + hover .14, selected + pressed .20 with a filled accent glyph.
+   Disabled: content 38%, no response. Loading (`aria-busy`): spinner, progress cursor. */
 
 .icon-btn {
-  position: relative;
-  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -16,22 +18,16 @@
   cursor: pointer;
   user-select: none;
   transition:
-    color var(--duration-micro) var(--ease-standard),
-    transform var(--duration-spring-snappy) var(--spring-snappy);
+    color var(--motion-color),
+    scale var(--motion-press);
 }
 
 .icon-btn::before {
-  content: '';
-  position: absolute;
   inset: 0;
-  z-index: -1;
   margin: auto;
   width: var(--icon-btn-circle);
   height: var(--icon-btn-circle);
   border-radius: 50%;
-  background-color: transparent;
-  pointer-events: none;
-  transition: background-color var(--duration-micro) var(--ease-standard);
 }
 
 .icon-btn--sm {
@@ -50,17 +46,9 @@
   color: var(--ink);
 }
 
-.icon-btn:hover:not(:disabled)::before {
-  background-color: var(--pearl-200);
-}
-
-.icon-btn:active:not(:disabled) {
-  transform: scale(var(--press-scale));
-  transition-duration: var(--duration-press);
-}
-
-.icon-btn:active:not(:disabled)::before {
-  background-color: var(--pearl-300);
+/* The circle is the touch target's visible feedback; it grows slightly on press. */
+.icon-btn:active:not(:disabled, [aria-busy='true']) {
+  scale: var(--press-scale);
 }
 
 .icon-btn:focus-visible {
@@ -72,12 +60,10 @@
   box-shadow: var(--focus-ring);
 }
 
-.icon-btn[aria-pressed='true'] {
+/* Selected (toggle on): ink glyph; the layer opacity steps come from `.state-layer`. */
+.icon-btn[aria-pressed='true'],
+.icon-btn[data-selected='true'] {
   color: var(--ink);
-}
-
-.icon-btn[aria-pressed='true']::before {
-  background-color: var(--pearl-200);
 }
 
 .icon-btn--danger {
@@ -87,11 +73,7 @@
 .icon-btn--danger:hover:not(:disabled),
 .icon-btn--danger:active:not(:disabled) {
   color: var(--signal-600);
-}
-
-.icon-btn--danger:hover:not(:disabled)::before,
-.icon-btn--danger:active:not(:disabled)::before {
-  background-color: color-mix(in srgb, var(--signal-600) 8%, transparent);
+  --state-color: var(--signal-600);
 }
 
 .icon-btn--danger:focus-visible::before {
@@ -99,17 +81,13 @@
 }
 
 .icon-btn:disabled {
-  opacity: 0.45;
+  color: var(--content-disabled);
   cursor: not-allowed;
 }
 
 .icon-btn[aria-busy='true'] {
+  color: var(--ink);
   cursor: progress;
-  opacity: 1;
-}
-
-.icon-btn:hover:not(:disabled) .icon {
-  transform: scale(1.06);
 }
 
 .icon-btn__spinner {

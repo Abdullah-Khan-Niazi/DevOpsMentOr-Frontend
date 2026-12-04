@@ -39,6 +39,8 @@ export const QUERY_KEYS = {
   },
   org: {
     me: ['org', 'me'] as const,
+    /** Prefix for every org analytics query (`['org', 'analytics']`); invalidate this after roster or class changes. */
+    analytics: ['org', 'analytics'] as const,
     /** Multi-org: every active membership for the signed-in user. */
     memberships: ['org', 'my-memberships'] as const,
     professors: ['org', 'professors'] as const,
@@ -152,6 +154,8 @@ export const QUERY_KEYS = {
     labs: (params: string) => ['admin', 'labs', params] as const,
     tracks: (params: string) => ['admin', 'tracks', params] as const,
     instances: (params: string) => ['admin', 'lab-instances', params] as const,
+    /** Prefix of every instances query (`['admin', 'lab-instances']`); invalidate after end/delete. */
+    instancesRoot: ['admin', 'lab-instances'] as const,
     list: ['admin', 'labs', 'list'] as const,
     detail: (labId: number) => ['admin', 'labs', 'detail', String(labId)] as const,
     catalog: (unusedOnly: boolean) => ['admin', 'labs', 'catalog', String(unusedOnly)] as const,

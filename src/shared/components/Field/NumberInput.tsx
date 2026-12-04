@@ -1,4 +1,4 @@
-import { forwardRef, useState, type InputHTMLAttributes } from 'react';
+import { useState, type InputHTMLAttributes, type Ref } from 'react';
 import { cn } from '@/shared/utils';
 import { FieldError } from './FieldError';
 import { FieldLabel } from './FieldLabel';
@@ -17,6 +17,7 @@ export interface NumberInputProps extends Omit<
   onValueChange: (next: number | null) => void;
   /** Allow decimals (default integers only). */
   allowDecimal?: boolean;
+  ref?: Ref<HTMLInputElement>;
 }
 
 const INTEGER_RE = /^-?\d+$/;
@@ -39,46 +40,52 @@ function display(value: number | null): string {
  * text (so partial input such as `1.` is not wiped) and leaves range checks
  * (`min`/`max`) to the caller's validation.
  */
-export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
-  ({ label, error, value, onValueChange, allowDecimal = false, className, id, ...props }, ref) => {
-    const fieldId = id ?? props.name;
-    const { errorId } = fieldIds(fieldId);
-    const [draft, setDraft] = useState(() => display(value));
-    const [previousValue, setPreviousValue] = useState(value);
+export function NumberInput({
+  label,
+  error,
+  value,
+  onValueChange,
+  allowDecimal = false,
+  className,
+  id,
+  ref,
+  ...props
+}: NumberInputProps) {
+  const fieldId = id ?? props.name;
+  const { errorId } = fieldIds(fieldId);
+  const [draft, setDraft] = useState(() => display(value));
+  const [previousValue, setPreviousValue] = useState(value);
 
-    // External value changes (form reset, server data) replace the draft.
-    if (value !== previousValue) {
-      setPreviousValue(value);
-      if (parseNumber(draft, allowDecimal) !== value) setDraft(display(value));
-    }
+  // External value changes (form reset, server data) replace the draft.
+  if (value !== previousValue) {
+    setPreviousValue(value);
+    if (parseNumber(draft, allowDecimal) !== value) setDraft(display(value));
+  }
 
-    return (
-      <div className="input-root field-number">
-        <FieldLabel htmlFor={fieldId} label={label} required={props.required} />
-        <input
-          ref={ref}
-          id={fieldId}
-          type="text"
-          inputMode={allowDecimal ? 'decimal' : 'numeric'}
-          autoComplete="off"
-          className={cn('input-field', error && 'input-field--error', className)}
-          aria-invalid={Boolean(error) || undefined}
-          aria-errormessage={error ? errorId : undefined}
-          aria-describedby={error ? errorId : undefined}
-          value={draft}
-          onChange={(event) => {
-            const raw = event.target.value;
-            setDraft(raw);
-            const parsed = parseNumber(raw, allowDecimal);
-            setPreviousValue(parsed);
-            onValueChange(parsed);
-          }}
-          {...props}
-        />
-        <FieldError id={errorId} message={error} />
-      </div>
-    );
-  },
-);
-
-NumberInput.displayName = 'NumberInput';
+  return (
+    <div className="input-root field-number">
+      <FieldLabel htmlFor={fieldId} label={label} required={props.required} />
+      <input
+        ref={ref}
+        id={fieldId}
+        type="text"
+        inputMode={allowDecimal ? 'decimal' : 'numeric'}
+        autoComplete="off"
+        className={cn('input-field', error && 'input-field--error', className)}
+        aria-invalid={Boolean(error) || undefined}
+        aria-errormessage={error ? errorId : undefined}
+        aria-describedby={error ? errorId : undefined}
+        value={draft}
+        onChange={(event) => {
+          const raw = event.target.value;
+          setDraft(raw);
+          const parsed = parseNumber(raw, allowDecimal);
+          setPreviousValue(parsed);
+          onValueChange(parsed);
+        }}
+        {...props}
+      />
+      <FieldError id={errorId} message={error} />
+    </div>
+  );
+}

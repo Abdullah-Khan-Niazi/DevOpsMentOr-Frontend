@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Route, Routes, Navigate, useParams } from 'react-router-dom';
 import { ProtectedRoute } from '@/features/auth/components/ProtectedRoute';
+import { LogoLoader } from '@/shared/components/LogoLoader';
 import {
   AdminDashboardSkeleton,
   AnalyticsPageSkeleton,
@@ -8,9 +9,9 @@ import {
   TablePageSkeleton,
   DetailFormSkeleton,
   DashboardSkeleton,
-  PublicPageSkeleton,
   AuthPageSkeleton,
 } from '@/shared/components/Skeleton';
+import { DashboardPageSkeleton } from '@/features/dashboard/pages/DashboardPageSkeleton';
 import { LearnPageSkeleton } from '@/features/curriculum/pages/LearnPageSkeleton';
 import { LearnCoursePageSkeleton } from '@/features/curriculum/pages/LearnCoursePageSkeleton';
 import { LearnModulePageSkeleton } from '@/features/curriculum/pages/LearnModulePageSkeleton';
@@ -21,6 +22,7 @@ import { OrgCurriculumPageSkeleton } from '@/features/org/pages/OrgCurriculumPag
 import { PermissionRouteGuard } from '@/shared/guards';
 import { ROUTES } from '@/shared/constants';
 import HomePage from '@/pages/site/HomePage';
+import { SiteShell } from '@/pages/site/components/SiteShell';
 
 const LazyAppShell = lazy(() => import('@/shared/components/Layout/AppShell'));
 const LazyAdminShell = lazy(() => import('@/shared/components/Layout/AdminShell'));
@@ -174,8 +176,20 @@ function LegacyLabRedirect() {
   return <Navigate to={`${ROUTES.LEARN}?${query.toString()}`} replace />;
 }
 
-function LazyPage({ children, skeleton }: { children: ReactNode; skeleton?: ReactNode }) {
-  return <Suspense fallback={skeleton ?? <PublicPageSkeleton />}>{children}</Suspense>;
+/**
+ * Route Suspense boundary. Pages with a layout-matching `skeleton` show it; the rest show the logo
+ * loader with a `label` that says what is opening ("Loading leaderboard"), never a bare "Loading".
+ */
+function LazyPage({
+  children,
+  skeleton,
+  label = 'Opening the page',
+}: {
+  children: ReactNode;
+  skeleton?: ReactNode;
+  label?: string;
+}) {
+  return <Suspense fallback={skeleton ?? <LogoLoader fill label={label} />}>{children}</Suspense>;
 }
 
 export function AppRoutes() {
@@ -250,18 +264,20 @@ export function AppRoutes() {
       <Route
         path={ROUTES.ADMIN_ACCEPT_INVITE}
         element={
-          <LazyPage>
+          <LazyPage label="Checking your admin invitation">
             <AdminAcceptInvitePage />
           </LazyPage>
         }
       />
 
       {/* ─── F2 public: any visitor, respects is_public server-side ─────── */}
+      {/* One AppShell for every app route (public and protected), so moving between top-bar
+          tabs keeps the chrome mounted and the tab indicator slides instead of remounting. */}
       <Route element={<AppShell />}>
         <Route
           path={ROUTES.PROFILE_VIEW}
           element={
-            <LazyPage>
+            <LazyPage label="Loading this profile">
               <PublicProfilePage />
             </LazyPage>
           }
@@ -271,7 +287,7 @@ export function AppRoutes() {
         <Route
           path={ROUTES.LEADERBOARD}
           element={
-            <LazyPage>
+            <LazyPage label="Loading leaderboard">
               <LeaderboardPage />
             </LazyPage>
           }
@@ -279,7 +295,7 @@ export function AppRoutes() {
         <Route
           path={ROUTES.LEADERBOARD_SEASON}
           element={
-            <LazyPage>
+            <LazyPage label="Loading season leaderboard">
               <SeasonLeaderboardPage />
             </LazyPage>
           }
@@ -289,7 +305,7 @@ export function AppRoutes() {
         <Route
           path={ROUTES.ANNOUNCEMENTS}
           element={
-            <LazyPage>
+            <LazyPage label="Loading announcements">
               <AnnouncementsPage />
             </LazyPage>
           }
@@ -297,39 +313,16 @@ export function AppRoutes() {
         <Route
           path={ROUTES.EVENTS}
           element={
-            <LazyPage>
+            <LazyPage label="Loading events">
               <EventsPage />
             </LazyPage>
           }
         />
-      </Route>
-
-      {/* ─── F3 enrollment: public invitation accept (optional auth) ─── */}
-      <Route
-        path={ROUTES.ENROLL_ACCEPT}
-        element={
-          <LazyPage>
-            <EnrollAcceptPage />
-          </LazyPage>
-        }
-      />
-
-      {/* ─── F7 certificate verification: public, no shell (SCR-F7-05) ── */}
-      <Route
-        path={ROUTES.VERIFY_CERTIFICATE}
-        element={
-          <LazyPage>
-            <VerifyCertificatePage />
-          </LazyPage>
-        }
-      />
-
-      <Route element={<ProtectedRoute />}>
-        <Route element={<AppShell />}>
+        <Route element={<ProtectedRoute />}>
           <Route
             path={ROUTES.DASHBOARD}
             element={
-              <LazyPage skeleton={<DashboardSkeleton />}>
+              <LazyPage skeleton={<DashboardPageSkeleton />}>
                 <DashboardPage />
               </LazyPage>
             }
@@ -505,7 +498,7 @@ export function AppRoutes() {
             path={ROUTES.VPN_SETTINGS}
             element={
               <PermissionRouteGuard permission="labs:instance:read">
-                <LazyPage>
+                <LazyPage label="Loading VPN settings">
                   <VpnSettingsPage />
                 </LazyPage>
               </PermissionRouteGuard>
@@ -516,7 +509,7 @@ export function AppRoutes() {
             path={ROUTES.ACHIEVEMENTS}
             element={
               <PermissionRouteGuard permission="gamification:profile:read">
-                <LazyPage>
+                <LazyPage label="Loading your achievements">
                   <AchievementsPage />
                 </LazyPage>
               </PermissionRouteGuard>
@@ -533,7 +526,7 @@ export function AppRoutes() {
                   'platform.gamification.manage',
                 ]}
               >
-                <LazyPage>
+                <LazyPage label="Loading cohort leaderboard">
                   <CohortLeaderboardPage />
                 </LazyPage>
               </PermissionRouteGuard>
@@ -544,7 +537,7 @@ export function AppRoutes() {
             path={ROUTES.NOTIFICATIONS}
             element={
               <PermissionRouteGuard permission="notifications:inbox:read">
-                <LazyPage>
+                <LazyPage label="Loading your notifications">
                   <NotificationInboxPage />
                 </LazyPage>
               </PermissionRouteGuard>
@@ -555,7 +548,7 @@ export function AppRoutes() {
             path={ROUTES.NOTIFICATION_PREFERENCES}
             element={
               <PermissionRouteGuard permission="notifications:preferences:write">
-                <LazyPage>
+                <LazyPage label="Loading notification settings">
                   <NotificationPreferencesPage />
                 </LazyPage>
               </PermissionRouteGuard>
@@ -566,7 +559,7 @@ export function AppRoutes() {
             path={ROUTES.BILLING}
             element={
               <PermissionRouteGuard permission="billing:subscription:read">
-                <LazyPage>
+                <LazyPage label="Loading your billing details">
                   <BillingPage />
                 </LazyPage>
               </PermissionRouteGuard>
@@ -576,7 +569,7 @@ export function AppRoutes() {
             path={ROUTES.BILLING_PAYMENT_METHODS}
             element={
               <PermissionRouteGuard permission="billing:paymentmethod:manage">
-                <LazyPage>
+                <LazyPage label="Loading your payment methods">
                   <PaymentMethodsPage />
                 </LazyPage>
               </PermissionRouteGuard>
@@ -586,13 +579,36 @@ export function AppRoutes() {
             path={ROUTES.BILLING_HISTORY}
             element={
               <PermissionRouteGuard permission="billing:order:read">
-                <LazyPage>
+                <LazyPage label="Loading your billing history">
                   <BillingHistoryPage />
                 </LazyPage>
               </PermissionRouteGuard>
             }
           />
         </Route>
+      </Route>
+
+      {/* ─── F3 enrollment: public invitation accept (optional auth) ─── */}
+      <Route
+        path={ROUTES.ENROLL_ACCEPT}
+        element={
+          <LazyPage label="Checking your class invitation">
+            <EnrollAcceptPage />
+          </LazyPage>
+        }
+      />
+
+      {/* ─── F7 certificate verification: public, no shell (SCR-F7-05) ── */}
+      <Route
+        path={ROUTES.VERIFY_CERTIFICATE}
+        element={
+          <LazyPage label="Verifying certificate">
+            <VerifyCertificatePage />
+          </LazyPage>
+        }
+      />
+
+      <Route element={<ProtectedRoute />}>
         {/* Legacy lab session URL: opens the Labs tab filtered to that lab. */}
         <Route path={ROUTES.LAB_SESSION} element={<LegacyLabRedirect />} />
       </Route>
@@ -1074,98 +1090,101 @@ export function AppRoutes() {
         element={<Navigate to={`${ROUTES.ADMIN_GAMIFICATION}?tab=seasons`} replace />}
       />
 
-      <Route path={ROUTES.HOME} element={<HomePage />} />
-      {/* ─── Public site routes — one added per session ──────────────── */}
-      <Route
-        path={ROUTES.CURRICULUM}
-        element={
-          <LazyPage skeleton={<PublicPageSkeleton />}>
-            <CurriculumPage />
-          </LazyPage>
-        }
-      />
-      <Route
-        path={ROUTES.PRICING}
-        element={
-          <LazyPage skeleton={<PublicPageSkeleton />}>
-            <PricingPage />
-          </LazyPage>
-        }
-      />
-      <Route
-        path={ROUTES.ABOUT}
-        element={
-          <LazyPage skeleton={<PublicPageSkeleton />}>
-            <AboutPage />
-          </LazyPage>
-        }
-      />
-      <Route
-        path={ROUTES.CONTACT}
-        element={
-          <LazyPage skeleton={<PublicPageSkeleton />}>
-            <ContactPage />
-          </LazyPage>
-        }
-      />
-      <Route
-        path={ROUTES.SECURITY_TRUST}
-        element={
-          <LazyPage skeleton={<PublicPageSkeleton />}>
-            <SecurityTrustPage />
-          </LazyPage>
-        }
-      />
-      <Route
-        path={ROUTES.FAQ}
-        element={
-          <LazyPage skeleton={<PublicPageSkeleton />}>
-            <FaqPage />
-          </LazyPage>
-        }
-      />
-      <Route
-        path={ROUTES.CAREERS}
-        element={
-          <LazyPage skeleton={<PublicPageSkeleton />}>
-            <CareersPage />
-          </LazyPage>
-        }
-      />
-      <Route
-        path={ROUTES.DOCUMENTATION}
-        element={
-          <LazyPage skeleton={<PublicPageSkeleton />}>
-            <DocumentationPage />
-          </LazyPage>
-        }
-      />
-      <Route path={ROUTES.MODULE_CATALOG} element={<Navigate to={ROUTES.CURRICULUM} replace />} />
-      <Route path={ROUTES.LEARNING_PATH} element={<Navigate to={ROUTES.CURRICULUM} replace />} />
-      <Route
-        path={ROUTES.PRIVACY}
-        element={
-          <LazyPage skeleton={<PublicPageSkeleton />}>
-            <PrivacyPage />
-          </LazyPage>
-        }
-      />
-      <Route
-        path={ROUTES.TERMS}
-        element={
-          <LazyPage skeleton={<PublicPageSkeleton />}>
-            <TermsPage />
-          </LazyPage>
-        }
-      />
-      <Route
-        path="*"
-        element={
-          <LazyPage skeleton={<PublicPageSkeleton />}>
-            <NotFoundPage />
-          </LazyPage>
-        }
-      />
+      {/* Public site: one persistent header (SiteShell) across every site page. */}
+      <Route element={<SiteShell />}>
+        <Route path={ROUTES.HOME} element={<HomePage />} />
+        {/* ─── Public site routes — one added per session ──────────────── */}
+        <Route
+          path={ROUTES.CURRICULUM}
+          element={
+            <LazyPage label="Loading the curriculum">
+              <CurriculumPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path={ROUTES.PRICING}
+          element={
+            <LazyPage label="Loading plans and pricing">
+              <PricingPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path={ROUTES.ABOUT}
+          element={
+            <LazyPage label="Opening the About page">
+              <AboutPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path={ROUTES.CONTACT}
+          element={
+            <LazyPage label="Opening the contact form">
+              <ContactPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path={ROUTES.SECURITY_TRUST}
+          element={
+            <LazyPage label="Opening Security and trust">
+              <SecurityTrustPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path={ROUTES.FAQ}
+          element={
+            <LazyPage label="Loading frequently asked questions">
+              <FaqPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path={ROUTES.CAREERS}
+          element={
+            <LazyPage label="Opening Careers">
+              <CareersPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path={ROUTES.DOCUMENTATION}
+          element={
+            <LazyPage label="Opening the documentation">
+              <DocumentationPage />
+            </LazyPage>
+          }
+        />
+        <Route path={ROUTES.MODULE_CATALOG} element={<Navigate to={ROUTES.CURRICULUM} replace />} />
+        <Route path={ROUTES.LEARNING_PATH} element={<Navigate to={ROUTES.CURRICULUM} replace />} />
+        <Route
+          path={ROUTES.PRIVACY}
+          element={
+            <LazyPage label="Opening the privacy policy">
+              <PrivacyPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path={ROUTES.TERMS}
+          element={
+            <LazyPage label="Opening the terms of service">
+              <TermsPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <LazyPage label="Looking for that page">
+              <NotFoundPage />
+            </LazyPage>
+          }
+        />
+      </Route>
     </Routes>
   );
 }

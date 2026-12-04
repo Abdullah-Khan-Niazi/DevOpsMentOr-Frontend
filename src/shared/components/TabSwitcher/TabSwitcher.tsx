@@ -15,6 +15,8 @@ export interface TabSwitcherItem<T extends string> {
   label: string;
   icon: IconName;
   disabled?: boolean;
+  /** Native tooltip for the tab button (use when the label alone is ambiguous). */
+  title?: string;
 }
 
 export interface TabSwitcherProps<T extends string> {
@@ -39,7 +41,8 @@ function panelId(idPrefix: string, id: string) {
 /**
  * Segmented in-page switcher (WAI-ARIA tabs, automatic activation).
  * Arrow keys, Home and End move focus and activate; the active fill is a
- * thumb that slides between tabs with the snappy spring.
+ * thumb that slides between tabs with the spatial-default spring. States: hover layer on
+ * unselected tabs, a dedicated selected + hover / pressed thumb shade, disabled 38%.
  */
 export function TabSwitcher<T extends string>({
   items,
@@ -154,7 +157,12 @@ export function TabSwitcher<T extends string>({
             aria-controls={idPrefix ? panelId(idPrefix, item.id) : undefined}
             tabIndex={item.id === focusableId ? 0 : -1}
             disabled={item.disabled}
-            className={cn('tab-switcher__tab', active && 'tab-switcher__tab--active')}
+            title={item.title}
+            className={cn(
+              'tab-switcher__tab',
+              'state-layer',
+              active && 'tab-switcher__tab--active',
+            )}
             onClick={() => {
               if (!active) onChange(item.id);
             }}
