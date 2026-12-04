@@ -15,9 +15,7 @@ import type {
   MeResponse,
   MessageResponse,
   OAuthCompleteCredentials,
-  OAuthCredentials,
-  OAuthLoginResult,
-  OAuthSignupCredentials,
+  OAuthPendingProfile,
   PendingAdminInvite,
   ResetPasswordPayload,
   ResendVerificationPayload,
@@ -29,18 +27,6 @@ import type {
 
 /** Login responses carry the access token only; the refresh token is the httpOnly `dm_rt` cookie (C§11.5). */
 export type SessionLoginResponse = LoginResponse;
-
-/** Result of a code exchange: a session, or a pending record for a new identity. */
-export type OAuthSessionResult = SessionLoginResponse | Exclude<OAuthLoginResult, LoginResponse>;
-
-/** Authorization-code exchange body. `codeVerifier` is the PKCE verifier (C§11.6). */
-export interface OAuthCodeExchange extends OAuthCredentials {
-  codeVerifier: string;
-}
-
-export interface OAuthSignupCodeExchange extends OAuthSignupCredentials {
-  codeVerifier: string;
-}
 
 export const authService = {
   async login(credentials: LoginCredentials): Promise<SessionLoginResponse> {
@@ -81,14 +67,12 @@ export const authService = {
     return data;
   },
 
-  async oauthLogin(credentials: OAuthCodeExchange): Promise<OAuthSessionResult> {
-    const { data } = await apiClient.post<OAuthSessionResult>('/auth/oauth/login', credentials);
-    return data;
-  },
-
-  async oauthSignup(credentials: OAuthSignupCodeExchange): Promise<OAuthSessionResult> {
-    const { data } = await apiClient.post<OAuthSessionResult>('/auth/oauth/signup', credentials);
-    return data;
+  /** Pending profile for the completion form (backend stored it under `ticket`). */
+  async oauthPending(ticket: string): Promise<OAuthPendingProfile> {
+    const { data } = await apiClient.get<OAuthPendingProfile | { data: OAuthPendingProfile }>(
+      `/auth/oauth/pending/${encodeURIComponent(ticket)}`,
+    );
+    return 'data' in data ? data.data : data;
   },
 
   async oauthComplete(credentials: OAuthCompleteCredentials): Promise<SessionLoginResponse> {

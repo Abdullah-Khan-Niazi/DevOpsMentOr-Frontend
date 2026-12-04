@@ -132,35 +132,22 @@ export interface Disable2faPayload {
 
 export type OAuthProvider = 'google' | 'github';
 
-export interface OAuthCredentials {
-  provider: OAuthProvider;
-  code: string;
-  redirectUri: string;
-}
+export type OAuthIntent = 'login' | 'signup';
 
-export interface OAuthSignupCredentials extends OAuthCredentials {
-  username?: string;
-  fullName?: string;
-}
+/** Error codes the backend puts on `/auth/complete?status=error&code=`. */
+export type OAuthErrorCode =
+  'access_denied' | 'state_mismatch' | 'email_unverified' | 'account_conflict' | 'provider_error';
 
-export interface OAuthPendingResult {
-  exists: false;
-  pendingToken: string;
+/** Profile the provider returned for a new identity, read by ticket. */
+export interface OAuthPendingProfile {
   email: string;
   name: string;
+  avatarUrl?: string | null;
   provider: OAuthProvider;
 }
 
-export interface OAuthPendingEnvelope {
-  success: boolean;
-  message: string;
-  data: OAuthPendingResult;
-}
-
-export type OAuthLoginResult = LoginResponse | OAuthPendingEnvelope | OAuthPendingResult;
-
 interface BaseOAuthComplete {
-  pendingToken: string;
+  ticket: string;
   username?: string;
   fullName?: string;
 }
