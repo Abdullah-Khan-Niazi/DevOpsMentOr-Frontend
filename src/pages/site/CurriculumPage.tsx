@@ -9,7 +9,7 @@ import {
 import { useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants';
 import { SiteLayout } from './components/SiteLayout';
-import { Button, Icon } from '@/shared/components';
+import { Button, Icon, ParticleImage } from '@/shared/components';
 import { TabSwitcher, TabPanel, type TabSwitcherItem } from '@/shared/components/TabSwitcher';
 import { LEARNING_PATH_MODULES } from './learningPathData';
 import './CurriculumPage.css';
@@ -610,7 +610,7 @@ function ModuleVisual({ mod }: { mod: CatalogModule }) {
   return (
     <div className="cur-solo-stage">
       <div className="cur-solo-icon-wrap">
-        <img
+        <ParticleImage
           src={mod.icon}
           alt={`${mod.techName} icon`}
           width={168}
@@ -621,8 +621,9 @@ function ModuleVisual({ mod }: { mod: CatalogModule }) {
       </div>
       <div className="cur-solo-caption">
         <span className="cur-solo-caption__name">{mod.techName}</span>
-        <span className="cur-solo-caption__sub">
-          {mod.difficulty} · {totalLabs} labs
+        <span className="cur-solo-caption__sub cur-doc__meta">
+          <span>{mod.difficulty}</span>
+          <span>{totalLabs} labs</span>
         </span>
       </div>
     </div>
@@ -641,12 +642,12 @@ function TechTile({
   return (
     <button
       type="button"
-      className="cur-floating-tile"
+      className="cur-floating-tile state-layer"
       style={{ '--i': index } as CSSProperties}
       onClick={onSelect}
       title={`Jump to module: ${tech.name}`}
     >
-      <img
+      <ParticleImage
         src={tech.icon}
         alt=""
         width={72}
@@ -862,7 +863,7 @@ export default function CurriculumPage() {
                   <li key={mod.num}>
                     <button
                       type="button"
-                      className="cur-index__item"
+                      className="cur-index__item state-layer"
                       aria-current={current ? 'true' : undefined}
                       onClick={() => scrollToModule(mod.num)}
                     >
@@ -884,7 +885,7 @@ export default function CurriculumPage() {
               aria-labelledby={`${moduleAnchor(mod.num)}-title`}
             >
               <div className="cur-doc__module-head">
-                <img
+                <ParticleImage
                   src={mod.icon}
                   alt=""
                   width={96}
@@ -897,11 +898,14 @@ export default function CurriculumPage() {
                   <h2 className="cur-doc__module-title" id={`${moduleAnchor(mod.num)}-title`}>
                     {mod.title}
                   </h2>
-                  <span className="cur-solo-caption__sub">
-                    {mod.techName} · {mod.difficulty} ·{' '}
-                    {LEARNING_PATH_MODULES.find((m) => m.num === mod.num)?.labs.length ||
-                      mod.labsCount}{' '}
-                    labs
+                  <span className="cur-solo-caption__sub cur-doc__meta">
+                    <span>{mod.techName}</span>
+                    <span>{mod.difficulty}</span>
+                    <span>
+                      {LEARNING_PATH_MODULES.find((m) => m.num === mod.num)?.labs.length ||
+                        mod.labsCount}{' '}
+                      labs
+                    </span>
                   </span>
                 </div>
               </div>

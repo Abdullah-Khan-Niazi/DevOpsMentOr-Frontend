@@ -130,7 +130,7 @@ export default function ContactPage() {
                 inert={formsHidden}
               >
                 {/* ── Card 1: institutions ──────────────────────────────────── */}
-                <Card highlighted={isInstitutionalQuery} className="contact-card spot">
+                <Card highlighted={isInstitutionalQuery} className="contact-card">
                   <div className="contact-card__header">
                     <h2 className="contact-card__title">Institutional Inquiry</h2>
                   </div>
@@ -197,7 +197,7 @@ export default function ContactPage() {
                 </Card>
 
                 {/* ── Card 2: individuals ────────────────────────────────────── */}
-                <Card className="contact-card spot">
+                <Card className="contact-card">
                   <div className="contact-card__header">
                     <h2 className="contact-card__title">General / Support</h2>
                   </div>

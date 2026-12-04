@@ -34,17 +34,17 @@ const CULTURE = [
 const ROLES = [
   {
     title: 'Platform Engineer',
-    meta: 'Infrastructure · Remote',
+    meta: 'Infrastructure, remote',
     body: 'Cluster provisioning, lab runtime isolation, and the grading pipeline that asserts against live state.',
   },
   {
     title: 'Lab Author',
-    meta: 'Curriculum · Remote',
+    meta: 'Curriculum, remote',
     body: 'Exercise design for the 15-module curriculum: versioned labs with reference solutions and safe failure paths.',
   },
   {
     title: 'Student Success Engineer',
-    meta: 'Support · Remote',
+    meta: 'Support, remote',
     body: 'The first line for stuck students and instructors. Reproduce, fix, and turn every support case into a better lab.',
   },
 ];
@@ -82,7 +82,7 @@ export default function CareersPage() {
               </h2>
               <div className="ssp-card-grid site-stagger">
                 {CULTURE.map((item) => (
-                  <article key={item.num} className="ssp-card spot">
+                  <article key={item.num} className="ssp-card">
                     <span className="cr-card__num" aria-hidden="true">
                       {item.num}
                     </span>
@@ -104,7 +104,7 @@ export default function CareersPage() {
               </h2>
               <div className="cr-roles__grid site-stagger">
                 {ROLES.map((role) => (
-                  <article key={role.title} className="cr-role spot">
+                  <article key={role.title} className="cr-role">
                     <h3 className="cr-role__title">{role.title}</h3>
                     <p className="cr-role__meta">{role.meta}</p>
                     <p className="cr-role__body">{role.body}</p>

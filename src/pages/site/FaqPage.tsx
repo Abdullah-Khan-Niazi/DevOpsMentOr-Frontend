@@ -26,7 +26,7 @@ export default function FaqPage() {
 
         {/* ── Full accordion, grouped by category ────────────────────────── */}
         <section className="faq-main-section site-section--base" aria-label="FAQ categories">
-          <div className="site-container faq-container">
+          <div className="site-container">
             <div className="site-reveal" ref={faqRevealRef}>
               <div className="faq-categories site-stagger">
                 {FAQ_CATEGORIES.map((cat) => (

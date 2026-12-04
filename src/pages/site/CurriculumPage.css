@@ -135,18 +135,13 @@ body:has(.cur-slideshow) {
   z-index: var(--z-raised);
 }
 
-/* Content fits the container: it grows with the screen up to ~1600px, then stops. */
+/* Gutters and max-width come from .site-container. */
 .cur-slide__inner,
 .cur-slide__inner.site-container {
   width: 100%;
-  max-width: clamp(75rem, 82vw, 100rem);
-  margin-inline: auto;
-  padding-inline: clamp(1.5rem, 3vw, 4rem);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  /* Right gutter keeps content clear of the dot navigation. */
-  padding-right: clamp(3rem, 4vw, 6rem);
 }
 
 .cur-slide__grid {
@@ -352,8 +347,7 @@ body:has(.cur-slideshow) {
   transition:
     color var(--motion-color),
     background-color var(--motion-color),
-    border-color var(--motion-color),
-    scale var(--motion-press);
+    border-color var(--motion-color);
 }
 
 .cur-index__num {
@@ -363,16 +357,11 @@ body:has(.cur-slideshow) {
 
 .cur-index__item:hover {
   color: var(--ink);
-  background-color: var(--paper-dim);
 }
 
 .cur-index__item:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-}
-
-.cur-index__item:active {
-  scale: var(--press-scale);
 }
 
 .cur-index__item[aria-current='true'] {
@@ -385,16 +374,12 @@ body:has(.cur-slideshow) {
   color: var(--accent);
 }
 
-.cur-index__item[aria-current='true']:hover {
-  background-color: var(--pearl-100);
-}
-
 .cur-doc__module {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-4);
-  padding-block: var(--space-10) var(--space-6);
+  padding-block: var(--space-12);
   scroll-margin-top: calc(var(--site-header-height, 4rem) + 3.5rem);
 }
 
@@ -432,7 +417,7 @@ body:has(.cur-slideshow) {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding-block: var(--space-12) var(--space-16);
+  padding-block: var(--space-12);
 }
 
 .cur-doc__closing .cur-closing-box__desc {
@@ -528,10 +513,6 @@ body:has(.cur-slideshow) {
   transition: color var(--motion-color);
 }
 
-.cur-lab-row:hover .cur-lab-row__title {
-  color: var(--accent);
-}
-
 .cur-lab-row__desc {
   font-family: var(--font-body);
   font-size: clamp(0.78rem, 0.88vw, 1.1rem);
@@ -539,14 +520,12 @@ body:has(.cur-slideshow) {
   line-height: 1.45;
 }
 
-/* ─── Tab Panes & Content ─── */
+/* ─── Tab panel placement (TabSwitcher owns the switcher styling) ─── */
 .cur-tab-pane {
   width: 100%;
   max-width: clamp(38rem, 44vw, 64rem);
   display: flex;
   flex-direction: column;
-  /* Content swaps with a fade-through when the tab changes */
-  animation: fade-through-in var(--motion-fade) backwards;
 }
 
 .cur-slide .cur-tab-pane--labs {
@@ -785,10 +764,6 @@ body:has(.cur-slideshow) {
     animation: none !important;
   }
 
-  .cur-tab-pane {
-    animation: none;
-  }
-
   .cur-dot,
   .cur-index__item,
   .cur-floating-tile,
@@ -796,4 +771,10 @@ body:has(.cur-slideshow) {
   .cur-solo-icon {
     transition-duration: var(--duration-instant, 0.01ms);
   }
+}
+
+.cur-doc__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
 }

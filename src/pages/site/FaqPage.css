@@ -23,10 +23,6 @@
   padding-bottom: var(--space-32);
 }
 
-.faq-container {
-  max-width: 52.5rem;
-}
-
 .faq-categories {
   display: flex;
   flex-direction: column;

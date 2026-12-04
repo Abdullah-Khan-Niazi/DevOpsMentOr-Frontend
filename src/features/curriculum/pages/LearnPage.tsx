@@ -438,20 +438,16 @@ export function LearnPage() {
       )}
 
       {tab !== 'labs' && topicOptions.length > 2 ? (
-        <nav aria-label="Course topics" className="flex flex-wrap items-center gap-2">
-          {topicOptions.map((topic) => (
-            <button
-              key={topic}
-              type="button"
-              className="learn-topic-pill state-layer"
-              data-active={selectedTopic === topic ? 'true' : 'false'}
-              aria-pressed={selectedTopic === topic}
-              onClick={() => setSelectedTopic(topic)}
-            >
-              {topic === 'all' ? 'All topics' : topic}
-            </button>
-          ))}
-        </nav>
+        <TabSwitcher
+          items={topicOptions.map((topic) => ({
+            id: topic,
+            label: topic === 'all' ? 'All topics' : topic,
+          }))}
+          value={selectedTopic}
+          onChange={setSelectedTopic}
+          ariaLabel="Course topics"
+          size="md"
+        />
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
