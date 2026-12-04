@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import { Button, EmptyState, ErrorState, PageHeader, Pagination, toast } from '@/shared/components';
+import {
+  EmptyState,
+  ErrorState,
+  Icon,
+  InlineAlert,
+  PageHeader,
+  Pagination,
+  Button,
+  type ButtonStatus,
+  type IconName,
+} from '@/shared/components';
 import { BillingHistorySkeleton } from './BillingHistorySkeleton';
 import { useInvoiceDownload, useOrders } from '../hooks/useBilling';
 import { ROUTES } from '@/shared/constants';
@@ -7,12 +17,12 @@ import type { OrderStatus } from '../types';
 import './history.css';
 import { safeHttpUrl } from '@/shared/utils';
 
-const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-  pending: 'Pending',
-  paid: 'Paid',
-  failed: 'Failed',
-  refunded: 'Refunded',
-  cancelled: 'Cancelled',
+const ORDER_STATUS: Record<OrderStatus, { label: string; icon: IconName }> = {
+  pending: { label: 'Pending', icon: 'pending' },
+  paid: { label: 'Paid', icon: 'check-circle' },
+  failed: { label: 'Failed', icon: 'error' },
+  refunded: { label: 'Refunded', icon: 'undo' },
+  cancelled: { label: 'Cancelled', icon: 'x-circle' },
 };
 
 function formatMoney(value: number, currency: string): string {
@@ -30,23 +40,44 @@ function formatDate(iso: string | null): string {
   });
 }
 
-function InvoiceDownloadButton({ invoiceId }: { invoiceId: number }) {
+function InvoiceDownloadButton({
+  invoiceId,
+  onFailed,
+}: {
+  invoiceId: number;
+  onFailed: (message: string) => void;
+}) {
   const download = useInvoiceDownload();
+  const [status, setStatus] = useState<ButtonStatus>('idle');
+
   return (
     <Button
       variant="ghost"
       size="sm"
-      isLoading={download.isPending}
-      onClick={() =>
+      status={status}
+      statusLabels={{ loading: 'Preparing…', error: "Couldn't download" }}
+      onStatusSettled={() => setStatus('idle')}
+      onClick={() => {
+        setStatus('loading');
         download.mutate(invoiceId, {
           onSuccess: (url) => {
             const safe = safeHttpUrl(url);
-            if (safe) window.open(safe, '_blank', 'noopener,noreferrer');
-            else toast.error('The invoice link is not valid.');
+            if (safe) {
+              setStatus('idle');
+              window.open(safe, '_blank', 'noopener,noreferrer');
+            } else {
+              setStatus('error');
+              onFailed('The invoice link returned by the server is not valid. Try again later.');
+            }
           },
-          onError: () => toast.error('Could not download the invoice.'),
-        })
-      }
+          onError: (err) => {
+            setStatus('error');
+            onFailed(
+              `The invoice could not be downloaded${err instanceof Error && err.message ? `: ${err.message.replace(/\.$/, '')}` : ''}. Try again.`,
+            );
+          },
+        });
+      }}
     >
       Download
     </Button>
@@ -56,6 +87,7 @@ function InvoiceDownloadButton({ invoiceId }: { invoiceId: number }) {
 /** SCR-F9-04: order history (BIL-10) with per-row invoice download (BIL-12). */
 export function BillingHistoryPage() {
   const [page, setPage] = useState(1);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const orders = useOrders(page, 20);
   const orderItems = orders.data?.items ?? [];
 
@@ -64,6 +96,8 @@ export function BillingHistoryPage() {
   return (
     <div className="history-page">
       <PageHeader title="Billing History" backTo={ROUTES.BILLING} />
+
+      {downloadError ? <InlineAlert tone="error">{downloadError}</InlineAlert> : null}
 
       {orders.isError ? (
         <ErrorState
@@ -94,9 +128,21 @@ export function BillingHistoryPage() {
                 <td>{order.orderNumber}</td>
                 <td>{formatDate(order.createdAt)}</td>
                 <td>{formatMoney(order.finalAmount, order.currency)}</td>
-                <td>{ORDER_STATUS_LABELS[order.status]}</td>
                 <td>
-                  {order.invoiceId ? <InvoiceDownloadButton invoiceId={order.invoiceId} /> : '-'}
+                  <span className="history-page__status" data-status={order.status}>
+                    <Icon name={ORDER_STATUS[order.status].icon} size={16} />
+                    {ORDER_STATUS[order.status].label}
+                  </span>
+                </td>
+                <td>
+                  {order.invoiceId ? (
+                    <InvoiceDownloadButton
+                      invoiceId={order.invoiceId}
+                      onFailed={setDownloadError}
+                    />
+                  ) : (
+                    '-'
+                  )}
                 </td>
               </tr>
             ))}

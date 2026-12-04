@@ -36,8 +36,7 @@
 }
 
 .checkout-summary__row--total {
-  padding-top: var(--space-3);
-  border-top: 0.0625rem solid var(--color-border-default);
+  margin-top: var(--space-3);
   font-weight: 600;
 }
 

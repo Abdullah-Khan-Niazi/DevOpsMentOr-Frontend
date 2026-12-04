@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { generatePath, Link } from 'react-router-dom';
+import { Icon, SortableHeader } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { formatNumber, safeHttpUrl } from '@/shared/utils';
 
@@ -20,23 +21,12 @@ export interface LeaderboardRow {
 type SortColumn = 'rank' | 'name' | 'courses' | 'points' | 'country';
 type SortDirection = 'asc' | 'desc';
 
-function SortIcon({ active, direction }: { active: boolean; direction: SortDirection }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`ml-1 inline-block transition-opacity ${active ? 'font-bold opacity-100' : 'opacity-35'}`}
-    >
-      {active ? (direction === 'asc' ? '↑' : '↓') : '↕'}
-    </span>
-  );
-}
-
 interface LeaderboardTableProps {
   rows: LeaderboardRow[];
   isLoading: boolean;
   viewerUserId?: number | null;
-  /** countryCode → flag emoji lookup (from the F2 countries catalog). */
-  countryFlags?: Map<string, string>;
+  /** countryCode → display label (from the countries catalog). */
+  countryLabels?: Map<string, string>;
   emptyTitle: string;
   emptyDescription?: string;
   showCourses?: boolean;
@@ -69,6 +59,8 @@ export function LeaderboardAvatar({
         <img
           src={safeAvatar}
           alt=""
+          width={48}
+          height={48}
           loading="lazy"
           referrerPolicy="no-referrer"
           className="leaderboard-table__avatar-img"
@@ -89,7 +81,8 @@ export function RankDeltaBadge({ delta }: { delta?: number | null }) {
       className={`leaderboard-delta ${up ? 'leaderboard-delta--up' : 'leaderboard-delta--down'}`}
       title={up ? `Up ${delta} ranks` : `Down ${Math.abs(delta)} ranks`}
     >
-      {up ? `▲${delta}` : `▼${Math.abs(delta)}`}
+      <Icon name={up ? 'arrow-up' : 'arrow-down'} size={12} />
+      {Math.abs(delta)}
     </span>
   );
 }
@@ -98,7 +91,7 @@ export function LeaderboardTable({
   rows,
   isLoading,
   viewerUserId,
-  countryFlags,
+  countryLabels,
   emptyTitle,
   emptyDescription,
   showCourses = true,
@@ -176,85 +169,60 @@ export function LeaderboardTable({
       <table className="leaderboard-table">
         <thead>
           <tr>
-            <th
+            <SortableHeader<SortColumn>
+              column="rank"
+              activeColumn={sortCol}
+              direction={sortDir}
+              onSort={handleSort}
               className="leaderboard-table__rank"
-              aria-sort={
-                sortCol === 'rank' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-              }
             >
-              <button
-                type="button"
-                onClick={() => handleSort('rank')}
-                className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none"
-              >
-                Rank <SortIcon active={sortCol === 'rank'} direction={sortDir} />
-              </button>
-            </th>
-            <th
-              aria-sort={
-                sortCol === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-              }
+              Rank
+            </SortableHeader>
+            <SortableHeader<SortColumn>
+              column="name"
+              activeColumn={sortCol}
+              direction={sortDir}
+              onSort={handleSort}
             >
-              <button
-                type="button"
-                onClick={() => handleSort('name')}
-                className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none"
-              >
-                Learner <SortIcon active={sortCol === 'name'} direction={sortDir} />
-              </button>
-            </th>
+              Learner
+            </SortableHeader>
             {showCourses ? (
-              <th
+              <SortableHeader<SortColumn>
+                column="courses"
+                activeColumn={sortCol}
+                direction={sortDir}
+                onSort={handleSort}
                 className="leaderboard-table__courses"
-                aria-sort={
-                  sortCol === 'courses' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-                }
               >
-                <button
-                  type="button"
-                  onClick={() => handleSort('courses')}
-                  className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none"
-                >
-                  Courses <SortIcon active={sortCol === 'courses'} direction={sortDir} />
-                </button>
-              </th>
+                Courses
+              </SortableHeader>
             ) : null}
-            <th
+            <SortableHeader<SortColumn>
+              column="points"
+              activeColumn={sortCol}
+              direction={sortDir}
+              onSort={handleSort}
               className="leaderboard-table__num"
-              aria-sort={
-                sortCol === 'points' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-              }
             >
-              <button
-                type="button"
-                onClick={() => handleSort('points')}
-                className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none"
-              >
-                Points <SortIcon active={sortCol === 'points'} direction={sortDir} />
-              </button>
-            </th>
+              Points
+            </SortableHeader>
             {showCountry ? (
-              <th
+              <SortableHeader<SortColumn>
+                column="country"
+                activeColumn={sortCol}
+                direction={sortDir}
+                onSort={handleSort}
                 className="leaderboard-table__flag"
-                aria-sort={
-                  sortCol === 'country' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-                }
               >
-                <button
-                  type="button"
-                  onClick={() => handleSort('country')}
-                  className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none"
-                >
-                  Country <SortIcon active={sortCol === 'country'} direction={sortDir} />
-                </button>
-              </th>
+                Country
+              </SortableHeader>
             ) : null}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="enter-stagger">
           {sortedRows.map((row) => {
             const isViewer = row.userId === viewerUserId;
-            const flag = row.countryCode ? countryFlags?.get(row.countryCode) : undefined;
+            const countryLabel = row.countryCode ? countryLabels?.get(row.countryCode) : undefined;
             const profileTo = generatePath(ROUTES.PROFILE_VIEW, { userId: String(row.userId) });
             return (
               <tr key={row.userId} className={isViewer ? 'leaderboard-table__row--self' : ''}>
@@ -286,7 +254,7 @@ export function LeaderboardTable({
                 <td className="leaderboard-table__num">{formatNumber(row.points)} XP</td>
                 {showCountry ? (
                   <td className="leaderboard-table__flag">
-                    {flag ?? row.countryCode ?? '–'}
+                    {countryLabel ?? row.countryCode ?? '–'}
                   </td>
                 ) : null}
               </tr>

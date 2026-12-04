@@ -1,6 +1,5 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Card, ErrorState, PageHeader } from '@/shared/components';
-import { PublicProfileSkeleton } from './PublicProfileSkeleton';
+import { Button, Card, ErrorState, LoadingState, PageHeader } from '@/shared/components';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { usePublicProfile } from '../hooks';
 import { FollowButton, ProfileHeader } from '../components';
@@ -43,7 +42,7 @@ export default function PublicProfilePage() {
   }
 
   if (isLoading || !profile) {
-    return <PublicProfileSkeleton />;
+    return <LoadingState label="Loading profile" />;
   }
 
   const grouped = groupSkills(profile.skills);

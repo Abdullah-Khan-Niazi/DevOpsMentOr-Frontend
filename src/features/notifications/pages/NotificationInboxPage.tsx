@@ -1,6 +1,14 @@
 import '../styles/notifications.css';
 import { useState } from 'react';
-import { Button, EmptyState, ErrorState, PageHeader, Pagination, toast } from '@/shared/components';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  Pagination,
+  toast,
+  type ButtonStatus,
+} from '@/shared/components';
 import { NotificationItem } from '../components/NotificationItem';
 import { NotificationInboxSkeleton } from './NotificationInboxSkeleton';
 import {
@@ -23,22 +31,43 @@ export function NotificationInboxPage() {
   const markAllRead = useMarkAllRead();
   const dismiss = useDismissNotification();
 
+  const [markAllStatus, setMarkAllStatus] = useState<ButtonStatus>('idle');
+
+  // Row actions are background work with no form of their own: a failure is a toast with Retry.
   const handleMarkRead = (notificationId: number) => {
     markRead.mutate(notificationId, {
-      onError: () => toast.error('Could not mark notification as read.'),
+      onError: () =>
+        toast.error(
+          'Could not mark this notification as read. The server did not confirm the change.',
+          {
+            action: { label: 'Retry', onClick: () => handleMarkRead(notificationId) },
+          },
+        ),
     });
   };
 
   const handleMarkAllRead = () => {
+    setMarkAllStatus('loading');
     markAllRead.mutate(undefined, {
-      onError: () => toast.error('Could not mark notifications as read.'),
-      onSuccess: () => toast.success('All notifications marked as read.'),
+      onError: () => {
+        setMarkAllStatus('error');
+        toast.error(
+          'Could not mark all notifications as read. Nothing changed, so you can try again.',
+          {
+            action: { label: 'Retry', onClick: handleMarkAllRead },
+          },
+        );
+      },
+      onSuccess: () => setMarkAllStatus('success'),
     });
   };
 
   const handleDismiss = (notificationId: number) => {
     dismiss.mutate(notificationId, {
-      onError: () => toast.error('Could not dismiss notification.'),
+      onError: () =>
+        toast.error('Could not dismiss this notification. It is still in your inbox.', {
+          action: { label: 'Retry', onClick: () => handleDismiss(notificationId) },
+        }),
     });
   };
 
@@ -53,7 +82,9 @@ export function NotificationInboxPage() {
             variant="secondary"
             size="sm"
             onClick={handleMarkAllRead}
-            isLoading={markAllRead.isPending}
+            status={markAllStatus}
+            statusLabels={{ loading: 'Marking…', success: 'All read', error: "Couldn't mark" }}
+            onStatusSettled={() => setMarkAllStatus('idle')}
             disabled={isLoading || markAllRead.isPending || (data?.unreadCount ?? 0) === 0}
           >
             Mark all read
@@ -70,7 +101,7 @@ export function NotificationInboxPage() {
         />
       ) : data && data.data.length > 0 ? (
         <>
-          <ul className="notifications-page__list">
+          <ul className="notifications-page__list enter-stagger">
             {data.data.map((notification) => (
               <li key={notification.notificationId}>
                 <NotificationItem

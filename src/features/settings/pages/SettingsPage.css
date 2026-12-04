@@ -17,6 +17,12 @@
 
 .settings-hub__link {
   text-decoration: none;
+  border-radius: var(--radius-md);
+}
+
+.settings-hub__link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .settings-hub__card {

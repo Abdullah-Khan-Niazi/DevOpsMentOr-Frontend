@@ -1,8 +1,24 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, ConfirmDialog, toast } from '@/shared/components';
+import { z } from 'zod';
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  InlineAlert,
+  LoadingState,
+  PasswordInput,
+  PasswordRules,
+  toast,
+  type ButtonStatus,
+} from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
+import { precise } from '@/shared/validation';
+
+import { asApiError, describeAuthFailure } from '@/shared/utils';
 import { use2fa } from '@/features/auth/hooks';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { authService } from '@/features/auth/services';
@@ -10,6 +26,12 @@ import { OtpInputGroup } from '@/features/auth/components/OtpInputGroup';
 import { QRCodeDisplay } from '@/features/auth/components/QRCodeDisplay';
 import '@/shared/styles/app.css';
 import './SettingsSecurity.css';
+
+type PasswordFormValues = {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+};
 
 const ALREADY_ENABLED = 'Two-factor authentication is already enabled.';
 
@@ -50,7 +72,7 @@ export default function SecurityPage() {
           }
           setFlowState(null);
         } else {
-          toast.error(error.message);
+          toast.error(error.message, { action: { label: 'Retry', onClick: handleEnable } });
         }
       },
     });
@@ -110,7 +132,7 @@ export default function SecurityPage() {
       <div className="settings-stack">
         {state === 'loading' ? (
           <Card className="settings-card">
-            <p className="settings-card__body">Loading security settings...</p>
+            <LoadingState label="Loading security settings" />
           </Card>
         ) : null}
 
@@ -122,7 +144,12 @@ export default function SecurityPage() {
               authenticator app.
             </p>
             <div>
-              <Button type="button" onClick={handleEnable} isLoading={enable.isPending}>
+              <Button
+                type="button"
+                onClick={handleEnable}
+                status={enable.isPending ? 'loading' : 'idle'}
+                statusLabels={{ loading: 'Starting 2FA setup…' }}
+              >
                 Enable 2FA
               </Button>
             </div>
@@ -172,7 +199,8 @@ export default function SecurityPage() {
                 <Button
                   type="button"
                   onClick={handleVerify}
-                  isLoading={verify.isPending}
+                  status={verify.isPending ? 'loading' : 'idle'}
+                  statusLabels={{ loading: 'Confirming code…' }}
                   disabled={code.length < 6}
                 >
                   Verify and enable
@@ -214,18 +242,14 @@ export default function SecurityPage() {
                 </p>
                 <OtpInputGroup value={code} onChange={setCode} disabled={disable.isPending} />
 
-                <div>
-                  <label htmlFor="disable-2fa-password" className="settings-2fa__label">
-                    Account password
-                  </label>
-                  <input
+                <div className="w-full">
+                  <PasswordInput
                     id="disable-2fa-password"
-                    type="password"
+                    label="Account password"
                     autoComplete="current-password"
                     value={disablePassword}
                     onChange={(e) => setDisablePassword(e.target.value)}
                     disabled={disable.isPending}
-                    className="input-field w-full rounded-sm font-mono text-xs"
                     placeholder="Enter your account password to confirm"
                   />
                 </div>
@@ -254,7 +278,8 @@ export default function SecurityPage() {
                     type="button"
                     variant="danger"
                     onClick={handleDisable}
-                    isLoading={disable.isPending}
+                    status={disable.isPending ? 'loading' : 'idle'}
+                    statusLabels={{ loading: 'Turning off 2FA…' }}
                     disabled={code.length < 6 || disablePassword.length === 0}
                   >
                     Confirm disable
@@ -279,55 +304,70 @@ function PasswordManagementCard() {
   });
 
   const hasPassword = Boolean(me?.hasPassword);
+  const [status, setStatus] = useState<ButtonStatus>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const schema = useMemo(
+    () =>
+      precise.matchFields(
+        z
+          .object({
+            currentPassword: z.string(),
+            newPassword: precise.password(),
+            confirmPassword: z.string(),
+          })
+          .superRefine((values, ctx) => {
+            if (hasPassword && values.currentPassword.trim() === '') {
+              ctx.addIssue({
+                code: 'custom',
+                path: ['currentPassword'],
+                message: 'Enter your current password',
+              });
+            }
+          }),
+        'newPassword',
+        'confirmPassword',
+      ),
+    [hasPassword],
+  );
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    control,
+    formState: { errors },
+  } = useForm<PasswordFormValues>({
+    resolver: zodResolver(schema),
+    mode: 'onTouched',
+    defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
+  });
 
-    if (hasPassword && !currentPassword.trim()) {
-      setErrorMsg('Current password is required.');
-      return;
-    }
+  const newPassword = useWatch({ control, name: 'newPassword' }) ?? '';
+  const action = hasPassword ? 'change the password' : 'set the password';
 
-    if (newPassword.length < 8) {
-      setErrorMsg('New password must be at least 8 characters long.');
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setErrorMsg('Passwords do not match.');
-      return;
-    }
-
-    setIsSubmitting(true);
+  const onSubmit = async (values: PasswordFormValues) => {
+    setSaveError(null);
+    setStatus('loading');
     try {
       await authService.setPassword({
-        currentPassword: hasPassword ? currentPassword : undefined,
-        newPassword,
+        currentPassword: hasPassword ? values.currentPassword : undefined,
+        newPassword: values.newPassword,
       });
-      toast.success(hasPassword ? 'Password changed successfully.' : 'Password set successfully.');
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
+      setStatus('success');
+      reset();
       void refetch();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to update password.';
-      setErrorMsg(msg);
-    } finally {
-      setIsSubmitting(false);
+      const apiError = asApiError(err);
+      setSaveError(describeAuthFailure(apiError, action));
+      setStatus('error');
     }
   };
 
   return (
     <Card className="settings-card">
       <h2 className="settings-card__title">
-        {hasPassword ? 'Change Password' : 'Set Account Password'}
+        {hasPassword ? 'Change password' : 'Set account password'}
       </h2>
       <p className="settings-card__body">
         {hasPassword
@@ -335,57 +375,59 @@ function PasswordManagementCard() {
           : 'Add a password so you can sign in with your email address in addition to Google or GitHub.'}
       </p>
 
-      <form onSubmit={handleSubmit} className="space-y-4 max-w-md pt-2">
-        {errorMsg && (
-          <div className="p-2.5 text-xs font-mono bg-destructive/10 text-destructive border border-destructive/20 rounded-md">
-            {errorMsg}
-          </div>
-        )}
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="flex max-w-md flex-col gap-4 pt-2"
+        noValidate
+      >
+        {saveError ? (
+          <InlineAlert tone="error" title="Password not updated">
+            {saveError}
+          </InlineAlert>
+        ) : null}
 
-        {hasPassword && (
-          <div>
-            <label className="block text-xs font-mono text-muted mb-1">Current Password</label>
-            <input
-              type="password"
-              autoComplete="current-password"
-              required
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="input-field w-full rounded-sm font-mono text-xs"
-              placeholder="••••••••••••"
-            />
-          </div>
-        )}
-
-        <div>
-          <label className="block text-xs font-mono text-muted mb-1">New Password</label>
-          <input
-            type="password"
-            autoComplete="new-password"
-            required
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            className="input-field w-full rounded-sm font-mono text-xs"
-            placeholder="Min 8 characters"
+        {hasPassword ? (
+          <PasswordInput
+            id="settings-current-password"
+            label="Current password"
+            autoComplete="current-password"
+            placeholder="Enter your current password"
+            error={errors.currentPassword?.message}
+            {...register('currentPassword')}
           />
-        </div>
+        ) : null}
+
+        <PasswordInput
+          id="settings-new-password"
+          label="New password"
+          autoComplete="new-password"
+          placeholder="At least 8 characters"
+          error={errors.newPassword?.message}
+          {...register('newPassword')}
+        />
+        <PasswordRules value={newPassword} />
+
+        <PasswordInput
+          id="settings-confirm-password"
+          label="Confirm new password"
+          autoComplete="new-password"
+          placeholder="Re-enter new password"
+          error={errors.confirmPassword?.message}
+          {...register('confirmPassword')}
+        />
 
         <div>
-          <label className="block text-xs font-mono text-muted mb-1">Confirm New Password</label>
-          <input
-            type="password"
-            autoComplete="new-password"
-            required
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            className="input-field w-full rounded-sm font-mono text-xs"
-            placeholder="Re-enter new password"
-          />
-        </div>
-
-        <div>
-          <Button type="submit" isLoading={isSubmitting} className="rounded-sm">
-            {hasPassword ? 'Change Password' : 'Set Password'}
+          <Button
+            type="submit"
+            status={status}
+            statusLabels={{
+              loading: hasPassword ? 'Changing password…' : 'Setting password…',
+              success: hasPassword ? 'Password changed' : 'Password set',
+              error: "Couldn't update",
+            }}
+            onStatusSettled={() => setStatus('idle')}
+          >
+            {hasPassword ? 'Change password' : 'Set password'}
           </Button>
         </div>
       </form>
@@ -440,6 +482,7 @@ function SignOutAllCard() {
         message="You will be signed out everywhere and need to sign in again."
         confirmLabel="Sign out everywhere"
         tone="danger"
+        statusLabels={{ loading: 'Signing out…' }}
         isLoading={signOutAll.isPending}
         onCancel={() => setConfirmOpen(false)}
         onConfirm={() => signOutAll.mutate()}

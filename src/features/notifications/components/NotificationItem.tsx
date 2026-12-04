@@ -53,15 +53,6 @@ export function NotificationItem({ notification, onRead, onDismiss }: Notificati
         ) : null}
         <span className="notification-item__time">{relativeTime(notification.createdAt)}</span>
       </span>
-      <IconButton
-        icon="x-circle"
-        label="Dismiss notification"
-        size="sm"
-        onClick={(event) => {
-          event.preventDefault();
-          onDismiss(notification.notificationId);
-        }}
-      />
     </>
   );
 
@@ -69,15 +60,15 @@ export function NotificationItem({ notification, onRead, onDismiss }: Notificati
 
   // Server-provided link: app paths go through the router, absolute links must be http(s).
   const link = safeLinkUrl(notification.linkUrl);
+  let row: ReactNode;
   if (link && link.startsWith('/')) {
-    return (
+    row = (
       <Link to={link} className={className} onClick={handleClick}>
         {body}
       </Link>
     );
-  }
-  if (link && /^https?:/.test(link)) {
-    return (
+  } else if (link && /^https?:/.test(link)) {
+    row = (
       <a
         href={link}
         target="_blank"
@@ -88,10 +79,23 @@ export function NotificationItem({ notification, onRead, onDismiss }: Notificati
         {body}
       </a>
     );
+  } else {
+    row = (
+      <button type="button" className={className} onClick={handleClick}>
+        {body}
+      </button>
+    );
   }
+
   return (
-    <div className={className} onClick={handleClick}>
-      {body}
+    <div className="notification-row">
+      {row}
+      <IconButton
+        icon="x-circle"
+        label="Dismiss notification"
+        size="sm"
+        onClick={() => onDismiss(notification.notificationId)}
+      />
     </div>
   );
 }

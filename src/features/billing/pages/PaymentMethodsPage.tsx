@@ -1,5 +1,4 @@
-import { Button, EmptyState, ErrorState, PageHeader } from '@/shared/components';
-import { PaymentMethodsSkeleton } from './PaymentMethodsSkeleton';
+import { Button, EmptyState, ErrorState, LoadingState, PageHeader } from '@/shared/components';
 import { usePaymentMethods } from '../hooks/useBilling';
 import { ROUTES } from '@/shared/constants';
 import { PaymentMethodCard } from '../components/PaymentMethodCard';
@@ -20,7 +19,14 @@ export function PaymentMethodsPage() {
   } = usePaymentMethods();
   const activeMethods = (paymentMethods ?? []).filter((pm) => pm.isActive);
 
-  if (isLoading) return <PaymentMethodsSkeleton />;
+  if (isLoading) {
+    return (
+      <div className="payment-methods-page" aria-busy="true">
+        <PageHeader title="Payment Methods" backTo={ROUTES.BILLING} />
+        <LoadingState label="Loading payment methods" />
+      </div>
+    );
+  }
 
   return (
     <div className="payment-methods-page">

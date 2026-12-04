@@ -23,7 +23,7 @@ export function ProfileHeader({ profile, isOwn }: ProfileHeaderProps) {
           style={{ backgroundImage: `url("${cover}")` }}
         />
       ) : (
-        <div className="h-28 w-full bg-gradient-to-r from-brand-50 to-slate-100 sm:h-36" />
+        <div className="h-28 w-full bg-gradient-to-r from-brand-50 to-secondary sm:h-36" />
       )}
 
       <div className="px-5 pb-5">
@@ -32,6 +32,9 @@ export function ProfileHeader({ profile, isOwn }: ProfileHeaderProps) {
             <img
               src={avatar}
               alt="Profile avatar"
+              width={96}
+              height={96}
+              decoding="async"
               className="h-20 w-20 rounded-full border-2 border-card object-cover shadow-sm sm:h-24 sm:w-24"
             />
           ) : (
@@ -64,11 +67,9 @@ export function ProfileHeader({ profile, isOwn }: ProfileHeaderProps) {
             {[profile.city, profile.country?.countryName].filter(Boolean).join(', ')}
           </p>
         ) : null}
-        {profile.bio ? (
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{profile.bio}</p>
-        ) : null}
+        {profile.bio ? <p className="mt-2 max-w-2xl text-sm text-muted">{profile.bio}</p> : null}
 
-        <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+        <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-muted">
           <span>
             <strong className="font-semibold text-card-foreground">{profile.followersCount}</strong>{' '}
             followers

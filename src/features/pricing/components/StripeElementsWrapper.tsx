@@ -1,6 +1,7 @@
 import { Elements } from '@stripe/react-stripe-js';
 import { loadStripe, type Stripe } from '@stripe/stripe-js';
 import { useEffect, useState, type ReactNode } from 'react';
+import { LoadingState } from '@/shared/components';
 import { ENV } from '@/shared/constants';
 
 let stripePromise: Promise<Stripe | null> | null = null;
@@ -30,20 +31,24 @@ export function StripeElementsWrapper({ children }: StripeElementsWrapperProps) 
 
   useEffect(() => {
     let cancelled = false;
-    void getStripe().then((instance) => {
-      if (cancelled) {
-        return;
-      }
-      setStripe(instance);
-      setReady(true);
-    });
+    void getStripe()
+      .catch(() => null)
+      .then((instance) => {
+        if (cancelled) {
+          return;
+        }
+        setStripe(instance);
+        setReady(true);
+      });
     return () => {
       cancelled = true;
     };
   }, []);
 
   if (!ready) {
-    return null;
+    return (
+      <LoadingState stages={['Contacting the payment provider', 'Preparing secure checkout']} />
+    );
   }
   if (!stripe) {
     return <>{children(null)}</>;

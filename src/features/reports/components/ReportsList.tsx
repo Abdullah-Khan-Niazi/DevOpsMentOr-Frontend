@@ -1,3 +1,4 @@
+import { Icon } from '@/shared/components';
 import type { Report } from '../types';
 
 interface ReportsListProps {
@@ -6,7 +7,7 @@ interface ReportsListProps {
 
 export function ReportsList({ reports }: ReportsListProps) {
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-3 enter-stagger">
       {reports.map((report) => (
         <li
           key={report.id}
@@ -19,7 +20,7 @@ export function ReportsList({ reports }: ReportsListProps) {
             </p>
           </div>
           <span
-            className={`text-sm font-medium capitalize ${
+            className={`inline-flex items-center gap-1 text-sm font-medium capitalize ${
               report.status === 'published'
                 ? 'text-success'
                 : report.status === 'archived'
@@ -27,6 +28,16 @@ export function ReportsList({ reports }: ReportsListProps) {
                   : 'text-warning'
             }`}
           >
+            <Icon
+              name={
+                report.status === 'published'
+                  ? 'check-circle'
+                  : report.status === 'archived'
+                    ? 'archive'
+                    : 'pending'
+              }
+              size={16}
+            />
             {report.status}
           </span>
         </li>

@@ -1,8 +1,9 @@
 import { Card } from '@/shared/components';
+import { useCountUp } from '@/shared/hooks';
 
-// SCR-F7-01 stats strip: 4 raised tiles with accent figures.
-// Loading renders the same tile grid with skeleton figures so layout never
-// jumps (guidelines §4 — contextual skeletons, not full-page spinners).
+// SCR-F7-01 stats strip: 4 raised tiles with accent figures. Every figure is a number
+// ticker (shared useCountUp), so a change counts to its new value. Loading renders the
+// same tile grid with skeleton figures so layout never jumps (guidelines §4).
 
 interface StatsBarProps {
   pointsBalance: number | null;
@@ -29,7 +30,9 @@ function StatTile({
       {isLoading ? (
         <span className="stats-bar__skeleton" aria-hidden="true" />
       ) : (
-        <span className={`stats-bar__value${accent ? ' stats-bar__value--accent' : ''}`}>
+        <span
+          className={`stats-bar__value tabular-nums${accent ? ' stats-bar__value--accent' : ''}`}
+        >
           {value}
         </span>
       )}
@@ -44,27 +47,32 @@ export function StatsBar({
   streakDays,
   isLoading,
 }: StatsBarProps) {
+  const points = useCountUp(pointsBalance);
+  const rank = useCountUp(globalRank);
+  const badges = useCountUp(badgeCount);
+  const streak = useCountUp(streakDays);
+
   return (
-    <div className="stats-bar">
+    <div className="stats-bar enter-stagger">
       <StatTile
         label="Points balance"
-        value={pointsBalance === null ? '–' : String(pointsBalance)}
+        value={points === null ? '–' : String(points)}
         isLoading={isLoading}
         accent
       />
       <StatTile
         label="Global rank"
-        value={globalRank === null ? '–' : `#${globalRank}`}
+        value={rank === null ? '–' : `#${rank}`}
         isLoading={isLoading}
       />
       <StatTile
         label="Badges"
-        value={badgeCount === null ? '–' : String(badgeCount)}
+        value={badges === null ? '–' : String(badges)}
         isLoading={isLoading}
       />
       <StatTile
         label="Streak days"
-        value={streakDays === null ? '–' : String(streakDays)}
+        value={streak === null ? '–' : String(streak)}
         isLoading={isLoading}
       />
     </div>

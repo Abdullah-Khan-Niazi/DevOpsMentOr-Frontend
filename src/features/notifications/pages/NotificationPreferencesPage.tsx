@@ -1,7 +1,17 @@
 import '../styles/notifications.css';
 import { useMemo, useState } from 'react';
-import { Button, Card, ErrorState, PageHeader, toast } from '@/shared/components';
-import { NotificationPreferencesSkeleton } from './NotificationPreferencesSkeleton';
+import {
+  Button,
+  Card,
+  Checkbox,
+  ErrorState,
+  InlineAlert,
+  LoadingState,
+  PageHeader,
+  type ButtonStatus,
+} from '@/shared/components';
+
+import { asApiError, describeAuthFailure } from '@/shared/utils';
 import {
   useNotificationPreferences,
   useUpdateNotificationPreference,
@@ -29,6 +39,8 @@ export function NotificationPreferencesPage() {
   const { data, isLoading, isError, refetch, isRefetching } = useNotificationPreferences();
   const updatePreference = useUpdateNotificationPreference();
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [rowStatus, setRowStatus] = useState<Record<string, ButtonStatus>>({});
+  const [rowError, setRowError] = useState<Record<string, string>>({});
 
   const rows = useMemo(() => {
     if (!data) return null;
@@ -61,10 +73,21 @@ export function NotificationPreferencesPage() {
   const saveRow = (preference: NotificationPreferenceDto) => {
     const row = rows?.find((entry) => entry.preference.type === preference.type);
     if (!row) return;
+    const type = preference.type;
     if (!row.emailEnabled && !row.pushEnabled && !row.inAppEnabled) {
-      toast.error('At least one channel must remain enabled per notification type.');
+      setRowError((current) => ({
+        ...current,
+        [type]:
+          'Turn on at least one channel (Email, Push or In-app) for this type, then save again.',
+      }));
       return;
     }
+    setRowError((current) => {
+      const next = { ...current };
+      delete next[type];
+      return next;
+    });
+    setRowStatus((current) => ({ ...current, [type]: 'loading' }));
     updatePreference.mutate(
       {
         type: preference.type,
@@ -74,7 +97,7 @@ export function NotificationPreferencesPage() {
       },
       {
         onSuccess: () => {
-          toast.success('Preferences saved.');
+          setRowStatus((current) => ({ ...current, [type]: 'success' }));
           setOverrides((current) => {
             const next = { ...current };
             for (const channel of CHANNELS) {
@@ -83,7 +106,13 @@ export function NotificationPreferencesPage() {
             return next;
           });
         },
-        onError: () => toast.error('Could not save preferences.'),
+        onError: (error) => {
+          setRowStatus((current) => ({ ...current, [type]: 'error' }));
+          setRowError((current) => ({
+            ...current,
+            [type]: describeAuthFailure(asApiError(error), 'save this preference'),
+          }));
+        },
       },
     );
   };
@@ -99,14 +128,14 @@ export function NotificationPreferencesPage() {
     );
   }
   if (isLoading || !rows) {
-    return <NotificationPreferencesSkeleton />;
+    return <LoadingState label="Loading notification preferences" />;
   }
 
   return (
     <div className="preferences-page">
       <PageHeader title="Notification preferences" />
 
-      <div className="preferences-page__list">
+      <div className="preferences-page__list enter-stagger">
         {rows.map(({ preference, dirty, emailEnabled, pushEnabled, inAppEnabled }) => (
           <Card key={preference.type} className="preferences-page__row">
             <div className="preferences-page__row-head">
@@ -114,38 +143,36 @@ export function NotificationPreferencesPage() {
               {dirty ? <span className="preferences-page__dirty">Unsaved</span> : null}
             </div>
             <div className="preferences-page__channels">
-              <label className="preferences-page__channel">
-                <input
-                  type="checkbox"
-                  checked={emailEnabled}
-                  onChange={() => toggle(preference.type, 'emailEnabled')}
-                />
-                <span>{CHANNEL_LABELS.emailEnabled}</span>
-              </label>
-              <label className="preferences-page__channel">
-                <input
-                  type="checkbox"
-                  checked={pushEnabled}
-                  onChange={() => toggle(preference.type, 'pushEnabled')}
-                />
-                <span>{CHANNEL_LABELS.pushEnabled}</span>
-              </label>
-              <label className="preferences-page__channel">
-                <input
-                  type="checkbox"
-                  checked={inAppEnabled}
-                  onChange={() => toggle(preference.type, 'inAppEnabled')}
-                />
-                <span>{CHANNEL_LABELS.inAppEnabled}</span>
-              </label>
+              <Checkbox
+                label={CHANNEL_LABELS.emailEnabled}
+                checked={emailEnabled}
+                onChange={() => toggle(preference.type, 'emailEnabled')}
+              />
+              <Checkbox
+                label={CHANNEL_LABELS.pushEnabled}
+                checked={pushEnabled}
+                onChange={() => toggle(preference.type, 'pushEnabled')}
+              />
+              <Checkbox
+                label={CHANNEL_LABELS.inAppEnabled}
+                checked={inAppEnabled}
+                onChange={() => toggle(preference.type, 'inAppEnabled')}
+              />
             </div>
+            {rowError[preference.type] ? (
+              <InlineAlert tone="error" title="Preference not saved">
+                {rowError[preference.type]}
+              </InlineAlert>
+            ) : null}
             <Button
               variant="secondary"
               size="sm"
-              disabled={!dirty || updatePreference.isPending}
-              isLoading={
-                updatePreference.isPending && updatePreference.variables?.type === preference.type
+              status={rowStatus[preference.type] ?? 'idle'}
+              statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
+              onStatusSettled={() =>
+                setRowStatus((current) => ({ ...current, [preference.type]: 'idle' }))
               }
+              disabled={!dirty && (rowStatus[preference.type] ?? 'idle') === 'idle'}
               onClick={() => saveRow(preference)}
             >
               Save

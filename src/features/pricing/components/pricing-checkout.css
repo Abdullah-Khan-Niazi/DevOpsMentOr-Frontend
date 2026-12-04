@@ -45,6 +45,7 @@
   gap: var(--space-2);
 }
 
+/* Hover, pressed, focus, selected and selected+hover tints come from .state-layer. */
 .pricing-checkout__method {
   text-align: left;
   padding: var(--space-3) var(--space-4);
@@ -54,10 +55,27 @@
   color: var(--color-text-primary);
   font-size: var(--text-body-s);
   cursor: pointer;
+  transition:
+    border-color var(--motion-color),
+    scale var(--motion-press);
+}
+
+.pricing-checkout__method:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.pricing-checkout__method:active:not(:disabled) {
+  scale: var(--press-scale);
 }
 
 .pricing-checkout__method[aria-pressed='true'] {
   border-color: var(--color-text-secondary);
+}
+
+.pricing-checkout__method:disabled {
+  cursor: not-allowed;
+  opacity: var(--state-disabled-content);
 }
 
 .pricing-checkout__card-form {

@@ -10,19 +10,9 @@
   align-items: center;
 }
 
-.coupon-input__field {
+.coupon-input__row .input-root {
   flex: 1;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  border: 0.0625rem solid var(--color-border);
-  background: transparent;
-  color: var(--color-text-primary);
-  font-size: var(--text-body-s);
-}
-
-.coupon-input__field:focus {
-  outline: none;
-  border-color: var(--color-text-secondary);
+  min-width: 0;
 }
 
 .coupon-input__message {

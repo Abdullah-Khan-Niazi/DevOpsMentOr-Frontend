@@ -17,9 +17,7 @@
 
 .stats-bar__label {
   color: var(--color-text-tertiary);
-  font-size: var(--text-caption);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: var(--text-body-s);
 }
 
 .stats-bar__value {
@@ -38,7 +36,7 @@
   width: 60%;
   border-radius: var(--radius-xs);
   background-color: var(--color-bg-sunken);
-  animation: skeleton-pulse var(--duration-base) ease-in-out infinite alternate;
+  animation: skeleton-pulse var(--duration-base) var(--ease-standard) infinite alternate;
 }
 
 @keyframes skeleton-pulse {
@@ -136,7 +134,7 @@
 
 .badge-card__description {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-body-s);
   line-height: 1.5;
   color: var(--color-text-secondary);
 }
@@ -150,7 +148,7 @@
 .badge-card--skeleton {
   min-height: 11rem;
   background-color: var(--color-bg-sunken);
-  animation: skeleton-pulse var(--duration-base) ease-in-out infinite alternate;
+  animation: skeleton-pulse var(--duration-base) var(--ease-standard) infinite alternate;
 }
 
 /* Achievement list */
@@ -201,14 +199,14 @@
 
 .achievement-row__points {
   flex-shrink: 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-body-s);
   font-weight: 600;
   color: var(--color-accent-500);
 }
 
 .achievement-row__description {
   margin: var(--space-1) 0 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-body-s);
   line-height: 1.5;
   color: var(--color-text-secondary);
 }
@@ -222,7 +220,7 @@
 .achievement-row--skeleton {
   min-height: 5.5rem;
   background-color: var(--color-bg-sunken);
-  animation: skeleton-pulse var(--duration-base) ease-in-out infinite alternate;
+  animation: skeleton-pulse var(--duration-base) var(--ease-standard) infinite alternate;
 }
 
 /* Certificate list */
@@ -254,16 +252,12 @@
 }
 
 .certificate-card__status {
+  display: inline-flex;
   flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
   font-size: var(--text-caption);
-}
-
-.certificate-card__status--valid {
-  color: var(--color-success);
-}
-
-.certificate-card__status--invalid {
-  color: var(--color-error);
+  color: var(--color-text-secondary);
 }
 
 .certificate-card__number {
@@ -275,7 +269,7 @@
 
 .certificate-card__meta {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-body-s);
   color: var(--color-text-secondary);
 }
 
@@ -288,7 +282,7 @@
 .certificate-card--skeleton {
   min-height: 9.25rem;
   background-color: var(--color-bg-sunken);
-  animation: skeleton-pulse var(--duration-base) ease-in-out infinite alternate;
+  animation: skeleton-pulse var(--duration-base) var(--ease-standard) infinite alternate;
 }
 
 /* Points history table */
@@ -302,21 +296,19 @@
   text-align: left;
   color: var(--color-text-tertiary);
   font-size: var(--text-caption);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 600;
   padding: var(--space-2) var(--space-3);
-  border-bottom: 0.0625rem solid var(--color-border-subtle);
 }
 
 .points-table td {
   padding: var(--space-3);
-  border-bottom: 0.0625rem solid var(--color-border-subtle);
   color: var(--color-text-primary);
   vertical-align: middle;
 }
 
-.points-table tr:last-child td {
-  border-bottom: 0;
+/* Rows separate by tone, not rules. */
+.points-table tbody tr:nth-child(even) td {
+  background-color: var(--color-bg-sunken);
 }
 
 .points-table__num {
@@ -337,7 +329,7 @@
   height: 20rem;
   border-radius: var(--radius-md);
   background-color: var(--color-bg-sunken);
-  animation: skeleton-pulse var(--duration-base) ease-in-out infinite alternate;
+  animation: skeleton-pulse var(--duration-base) var(--ease-standard) infinite alternate;
 }
 
 @media (max-width: 900px) {
@@ -357,5 +349,45 @@
 @media (max-width: 560px) {
   .badge-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Rich card: hover lift and press squish; the pointer glow comes from the global `.spot` class.
+   Hover and press tint sit on the card, not on its children. */
+.spotlight-card {
+  --spot-alpha: 16%;
+  overflow: hidden;
+  transition:
+    transform var(--duration-spring-snappy) var(--spring-snappy),
+    box-shadow var(--duration-fast) var(--ease-apple-out),
+    border-color var(--duration-fast) var(--ease-apple-out);
+}
+
+.spotlight-card:hover {
+  transform: translateY(-0.125rem);
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.spotlight-card:active {
+  transform: scale(0.985);
+  transition-duration: var(--duration-fast);
+}
+
+.spotlight-card:focus-within {
+  box-shadow: var(--shadow-sm);
+}
+
+.spotlight-card:has(:focus-visible) {
+  outline: 0.125rem solid var(--color-accent-500);
+  outline-offset: 0.125rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-card,
+  .spotlight-card:hover,
+  .spotlight-card:active {
+    transform: none;
+    transition: none;
   }
 }

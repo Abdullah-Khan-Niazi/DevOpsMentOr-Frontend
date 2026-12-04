@@ -1,15 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Button, Input } from '@/shared/components';
+import { Button, Checkbox, Input, InlineAlert, type ButtonStatus } from '@/shared/components';
+import { precise } from '@/shared/validation';
 import { useUpdateSettings } from '../hooks';
 import type { AppSettings } from '../types';
 
 const settingsSchema = z.object({
-  organizationName: z.string().min(2, 'Organization name is required'),
-  supportEmail: z.email('Enter a valid support email'),
-  timezone: z.string().min(1, 'Timezone is required'),
+  organizationName: precise.requiredText('Organization name', { min: 2, max: 120 }),
+  supportEmail: precise.email({ requiredMessage: 'Enter a support email' }),
+  timezone: precise.requiredText('Timezone'),
   notificationsEnabled: z.boolean(),
 });
 
@@ -20,7 +21,8 @@ interface SettingsFormProps {
 }
 
 export function SettingsForm({ settings }: SettingsFormProps) {
-  const { mutate, isPending, isError, error, isSuccess } = useUpdateSettings();
+  const { mutate, isError, error } = useUpdateSettings();
+  const [status, setStatus] = useState<ButtonStatus>('idle');
 
   const {
     register,
@@ -29,6 +31,7 @@ export function SettingsForm({ settings }: SettingsFormProps) {
     formState: { errors, isDirty },
   } = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsSchema),
+    mode: 'onTouched',
     defaultValues: settings,
   });
 
@@ -37,7 +40,11 @@ export function SettingsForm({ settings }: SettingsFormProps) {
   }, [settings, reset]);
 
   const onSubmit = (values: SettingsFormValues) => {
-    mutate(values);
+    setStatus('loading');
+    mutate(values, {
+      onSuccess: () => setStatus('success'),
+      onError: () => setStatus('error'),
+    });
   };
 
   return (
@@ -59,24 +66,22 @@ export function SettingsForm({ settings }: SettingsFormProps) {
       />
       <Input label="Timezone" error={errors.timezone?.message} {...register('timezone')} />
 
-      <label className="flex items-center gap-2 text-sm text-muted-foreground">
-        <input
-          type="checkbox"
-          className="size-4 rounded border-border"
-          {...register('notificationsEnabled')}
-        />
-        Enable email notifications
-      </label>
+      <Checkbox label="Enable email notifications" {...register('notificationsEnabled')} />
 
-      {isError ? (
-        <p className="text-sm text-danger" role="alert">
-          {error.message}
-        </p>
+      {isError && status === 'error' ? (
+        <InlineAlert tone="error" title="Settings not saved">
+          {error.message} Your changes are still in the form, so you can correct them and save
+          again.
+        </InlineAlert>
       ) : null}
 
-      {isSuccess ? <p className="text-sm text-success">Settings saved successfully.</p> : null}
-
-      <Button type="submit" isLoading={isPending} disabled={!isDirty}>
+      <Button
+        type="submit"
+        status={status}
+        statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
+        onStatusSettled={() => setStatus('idle')}
+        disabled={!isDirty && status === 'idle'}
+      >
         Save changes
       </Button>
     </form>

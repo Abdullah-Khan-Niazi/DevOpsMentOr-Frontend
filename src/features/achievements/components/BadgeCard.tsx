@@ -25,13 +25,15 @@ export function BadgeCard({
   const tierClass = earned ? `badge-card--${badgeType}` : 'badge-card--locked';
 
   return (
-    <Card className={`badge-card ${tierClass}`}>
+    <Card className={`badge-card spotlight-card spot ${tierClass}`}>
       <div className="badge-card__icon">
         {safeHttpUrl(iconUrl) ? (
           <img
             src={safeHttpUrl(iconUrl) ?? undefined}
             alt=""
             className="badge-card__img"
+            width={64}
+            height={64}
             loading="lazy"
           />
         ) : (

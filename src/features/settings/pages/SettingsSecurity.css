@@ -45,10 +45,7 @@
 }
 
 .settings-2fa__label {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  font-size: var(--text-body-s);
   color: var(--color-text-tertiary);
 }
 

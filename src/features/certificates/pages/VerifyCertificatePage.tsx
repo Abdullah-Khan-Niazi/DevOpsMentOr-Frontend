@@ -22,7 +22,9 @@ export function VerifyCertificatePage() {
   return (
     <MinimalVerificationLayout>
       {verification.isLoading ? (
-        <LoadingState label="Verifying certificate…" />
+        <LoadingState
+          stages={['Looking up the certificate', 'Verifying its signature', 'Almost ready']}
+        />
       ) : verification.isError || !verification.data ? (
         <ErrorState title="Certificate not found" message={errorMessage(verification.error)} />
       ) : (

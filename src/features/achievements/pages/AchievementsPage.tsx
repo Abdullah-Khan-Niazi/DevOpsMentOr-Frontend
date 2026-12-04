@@ -2,23 +2,26 @@ import '../styles/achievements.css';
 import { useMemo, useState } from 'react';
 import {
   Button,
+  type ButtonStatus,
   Card,
   EmptyState,
   ErrorState,
   Icon,
   type IconName,
+  InlineAlert,
   PageHeader,
   Pagination,
   TabPanel,
   TabSwitcher,
   type TabSwitcherItem,
-  toast,
   XpDelta,
 } from '@/shared/components';
+import { ROUTES } from '@/shared/constants';
 import { useUrlState } from '@/shared/hooks';
 import { safeHttpUrl } from '@/shared/utils';
 import { AchievementRow } from '../components/AchievementRow';
 import { BadgeCard } from '../components/BadgeCard';
+import { CertificateCard } from '../components/CertificateCard';
 import { StatsBar } from '../components/StatsBar';
 import {
   useAchievementCatalog,
@@ -27,7 +30,7 @@ import {
   useGamificationProfile,
   usePointsHistory,
 } from '../hooks/useGamification';
-import type { BadgeType, PointsHistoryDto } from '../types';
+import type { BadgeType, PointsHistoryDto, PointsSourceType } from '../types';
 import {
   AchievementListSkeleton,
   AchievementsPageSkeleton,
@@ -70,6 +73,17 @@ const KIND_ICONS: Record<string, IconName> = {
   daily: 'streak',
   admin: 'shield',
   legacy: 'history',
+};
+
+/** Fallback copy for legacy XP rows that have no `description`. */
+const SOURCE_LABELS: Record<PointsSourceType, string> = {
+  machine_own: 'Machine owned',
+  challenge_solve: 'Challenge solved',
+  course_complete: 'Course completed',
+  achievement: 'Achievement unlocked',
+  daily_bonus: 'Daily bonus',
+  admin_adjustment: 'Admin adjustment',
+  penalty: 'Penalty',
 };
 
 function formatDate(value: string): string {
@@ -140,31 +154,24 @@ export function AchievementsPage() {
       }));
   }, [profile.data, achievementCatalog.data]);
 
+  // The download result is shown on the certificate's own button and in an inline alert:
+  // no toast, because the failure belongs to the certificate row the user just acted on.
   const onDownload = (certId: number): void => {
     download.mutate(certId, {
       onSuccess: (result) => {
         const url = safeHttpUrl(result.url);
         if (url) {
           window.open(url, '_blank', 'noopener,noreferrer');
-        } else {
-          toast.error('No download link is available for this certificate.');
         }
-      },
-      onError: (err: unknown) => {
-        toast.error((err as { message?: string }).message ?? 'Could not start the download.');
       },
     });
   };
 
-  const onCopyLink = (certNumber: string): void => {
-    if (!navigator.clipboard) {
-      toast.error('Could not copy the link.');
-      return;
-    }
-    void navigator.clipboard
-      .writeText(`${window.location.origin}/verify/${certNumber}`)
-      .then(() => toast.success('Verification link copied.'))
-      .catch(() => toast.error('Could not copy the link.'));
+  const downloadStatusFor = (certId: number): ButtonStatus => {
+    if (download.variables !== certId) return 'idle';
+    if (download.isPending) return 'loading';
+    if (download.isError) return 'error';
+    return 'idle';
   };
 
   if (profile.isLoading) {
@@ -219,9 +226,17 @@ export function AchievementsPage() {
             <section className="flex flex-col gap-3">
               <h2 className="text-base font-semibold text-card-foreground">Recent achievements</h2>
               {recentAchievements.length === 0 ? (
-                <EmptyState title="No achievements unlocked yet" />
+                <EmptyState
+                  title="No achievements unlocked yet"
+                  message="Keep learning and completing labs to unlock achievements."
+                  action={
+                    <Button variant="secondary" href={ROUTES.LEARN}>
+                      Start a course
+                    </Button>
+                  }
+                />
               ) : (
-                <div className="achievement-list">
+                <div className="achievement-list enter-stagger">
                   {recentAchievements.map((achievement) => (
                     <AchievementRow
                       key={achievement.achievementId}
@@ -246,9 +261,17 @@ export function AchievementsPage() {
               onRetry={() => void badgeCatalog.refetch()}
             />
           ) : badgeItems.length === 0 ? (
-            <EmptyState title="No badges yet" />
+            <EmptyState
+              title="No badges yet"
+              message="Complete your first module to start collecting badges."
+              action={
+                <Button variant="secondary" href={ROUTES.LEARN}>
+                  Start a course
+                </Button>
+              }
+            />
           ) : (
-            <div className="badge-grid">
+            <div className="badge-grid enter-stagger">
               {badgeItems.map((badge) => (
                 <BadgeCard
                   key={badge.badgeId}
@@ -274,9 +297,17 @@ export function AchievementsPage() {
               onRetry={() => void achievementCatalog.refetch()}
             />
           ) : achievementItems.length === 0 ? (
-            <EmptyState title="No achievements unlocked yet" />
+            <EmptyState
+              title="No achievements unlocked yet"
+              message="Keep learning and completing labs to unlock achievements."
+              action={
+                <Button variant="secondary" href={ROUTES.LEARN}>
+                  Start a course
+                </Button>
+              }
+            />
           ) : (
-            <div className="achievement-list">
+            <div className="achievement-list enter-stagger">
               {achievementItems.map((achievement) => (
                 <AchievementRow
                   key={achievement.achievementId}
@@ -299,7 +330,15 @@ export function AchievementsPage() {
               onRetry={() => void pointsHistory.refetch()}
             />
           ) : pointsItems.length === 0 ? (
-            <EmptyState title="No XP history yet" />
+            <EmptyState
+              title="No XP history yet"
+              message="Points you earn from courses, labs and achievements will appear here."
+              action={
+                <Button variant="secondary" href={ROUTES.LEARN}>
+                  Start a course
+                </Button>
+              }
+            />
           ) : (
             <Card>
               <div className="overflow-x-auto">
@@ -312,7 +351,7 @@ export function AchievementsPage() {
                       <th className="points-table__num">Balance</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="enter-stagger">
                     {pointsItems.map((entry) => (
                       <tr key={entry.historyId}>
                         <td>{formatDate(entry.createdAt)}</td>
@@ -322,7 +361,7 @@ export function AchievementsPage() {
                               name={KIND_ICONS[entry.kind ?? 'legacy'] ?? 'history'}
                               size={16}
                             />
-                            <span>{entry.description ?? '–'}</span>
+                            <span>{entry.description ?? SOURCE_LABELS[entry.sourceType]}</span>
                           </span>
                         </td>
                         <td className="points-table__num">
@@ -347,41 +386,32 @@ export function AchievementsPage() {
 
         <TabPanel idPrefix="achievements" id="certificates" active={tab === 'certificates'}>
           {(data?.certificates.length ?? 0) === 0 ? (
-            <EmptyState title="No certificates yet" />
+            <EmptyState
+              title="No certificates yet"
+              message="Finish a course to earn your first certificate."
+              action={
+                <Button variant="secondary" href={ROUTES.LEARN}>
+                  Go to my courses
+                </Button>
+              }
+            />
           ) : (
-            <div className="certificate-list">
-              {data?.certificates.map((certificate) => (
-                <Card key={certificate.certificateId} className="certificate-card">
-                  <div className="certificate-card__header">
-                    <h3 className="certificate-card__title">{certificate.courseTitle}</h3>
-                  </div>
-                  <p className="certificate-card__number">{certificate.certificateNumber}</p>
-                  <p className="certificate-card__meta">
-                    {`Issued ${formatDate(certificate.issuedAt)}`}
-                    {certificate.grade !== null ? ` · Grade ${certificate.grade}%` : ''}
-                    {certificate.isValid ? '' : ' · Invalidated'}
-                  </p>
-                  <div className="certificate-card__actions">
-                    <Button
-                      size="sm"
-                      isLoading={
-                        download.isPending && download.variables === certificate.certificateId
-                      }
-                      loadingLabel="Starting download"
-                      onClick={() => onDownload(certificate.certificateId)}
-                    >
-                      Download
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => onCopyLink(certificate.certificateNumber)}
-                    >
-                      Copy share link
-                    </Button>
-                  </div>
-                </Card>
-              ))}
+            <div className="flex flex-col gap-4">
+              {download.isError ? (
+                <InlineAlert tone="error" title="Couldn't start the download">
+                  {`${(download.error as { message?: string } | null)?.message ?? 'The server did not return a download link.'} Try again from the certificate you chose.`}
+                </InlineAlert>
+              ) : null}
+              <div className="certificate-list enter-stagger">
+                {data?.certificates.map((certificate) => (
+                  <CertificateCard
+                    key={certificate.certificateId}
+                    certificate={certificate}
+                    downloadStatus={downloadStatusFor(certificate.certificateId)}
+                    onDownload={onDownload}
+                  />
+                ))}
+              </div>
             </div>
           )}
         </TabPanel>

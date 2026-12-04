@@ -17,7 +17,7 @@ export function AchievementRow({
   unlockedAt,
 }: AchievementRowProps) {
   return (
-    <Card className="achievement-row">
+    <Card className="achievement-row spotlight-card spot">
       <div className="achievement-row__icon">
         <Icon name="leaderboard" size={22} />
       </div>

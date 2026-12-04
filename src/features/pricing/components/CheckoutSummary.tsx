@@ -1,4 +1,5 @@
 import { Card } from '@/shared/components';
+import { useCountUp } from '@/shared/hooks';
 import type { CouponValidation, PlanTier } from '@/features/billing';
 import type { BillingCycle } from '../types';
 import './checkout-summary.css';
@@ -18,6 +19,7 @@ export function CheckoutSummary({ plan, billingCycle, coupon }: CheckoutSummaryP
   const base = billingCycle === 'monthly' ? plan.monthlyPriceUsd : plan.annualPriceUsd;
   const discount = coupon?.discountAmount ?? 0;
   const total = Math.max(0, base - discount);
+  const shownTotal = useCountUp(total) ?? total;
 
   return (
     <Card className="checkout-summary">
@@ -37,7 +39,7 @@ export function CheckoutSummary({ plan, billingCycle, coupon }: CheckoutSummaryP
         ) : null}
         <div className="checkout-summary__row checkout-summary__row--total">
           <dt>Total</dt>
-          <dd>{formatMoney(total)}</dd>
+          <dd>{formatMoney(shownTotal)}</dd>
         </div>
       </dl>
     </Card>

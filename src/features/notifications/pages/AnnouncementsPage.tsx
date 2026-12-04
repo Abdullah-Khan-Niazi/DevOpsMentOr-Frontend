@@ -1,11 +1,10 @@
 import '../styles/notifications.css';
-import { Card, EmptyState, ErrorState, PageHeader } from '@/shared/components';
-import { AnnouncementsSkeleton } from './AnnouncementsSkeleton';
+import { Card, EmptyState, ErrorState, LoadingState, PageHeader } from '@/shared/components';
 import { usePublishedAnnouncements } from '../hooks/useNotifications';
 import type { AnnouncementPriority } from '../types';
 
 // SCR-F8-03: public announcement archive. Priority drives the accent
-// border (`--color-warning` for high, `--color-error` for critical).
+// icon and tint (`--color-warning` for high, `--color-error` for critical).
 
 const PRIORITY_LABEL: Record<AnnouncementPriority, string> = {
   low: 'Low',
@@ -17,7 +16,7 @@ const PRIORITY_LABEL: Record<AnnouncementPriority, string> = {
 export function AnnouncementsPage() {
   const { data, isLoading, isError, refetch, isRefetching } = usePublishedAnnouncements();
 
-  if (isLoading) return <AnnouncementsSkeleton />;
+  if (isLoading) return <LoadingState label="Loading announcements" />;
 
   return (
     <div className="announcements-page">

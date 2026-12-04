@@ -24,7 +24,7 @@
   background-color: var(--pearl-100);
   color: var(--text-primary);
   font-size: var(--text-body-s);
-  box-shadow: var(--shadow-2xs);
+  box-shadow: var(--shadow-xs);
 }
 
 .leaderboard-standing__meta {
@@ -66,7 +66,7 @@
   border-radius: var(--radius-lg);
   background-color: var(--pearl-100);
   text-align: center;
-  box-shadow: var(--shadow-2xs);
+  box-shadow: var(--shadow-xs);
   transition:
     transform var(--duration-spring-snappy) var(--spring-snappy),
     box-shadow var(--duration-fast) var(--ease-apple-out),
@@ -77,6 +77,14 @@
   transform: translateY(-0.125rem);
   border-color: var(--paper-line-strong);
   box-shadow: var(--shadow-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leaderboard-podium__card,
+  .leaderboard-podium__card:hover {
+    transform: none;
+    transition: none;
+  }
 }
 
 .leaderboard-podium__card--first {
@@ -99,9 +107,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 0.125rem var(--space-2);
-  border-radius: var(--radius-full);
-  background-color: var(--paper-dim);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: var(--text-caption);
@@ -169,18 +174,17 @@
   font-size: var(--text-caption);
   font-weight: 600;
   padding: var(--space-3) var(--space-4);
-  border-bottom: 0.0625rem solid var(--paper-line);
 }
 
 .leaderboard-table td {
   padding: var(--space-3) var(--space-4);
-  border-bottom: 0.0625rem solid var(--paper-line);
   color: var(--text-primary);
   vertical-align: middle;
 }
 
-.leaderboard-table tr:last-child td {
-  border-bottom: 0;
+/* Rows separate by tone, not rules. Own row keeps its own highlight. */
+.leaderboard-table tbody tr:nth-child(even):not(.leaderboard-table__row--self) td {
+  background-color: var(--paper-dim);
 }
 
 .leaderboard-table__rank {
@@ -243,7 +247,7 @@
   border-radius: var(--radius-full);
   background-color: var(--paper-dim);
   color: var(--text-secondary);
-  font-size: 0.6875rem;
+  font-size: var(--text-caption);
   font-weight: 600;
   overflow: hidden;
 }
@@ -277,16 +281,30 @@
   background-color: color-mix(in srgb, var(--ink) 6%, var(--pearl-100));
 }
 
-.leaderboard-table__row--self td {
-  border-bottom-color: var(--paper-line-strong);
+/* Row states: hover tint, and a dedicated selected+hover tint for the viewer's own row. */
+.leaderboard-table tbody tr td {
+  transition: background-color var(--duration-fast) var(--ease-apple-out);
+}
+
+.leaderboard-table tbody tr:hover td {
+  background-color: var(--surface-hover);
+}
+
+.leaderboard-table tbody tr.leaderboard-table__row--self td {
+  background-color: color-mix(in srgb, var(--ink) 6%, var(--pearl-100));
+}
+
+.leaderboard-table tbody tr.leaderboard-table__row--self:hover td {
+  background-color: var(--surface-selected-hover);
+}
+
+.leaderboard-table tbody tr.leaderboard-table__row--self:active td {
+  background-color: var(--surface-selected-pressed);
 }
 
 .leaderboard-table__self-label {
   margin-left: var(--space-1);
-  padding: 0.0625rem var(--space-2);
-  border-radius: var(--radius-full);
-  background-color: var(--ink);
-  color: var(--pearl-100);
+  color: var(--ink);
   font-size: var(--text-caption);
   font-weight: 600;
 }
@@ -320,4 +338,34 @@
   .leaderboard-table__flag {
     display: none;
   }
+}
+
+
+/* Profile links: pressed and focus-visible steps (hover underline is above). */
+.leaderboard-podium__name,
+.leaderboard-table__name-link {
+  border-radius: var(--radius-xs);
+  transition:
+    color var(--motion-color),
+    opacity var(--motion-color);
+}
+
+.leaderboard-podium__name:active,
+.leaderboard-table__name-link:active {
+  opacity: 0.7;
+}
+
+.leaderboard-podium__name:focus-visible,
+.leaderboard-table__name-link:focus-visible {
+  outline: 0.125rem solid var(--ink);
+  outline-offset: 0.125rem;
+  text-decoration: underline;
+}
+
+.leaderboard-podium__card:has(a:active) {
+  transform: translateY(0) scale(0.99);
+}
+
+.leaderboard-podium__card:has(a:focus-visible) {
+  border-color: var(--ink);
 }

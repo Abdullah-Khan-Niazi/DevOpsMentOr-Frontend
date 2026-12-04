@@ -1,5 +1,4 @@
-import { EmptyState, ErrorState, PageHeader } from '@/shared/components';
-import { ReportsPageSkeleton } from '../components/ReportsPageSkeleton';
+import { EmptyState, ErrorState, LoadingState, PageHeader } from '@/shared/components';
 import { ReportsList } from '../components';
 import { useReports } from '../hooks';
 
@@ -7,7 +6,14 @@ export default function ReportsPage() {
   const { data, isLoading, isError, error, refetch, isRefetching } = useReports();
   const reports = data ?? [];
 
-  if (isLoading) return <ReportsPageSkeleton />;
+  if (isLoading) {
+    return (
+      <div aria-busy="true">
+        <PageHeader title="Reports" />
+        <LoadingState label="Loading reports" />
+      </div>
+    );
+  }
 
   return (
     <div>

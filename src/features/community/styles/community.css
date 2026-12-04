@@ -11,7 +11,7 @@
 
 .review-section__heading,
 .comment-thread__heading {
-  font-size: 1.375rem;
+  font-size: var(--text-heading-m);
   font-weight: 600;
 }
 
@@ -29,7 +29,7 @@
 
 .review-section__bar-label {
   color: var(--color-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--text-caption);
 }
 
 .review-section__bar-track {
@@ -43,7 +43,7 @@
   height: 100%;
   border-radius: var(--radius-full);
   background: var(--color-accent-500);
-  transition: width var(--duration-base) var(--ease-standard);
+  transition: width var(--motion-expand);
 }
 
 .review-section__bar-count {
@@ -71,7 +71,6 @@
 
 .review-section__stars {
   color: var(--color-warning);
-  letter-spacing: 0.125rem;
 }
 
 .review-section__time {
@@ -112,28 +111,32 @@
 
 .review-section__star {
   color: var(--color-text-tertiary);
+  transition:
+    color var(--motion-color),
+    scale var(--motion-press);
 }
 
 .review-section__star[data-active='true'] {
   color: var(--color-warning);
 }
 
-.review-section__input,
-.review-section__textarea,
-.comment-thread__textarea,
-.report-modal__textarea {
-  width: 100%;
-  padding: var(--space-3);
-  border: 0.0625rem solid var(--color-border-default);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-base);
-  color: var(--color-text-primary);
-  font: inherit;
+/* Hover preview: stars up to the pointer light, the rest of the active rating dims. */
+.review-section__rating:has(.review-section__star:hover) .review-section__star {
+  color: var(--color-text-tertiary);
 }
 
-.review-section__textarea,
-.comment-thread__textarea {
-  resize: vertical;
+.review-section__rating:has(.review-section__star:hover)
+  .review-section__star:is(:hover, :has(~ .review-section__star:hover)) {
+  color: var(--color-warning);
+}
+
+.review-section__star:active {
+  scale: 0.9;
+}
+
+.review-section__star:disabled {
+  color: var(--content-disabled);
+  cursor: not-allowed;
 }
 
 .review-section__actions,
@@ -222,7 +225,7 @@
 
 .comment-thread__reply-target {
   color: var(--color-text-tertiary);
-  font-size: 0.8125rem;
+  font-size: var(--text-caption);
 }
 
 /* ReportModal (SCR-F8-07) */
@@ -230,26 +233,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-}
-
-.report-modal__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.report-modal__label {
-  font-size: var(--text-body-s);
-  font-weight: 500;
-}
-
-.report-modal__select {
-  padding: var(--space-2) var(--space-3);
-  border: 0.0625rem solid var(--color-border-default);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-base);
-  color: var(--color-text-primary);
-  font: inherit;
 }
 
 .report-modal__actions {

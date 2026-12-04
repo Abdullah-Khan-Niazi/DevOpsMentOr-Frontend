@@ -29,3 +29,17 @@
 .history-page__table td {
   color: var(--color-text-primary);
 }
+
+.history-page__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.history-page__status[data-status='paid'] {
+  color: var(--color-success);
+}
+
+.history-page__status[data-status='failed'] {
+  color: var(--color-danger);
+}

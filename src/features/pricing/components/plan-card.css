@@ -1,15 +1,23 @@
+/* The button is the control; the Card inside carries the state layer and selected look. */
+/* The Card is the control: it carries its own state layer, press and focus ring. */
 .plan-card {
-  all: unset;
-  cursor: pointer;
-  width: 100%;
-}
-
-.plan-card__card {
   height: 100%;
+  width: 100%;
   padding: var(--space-5);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  text-align: start;
+  cursor: pointer;
+}
+
+.plan-card:not([role='button']) {
+  cursor: default;
+}
+
+.plan-card:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .plan-card__header {
@@ -26,15 +34,17 @@
 }
 
 .plan-card__selected {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wide);
-  color: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-body-s);
+  font-weight: 600;
+  color: var(--color-accent-500);
+  white-space: nowrap;
 }
 
 .plan-card__price {
-  margin: 0;
+  display: block;
   font-size: var(--text-body-l);
   color: var(--color-text-primary);
 }
@@ -46,10 +56,12 @@
 
 .plan-card__features {
   margin: 0;
-  padding-left: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  padding-inline-start: var(--space-4);
+  list-style: disc outside;
   font-size: var(--text-body-s);
   color: var(--color-text-secondary);
+}
+
+.plan-card__features li + li {
+  margin-block-start: var(--space-1);
 }

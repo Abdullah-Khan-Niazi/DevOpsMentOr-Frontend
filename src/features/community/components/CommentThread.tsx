@@ -1,6 +1,20 @@
 import '../styles/community.css';
 import { useState } from 'react';
-import { Button, EmptyState, ErrorState, Icon, toast } from '@/shared/components';
+import {
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  Icon,
+  InlineAlert,
+  LoadingState,
+  Textarea,
+  toast,
+  type ButtonStatus,
+} from '@/shared/components';
+import { precise } from '@/shared/validation';
+
+import { asApiError, describeAuthFailure } from '@/shared/utils';
 import { useAuthStore } from '@/features/auth';
 import {
   useComments,
@@ -11,11 +25,13 @@ import {
 } from '../hooks/useCommunity';
 import { relativeTime } from '@/features/notifications';
 import { ReportModal } from './ReportModal';
-import { CommentThreadSkeleton } from './CommentThreadSkeleton';
 import type { CommentDto } from '../types';
 
 // SCR-F8-06: embedded comment thread for course/lab/news pages. Max depth
 // 2 (top-level + one reply level); likes and replies are session-scoped.
+
+const COMMENT_LIMIT = 2000;
+const commentCheck = precise.validator(precise.requiredText('Comment', { max: COMMENT_LIMIT }));
 
 interface CommentThreadProps {
   targetType: CommentDto['targetType'];
@@ -71,7 +87,13 @@ function CommentRow({
       <p className="comment-row__content">{comment.content}</p>
       <div className="comment-row__actions">
         {user ? (
-          <Button variant="ghost" size="sm" iconName="award" onClick={handleLike}>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconName="award"
+            aria-pressed={liked}
+            onClick={handleLike}
+          >
             {comment.likesCount + (liked ? 1 : 0)}
           </Button>
         ) : null}
@@ -84,7 +106,8 @@ function CommentRow({
           <Button
             variant="ghost"
             size="sm"
-            isLoading={isDeleting}
+            status={isDeleting ? 'loading' : 'idle'}
+            statusLabels={{ loading: 'Deleting…' }}
             disabled={isDeleting}
             onClick={() => onDelete(comment.commentId)}
           >
@@ -118,6 +141,13 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
   const [draft, setDraft] = useState('');
   const [replyingTo, setReplyingTo] = useState<CommentDto | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
+  const [postStatus, setPostStatus] = useState<ButtonStatus>('idle');
+  const [postFailure, setPostFailure] = useState<string | null>(null);
+  const [replyStatus, setReplyStatus] = useState<ButtonStatus>('idle');
+  const [replyFailure, setReplyFailure] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<CommentDto | null>(null);
+  const draftError = draft.trim() === '' ? null : commentCheck(draft);
+  const replyError = replyDraft.trim() === '' ? null : commentCheck(replyDraft);
 
   const comments = data?.data ?? [];
   const topLevel = comments.filter((comment) => comment.parentCommentId === null);
@@ -125,38 +155,54 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
     comments.filter((comment) => comment.parentCommentId === parentId);
 
   const submitTopLevel = () => {
-    if (!draft.trim()) return;
+    if (!draft.trim() || draftError) return;
+    setPostFailure(null);
+    setPostStatus('loading');
     createComment.mutate(
       { targetType, targetId, content: draft.trim() },
       {
         onSuccess: () => {
-          toast.success('Comment posted.');
+          setPostStatus('success');
           setDraft('');
         },
-        onError: () => toast.error('Could not post the comment.'),
+        onError: (error) => {
+          setPostStatus('error');
+          setPostFailure(describeAuthFailure(asApiError(error), 'post the comment'));
+        },
       },
     );
   };
 
   const submitReply = () => {
-    if (!replyingTo || !replyDraft.trim()) return;
+    if (!replyingTo || !replyDraft.trim() || replyError) return;
+    setReplyFailure(null);
+    setReplyStatus('loading');
     createComment.mutate(
       { targetType, targetId, content: replyDraft.trim(), parentCommentId: replyingTo.commentId },
       {
         onSuccess: () => {
-          toast.success('Reply posted.');
+          setReplyStatus('success');
           setReplyDraft('');
           setReplyingTo(null);
         },
-        onError: () => toast.error('Could not post the reply.'),
+        onError: (error) => {
+          setReplyStatus('error');
+          setReplyFailure(describeAuthFailure(asApiError(error), 'post the reply'));
+        },
       },
     );
   };
 
-  const handleDelete = (commentId: number) => {
-    deleteComment.mutate(commentId, {
-      onError: () => toast.error('Could not delete the comment.'),
-    });
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    try {
+      await deleteComment.mutateAsync(pendingDelete.commentId);
+      setPendingDelete(null);
+    } catch (error) {
+      const apiError = asApiError(error);
+      toast.error(describeAuthFailure(apiError, 'delete the comment'));
+      throw error;
+    }
   };
 
   return (
@@ -165,16 +211,34 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
 
       {user ? (
         <div className="comment-thread__composer">
-          <textarea
-            className="comment-thread__textarea"
+          <Textarea
+            aria-label="New comment"
             placeholder="Share your thoughts…"
             rows={3}
-            maxLength={2000}
+            showCount
+            softMaxLength={COMMENT_LIMIT}
+            validate={commentCheck}
+            error={draftError ?? undefined}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setPostStatus('idle');
+            }}
           />
+          {postFailure ? (
+            <InlineAlert tone="error" title="Comment not posted">
+              {postFailure}
+            </InlineAlert>
+          ) : null}
           <div className="comment-thread__composer-actions">
-            <Button size="sm" onClick={submitTopLevel} isLoading={createComment.isPending}>
+            <Button
+              size="sm"
+              onClick={submitTopLevel}
+              status={postStatus}
+              statusLabels={{ loading: 'Posting…', success: 'Posted', error: "Couldn't post" }}
+              onStatusSettled={() => setPostStatus('idle')}
+              disabled={Boolean(draftError)}
+            >
               Post comment
             </Button>
           </div>
@@ -194,11 +258,11 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
           compact
         />
       ) : isLoading ? (
-        <CommentThreadSkeleton />
+        <LoadingState label="Loading comments" />
       ) : topLevel.length === 0 ? (
         <EmptyState title="No comments yet." icon="chat" className="py-6" />
       ) : (
-        <ul className="comment-thread__list">
+        <ul className="comment-thread__list enter-stagger">
           {topLevel.map((comment) => (
             <li key={comment.commentId}>
               <CommentRow
@@ -207,7 +271,7 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
                 onReply={setReplyingTo}
                 onLike={(id) => like.mutate(id)}
                 onUnlike={(id) => unlike.mutate(id)}
-                onDelete={handleDelete}
+                onDelete={() => setPendingDelete(comment)}
                 isDeleting={
                   deleteComment.isPending && deleteComment.variables === comment.commentId
                 }
@@ -220,7 +284,7 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
                   onReply={setReplyingTo}
                   onLike={(id) => like.mutate(id)}
                   onUnlike={(id) => unlike.mutate(id)}
-                  onDelete={handleDelete}
+                  onDelete={() => setPendingDelete(reply)}
                   isDeleting={
                     deleteComment.isPending && deleteComment.variables === reply.commentId
                   }
@@ -236,14 +300,25 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
           <p className="comment-thread__reply-target">
             Replying to {replyingTo.author.fullName ?? `User ${replyingTo.author.userId}`}
           </p>
-          <textarea
-            className="comment-thread__textarea"
+          <Textarea
+            aria-label="Reply"
             placeholder="Write a reply…"
             rows={2}
-            maxLength={2000}
+            showCount
+            softMaxLength={COMMENT_LIMIT}
+            validate={commentCheck}
+            error={replyError ?? undefined}
             value={replyDraft}
-            onChange={(event) => setReplyDraft(event.target.value)}
+            onChange={(event) => {
+              setReplyDraft(event.target.value);
+              setReplyStatus('idle');
+            }}
           />
+          {replyFailure ? (
+            <InlineAlert tone="error" title="Reply not posted">
+              {replyFailure}
+            </InlineAlert>
+          ) : null}
           <div className="comment-thread__composer-actions">
             <Button
               variant="secondary"
@@ -253,12 +328,31 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
             >
               Cancel
             </Button>
-            <Button size="sm" onClick={submitReply} isLoading={createComment.isPending}>
+            <Button
+              size="sm"
+              onClick={submitReply}
+              status={replyStatus}
+              statusLabels={{ loading: 'Posting…', success: 'Posted', error: "Couldn't post" }}
+              onStatusSettled={() => setReplyStatus('idle')}
+              disabled={Boolean(replyError)}
+            >
               Post reply
             </Button>
           </div>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Delete this comment?"
+        message="Your comment will be removed from the thread."
+        consequence="Everyone will see it as deleted. Replies to it stay visible. This can't be undone."
+        tone="danger"
+        confirmLabel="Delete comment"
+        statusLabels={{ loading: 'Deleting…', success: 'Deleted', error: "Couldn't delete" }}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmDelete}
+      />
     </section>
   );
 }

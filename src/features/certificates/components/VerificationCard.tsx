@@ -2,7 +2,7 @@ import { Card, Icon } from '@/shared/components';
 import type { CertificateVerificationDto } from '../types';
 
 // SCR-F7-05 §10: standalone verification display. Green checkmark for valid
-// certificates, red X for invalid. Plain-text validity statement, no pills.
+// certificates, red X for invalid. The status is an icon plus plain text, no badge.
 
 interface VerificationCardProps {
   verification: CertificateVerificationDto;
@@ -12,13 +12,11 @@ export function VerificationCard({ verification }: VerificationCardProps) {
   const valid = verification.isValid;
   return (
     <Card className="verification-card" highlighted={valid}>
-      <div
-        className={`verification-card__badge ${
-          valid ? 'verification-card__badge--valid' : 'verification-card__badge--invalid'
-        }`}
-      >
-        <Icon name={valid ? 'roles' : 'x-circle'} size={30} />
-      </div>
+      <Icon
+        name={valid ? 'roles' : 'x-circle'}
+        size={56}
+        className={`motion-pop-in ${valid ? 'verification-card__icon--valid' : 'verification-card__icon--invalid'}`}
+      />
       <h1 className="verification-card__heading">
         {valid ? 'Certificate Valid' : 'Certificate Invalid'}
       </h1>

@@ -1,8 +1,7 @@
 import { Card, PageHeader } from '@/shared/components';
-import { SettingsSkeleton } from './SettingsSkeleton';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants';
-import { EmptyState, ErrorState } from '@/shared/components';
+import { EmptyState, ErrorState, LoadingState } from '@/shared/components';
 import { SettingsForm } from '../components';
 import { useSettings } from '../hooks';
 import './SettingsPage.css';
@@ -37,7 +36,7 @@ const securityLinks = [
 export default function SettingsPage() {
   const { data, isLoading, isError, error, refetch, isRefetching } = useSettings();
 
-  if (isLoading) return <SettingsSkeleton />;
+  if (isLoading) return <LoadingState label="Loading settings" />;
 
   return (
     <div>

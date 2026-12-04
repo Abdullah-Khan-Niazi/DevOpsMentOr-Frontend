@@ -1,40 +1,45 @@
 import { PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { useState } from 'react';
-import { Button, Modal, toast } from '@/shared/components';
+import { Button, InlineAlert, Modal, type ButtonStatus } from '@/shared/components';
 import { StripeElementsWrapper } from '@/features/pricing';
 import { useAddPaymentMethod } from '../hooks/useBilling';
 import './add-payment-method.css';
 
 function AddCardForm({ onDone }: { onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<ButtonStatus>('idle');
+  const [error, setError] = useState<string | null>(null);
   const add = useAddPaymentMethod();
   const stripe = useStripe();
   const elements = useElements();
 
+  const fail = (reason: string | undefined): void => {
+    setStatus('error');
+    const base = reason ? reason.replace(/\.$/, '') : 'The card could not be saved';
+    setError(`${base}. Check the card details and try again.`);
+  };
+
   const submit = async (): Promise<void> => {
-    if (busy || !stripe || !elements) {
+    if (status === 'loading' || !stripe || !elements) {
       return;
     }
-    setBusy(true);
+    setError(null);
+    setStatus('loading');
     try {
-      const { error, paymentMethod } = await stripe.createPaymentMethod({
+      const { error: stripeError, paymentMethod } = await stripe.createPaymentMethod({
         elements,
         params: { type: 'card' },
       });
-      if (error) {
-        toast.error(error.message ?? 'Could not add this card.');
+      if (stripeError) {
+        fail(stripeError.message);
         return;
       }
       await add.mutateAsync({
         stripePaymentMethodId: paymentMethod.id,
         methodType: 'credit_card',
       });
-      toast.success('Payment method added.');
-      onDone();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not add this card.');
-    } finally {
-      setBusy(false);
+      setStatus('success');
+    } catch (err) {
+      fail(err instanceof Error ? err.message : undefined);
     }
   };
 
@@ -43,9 +48,22 @@ function AddCardForm({ onDone }: { onDone: () => void }) {
       <div className="add-payment-method__card">
         <PaymentElement />
       </div>
+      {error ? <InlineAlert tone="error">{error}</InlineAlert> : null}
       <Button
         size="md"
-        isLoading={busy}
+        status={status}
+        statusLabels={{
+          loading: 'Adding card…',
+          success: 'Card added',
+          error: "Couldn't add card",
+        }}
+        onStatusSettled={(settled) => {
+          if (settled === 'success') {
+            onDone();
+          } else {
+            setStatus('idle');
+          }
+        }}
         disabled={!stripe || !elements}
         onClick={() => void submit()}
       >
@@ -62,13 +80,11 @@ export function AddPaymentMethodModal({ open, onClose }: { open: boolean; onClos
       <StripeElementsWrapper>
         {(stripe) =>
           stripe ? (
-            <AddCardForm
-              onDone={() => {
-                onClose();
-              }}
-            />
+            <AddCardForm onDone={onClose} />
           ) : (
-            <p className="add-payment-method__hint">Card payments are not available right now.</p>
+            <p className="add-payment-method__hint">
+              Card payments are unavailable right now. Try again later.
+            </p>
           )
         }
       </StripeElementsWrapper>

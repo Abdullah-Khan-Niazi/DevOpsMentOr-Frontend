@@ -1,7 +1,14 @@
 import { PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Button, ErrorState, LoadingState, toast } from '@/shared/components';
+import { useNavigate } from 'react-router-dom';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  InlineAlert,
+  LoadingState,
+  type ButtonStatus,
+} from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { usePaymentMethods } from '@/features/billing';
@@ -16,6 +23,25 @@ import './pricing-checkout.css';
 
 type PaidPlanTier = PlanTier & { planType: Exclude<PlanTier['planType'], 'free'> };
 
+/** Turns a thrown error into a message that says what failed and what to do next. */
+function describeCheckoutError(error: unknown, fallback: string): string {
+  const reason = error instanceof Error && error.message ? error.message : null;
+  if (!reason) {
+    return `${fallback} Check your payment details and try again.`;
+  }
+  return `${reason.replace(/\.$/, '')}. Check your payment details and try again.`;
+}
+
+function NoPaidPlans() {
+  return (
+    <EmptyState
+      icon="rocket"
+      title="No paid plans yet"
+      message="Only the free plan is available right now. Paid plans will appear here when they launch."
+    />
+  );
+}
+
 function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
   const [plan, setPlan] = useState<PaidPlanTier | null>(null);
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
@@ -23,6 +49,8 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
   const [couponCode, setCouponCode] = useState<string | null>(null);
   const [payWithNewCard, setPayWithNewCard] = useState(false);
   const [savedMethodId, setSavedMethodId] = useState<number | null>(null);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [submitStatus, setSubmitStatus] = useState<ButtonStatus>('idle');
   const create = useCreateCheckout();
   const navigate = useNavigate();
   const stripe = useStripe();
@@ -36,14 +64,26 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
   const defaultMethod = activeMethods.find((pm) => pm.isDefault) ?? activeMethods[0] ?? null;
   const selectedSavedId = savedMethodId ?? defaultMethod?.paymentMethodId ?? null;
 
+  const finish = (orderNumber: string, planName: string): void => {
+    setSubmitStatus('success');
+    navigate(ROUTES.BILLING, { state: { paidOrder: { orderNumber, planName } } });
+  };
+
+  const fail = (message: string): void => {
+    setSubmitStatus('error');
+    setPaymentError(message);
+  };
+
   const submit = async (): Promise<void> => {
     if (create.isPending || !selectedPlan) {
       return;
     }
+    setPaymentError(null);
     if (!payWithNewCard && !selectedSavedId) {
-      toast.error('Choose a payment method first.');
+      fail('Choose a saved card or add a new one, then subscribe again.');
       return;
     }
+    setSubmitStatus('loading');
 
     try {
       if (!payWithNewCard && selectedSavedId) {
@@ -53,8 +93,7 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
           paymentMethodId: selectedSavedId,
           couponCode: couponCode ?? undefined,
         });
-        toast.success(`Order ${result.orderNumber} paid. Welcome to ${selectedPlan.displayName}.`);
-        navigate(ROUTES.BILLING);
+        finish(result.orderNumber, selectedPlan.displayName);
         return;
       }
 
@@ -64,12 +103,11 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
         couponCode: couponCode ?? undefined,
       });
       if (!result.clientSecret) {
-        toast.success(`Order ${result.orderNumber} paid. Welcome to ${selectedPlan.displayName}.`);
-        navigate(ROUTES.BILLING);
+        finish(result.orderNumber, selectedPlan.displayName);
         return;
       }
       if (!stripe || !elements) {
-        toast.error('Payment is not available right now.');
+        fail('Card payments are unavailable right now. Choose a saved card, or try again later.');
         return;
       }
       const outcome = await stripe.confirmPayment({
@@ -78,25 +116,24 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
         redirect: 'if_required',
       });
       if (outcome.error) {
-        toast.error(outcome.error.message ?? 'Payment failed.');
+        fail(describeCheckoutError(outcome.error, 'The payment was declined.'));
         return;
       }
-      toast.success(`Order ${result.orderNumber} paid. Welcome to ${selectedPlan.displayName}.`);
-      navigate(ROUTES.BILLING);
+      finish(result.orderNumber, selectedPlan.displayName);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Checkout failed.');
+      fail(describeCheckoutError(error, 'Checkout could not be completed.'));
     }
   };
 
   if (!selectedPlan) {
-    return null;
+    return <NoPaidPlans />;
   }
 
   return (
     <div className="pricing-checkout__body">
       <section className="pricing-checkout__section">
         <h3 className="pricing-checkout__section-title">Choose your plan</h3>
-        <div className="pricing-checkout__plans">
+        <div className="pricing-checkout__plans enter-stagger">
           {paidPlans.map((paidPlan) => (
             <PlanCard
               key={paidPlan.planType}
@@ -113,15 +150,17 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
         <h3 className="pricing-checkout__section-title">Billing cycle</h3>
         <div className="pricing-checkout__cycle">
           <Button
-            variant={cycle === 'monthly' ? 'primary' : 'secondary'}
+            variant="secondary"
             size="sm"
+            aria-pressed={cycle === 'monthly'}
             onClick={() => setCycle('monthly')}
           >
             Monthly
           </Button>
           <Button
-            variant={cycle === 'annual' ? 'primary' : 'secondary'}
+            variant="secondary"
             size="sm"
+            aria-pressed={cycle === 'annual'}
             onClick={() => setCycle('annual')}
           >
             Annual
@@ -149,7 +188,7 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
               <button
                 key={method.paymentMethodId}
                 type="button"
-                className="pricing-checkout__method"
+                className="pricing-checkout__method state-layer"
                 aria-pressed={!payWithNewCard && selectedSavedId === method.paymentMethodId}
                 onClick={() => {
                   setPayWithNewCard(false);
@@ -164,7 +203,7 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
             ))}
             <button
               type="button"
-              className="pricing-checkout__method"
+              className="pricing-checkout__method state-layer"
               aria-pressed={payWithNewCard}
               onClick={() => setPayWithNewCard(true)}
             >
@@ -178,22 +217,34 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
             {stripeAvailable ? (
               <PaymentElement />
             ) : (
-              <p className="pricing-checkout__hint">Card payments are not available right now.</p>
+              <p className="pricing-checkout__hint">
+                Card payments are unavailable right now. Try again later.
+              </p>
             )}
           </div>
         ) : null}
 
-        {create.isError ? (
-          <p className="pricing-checkout__error">
-            {create.error instanceof Error ? create.error.message : 'Checkout failed.'}
-          </p>
+        {paymentError ? (
+          <InlineAlert tone="error" title="Payment not completed">
+            {paymentError}
+          </InlineAlert>
         ) : null}
       </section>
 
       <CheckoutSummary plan={selectedPlan} billingCycle={cycle} coupon={coupon} />
 
       <div className="pricing-checkout__submit">
-        <Button size="lg" isLoading={create.isPending} onClick={() => void submit()}>
+        <Button
+          size="lg"
+          status={submitStatus}
+          statusLabels={{
+            loading: 'Processing payment…',
+            success: 'Subscribed',
+            error: 'Payment failed',
+          }}
+          onStatusSettled={() => setSubmitStatus('idle')}
+          onClick={() => void submit()}
+        >
           Subscribe
         </Button>
       </div>
@@ -209,35 +260,42 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
  */
 export function PricingCheckoutSection() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  const { data: catalog, isLoading, isError } = usePricingPlans();
+  const { data: catalog, isLoading, isError, refetch } = usePricingPlans();
 
   if (isLoading) {
-    return <LoadingState label="Loading plans…" />;
+    return <LoadingState stages={['Loading subscription plans', 'Fetching current prices']} />;
   }
-  if (isError || !catalog || catalog.plans.length === 0) {
-    return <ErrorState title="Plans unavailable" message="Please try again later." />;
+  if (isError || !catalog) {
+    return (
+      <ErrorState
+        title="Plans unavailable"
+        message="We couldn't load the subscription plans. Check your connection and try again."
+        onRetry={() => void refetch()}
+        retryLabel="Reload plans"
+      />
+    );
   }
 
   if (!isAuthenticated) {
     const plans = catalog.plans.filter((p) => p.planType !== 'free');
+    if (plans.length === 0) {
+      return <NoPaidPlans />;
+    }
     return (
       <div className="pricing-checkout__body">
         <section className="pricing-checkout__section">
           <h3 className="pricing-checkout__section-title">Choose your plan</h3>
-          <div className="pricing-checkout__plans">
+          <div className="pricing-checkout__plans enter-stagger">
             {plans.map((paidPlan) => (
               <div key={paidPlan.planType} className="pricing-checkout__anonymous-card">
-                <PlanCard
-                  plan={paidPlan}
-                  billingCycle="monthly"
-                  selected={false}
-                  onSelect={() => undefined}
-                />
-                <Link to={`${ROUTES.LOGIN}?redirect=${encodeURIComponent(ROUTES.PRICING)}`}>
-                  <Button size="sm" className="pricing-checkout__subscribe-link">
-                    Subscribe
-                  </Button>
-                </Link>
+                <PlanCard plan={paidPlan} billingCycle="monthly" selected={false} />
+                <Button
+                  size="sm"
+                  href={`${ROUTES.LOGIN}?redirect=${encodeURIComponent(ROUTES.PRICING)}`}
+                  className="pricing-checkout__subscribe-link"
+                >
+                  Subscribe
+                </Button>
               </div>
             ))}
           </div>

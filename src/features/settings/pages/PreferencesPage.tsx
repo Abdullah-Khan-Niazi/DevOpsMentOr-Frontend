@@ -1,15 +1,25 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
+import { useEffect, useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Button, Card, ErrorState, PageHeader, toast } from '@/shared/components';
-import { PreferencesSkeleton } from './PreferencesSkeleton';
+import {
+  Button,
+  Card,
+  ErrorState,
+  InlineAlert,
+  LoadingState,
+  PageHeader,
+  RadioGroup,
+  Select,
+  type ButtonStatus,
+} from '@/shared/components';
+import { precise } from '@/shared/validation';
 import { useMySettings, useUpdateMySettings } from '../hooks';
 import type { UserSetting } from '../types';
 
 const preferencesSchema = z.object({
   theme: z.enum(['light', 'dark']),
-  timezone: z.string().min(1, 'Timezone is required'),
+  timezone: precise.requiredText('Timezone'),
   notify_email: z.enum(['true', 'false']),
 });
 
@@ -51,15 +61,19 @@ function toForm(preferences: UserSetting[]): PreferencesValues {
 
 export function PreferencesPage() {
   const { data, isLoading, isError, error, refetch, isRefetching } = useMySettings();
-  const { mutate, isPending } = useUpdateMySettings();
+  const { mutate } = useUpdateMySettings();
+  const [status, setStatus] = useState<ButtonStatus>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors, isDirty },
   } = useForm<PreferencesValues>({
     resolver: zodResolver(preferencesSchema),
+    mode: 'onTouched',
     defaultValues: DEFAULTS,
   });
 
@@ -72,7 +86,9 @@ export function PreferencesPage() {
   }, [preferences, reset]);
 
   const onSubmit = (values: PreferencesValues) => {
-    void mutate(
+    setSaveError(null);
+    setStatus('loading');
+    mutate(
       {
         settings: [
           { key: 'theme', value: values.theme },
@@ -81,13 +97,18 @@ export function PreferencesPage() {
         ],
       },
       {
-        onSuccess: () => toast.success('Preferences saved'),
-        onError: (error) => toast.error(error.message),
+        onSuccess: () => setStatus('success'),
+        onError: (error) => {
+          setSaveError(
+            `${error.message}${error.statusCode ? ` (HTTP ${error.statusCode})` : ''}. Your choices are still selected, so you can save again.`,
+          );
+          setStatus('error');
+        },
       },
     );
   };
 
-  if (isLoading) return <PreferencesSkeleton />;
+  if (isLoading) return <LoadingState label="Loading preferences" />;
 
   return (
     <div>
@@ -103,63 +124,61 @@ export function PreferencesPage() {
       ) : (
         <Card>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-            <fieldset>
-              <legend className="input-label">Theme</legend>
-              <div className="flex gap-4">
-                {(['light', 'dark'] as const).map((theme) => (
-                  <label
-                    key={theme}
-                    className="flex items-center gap-2 text-sm text-muted-foreground"
-                  >
-                    <input
-                      type="radio"
-                      value={theme}
-                      className="size-4 accent-brand-600"
-                      {...register('theme')}
-                    />
-                    {theme === 'light' ? 'Light' : 'Dark'}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            {saveError ? (
+              <InlineAlert tone="error" title="Preferences not saved">
+                {saveError}
+              </InlineAlert>
+            ) : null}
 
-            <div>
-              <label htmlFor="pref-timezone" className="input-label">
-                Timezone
-              </label>
-              <select id="pref-timezone" className="input-field" {...register('timezone')}>
-                {TIMEZONES.map((tz) => (
-                  <option key={tz} value={tz}>
-                    {tz}
-                  </option>
-                ))}
-              </select>
-              {errors.timezone ? <p className="input-error">{errors.timezone.message}</p> : null}
-            </div>
-
-            <fieldset>
-              <legend className="input-label">Email notifications</legend>
-              <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                <input
-                  type="radio"
-                  value="true"
-                  className="size-4 accent-brand-600"
-                  {...register('notify_email')}
+            <Controller
+              name="theme"
+              control={control}
+              render={({ field }) => (
+                <RadioGroup
+                  name={field.name}
+                  label="Theme"
+                  direction="row"
+                  options={[
+                    { value: 'light', label: 'Light' },
+                    { value: 'dark', label: 'Dark' },
+                  ]}
+                  value={field.value}
+                  onChange={field.onChange}
                 />
-                Enabled
-              </label>
-              <label className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-                <input
-                  type="radio"
-                  value="false"
-                  className="size-4 accent-brand-600"
-                  {...register('notify_email')}
-                />
-                Disabled
-              </label>
-            </fieldset>
+              )}
+            />
 
-            <Button type="submit" isLoading={isPending} disabled={!isDirty}>
+            <Select
+              label="Timezone"
+              options={TIMEZONES.map((tz) => ({ value: tz, label: tz }))}
+              error={errors.timezone?.message}
+              {...register('timezone')}
+            />
+
+            <Controller
+              name="notify_email"
+              control={control}
+              render={({ field }) => (
+                <RadioGroup
+                  name={field.name}
+                  label="Email notifications"
+                  options={[
+                    { value: 'true', label: 'Enabled' },
+                    { value: 'false', label: 'Disabled' },
+                  ]}
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              )}
+            />
+
+            <Button
+              type="submit"
+              status={status}
+              statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
+              onStatusSettled={() => setStatus('idle')}
+              disabled={!isDirty && status === 'idle'}
+            >
               Save preferences
             </Button>
           </form>

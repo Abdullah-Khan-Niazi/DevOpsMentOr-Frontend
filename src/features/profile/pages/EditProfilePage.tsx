@@ -1,5 +1,4 @@
-import { Card, ErrorState, PageHeader } from '@/shared/components';
-import { EditProfileSkeleton } from './EditProfileSkeleton';
+import { Card, ErrorState, LoadingState, PageHeader } from '@/shared/components';
 import { useMyProfile } from '../hooks';
 import { MediaUpload, ProfileForm, SkillsManager } from '../components';
 
@@ -12,7 +11,7 @@ export default function EditProfilePage() {
     );
   }
 
-  if (isLoading || !me || !profile) return <EditProfileSkeleton />;
+  if (isLoading || !me || !profile) return <LoadingState label="Loading profile" />;
 
   return (
     <div className="space-y-6">

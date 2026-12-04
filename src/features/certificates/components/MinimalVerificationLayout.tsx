@@ -1,5 +1,7 @@
-import { SiteLogo } from '@/shared/components';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { SiteLogo } from '@/shared/components';
+import { ROUTES } from '@/shared/constants';
 import '../styles/certificates.css';
 
 // SCR-F7-05 §09: minimal standalone layout for certificate verification —
@@ -14,9 +16,13 @@ export function MinimalVerificationLayout({ children }: MinimalVerificationLayou
   return (
     <div className="verify-shell">
       <main className="verify-shell__inner">
-        <a href="/" className="verify-shell__brand" aria-label="DevOps Mentor home">
+        <Link
+          to={ROUTES.HOME}
+          className="verify-shell__brand state-layer"
+          aria-label="DevOps Mentor home"
+        >
           <SiteLogo />
-        </a>
+        </Link>
         {children}
       </main>
     </div>

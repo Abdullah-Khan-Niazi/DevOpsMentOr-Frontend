@@ -1,25 +1,33 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Button, Input } from '@/shared/components';
-import { toast } from '@/shared/components';
+import {
+  Button,
+  Checkbox,
+  Input,
+  InlineAlert,
+  Select,
+  Textarea,
+  type ButtonStatus,
+} from '@/shared/components';
+import { precise } from '@/shared/validation';
 import { useCountries, useUpdateProfile } from '../hooks';
 import type { PublicProfile } from '../types';
 
 const profileSchema = z.object({
-  fullName: z.string().min(1, 'Full name is required').max(120),
-  displayName: z.string().max(40).optional().or(z.literal('')),
-  bio: z.string().max(500).optional().or(z.literal('')),
-  occupation: z.string().max(60).optional().or(z.literal('')),
-  company: z.string().max(60).optional().or(z.literal('')),
-  city: z.string().max(60).optional().or(z.literal('')),
+  fullName: precise.requiredText('Full name', { max: 120 }),
+  displayName: precise.length({ max: 40 }),
+  bio: precise.length({ max: 500 }),
+  occupation: precise.length({ max: 60 }),
+  company: precise.length({ max: 60 }),
+  city: precise.length({ max: 60 }),
   countryId: z.string().optional(),
-  website: z.union([z.url('Enter a valid URL'), z.literal('')]),
-  githubUrl: z.union([z.url('Enter a valid URL'), z.literal('')]),
-  linkedinUrl: z.union([z.url('Enter a valid URL'), z.literal('')]),
-  twitterHandle: z.string().max(30).optional().or(z.literal('')),
-  discordUsername: z.string().max(40).optional().or(z.literal('')),
+  website: precise.url(),
+  githubUrl: precise.url(),
+  linkedinUrl: precise.url(),
+  twitterHandle: precise.length({ max: 30 }),
+  discordUsername: precise.length({ max: 40 }),
   isPublic: z.boolean(),
 });
 
@@ -67,6 +75,8 @@ function toFormValues(profile: PublicProfile): ProfileFormValues {
 export function ProfileForm({ userId, initial }: ProfileFormProps) {
   const { mutate, isPending } = useUpdateProfile();
   const { data: countries } = useCountries();
+  const [status, setStatus] = useState<ButtonStatus>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const {
     register,
@@ -75,6 +85,7 @@ export function ProfileForm({ userId, initial }: ProfileFormProps) {
     formState: { errors, isDirty },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
+    mode: 'onTouched',
     defaultValues: EMPTY_FORM,
   });
 
@@ -88,7 +99,9 @@ export function ProfileForm({ userId, initial }: ProfileFormProps) {
   );
 
   const onSubmit = (values: ProfileFormValues) => {
-    void mutate(
+    setSaveError(null);
+    setStatus('loading');
+    mutate(
       {
         fullName: values.fullName,
         displayName: values.displayName || null,
@@ -105,14 +118,27 @@ export function ProfileForm({ userId, initial }: ProfileFormProps) {
         isPublic: values.isPublic,
       },
       {
-        onSuccess: () => toast.success('Profile saved'),
-        onError: (error) => toast.error(error.message),
+        onSuccess: () => setStatus('success'),
+        onError: (error) => {
+          setSaveError(
+            error.statusCode
+              ? `${error.message} (HTTP ${error.statusCode}). Your changes are still here, so you can try again.`
+              : `${error.message} Your changes are still here, so you can try again.`,
+          );
+          setStatus('error');
+        },
       },
     );
   };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      {saveError ? (
+        <InlineAlert tone="error" title="Profile not saved">
+          {saveError}
+        </InlineAlert>
+      ) : null}
+
       <div className="grid gap-4 md:grid-cols-2">
         <Input label="Full name" error={errors.fullName?.message} {...register('fullName')} />
         <Input
@@ -122,23 +148,16 @@ export function ProfileForm({ userId, initial }: ProfileFormProps) {
         />
       </div>
 
-      <div>
-        <label htmlFor="bio" className="input-label">
-          Bio
-        </label>
-        <textarea
-          id="bio"
-          rows={3}
-          className="input-field resize-y"
-          aria-invalid={Boolean(errors.bio)}
-          {...register('bio')}
-        />
-        {errors.bio ? (
-          <p id="bio-error" className="input-error">
-            {errors.bio.message}
-          </p>
-        ) : null}
-      </div>
+      <Textarea
+        id="bio"
+        label="Bio"
+        rows={3}
+        hint="Short introduction, up to 500 characters."
+        showCount
+        softMaxLength={500}
+        error={errors.bio?.message}
+        {...register('bio')}
+      />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Input label="Occupation" error={errors.occupation?.message} {...register('occupation')} />
@@ -148,39 +167,37 @@ export function ProfileForm({ userId, initial }: ProfileFormProps) {
       <div className="grid gap-4 md:grid-cols-2">
         <Input label="City" error={errors.city?.message} {...register('city')} />
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-muted-foreground">Country</label>
-          <select
-            className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-card-foreground outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
-            {...register('countryId')}
-          >
-            <option value="">Select a country</option>
-            {countryOptions.map((c) => (
-              <option key={c.countryId} value={c.countryId}>
-                {c.flagEmoji ? `${c.flagEmoji} ` : ''}
-                {c.countryName}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Select
+          id="countryId"
+          label="Country"
+          placeholder="Select a country"
+          options={countryOptions.map((c) => ({
+            value: String(c.countryId),
+            label: c.countryName,
+          }))}
+          {...register('countryId')}
+        />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Input
           label="Website"
           type="url"
+          placeholder="https://example.com"
           error={errors.website?.message}
           {...register('website')}
         />
         <Input
           label="GitHub URL"
           type="url"
+          placeholder="https://github.com/your-name"
           error={errors.githubUrl?.message}
           {...register('githubUrl')}
         />
         <Input
           label="LinkedIn URL"
           type="url"
+          placeholder="https://linkedin.com/in/your-name"
           error={errors.linkedinUrl?.message}
           {...register('linkedinUrl')}
         />
@@ -197,12 +214,15 @@ export function ProfileForm({ userId, initial }: ProfileFormProps) {
         {...register('discordUsername')}
       />
 
-      <label className="flex items-center gap-2 text-sm text-muted-foreground">
-        <input type="checkbox" className="size-4 rounded border-border" {...register('isPublic')} />
-        Make my profile public
-      </label>
+      <Checkbox label="Make my profile public" {...register('isPublic')} />
 
-      <Button type="submit" isLoading={isPending} disabled={!isDirty || userId === 0}>
+      <Button
+        type="submit"
+        status={status}
+        statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
+        onStatusSettled={() => setStatus('idle')}
+        disabled={(!isDirty && status === 'idle') || userId === 0 || isPending}
+      >
         Save profile
       </Button>
     </form>

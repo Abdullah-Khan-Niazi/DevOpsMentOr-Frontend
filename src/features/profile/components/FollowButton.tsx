@@ -1,4 +1,4 @@
-import { Button, toast } from '@/shared/components';
+import { Button, toast, type ButtonStatus } from '@/shared/components';
 import { useFollow } from '../hooks';
 
 interface FollowButtonProps {
@@ -14,20 +14,22 @@ export function FollowButton({ userId, isFollowing, isOwn }: FollowButtonProps) 
     return null;
   }
 
-  const pending = follow.isPending || unfollow.isPending;
+  const active = isFollowing ? unfollow : follow;
+  const other = isFollowing ? follow : unfollow;
+  const mutation = other.isPending || other.isSuccess ? other : active;
+  const status: ButtonStatus =
+    mutation.status === 'pending'
+      ? 'loading'
+      : mutation.status === 'success'
+        ? 'success'
+        : mutation.status === 'error'
+          ? 'error'
+          : 'idle';
 
   const handleClick = () => {
-    if (isFollowing) {
-      unfollow.mutate(undefined, {
-        onSuccess: () => toast.success('Unfollowed'),
-        onError: (error) => toast.error(error.message),
-      });
-    } else {
-      follow.mutate(undefined, {
-        onSuccess: () => toast.success('Now following'),
-        onError: (error) => toast.error(error.message),
-      });
-    }
+    follow.reset();
+    unfollow.reset();
+    active.mutate(undefined, { onError: (error) => toast.error(error.message) });
   };
 
   return (
@@ -35,7 +37,16 @@ export function FollowButton({ userId, isFollowing, isOwn }: FollowButtonProps) 
       type="button"
       variant={isFollowing ? 'secondary' : 'primary'}
       size="sm"
-      isLoading={pending}
+      status={status}
+      statusLabels={{
+        loading: isFollowing ? 'Unfollowing…' : 'Following…',
+        success: isFollowing ? 'Following' : 'Unfollowed',
+        error: "Couldn't update",
+      }}
+      onStatusSettled={() => {
+        follow.reset();
+        unfollow.reset();
+      }}
       onClick={handleClick}
     >
       {isFollowing ? 'Following' : 'Follow'}

@@ -1,9 +1,23 @@
 import '../styles/community.css';
 import { useId, useState } from 'react';
-import { Button, Modal, toast } from '@/shared/components';
+import {
+  Button,
+  InlineAlert,
+  Modal,
+  Select,
+  Textarea,
+  toast,
+  type ButtonStatus,
+} from '@/shared/components';
+import { precise } from '@/shared/validation';
+
+import { asApiError, describeAuthFailure } from '@/shared/utils';
 import { useCreateReport } from '../hooks/useCommunity';
 import { REPORT_REASONS } from '../types';
 import type { ReportTargetType } from '../types';
+
+const DETAILS_LIMIT = 1000;
+const detailsCheck = precise.validator(precise.length({ max: DETAILS_LIMIT }));
 
 // SCR-F8-07: report-content modal. `reportReason` comes from a fixed
 // select (reasons seeded in `system_settings.reports.reason_categories`);
@@ -21,8 +35,15 @@ export function ReportModal({ open, onClose, targetType, targetId }: ReportModal
   const createReport = useCreateReport();
   const [reportReason, setReportReason] = useState<string>(REPORT_REASONS[0]);
   const [description, setDescription] = useState('');
+  const [status, setStatus] = useState<ButtonStatus>('idle');
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const detailsError = detailsCheck(description);
 
   const handleSubmit = () => {
+    if (detailsError) return;
+    setFailure(null);
+    setStatus('loading');
     createReport.mutate(
       {
         targetType,
@@ -32,11 +53,15 @@ export function ReportModal({ open, onClose, targetType, targetId }: ReportModal
       },
       {
         onSuccess: () => {
-          toast.success('Report filed. Moderators will review it shortly.');
+          setStatus('idle');
           setDescription('');
+          toast.success('Report filed. Moderators will review it shortly.');
           onClose();
         },
-        onError: () => toast.error('Could not file the report.'),
+        onError: (error) => {
+          setStatus('error');
+          setFailure(describeAuthFailure(asApiError(error), 'file the report'));
+        },
       },
     );
   };
@@ -44,36 +69,41 @@ export function ReportModal({ open, onClose, targetType, targetId }: ReportModal
   return (
     <Modal open={open} onClose={onClose} title="Report content">
       <div className="report-modal">
-        <label className="report-modal__field" htmlFor={reasonId}>
-          <span className="report-modal__label">Reason</span>
-          <select
-            id={reasonId}
-            className="report-modal__select"
-            value={reportReason}
-            onChange={(event) => setReportReason(event.target.value)}
-          >
-            {REPORT_REASONS.map((reason) => (
-              <option key={reason} value={reason}>
-                {reason}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="report-modal__field">
-          <span className="report-modal__label">Details (optional)</span>
-          <textarea
-            className="report-modal__textarea"
-            rows={4}
-            maxLength={1000}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-        </label>
+        <Select
+          id={reasonId}
+          label="Reason"
+          value={reportReason}
+          onChange={(event) => setReportReason(event.target.value)}
+          options={REPORT_REASONS.map((reason) => ({ value: reason, label: reason }))}
+        />
+        <Textarea
+          label="Details (optional)"
+          rows={4}
+          hint="Add anything that helps moderators, up to 1000 characters."
+          showCount
+          softMaxLength={DETAILS_LIMIT}
+          validate={detailsCheck}
+          error={detailsError ?? undefined}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+        />
+        {failure ? (
+          <InlineAlert tone="error" title="Report not filed">
+            {failure}
+          </InlineAlert>
+        ) : null}
         <div className="report-modal__actions">
           <Button variant="secondary" onClick={onClose} disabled={createReport.isPending}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={handleSubmit} isLoading={createReport.isPending}>
+          <Button
+            variant="danger"
+            onClick={handleSubmit}
+            status={status}
+            statusLabels={{ loading: 'Filing…', success: 'Filed', error: "Couldn't file" }}
+            onStatusSettled={() => setStatus('idle')}
+            disabled={Boolean(detailsError)}
+          >
             Submit report
           </Button>
         </div>

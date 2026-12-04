@@ -16,6 +16,7 @@ import { QUERY_KEYS, ROUTES } from '@/shared/constants';
 import { useUrlState } from '@/shared/hooks';
 import { formatNumber } from '@/shared/utils';
 import { useAuthStore } from '@/features/auth';
+import { AnimatedNumber } from '@/features/achievements/components/AnimatedNumber';
 import { useGamificationSummary } from '@/features/achievements/hooks/useGamificationSummary';
 import { adminOrgService } from '@/features/admin/organizations/services';
 import { useMyClasses } from '@/features/enrollment/hooks/useEnrollment';
@@ -27,6 +28,7 @@ import {
   RankDeltaBadge,
   type LeaderboardRow,
 } from '../components/LeaderboardTable';
+import { SeasonWindowNote } from '../components/SeasonWindowNote';
 import {
   useClassLeaderboard,
   useCountryLeaderboard,
@@ -46,7 +48,9 @@ export type LeaderboardTab = (typeof LEADERBOARD_TABS)[number];
 
 export interface LeaderboardPageProps {
   /** Tab opened when the URL names none (the cohort route opens on the class or organization board). */
-  defaultTab?: 'global' | 'class' | 'organization';
+  defaultTab?: LeaderboardTab;
+  /** Season preselected on the season tab (the season deep link `/leaderboard/season/:seasonId`). */
+  initialSeasonId?: number;
 }
 
 interface ViewerStanding {
@@ -95,11 +99,9 @@ function toSeasonRows(items: SeasonLeaderboardEntryDto[]): LeaderboardRow[] {
 
 function LeaderboardPodium({
   entries,
-  countryFlags,
   showCourses,
 }: {
   entries: LeaderboardRow[];
-  countryFlags?: Map<string, string>;
   showCourses: boolean;
 }) {
   const topThree = entries.slice(0, 3);
@@ -112,9 +114,8 @@ function LeaderboardPodium({
   ];
 
   return (
-    <section aria-label="Top 3 leaders" className="leaderboard-podium">
+    <section aria-label="Top 3 leaders" className="leaderboard-podium enter-stagger">
       {topThree.map((entry, index) => {
-        const flag = entry.countryCode ? countryFlags?.get(entry.countryCode) : undefined;
         const profileTo = generatePath(ROUTES.PROFILE_VIEW, { userId: String(entry.userId) });
         return (
           <article key={entry.userId} className={`leaderboard-podium__card ${placeClasses[index]}`}>
@@ -131,11 +132,12 @@ function LeaderboardPodium({
 
             <Link to={profileTo} className="leaderboard-podium__name">
               {entry.name}
-              {flag ? ` ${flag}` : ''}
             </Link>
 
             <div className="flex items-center gap-1.5">
-              <span className="leaderboard-podium__points">{formatNumber(entry.points)} XP</span>
+              <span className="leaderboard-podium__points">
+                <AnimatedNumber value={entry.points} /> XP
+              </span>
               <RankDeltaBadge delta={entry.rankDelta} />
             </div>
 
@@ -162,7 +164,7 @@ function ViewerStandingBar({ standing }: { standing: ViewerStanding }) {
         <span className="leaderboard-standing__rank">#{formatNumber(standing.rank)}</span>
         {standing.points !== null ? (
           <span className="font-mono font-semibold tabular-nums">
-            {formatNumber(standing.points)} XP
+            <AnimatedNumber value={standing.points} /> XP
           </span>
         ) : null}
       </div>
@@ -185,7 +187,7 @@ interface StandingsBoardProps {
   rows: LeaderboardRow[];
   emptyTitle: string;
   viewerUserId?: number | null;
-  countryFlags?: Map<string, string>;
+  countryLabels?: Map<string, string>;
   standing?: ViewerStanding | null;
   showPodium?: boolean;
   showCourses?: boolean;
@@ -202,7 +204,7 @@ function StandingsBoard({
   rows,
   emptyTitle,
   viewerUserId,
-  countryFlags,
+  countryLabels,
   standing,
   showPodium = false,
   showCourses = true,
@@ -218,19 +220,13 @@ function StandingsBoard({
   return (
     <div>
       {standing ? <ViewerStandingBar standing={standing} /> : null}
-      {showPodium ? (
-        <LeaderboardPodium
-          entries={rows}
-          countryFlags={countryFlags}
-          showCourses={showCourses}
-        />
-      ) : null}
+      {showPodium ? <LeaderboardPodium entries={rows} showCourses={showCourses} /> : null}
       {rows.length > 0 ? (
         <LeaderboardTable
           rows={rows}
           isLoading={false}
           viewerUserId={viewerUserId}
-          countryFlags={countryFlags}
+          countryLabels={countryLabels}
           emptyTitle={emptyTitle}
           showCourses={showCourses}
           showCountry={showCountry}
@@ -255,7 +251,7 @@ function StandingsBoard({
  * SCR-F7-02/03/04: Consumer-ready leaderboards with Top-3 Podium, Viewer Standing strip,
  * single-row scope switcher + inline filter, and role-gated cohort boards.
  */
-export function LeaderboardPage({ defaultTab = 'global' }: LeaderboardPageProps) {
+export function LeaderboardPage({ defaultTab = 'global', initialSeasonId }: LeaderboardPageProps) {
   const user = useAuthStore((state) => state.user);
   const userId = user?.userId ?? null;
   const permissions = useMemo(() => new Set(user?.permissions ?? []), [user?.permissions]);
@@ -276,7 +272,9 @@ export function LeaderboardPage({ defaultTab = 'global' }: LeaderboardPageProps)
       { id: 'global', label: 'Global', icon: 'globe' },
       { id: 'country', label: 'Country', icon: 'flag' },
       { id: 'season', label: 'Season', icon: 'calendar' },
-      ...(showClassTab ? [{ id: 'class' as const, label: 'Class', icon: 'my-class' as const }] : []),
+      ...(showClassTab
+        ? [{ id: 'class' as const, label: 'Class', icon: 'my-class' as const }]
+        : []),
       ...(showOrgTab
         ? [{ id: 'organization' as const, label: 'Organization', icon: 'organization' as const }]
         : []),
@@ -295,7 +293,7 @@ export function LeaderboardPage({ defaultTab = 'global' }: LeaderboardPageProps)
 
   const [page, setPage] = useState(1);
   const [countryCode, setCountryCode] = useState('');
-  const [selectedSeasonId, setSelectedSeasonId] = useState<number | null>(null);
+  const [selectedSeasonId, setSelectedSeasonId] = useState<number | null>(initialSeasonId ?? null);
   const [classId, setClassId] = useState<number | null>(null);
   const [platformOrgId, setPlatformOrgId] = useState<number | null>(null);
 
@@ -347,14 +345,16 @@ export function LeaderboardPage({ defaultTab = 'global' }: LeaderboardPageProps)
   });
 
   const effectivePlatformOrgId = platformOrgId ?? adminOrgs.data?.data?.[0]?.organizationId ?? null;
-  const orgId = isPlatformAdmin ? effectivePlatformOrgId : (myOrg.query.data?.organizationId ?? null);
+  const orgId = isPlatformAdmin
+    ? effectivePlatformOrgId
+    : (myOrg.query.data?.organizationId ?? null);
   const orgBoard = useOrgLeaderboard(activeTab === 'organization' ? orgId : null);
   const summary = useGamificationSummary();
 
-  const countryFlags = useMemo(() => {
+  const countryLabels = useMemo(() => {
     const map = new Map<string, string>();
     for (const entry of countries.data ?? []) {
-      if (entry.flagEmoji) map.set(entry.countryCode, entry.flagEmoji);
+      if (entry.countryName) map.set(entry.countryCode, entry.countryName);
     }
     return map;
   }, [countries.data]);
@@ -422,7 +422,7 @@ export function LeaderboardPage({ defaultTab = 'global' }: LeaderboardPageProps)
             value={effectiveCountryCode}
             options={list.map((entry) => ({
               value: entry.countryCode,
-              label: `${entry.flagEmoji ? `${entry.flagEmoji} ` : ''}${entry.countryName}`,
+              label: entry.countryName,
             }))}
             onChange={(event) => {
               setCountryCode(event.target.value);
@@ -434,21 +434,25 @@ export function LeaderboardPage({ defaultTab = 'global' }: LeaderboardPageProps)
       case 'season': {
         const list = seasons.data ?? [];
         if (list.length === 0) return null;
+        const selectedSeason = list.find((item) => item.seasonId === seasonId) ?? null;
         return (
-          <Select
-            inline
-            size="sm"
-            aria-label="Select season"
-            value={seasonId !== null ? String(seasonId) : ''}
-            options={list.map((item) => ({
-              value: String(item.seasonId),
-              label: `Season ${item.seasonNumber} · ${item.seasonName}`,
-            }))}
-            onChange={(event) => {
-              setSelectedSeasonId(Number(event.target.value));
-              setPage(1);
-            }}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <SeasonWindowNote season={selectedSeason} />
+            <Select
+              inline
+              size="sm"
+              aria-label="Select season"
+              value={seasonId !== null ? String(seasonId) : ''}
+              options={list.map((item) => ({
+                value: String(item.seasonId),
+                label: `Season ${item.seasonNumber} · ${item.seasonName}`,
+              }))}
+              onChange={(event) => {
+                setSelectedSeasonId(Number(event.target.value));
+                setPage(1);
+              }}
+            />
+          </div>
         );
       }
       case 'class':
@@ -505,7 +509,7 @@ export function LeaderboardPage({ defaultTab = 'global' }: LeaderboardPageProps)
             rows={toRows(global.data?.items ?? [], (entry) => entry.globalRank)}
             emptyTitle="No rankings yet"
             viewerUserId={userId}
-            countryFlags={countryFlags}
+            countryLabels={countryLabels}
             standing={globalStanding}
             showPodium={page === 1}
             pagination={{ page, total: global.data?.total ?? 0, onPageChange: setPage }}
@@ -529,7 +533,7 @@ export function LeaderboardPage({ defaultTab = 'global' }: LeaderboardPageProps)
             rows={toRows(country.data?.items ?? [], (entry) => entry.countryRank)}
             emptyTitle="No rankings in this country yet"
             viewerUserId={userId}
-            countryFlags={countryFlags}
+            countryLabels={countryLabels}
             standing={countryStanding}
             showPodium={page === 1}
             pagination={{
@@ -565,7 +569,7 @@ export function LeaderboardPage({ defaultTab = 'global' }: LeaderboardPageProps)
             rows={toSeasonRows(season.data?.items ?? [])}
             emptyTitle="No season standings yet"
             viewerUserId={userId}
-            countryFlags={countryFlags}
+            countryLabels={countryLabels}
             standing={seasonStanding}
             showPodium={page === 1}
             showCourses={false}
@@ -608,7 +612,7 @@ export function LeaderboardPage({ defaultTab = 'global' }: LeaderboardPageProps)
             )}
             emptyTitle="No student rankings yet"
             viewerUserId={userId}
-            countryFlags={countryFlags}
+            countryLabels={countryLabels}
             standing={classStanding}
             showPodium
           />
@@ -661,7 +665,7 @@ export function LeaderboardPage({ defaultTab = 'global' }: LeaderboardPageProps)
             )}
             emptyTitle="No member rankings yet"
             viewerUserId={userId}
-            countryFlags={countryFlags}
+            countryLabels={countryLabels}
             standing={orgStanding}
             showPodium
           />

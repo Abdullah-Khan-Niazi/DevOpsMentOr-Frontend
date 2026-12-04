@@ -6,24 +6,60 @@
   gap: var(--space-3);
 }
 
+.notification-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.notification-row > .notification-item {
+  flex: 1;
+  min-width: 0;
+}
+
 .notification-item {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
+  width: 100%;
+  margin: 0;
   padding: var(--space-4);
   border: 0.0625rem solid var(--color-border-default);
   border-radius: var(--radius-md);
-  background: var(--color-bg-raised);
+  background-color: var(--color-bg-raised);
   color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
   transition:
-    border-color var(--duration-fast) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard);
+    border-color var(--motion-color),
+    background-color var(--motion-color),
+    scale var(--motion-press);
+}
+
+.notification-item:hover {
+  border-color: var(--color-border-strong);
+  background-image: linear-gradient(var(--surface-hover), var(--surface-hover));
+}
+
+.notification-item:active {
+  scale: 0.992;
+  background-image: linear-gradient(var(--surface-pressed), var(--surface-pressed));
+}
+
+.notification-item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .notification-item--unread {
   border-color: var(--color-accent-600);
-  background: color-mix(in srgb, var(--color-accent-600) 6%, var(--color-bg-raised));
+  background-color: color-mix(in srgb, var(--color-accent-600) 6%, var(--color-bg-raised));
+}
+
+.notification-item--unread:hover {
+  background-image: linear-gradient(var(--surface-selected-hover), var(--surface-selected-hover));
 }
 
 .notification-item__icon {
@@ -67,7 +103,7 @@
 
 .notification-item__title {
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: var(--text-body-m);
 }
 
 .notification-item__unread {
@@ -95,36 +131,42 @@
 /* SCR-F8-01 sidebar bell (AppShell chrome) */
 .notification-bell {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 2.25rem;
   height: 2.25rem;
+  padding: 0 0.375rem;
   border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
   transition:
-    color var(--duration-fast) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard);
+    color var(--motion-color),
+    background-color var(--motion-color),
+    scale var(--motion-press);
 }
 
 .notification-bell:hover {
   color: var(--color-accent-400);
-  background: var(--color-bg-raised);
+  background-color: var(--color-bg-raised);
 }
 
-.notification-bell__badge {
-  position: absolute;
-  top: -0.25rem;
-  right: -0.25rem;
-  display: grid;
-  place-items: center;
-  min-width: 1.125rem;
-  height: 1.125rem;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-full);
-  background: var(--color-error);
-  color: var(--color-text-on-accent);
-  font-size: 0.625rem;
-  font-weight: 700;
+.notification-bell:active {
+  scale: 0.92;
+}
+
+.notification-bell:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Unread count: plain tabular text beside the bell icon (no badge box). */
+.notification-bell__count {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent-400);
+  line-height: 1;
 }
 
 /* SCR-F8-03 banner */
@@ -137,11 +179,19 @@
 }
 
 .announcement-banner[data-priority='high'] {
-  border-left: 0.1875rem solid var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 10%, var(--color-bg-raised));
+}
+
+.announcement-banner[data-priority='high'] .announcement-banner__icon {
+  color: var(--color-warning);
 }
 
 .announcement-banner[data-priority='critical'] {
-  border-left: 0.1875rem solid var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-bg-raised));
+}
+
+.announcement-banner[data-priority='critical'] .announcement-banner__icon {
+  color: var(--color-error);
 }
 
 .announcement-banner__icon {
@@ -168,6 +218,23 @@
   color: var(--color-text-link);
   font-size: var(--text-body-s);
   white-space: nowrap;
+  border-radius: var(--radius-xs);
+  transition:
+    color var(--motion-color),
+    scale var(--motion-press);
+}
+
+.announcement-banner__link:hover {
+  text-decoration: underline;
+}
+
+.announcement-banner__link:active {
+  scale: 0.96;
+}
+
+.announcement-banner__link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* SCR-F8-03 archive */
@@ -177,11 +244,11 @@
 }
 
 .announcements-page__card[data-priority='high'] {
-  border-left: 0.1875rem solid var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 8%, var(--color-bg-raised));
 }
 
 .announcements-page__card[data-priority='critical'] {
-  border-left: 0.1875rem solid var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 8%, var(--color-bg-raised));
 }
 
 .announcements-page__card-head {
@@ -266,14 +333,8 @@
   gap: var(--space-2);
   color: var(--color-text-secondary);
   font-size: var(--text-body-s);
-  cursor: pointer;
 }
 
-.preferences-page__channel input {
-  accent-color: var(--color-accent-600);
-  width: 1rem;
-  height: 1rem;
-}
 
 @media (max-width: 560px) {
   .preferences-page__row {
