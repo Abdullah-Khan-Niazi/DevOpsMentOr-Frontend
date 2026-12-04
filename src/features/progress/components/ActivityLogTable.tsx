@@ -1,41 +1,13 @@
 import { useState, useMemo } from 'react';
 import { ACTIVITY_LABELS, formatDateTime } from './activityFormat';
 import type { ActivityLogDto } from '../types';
-import { Button, EmptyState, Icon, Skeleton } from '@/shared/components';
+import { EmptyState, Skeleton, SortableHeader } from '@/shared/components';
 
 type SortColumn = 'event' | 'when';
 
 interface ActivityLogTableProps {
   items: ActivityLogDto[];
   isLoading: boolean;
-}
-
-function SortIcon({ active, direction }: { active: boolean; direction: 'asc' | 'desc' }) {
-  if (!active) {
-    return (
-      <Icon
-        name="sort"
-        size={14}
-        className="w-3.5 h-3.5 text-muted/60 group-hover:text-muted transition-colors shrink-0"
-      />
-    );
-  }
-  if (direction === 'asc') {
-    return (
-      <Icon
-        name="arrow-up"
-        size={14}
-        className="w-3.5 h-3.5 text-ink transition-transform shrink-0"
-      />
-    );
-  }
-  return (
-    <Icon
-      name="arrow-down"
-      size={14}
-      className="w-3.5 h-3.5 text-ink transition-transform shrink-0"
-    />
-  );
 }
 
 /** SCR-F5-05: paginated activity history table with column sorting. */
@@ -82,7 +54,7 @@ export function ActivityLogTable({ items, isLoading }: ActivityLogTableProps) {
               <th className="px-3 py-2 font-medium">When</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="enter-stagger">
             {Array.from({ length: 3 }, (_, index) => (
               <tr key={index}>
                 <td className="px-3 py-3">
@@ -108,51 +80,32 @@ export function ActivityLogTable({ items, isLoading }: ActivityLogTableProps) {
       <table className="w-full text-left text-sm">
         <thead>
           <tr className="text-xs text-muted">
-            <th
-              aria-sort={
-                sortColumn === 'event'
-                  ? sortDirection === 'asc'
-                    ? 'ascending'
-                    : 'descending'
-                  : 'none'
-              }
+            <SortableHeader<SortColumn>
+              column="event"
+              activeColumn={sortColumn}
+              direction={sortDirection}
+              onSort={handleSort}
               className="px-3 py-2 font-medium"
             >
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleSort('event')}
-                className="group"
-              >
-                <span>Event</span>
-                <SortIcon active={sortColumn === 'event'} direction={sortDirection} />
-              </Button>
-            </th>
-            <th
-              aria-sort={
-                sortColumn === 'when'
-                  ? sortDirection === 'asc'
-                    ? 'ascending'
-                    : 'descending'
-                  : 'none'
-              }
+              Event
+            </SortableHeader>
+            <SortableHeader<SortColumn>
+              column="when"
+              activeColumn={sortColumn}
+              direction={sortDirection}
+              onSort={handleSort}
               className="px-3 py-2 font-medium"
             >
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleSort('when')}
-                className="group"
-              >
-                <span>When</span>
-                <SortIcon active={sortColumn === 'when'} direction={sortDirection} />
-              </Button>
-            </th>
+              When
+            </SortableHeader>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="enter-stagger">
           {sortedItems.map((item) => (
-            <tr key={item.logId} className="hover:bg-surface/50 transition-colors">
+            <tr
+              key={item.logId}
+              className="[transition:background-color_var(--motion-color)] hover:bg-(--surface-hover)"
+            >
               <td className="px-3 py-2.5 text-card-foreground">
                 {ACTIVITY_LABELS[item.activityType] ?? item.activityType}
               </td>

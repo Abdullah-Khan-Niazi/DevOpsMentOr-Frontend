@@ -3,7 +3,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
-import { useAuthStore } from '@/features/auth/stores/authStore';
 import { DeleteEntityDialog } from '@/features/curriculum/components/admin/DeleteEntityDialog';
 import { LabSpecDrawer } from '@/features/curriculum/components/admin/labSpec/LabSpecDrawer';
 import { useCurriculumReferenceData } from '@/features/curriculum/hooks/useAdminCurriculum';
@@ -22,10 +21,12 @@ import {
   PageHeader,
   SearchInput,
   Select,
+  SortableHeader,
   Switch,
   Textarea,
   toast,
 } from '@/shared/components';
+import { usePermission } from '@/shared/hooks';
 import { getErrorMessage, getFieldErrors, hasCode } from '@/shared/services/apiError';
 import { pluralize, safeHttpUrl } from '@/shared/utils';
 import {
@@ -54,8 +55,38 @@ function labSpecIdFromParam(raw: string | null): number | null {
   return id > 0 ? id : null;
 }
 
-function usePermission(permission: string): boolean {
-  return useAuthStore((state) => state.user?.permissions?.includes(permission) ?? false);
+type LabSortColumn = 'labName' | 'difficulty' | 'steps' | 'readiness' | 'usage' | 'active';
+
+const ACTIVE_OPTIONS = [
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+];
+
+const READINESS_OPTIONS = [
+  { value: 'ready', label: 'Ready' },
+  { value: 'not-ready', label: 'Steps not configured' },
+];
+
+/** A lab is ready to publish when its step spec is v2 and has at least one step. */
+function isLabReady(lab: AdminLabDto): boolean {
+  return lab.specStatus === 'v2' && lab.stepCount > 0;
+}
+
+function labSortValue(lab: AdminLabDto, column: LabSortColumn): string | number {
+  switch (column) {
+    case 'labName':
+      return lab.labName.toLowerCase();
+    case 'difficulty':
+      return (lab.difficultyName ?? '').toLowerCase();
+    case 'steps':
+      return lab.stepCount;
+    case 'readiness':
+      return isLabReady(lab) ? 1 : 0;
+    case 'usage':
+      return lab.usage.itemIds.length;
+    case 'active':
+      return lab.isActive ? 1 : 0;
+  }
 }
 
 function isOptionalHttpUrl(value: string): boolean {
@@ -270,7 +301,12 @@ function LabEditDrawer({ open, lab, canManage, onClose }: LabEditDrawerProps) {
                   Cancel
                 </Button>
                 {references.difficulties.isSuccess && references.categories.isSuccess ? (
-                  <Button type="submit" form={EDIT_FORM_ID} isLoading={saving}>
+                  <Button
+                    type="submit"
+                    form={EDIT_FORM_ID}
+                    status={saving ? 'loading' : updateLab.isError ? 'error' : 'idle'}
+                    statusLabels={{ loading: 'Saving…', error: "Couldn't save" }}
+                  >
                     Save changes
                   </Button>
                 ) : null}
@@ -415,6 +451,25 @@ export function AdminLabsPage() {
   const [editing, setEditing] = useState<{ lab: AdminLabDto; key: number } | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AdminLabDto | null>(null);
+  const [activeFilter, setActiveFilter] = useState('');
+  const [readinessFilter, setReadinessFilter] = useState('');
+  const [sortCol, setSortCol] = useState<LabSortColumn | null>(null);
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
+  function handleSort(column: LabSortColumn) {
+    if (sortCol === column) {
+      setSortDir((dir) => (dir === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortCol(column);
+      setSortDir('asc');
+    }
+  }
+
+  function resetFilters() {
+    setSearch('');
+    setActiveFilter('');
+    setReadinessFilter('');
+  }
 
   // The spec drawer follows the URL; the last lab id is kept so its exit animation plays.
   const specLabId = labSpecIdFromParam(searchParams.get('drawer'));
@@ -473,12 +528,26 @@ export function AdminLabsPage() {
 
   const allLabs = labs.data ?? [];
   const needle = search.trim().toLowerCase();
+  const filtersActive = search.trim() !== '' || activeFilter !== '' || readinessFilter !== '';
   const visibleLabs = allLabs.filter(
     (lab) =>
-      needle === '' ||
-      lab.labName.toLowerCase().includes(needle) ||
-      lab.slug.toLowerCase().includes(needle),
+      (needle === '' ||
+        lab.labName.toLowerCase().includes(needle) ||
+        lab.slug.toLowerCase().includes(needle)) &&
+      (activeFilter === '' || lab.isActive === (activeFilter === 'active')) &&
+      (readinessFilter === '' || isLabReady(lab) === (readinessFilter === 'ready')),
   );
+  const sortedLabs =
+    sortCol === null
+      ? visibleLabs
+      : [...visibleLabs].sort((a, b) => {
+          const valA = labSortValue(a, sortCol);
+          const valB = labSortValue(b, sortCol);
+          if (valA < valB) return sortDir === 'asc' ? -1 : 1;
+          if (valA > valB) return sortDir === 'asc' ? 1 : -1;
+          return 0;
+        });
+  const sortProps = { activeColumn: sortCol, direction: sortDir, onSort: handleSort };
 
   const importAction = canManage ? (
     <Button variant="primary" size="sm" iconName="upload" onClick={() => setImportOpen(true)}>
@@ -508,37 +577,126 @@ export function AdminLabsPage() {
   } else {
     content = (
       <div className="flex min-h-0 flex-1 flex-col gap-4">
-        <div className="max-w-sm">
-          <SearchInput label="Search labs" value={search} onValueChange={setSearch} size="sm" />
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <SearchInput
+            label="Search labs"
+            value={search}
+            onValueChange={setSearch}
+            size="sm"
+            className="min-w-0 flex-1 basis-56"
+          />
+          <Select
+            aria-label="Filter by status"
+            size="sm"
+            inline
+            value={activeFilter}
+            onChange={(e) => setActiveFilter(e.target.value)}
+            options={ACTIVE_OPTIONS}
+            placeholder="All statuses"
+          />
+          <Select
+            aria-label="Filter by readiness"
+            size="sm"
+            inline
+            value={readinessFilter}
+            onChange={(e) => setReadinessFilter(e.target.value)}
+            options={READINESS_OPTIONS}
+            placeholder="All readiness"
+          />
+          {filtersActive ? (
+            <Button variant="ghost" size="sm" onClick={resetFilters}>
+              Reset
+            </Button>
+          ) : null}
         </div>
         {visibleLabs.length === 0 ? (
-          <EmptyState icon="search" title="No labs match" />
+          <EmptyState
+            icon="search"
+            title="No labs match"
+            message="Nothing matches the current search or filters."
+            action={
+              filtersActive ? (
+                <Button variant="secondary" onClick={resetFilters}>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <div className="min-h-0 flex-1 overflow-auto">
             <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
               <thead>
-                <tr className="font-mono text-xs uppercase tracking-wide text-muted">
-                  <th className="px-3 py-2 font-medium">Lab</th>
-                  <th className="px-3 py-2 font-medium">Difficulty</th>
-                  <th className="px-3 py-2 font-medium">Steps</th>
-                  <th className="px-3 py-2 font-medium">Readiness</th>
-                  <th className="px-3 py-2 font-medium">Usage</th>
-                  <th className="px-3 py-2 font-medium">Active</th>
+                <tr className="font-mono text-xs text-muted">
+                  <SortableHeader<LabSortColumn>
+                    column="labName"
+                    className="px-3 py-2 font-medium"
+                    {...sortProps}
+                  >
+                    Lab
+                  </SortableHeader>
+                  <SortableHeader<LabSortColumn>
+                    column="difficulty"
+                    className="px-3 py-2 font-medium"
+                    {...sortProps}
+                  >
+                    Difficulty
+                  </SortableHeader>
+                  <SortableHeader<LabSortColumn>
+                    column="steps"
+                    className="px-3 py-2 font-medium"
+                    {...sortProps}
+                  >
+                    Steps
+                  </SortableHeader>
+                  <SortableHeader<LabSortColumn>
+                    column="readiness"
+                    className="px-3 py-2 font-medium"
+                    {...sortProps}
+                  >
+                    Readiness
+                  </SortableHeader>
+                  <SortableHeader<LabSortColumn>
+                    column="usage"
+                    className="px-3 py-2 font-medium"
+                    {...sortProps}
+                  >
+                    Usage
+                  </SortableHeader>
+                  <SortableHeader<LabSortColumn>
+                    column="active"
+                    className="px-3 py-2 font-medium"
+                    {...sortProps}
+                  >
+                    Active
+                  </SortableHeader>
                   <th className="px-3 py-2 font-medium">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
-              <tbody>
-                {visibleLabs.map((lab) => {
-                  const ready = lab.specStatus === 'v2' && lab.stepCount > 0;
+              <tbody className="enter-stagger">
+                {sortedLabs.map((lab) => {
+                  const ready = isLabReady(lab);
                   const moduleCount = lab.usage.itemIds.length;
                   const switchPending =
                     setActive.isPending && setActive.variables?.labId === lab.labId;
                   return (
-                    <tr key={lab.labId} className="transition-colors hover:bg-pearl-100">
+                    <tr
+                      key={lab.labId}
+                      className="[transition:background-color_var(--motion-color)] hover:bg-(--surface-hover)"
+                    >
                       <td className="px-3 py-2.5">
-                        <div className="font-medium">{lab.labName}</div>
+                        <div className="flex items-center gap-1.5 font-medium">
+                          {lab.isPremium ? (
+                            <Icon
+                              name="lock"
+                              size={14}
+                              title="Premium lab"
+                              className="text-muted"
+                            />
+                          ) : null}
+                          <span>{lab.labName}</span>
+                        </div>
                         <div className="font-mono text-xs text-muted">{lab.slug}</div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-muted">

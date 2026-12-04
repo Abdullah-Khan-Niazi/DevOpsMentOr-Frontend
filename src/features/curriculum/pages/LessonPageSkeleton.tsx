@@ -3,7 +3,7 @@ import { Skeleton, SkeletonText } from '@/shared/components/Skeleton';
 /** Lesson page while the item loads: header, prose lines, completion row and pager. */
 export function LessonPageSkeleton() {
   return (
-    <div className="skeleton-page w-full min-w-0" aria-label="Loading lesson" role="status">
+    <div className="page-skeleton w-full min-w-0" aria-label="Loading lesson" role="status">
       <div className="flex items-center gap-3">
         <Skeleton className="h-8 w-8 rounded-sm" />
         <Skeleton className="h-7 w-72 max-w-full rounded-md" />

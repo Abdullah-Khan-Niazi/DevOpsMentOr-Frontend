@@ -1,5 +1,16 @@
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Button } from '@/shared/components';
 import { safeHttpUrl } from '@/shared/utils';
+import { StagedLoader } from './StagedLoader';
+
+const TERMINAL_STAGES = [
+  'Attaching terminal',
+  'Connecting to your session',
+  'Almost ready',
+] as const;
+
+/** A terminal that has not signalled `load` after this long is treated as unresponsive. */
+const TERMINAL_LOAD_TIMEOUT_MS = 20_000;
 
 export interface TerminalFrameProps {
   /** Terminal URL from the active lab environment. Rendered only when it is an absolute http(s) URL. */
@@ -14,6 +25,20 @@ export const TerminalFrame = memo(function TerminalFrame({ url, reloadKey }: Ter
   const terminalOrigin = src ? new URL(src).origin : null;
   const wrapRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
+  // Loading is tracked per frame identity (reconnect or new URL restarts it) so no effect resets state.
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [timedOutKey, setTimedOutKey] = useState<string | null>(null);
+  const loadKey = `${reloadKey}|${attempt}|${src ?? ''}`;
+  const loading = loadedKey !== loadKey;
+  const timedOut = loading && timedOutKey === loadKey;
+
+  // Fallback for a terminal that never finishes loading: name it and offer a fresh frame.
+  useEffect(() => {
+    if (!src || !loading) return undefined;
+    const timer = window.setTimeout(() => setTimedOutKey(loadKey), TERMINAL_LOAD_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [src, loading, loadKey]);
 
   // The pane resizes with the split handle and the window: tell the terminal page to refit.
   // Messages target the terminal origin only (never '*').
@@ -40,9 +65,33 @@ export const TerminalFrame = memo(function TerminalFrame({ url, reloadKey }: Ter
     <div
       ref={wrapRef}
       className="terminal-iframe-wrap relative flex min-h-0 flex-1 overflow-hidden bg-ink-deep"
+      aria-busy={loading ? 'true' : undefined}
     >
+      {loading && !timedOut ? (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-ink-deep">
+          <StagedLoader stages={TERMINAL_STAGES} />
+        </div>
+      ) : null}
+      {timedOut ? (
+        <div
+          role="alert"
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-ink-deep p-6 text-center text-pearl-100"
+        >
+          <p className="m-0 max-w-md font-mono text-sm text-pearl-100">
+            The terminal did not finish loading. Your session may still be starting.
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            iconName="refresh"
+            onClick={() => setAttempt((count) => count + 1)}
+          >
+            Reload terminal
+          </Button>
+        </div>
+      ) : null}
       <iframe
-        key={reloadKey}
+        key={`${reloadKey}|${attempt}`}
         ref={frameRef}
         title="Lab terminal"
         src={src}
@@ -51,6 +100,7 @@ export const TerminalFrame = memo(function TerminalFrame({ url, reloadKey }: Ter
         sandbox="allow-scripts allow-same-origin allow-forms"
         className="terminal-iframe absolute inset-y-0 left-0 h-full border-0 bg-ink-deep"
         onLoad={(event) => {
+          setLoadedKey(loadKey);
           event.currentTarget.contentWindow?.postMessage({ type: 'resize' }, terminalOrigin);
         }}
       />

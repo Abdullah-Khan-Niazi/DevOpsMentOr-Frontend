@@ -10,30 +10,21 @@ import {
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { getStatusCode } from '@/shared/services';
-import { useModuleItemsProgress } from '@/features/progress/hooks/useProgress';
+import { safeLinkUrl } from '@/shared/utils';
+import {
+  useContinueLearningPointer,
+  useModuleItemsProgress,
+} from '@/features/progress/hooks/useProgress';
 import { ModuleItemRow } from '../components/learn/ModuleItemRow';
 import { AccessDeniedState } from '../components/learn/AccessDeniedState';
 import { CourseOutlineDrawer } from '../components/learn/CourseOutlineDrawer';
 import { useLearnCourse, useLearnModule, useLearnModuleItems } from '../hooks/useCurriculum';
-import type { ModuleItemDto } from '../types';
+import { findResumeItem, getModuleItemRoute } from '../hooks/useCourseSequence';
 import { LearnModulePageSkeleton } from './LearnModulePageSkeleton';
 
 function parseId(raw: string | undefined): number | null {
   const id = Number(raw);
   return Number.isInteger(id) && id > 0 ? id : null;
-}
-
-/** Route for a module item by kind, or null when the item has no destination. */
-function itemRoute(item: ModuleItemDto): string | null {
-  if (item.kind === 'lab') {
-    return item.lab
-      ? `${generatePath(ROUTES.LEARN_LAB, { labId: String(item.lab.labId) })}?itemId=${item.itemId}`
-      : null;
-  }
-  if (item.kind === 'quiz') {
-    return item.quiz ? generatePath(ROUTES.LEARN_QUIZ, { quizId: String(item.quiz.quizId) }) : null;
-  }
-  return generatePath(ROUTES.LEARN_LESSON, { lessonId: String(item.itemId) });
 }
 
 function NotFoundState() {
@@ -66,6 +57,7 @@ export function LearnModulePage() {
   const courseQuery = useLearnCourse(courseId);
   const itemsQuery = useLearnModuleItems(moduleId);
   const progressQuery = useModuleItemsProgress(moduleId);
+  const continuePointer = useContinueLearningPointer();
 
   if (moduleId === null) return <NotFoundState />;
 
@@ -96,10 +88,27 @@ export function LearnModulePage() {
   const { access } = courseQuery.data;
   const backTo = generatePath(ROUTES.LEARN_COURSE, { courseId: String(module.courseId) });
 
+  const slidesHref = safeLinkUrl(module.slidesUrl);
+  const resumeItem = access.canAccess ? findResumeItem(itemsQuery.data, progressQuery.data) : null;
+  const resumeTo = resumeItem ? getModuleItemRoute(resumeItem) : null;
+  const hasStarted = (progressQuery.data ?? []).some((row) => row.isCompleted);
+
   const outlineButton = (
-    <Button variant="secondary" iconName="list" onClick={() => setOutlineOpen(true)}>
-      Course outline
-    </Button>
+    <div className="flex flex-wrap items-center gap-2">
+      {slidesHref ? (
+        <Button variant="secondary" iconName="slides" href={slidesHref} external>
+          Slides
+        </Button>
+      ) : null}
+      <Button variant="secondary" iconName="list" onClick={() => setOutlineOpen(true)}>
+        Course outline
+      </Button>
+      {resumeTo ? (
+        <Button variant="primary" iconName="play" href={resumeTo}>
+          {hasStarted ? 'Continue' : 'Start'}
+        </Button>
+      ) : null}
+    </div>
   );
 
   if (itemsQuery.isError) {
@@ -135,14 +144,15 @@ export function LearnModulePage() {
       {items.length === 0 ? (
         <EmptyState icon="checklist" title="Nothing published yet" />
       ) : (
-        <ol aria-label="Module items" className="flex flex-col gap-1">
+        <ol aria-label="Module items" className="enter-stagger flex flex-col gap-1">
           {items.map((item) => (
             <li key={item.itemId}>
               <ModuleItemRow
                 item={item}
                 progress={progressById.get(item.itemId)}
                 locked={!access.canAccess}
-                to={access.canAccess ? itemRoute(item) : null}
+                to={access.canAccess ? getModuleItemRoute(item) : null}
+                selected={item.itemId === continuePointer.data?.lessonId}
               />
             </li>
           ))}

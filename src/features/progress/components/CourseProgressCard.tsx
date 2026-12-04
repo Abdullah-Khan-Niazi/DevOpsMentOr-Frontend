@@ -48,7 +48,7 @@ export function CourseProgressCard({ course, isLoading }: CourseProgressCardProp
               fill="none"
               strokeWidth="6"
               strokeLinecap="round"
-              className="stroke-brand-600 transition-[stroke-dashoffset] duration-500"
+              className="stroke-brand-600 transition-[stroke-dashoffset] duration-(--duration-slow)"
               strokeDasharray={circumference}
               strokeDashoffset={dashOffset}
             />

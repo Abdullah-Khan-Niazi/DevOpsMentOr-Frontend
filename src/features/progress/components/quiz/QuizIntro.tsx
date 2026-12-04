@@ -105,7 +105,12 @@ export function QuizIntro({
           status.openAttemptId !== null ? (
             <Button onClick={onResume}>Resume quiz</Button>
           ) : (
-            <Button onClick={onStart} isLoading={startPending} disabled={blocked}>
+            <Button
+              onClick={onStart}
+              isLoading={startPending}
+              loadingLabel="Starting your attempt"
+              disabled={blocked}
+            >
               Start quiz
             </Button>
           )

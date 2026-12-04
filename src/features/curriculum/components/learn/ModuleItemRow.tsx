@@ -13,10 +13,18 @@ interface ModuleItemRowProps {
   locked: boolean;
   /** Route for the item, or null when the item has no destination. */
   to: string | null;
+  /** The learner's current item: its row is marked selected. */
+  selected?: boolean;
 }
 
 /** One ordered item of a module outline: kind icon, title, meta and completion or lock state. */
-export function ModuleItemRow({ item, progress, locked, to }: ModuleItemRowProps) {
+export function ModuleItemRow({
+  item,
+  progress,
+  locked,
+  to,
+  selected = false,
+}: ModuleItemRowProps) {
   const isUnavailableLab = item.kind === 'lab' && (item.lab?.stepCount ?? 0) === 0;
   const inactive = locked || to === null || isUnavailableLab;
   const lockTitle = locked ? 'Locked' : 'Not available yet';
@@ -38,9 +46,7 @@ export function ModuleItemRow({ item, progress, locked, to }: ModuleItemRowProps
 
   let status: ReactNode = null;
   if (inactive) {
-    status = (
-      <Icon name="lock" size={18} title={lockTitle} className="shrink-0 text-muted-foreground" />
-    );
+    status = <Icon name="lock" size={18} title={lockTitle} className="shrink-0 text-muted" />;
   } else if (progress?.isCompleted) {
     status = (
       <Icon
@@ -55,7 +61,7 @@ export function ModuleItemRow({ item, progress, locked, to }: ModuleItemRowProps
 
   const content = (
     <>
-      <span className={cn('flex shrink-0', inactive ? 'text-muted' : 'text-muted-foreground')}>
+      <span className="flex shrink-0 text-muted">
         <ItemKindIcon kind={item.kind} contentType={item.contentType} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -65,7 +71,7 @@ export function ModuleItemRow({ item, progress, locked, to }: ModuleItemRowProps
           {item.title}
         </span>
         {meta.length > 0 ? (
-          <span className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+          <span className="flex flex-wrap gap-x-3 text-sm text-muted">
             {meta.map((entry, entryIndex) => (
               <span key={entryIndex}>{entry}</span>
             ))}
@@ -80,7 +86,7 @@ export function ModuleItemRow({ item, progress, locked, to }: ModuleItemRowProps
 
   if (!to || inactive) {
     return (
-      <div aria-disabled="true" className={cn(base, 'opacity-70')}>
+      <div aria-disabled="true" className={cn(base, 'cursor-not-allowed')}>
         {content}
       </div>
     );
@@ -89,9 +95,10 @@ export function ModuleItemRow({ item, progress, locked, to }: ModuleItemRowProps
   return (
     <Link
       to={to}
+      aria-current={selected ? 'true' : undefined}
       className={cn(
         base,
-        'transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]',
+        'state-layer press-squish focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]',
       )}
     >
       {content}

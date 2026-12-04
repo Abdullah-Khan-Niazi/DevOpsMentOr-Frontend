@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useAuthStore } from '@/features/auth/stores/authStore';
 import {
   Button,
   Drawer,
@@ -12,6 +11,7 @@ import {
   Textarea,
   type TabSwitcherItem,
 } from '@/shared/components';
+import { usePermission } from '@/shared/hooks';
 import {
   getErrorCode,
   getErrorMessage,
@@ -138,9 +138,7 @@ function activationMessage(error: unknown): string {
 }
 
 export function LabSpecDrawer({ open, labId, onClose }: LabSpecDrawerProps) {
-  const canManage = useAuthStore(
-    (state) => state.user?.permissions?.includes(LABS_PERMISSION) ?? false,
-  );
+  const canManage = usePermission(LABS_PERMISSION);
   const labQuery = useAdminLab(labId, open && canManage);
   const lab = labQuery.data?.labId === labId ? labQuery.data : undefined;
   const initial = useMemo(() => (lab ? createSession(lab) : null), [lab]);
@@ -421,8 +419,9 @@ export function LabSpecDrawer({ open, labId, onClose }: LabSpecDrawerProps) {
       {session && canManage ? (
         <Button
           variant="primary"
-          isLoading={save.isPending}
-          isSuccess={save.isSuccess && !save.isPending}
+          status={save.isPending ? 'loading' : save.isSuccess ? 'success' : 'idle'}
+          statusLabels={{ loading: 'Saving…', success: 'Saved' }}
+          onStatusSettled={() => save.reset()}
           disabled={!canSave}
           onClick={() => void handleSave()}
         >

@@ -88,12 +88,13 @@ export function StepIndicator({
             disabled={locked}
             tabIndex={step.stepId === tabStopId ? 0 : -1}
             aria-current={current ? 'step' : undefined}
+            data-selected={viewing ? 'true' : undefined}
             aria-label={`Step ${step.position}, ${step.title}, ${STATUS_LABEL[step.status]}`}
             title={step.title}
             onClick={() => onSelect(step.stepId)}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={cn(
-              'flex min-w-0 flex-1 items-center rounded-sm py-2.5 transition-opacity duration-200',
+              'group state-layer flex min-w-0 flex-1 items-center rounded-sm py-2.5 [transition:opacity_var(--motion-state)]',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper',
               locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
             )}
@@ -101,7 +102,7 @@ export function StepIndicator({
             <span
               aria-hidden="true"
               className={cn(
-                'block h-1.5 w-full rounded-full transition-colors duration-200',
+                'block h-1.5 w-full rounded-full [transition:background-color_var(--motion-color),height_var(--motion-indicator)] group-enabled:group-hover:h-2 group-enabled:group-active:h-1',
                 FILL_CLASS[step.status],
                 viewing && 'ring-2 ring-brand-600 ring-offset-2 ring-offset-paper',
               )}

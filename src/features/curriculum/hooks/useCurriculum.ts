@@ -29,6 +29,9 @@ export function useLearnCourseResources(courseId: number | null, enabled = true)
     queryKey: QUERY_KEYS.learn.courseResources(courseId ?? 0),
     queryFn: () => curriculumService.getCourseResources(courseId as number),
     enabled: enabled && courseId !== null && courseId > 0,
+    // Presigned URLs live an hour; refetch well before they lapse.
+    staleTime: 45 * 60 * 1000,
+    refetchInterval: 50 * 60 * 1000,
     retry: false,
   });
 }

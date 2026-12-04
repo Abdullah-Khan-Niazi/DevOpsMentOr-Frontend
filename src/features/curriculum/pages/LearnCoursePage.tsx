@@ -7,6 +7,7 @@ import {
   EmptyState,
   ErrorState,
   Icon,
+  IconButton,
   Markdown,
   PageHeader,
   ProgressBar,
@@ -22,6 +23,7 @@ import {
 } from '@/features/progress/hooks/useProgress';
 import { progressService } from '@/features/progress/services';
 import type { ModuleItemProgressDto, ModuleProgressSummary } from '@/features/progress/types';
+import { ReportModal } from '@/features/community';
 import { AccessDeniedState } from '../components/learn/AccessDeniedState';
 import { CourseResourcesPanel } from '../components/learn/CourseResourcesPanel';
 import { DevOpsDomainArt } from '../components/learn/DevOpsDomainArt';
@@ -83,7 +85,6 @@ function ModuleSyllabusCard({
   locked: boolean;
   defaultOpen: boolean;
 }) {
-  const navigate = useNavigate();
   const [open, setOpen] = useState(defaultOpen);
   const panelId = `course-module-panel-${module.moduleId}`;
   const duration = formatDuration({ minutes: module.estimatedMinutes });
@@ -113,7 +114,7 @@ function ModuleSyllabusCard({
   return (
     <article
       className={cn(
-        'rounded-xl border border-paper-line bg-pearl-100 p-5 shadow-xs transition-shadow duration-(--duration-fast) ease-(--ease-apple-out)',
+        'rounded-xl border border-paper-line bg-pearl-100 p-5 shadow-xs [transition:box-shadow_var(--motion-color)]',
         locked ? 'opacity-75' : 'hover:shadow-sm',
       )}
     >
@@ -136,11 +137,9 @@ function ModuleSyllabusCard({
               <h3 className="text-base font-bold tracking-tight text-card-foreground sm:text-lg">
                 {module.title}
               </h3>
-              <span className="rounded-md bg-paper-dim px-2 py-0.5 font-mono text-xs font-medium text-muted">
-                {statusLabel}
-              </span>
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-xs text-muted">
+              <span>{statusLabel}</span>
               {duration ? <span>{duration}</span> : null}
               <span>{pluralize(module.lessonCount, 'item', 'items')}</span>
             </div>
@@ -172,24 +171,17 @@ function ModuleSyllabusCard({
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen((value) => !value)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-ink transition-colors hover:bg-pearl-200 focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
+          className="state-layer press-squish inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-ink focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
         >
           <span>{open ? 'Hide module details' : 'View module details'}</span>
-          <Icon
-            name="chevron-down"
-            size={16}
-            className="chevron-rotate shrink-0 text-ink"
-            data-open={open ? 'true' : 'false'}
-          />
+          <Icon name="chevron-down" size={16} disclosure className="shrink-0 text-ink" />
         </button>
 
         {!locked ? (
           <Button
             variant={completed ? 'secondary' : 'primary'}
             size="sm"
-            onClick={() =>
-              navigate(generatePath(ROUTES.LEARN_MODULE, { moduleId: String(module.moduleId) }))
-            }
+            href={generatePath(ROUTES.LEARN_MODULE, { moduleId: String(module.moduleId) })}
           >
             {completed ? 'Review module' : pct > 0 ? 'Continue module' : 'Start module'}
           </Button>
@@ -212,7 +204,7 @@ function ModuleSyllabusCard({
           ) : (itemsQuery.data ?? []).length === 0 ? (
             <p className="py-2 text-sm text-muted">No items published in this module.</p>
           ) : (
-            <ul className="flex flex-col gap-1">
+            <ul className="enter-stagger flex flex-col gap-1">
               {(itemsQuery.data ?? []).map((item) => (
                 <li key={item.itemId}>
                   <ModuleItemRow
@@ -258,6 +250,7 @@ export function LearnCoursePage() {
   const { courseId: rawCourseId } = useParams();
   const courseId = parseId(rawCourseId);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const detail = useLearnCourse(courseId);
   const courseProgress = useCourseProgressById(courseId);
@@ -311,13 +304,22 @@ export function LearnCoursePage() {
 
         <div className="relative z-1 flex flex-col justify-between gap-6 md:flex-row md:items-center">
           <div className="min-w-0 flex-1 space-y-4">
-            <Link
-              to={ROUTES.LEARN}
-              className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-pearl-200 transition-colors hover:text-pearl-100"
-            >
-              <Icon name="arrow-left" size={14} />
-              <span>All courses</span>
-            </Link>
+            <div className="flex items-center justify-between gap-3">
+              <Link
+                to={ROUTES.LEARN}
+                className="state-layer press-squish -mx-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-mono text-xs font-medium text-pearl-200 hover:text-pearl-100 focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
+              >
+                <Icon name="arrow-left" size={14} />
+                <span>All courses</span>
+              </Link>
+              <IconButton
+                icon="flag"
+                label="Report course"
+                size="sm"
+                selected={reportOpen}
+                onClick={() => setReportOpen(true)}
+              />
+            </div>
 
             <h1 className="text-2xl font-bold tracking-tight text-pearl-100 sm:text-3xl">
               {course.title}
@@ -325,14 +327,10 @@ export function LearnCoursePage() {
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               {access.canAccess && startTarget ? (
-                <button
-                  type="button"
-                  onClick={() => navigate(startTarget)}
-                  className="learn-hero__cta"
-                >
+                <Link to={startTarget} className="learn-hero__cta state-layer press-squish">
                   <Icon name="play" size={16} />
                   <span>{started ? 'Resume learning' : 'Start course'}</span>
-                </button>
+                </Link>
               ) : null}
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-1 font-mono text-xs text-pearl-200">
@@ -356,7 +354,7 @@ export function LearnCoursePage() {
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink">
                   <div
-                    className="h-full rounded-full bg-pearl-100 transition-all duration-(--duration-base) ease-(--ease-apple-out)"
+                    className="h-full rounded-full bg-pearl-100 [transition:width_var(--motion-page)]"
                     style={{
                       width: `${Math.min(100, Math.max(0, courseProgress.data.progressPercentage))}%`,
                     }}
@@ -431,15 +429,11 @@ export function LearnCoursePage() {
                 <button
                   type="button"
                   onClick={() => setDescriptionExpanded((value) => !value)}
-                  className="inline-flex cursor-pointer items-center gap-1 text-sm font-semibold text-ink hover:underline"
+                  aria-expanded={descriptionExpanded}
+                  className="state-layer press-squish -mx-2 inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-ink focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
                 >
                   <span>{descriptionExpanded ? 'Show less' : 'Read more'}</span>
-                  <Icon
-                    name="chevron-down"
-                    size={15}
-                    className="chevron-rotate"
-                    data-open={descriptionExpanded ? 'true' : 'false'}
-                  />
+                  <Icon name="chevron-down" size={15} disclosure />
                 </button>
               ) : null}
             </section>
@@ -461,7 +455,7 @@ export function LearnCoursePage() {
             {modules.length === 0 ? (
               <EmptyState icon="module" title="Nothing published yet" />
             ) : (
-              <div className="flex flex-col gap-4">
+              <div className="enter-stagger flex flex-col gap-4">
                 {modules.map((module, index) => (
                   <ModuleSyllabusCard
                     key={module.moduleId}
@@ -550,6 +544,13 @@ export function LearnCoursePage() {
           ) : null}
         </aside>
       </div>
+
+      <ReportModal
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        targetType="course"
+        targetId={course.courseId}
+      />
     </div>
   );
 }

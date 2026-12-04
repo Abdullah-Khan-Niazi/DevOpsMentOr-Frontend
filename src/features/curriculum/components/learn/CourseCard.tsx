@@ -34,7 +34,7 @@ export function CourseCard({ course, progress, to }: CourseCardProps) {
       to={to}
       className="block h-full rounded-lg focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
     >
-      <article className="learn-course-card motion-lift">
+      <article className="learn-course-card state-layer">
         <div className="space-y-3">
           <div className="flex items-start justify-between gap-3">
             <h3 className="line-clamp-2 text-lg font-bold leading-snug tracking-tight text-card-foreground">
@@ -70,7 +70,7 @@ export function CourseCard({ course, progress, to }: CourseCardProps) {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between font-mono text-xs tabular-nums text-muted">
                 <span>{progress.isCompleted ? 'Completed' : 'In progress'}</span>
-                <span>{progress.progressPercentage}%</span>
+                <span>{Math.round(progress.progressPercentage)}%</span>
               </div>
               <ProgressBar
                 value={progress.progressPercentage}
@@ -86,7 +86,10 @@ export function CourseCard({ course, progress, to }: CourseCardProps) {
                 <img
                   src={authorAvatar}
                   alt={authorName}
+                  width={28}
+                  height={28}
                   loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   className="size-7 shrink-0 rounded-full border border-paper-line object-cover"
                 />

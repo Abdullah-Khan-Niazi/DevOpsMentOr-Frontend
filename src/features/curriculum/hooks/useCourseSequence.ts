@@ -21,6 +21,19 @@ export function getModuleItemRoute(item: ModuleItemDto): string | null {
   return ROUTES.LEARN_LESSON.replace(':lessonId', String(item.itemId));
 }
 
+/** First incomplete item of a module in spine order, else its first item (null for an empty module). */
+export function findResumeItem(
+  items: ModuleItemDto[] | undefined,
+  progress: ReadonlyArray<{ itemId: number; isCompleted: boolean }> | undefined,
+): ModuleItemDto | null {
+  if (!items || items.length === 0) return null;
+  const ordered = [...items].sort((a, b) => a.position - b.position);
+  const completed = new Set(
+    (progress ?? []).filter((row) => row.isCompleted).map((row) => row.itemId),
+  );
+  return ordered.find((item) => !completed.has(item.itemId)) ?? ordered[0];
+}
+
 export interface CourseSequenceTarget {
   title: string;
   to: string;
@@ -40,6 +53,12 @@ export interface UseCourseSequenceResult {
   resolvedCourseId: number | null;
   courseTitle: string | null;
   courseModules: ModuleDto[];
+  /** The module the current item belongs to, once the course modules are loaded. */
+  currentModule: ModuleDto | null;
+  /** Ordered items of the current module. */
+  moduleItems: ModuleItemDto[];
+  /** Zero-based position of the current item inside its module, or -1 while unknown. */
+  currentItemIndex: number;
   prevItem: CourseSequenceTarget | null;
   nextItem: CourseSequenceTarget | null;
   isLastItemInCourse: boolean;
@@ -192,6 +211,9 @@ export function useCourseSequence({
     resolvedCourseId,
     courseTitle: courseQuery.data?.course.title ?? null,
     courseModules,
+    currentModule: currentModuleIndex >= 0 ? courseModules[currentModuleIndex] : null,
+    moduleItems: currentItems,
+    currentItemIndex,
     prevItem,
     nextItem,
     isLastItemInCourse,

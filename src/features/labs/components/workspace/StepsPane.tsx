@@ -106,6 +106,9 @@ function StepChecklistItem({
     !result.labCompleted &&
     (!result.alreadyPassed || !result.passed);
 
+  const answerRejected =
+    result !== null && result.stepId === step.stepId && !result.passed && !result.alreadyPassed;
+
   async function handleReveal(hintIndex: number) {
     setRevealError(null);
     setHintsVisible(true);
@@ -119,7 +122,7 @@ function StepChecklistItem({
   return (
     <div
       className={cn(
-        'rounded-md p-3 transition-colors duration-(--duration-fast)',
+        'rounded-md p-3 [transition:background-color_var(--motion-color)]',
         isPassed ? 'bg-check-success/10' : isSelected ? 'bg-paper' : 'bg-paper/55',
         isLocked && 'opacity-55',
       )}
@@ -130,7 +133,7 @@ function StepChecklistItem({
           disabled={isLocked}
           onClick={() => onSelectStep(step.stepId)}
           className={cn(
-            'flex min-w-0 flex-1 items-start gap-2.5 text-left',
+            'state-layer flex min-w-0 flex-1 items-start gap-2.5 rounded-sm text-left',
             isLocked ? 'cursor-not-allowed' : 'cursor-pointer',
           )}
         >
@@ -151,7 +154,7 @@ function StepChecklistItem({
           <span
             className={cn(
               'pt-0.5 text-xs font-medium text-card-foreground',
-              isLocked && 'blur-[0.04rem] select-none',
+              isLocked && 'select-none',
             )}
           >
             {step.title}
@@ -183,7 +186,7 @@ function StepChecklistItem({
       </div>
 
       {isSelected ? (
-        <div className="mt-3 flex flex-col gap-4 pl-7">
+        <div className="motion-fade-in mt-3 flex flex-col gap-4 pl-7">
           <StepPanel
             key={step.stepId}
             step={step}
@@ -194,6 +197,7 @@ function StepChecklistItem({
             retryAfterSeconds={retryAfterSeconds}
             readOnly={readOnly}
             practiceResult={practiceResult}
+            answerRejected={answerRejected}
             hideTitle
             hideTaskCheckButton
           />
@@ -258,6 +262,7 @@ export function StepsPane({
   const shownStep = state.steps.find((step) => step.stepId === shownStepId) ?? null;
   const completed = state.completedAt !== null && shownStep === null;
   const effectiveTotalXp = getEffectiveLabTotalXp(state);
+  const passedStepCount = state.steps.filter((step) => step.status === 'passed').length;
 
   return (
     <section
@@ -268,8 +273,8 @@ export function StepsPane({
       <header className="flex h-11 shrink-0 items-center justify-between gap-2 bg-paper/70 px-4">
         <div className="flex min-w-0 items-center gap-2">
           <Icon name="terminal" size={16} className="text-muted" />
-          <h2 className="m-0 truncate font-mono text-xs font-semibold uppercase tracking-wider text-card-foreground">
-            Lab Scenario &amp; Steps
+          <h2 className="m-0 truncate text-sm font-semibold text-card-foreground">
+            Lab scenario and steps
           </h2>
         </div>
 
@@ -311,9 +316,12 @@ export function StepsPane({
           <EmptyState icon="lab" title="This lab has no steps yet" />
         ) : (
           <div className="flex flex-col gap-3">
-            <span className="font-mono text-xs font-bold uppercase text-card-foreground">
-              Steps
-            </span>
+            <h3 className="m-0 flex items-baseline justify-between gap-2 text-sm font-semibold text-card-foreground">
+              <span>Steps</span>
+              <span className="font-mono text-xs font-normal text-muted tabular-nums">
+                {passedStepCount} of {state.steps.length}
+              </span>
+            </h3>
 
             <div className="flex flex-col gap-2">
               {state.steps.map((step) => {

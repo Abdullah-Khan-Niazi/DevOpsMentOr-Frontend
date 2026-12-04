@@ -1,9 +1,9 @@
 import { Skeleton } from '@/shared/components/Skeleton';
 
-/** Learn catalog placeholder: multi-shade hero banner, topic pills, filter bar, and 3-column course grid. */
+/** Learn catalog placeholder: multi-shade hero banner, topic filters, filter bar, and 3-column course grid. */
 export function LearnPageSkeleton() {
   return (
-    <div className="page-skeleton" role="status" aria-label="Loading learn" aria-busy="true">
+    <div className="page-skeleton" role="status" aria-label="Loading courses" aria-busy="true">
       <div className="rounded-xl bg-ink-soft/15 p-6 sm:p-8">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
           <div className="flex-1 space-y-3">
@@ -25,7 +25,7 @@ export function LearnPageSkeleton() {
         <Skeleton className="h-5 w-24 rounded-xs" />
         <div className="flex flex-wrap items-center gap-3">
           <Skeleton className="h-10 w-full rounded-sm sm:w-72" />
-          <Skeleton className="h-10 w-72 rounded-md" />
+          <Skeleton className="h-10 w-full rounded-md sm:w-72" />
         </div>
       </div>
 

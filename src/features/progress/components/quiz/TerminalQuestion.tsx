@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { useLabEnvironment } from '@/features/labs/hooks/useLabEnvironment';
 import {
   EnvironmentPanel,
@@ -8,7 +7,7 @@ import {
 import type { ActiveInstanceDto } from '@/features/labs/types';
 import { useStageTerminal } from '@/features/progress/hooks/useQuiz';
 import type { LearnerQuizQuestionDto } from '@/features/progress/types';
-import { Button, EmptyState, ErrorState, Icon, Skeleton } from '@/shared/components';
+import { Button, EmptyState, ErrorState, Skeleton } from '@/shared/components';
 import { ERROR_CODES, ROUTES } from '@/shared/constants';
 import { hasCode, LONG_REQUEST_TIMEOUT_MS } from '@/shared/services';
 import { QuestionView } from './QuestionView';
@@ -170,14 +169,9 @@ export function TerminalQuestion({
           icon="lock"
           title="This lab needs a plan"
           action={
-            <Link to={ROUTES.BILLING} className="btn btn--primary btn--md motion-press">
-              <span className="btn__content">
-                <span className="btn__icon" aria-hidden="true">
-                  <Icon name="rocket" size={18} />
-                </span>
-                <span className="btn__label">Upgrade</span>
-              </span>
-            </Link>
+            <Button href={ROUTES.BILLING} iconName="rocket">
+              Upgrade
+            </Button>
           }
         />
       </Centered>
@@ -219,7 +213,12 @@ export function TerminalQuestion({
         <QuestionView question={question} value={value} onChange={onChange} disabled={disabled} />
         {isCheck ? (
           <div>
-            <Button onClick={onCheck} isLoading={checkPending} disabled={disabled || !checkReady}>
+            <Button
+              onClick={onCheck}
+              isLoading={checkPending}
+              loadingLabel="Checking your work"
+              disabled={disabled || !checkReady}
+            >
               Check my work
             </Button>
           </div>

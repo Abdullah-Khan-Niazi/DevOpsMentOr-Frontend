@@ -102,7 +102,7 @@ export function AdminUserProgressPage() {
           ) : (data?.quizAttempts.length ?? 0) === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">No quiz attempts yet.</p>
           ) : (
-            <ul className="mt-4 space-y-2">
+            <ul className="enter-stagger mt-4 space-y-2">
               {(data?.quizAttempts ?? []).map((attempt) => (
                 <li
                   key={attempt.attemptId}

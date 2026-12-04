@@ -5,7 +5,7 @@ const SPLIT_STYLE = { '--lab-split': '34%' } as CSSProperties;
 
 /**
  * Full-height DataCamp-style skeleton of the lab workspace: studio top bar
- * (exit + title left, outline pill center, XP badge right), light Scenario & Tasks
+ * (exit + title left, outline and navigation centre, XP right), light Scenario & Tasks
  * panel left, and dark terminal studio frame right.
  */
 export function LabWorkspacePageSkeleton() {
@@ -17,7 +17,7 @@ export function LabWorkspacePageSkeleton() {
       data-testid="unified-lab-workspace"
       className="fixed inset-0 z-(--z-workspace) flex min-h-0 flex-col bg-paper"
     >
-      <div className="relative flex h-12 shrink-0 items-center justify-between border-b border-border bg-pearl-100 px-4">
+      <div className="relative flex h-12 shrink-0 items-center justify-between bg-pearl-100 px-4">
         <div className="flex items-center gap-2.5">
           <Skeleton className="size-7 rounded-sm" />
           <Skeleton className="h-4 w-44 max-w-full rounded-xs" />
@@ -31,7 +31,7 @@ export function LabWorkspacePageSkeleton() {
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div
-          className="flex min-h-0 min-w-0 flex-col border-r border-border bg-card lg:w-(--lab-split) lg:shrink-0"
+          className="flex min-h-0 min-w-0 flex-col bg-card lg:w-(--lab-split) lg:shrink-0"
           style={SPLIT_STYLE}
         >
           <div className="flex h-11 shrink-0 items-center justify-between bg-paper/70 px-4">

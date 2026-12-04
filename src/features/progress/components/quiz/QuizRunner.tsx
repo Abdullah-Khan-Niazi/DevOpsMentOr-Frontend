@@ -300,8 +300,8 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
           >
             <span className="font-medium">
               {sequence.nextItem?.crossesModule
-                ? 'Module complete — opening next module…'
-                : 'Quiz passed — continuing to next item…'}
+                ? 'Module complete. Opening next module…'
+                : 'Quiz passed. Continuing to next item…'}
             </span>
             <Button variant="ghost" size="sm" onClick={() => setStayToReview(true)}>
               Stay to review
@@ -428,6 +428,7 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
               variant="secondary"
               onClick={requestFinish}
               isLoading={complete.isPending}
+              loadingLabel="Scoring your quiz"
               disabled={complete.isPending}
             >
               Finish quiz
@@ -437,6 +438,7 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
                 <Button
                   onClick={submitQuestion}
                   isLoading={submit.isPending}
+                  loadingLabel="Saving your answer"
                   disabled={submit.isPending || response === null}
                 >
                   Submit answer

@@ -111,7 +111,7 @@ export function QuizReview({ review, questions }: QuizReviewProps) {
       <p className="text-sm tabular-nums text-text-secondary">
         {correctCount} of {review.questions.length} correct
       </p>
-      <ol className="flex flex-col gap-6">
+      <ol className="enter-stagger flex flex-col gap-6">
         {review.questions.map((question, index) => {
           const labels = labelsFor(byId.get(question.questionId));
           return (

@@ -31,7 +31,7 @@ export function ModuleProgressList({ modules, isLoading }: ModuleProgressListPro
   return (
     <div className="rounded-md border border-border bg-card p-5">
       <h2 className="text-sm font-semibold text-card-foreground">Module progress</h2>
-      <ul className="mt-4 space-y-4">
+      <ul className="enter-stagger mt-4 space-y-4">
         {modules.map((module) => (
           <li key={module.moduleId}>
             <div className="mb-1.5 flex items-baseline justify-between gap-3">

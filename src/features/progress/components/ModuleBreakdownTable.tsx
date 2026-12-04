@@ -1,20 +1,10 @@
 import { useState, useMemo } from 'react';
-import { EmptyState, Icon, Skeleton } from '@/shared/components';
+import { EmptyState, Icon, Skeleton, SortableHeader } from '@/shared/components';
 import type { ModuleProgressSummary } from '../types';
 import { ProgressBar } from '@/shared/components/ProgressBar';
 
 type SortColumn = 'moduleTitle' | 'completed' | 'progressPercentage' | 'status';
 type SortDirection = 'asc' | 'desc';
-
-function SortIcon({ active, direction }: { active: boolean; direction: SortDirection }) {
-  return (
-    <span
-      className={`inline-block ml-1 transition-opacity ${active ? 'opacity-100 font-bold' : 'opacity-30'}`}
-    >
-      <Icon name={active ? (direction === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort'} size={14} />
-    </span>
-  );
-}
 
 interface ModuleBreakdownTableProps {
   modules: ModuleProgressSummary[];
@@ -83,7 +73,7 @@ export function ModuleBreakdownTable({ modules, isLoading }: ModuleBreakdownTabl
               <th className="px-3 py-2 font-medium">Status</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="enter-stagger">
             {Array.from({ length: 3 }, (_, index) => (
               <tr key={index}>
                 <td className="px-3 py-3">
@@ -118,75 +108,50 @@ export function ModuleBreakdownTable({ modules, isLoading }: ModuleBreakdownTabl
       <table className="w-full text-left text-sm border-collapse">
         <thead>
           <tr className="text-xs text-muted">
-            <th
+            <SortableHeader<SortColumn>
+              column="moduleTitle"
+              activeColumn={sortCol}
+              direction={sortDir}
+              onSort={handleSort}
               className="px-3 py-2 font-medium"
-              aria-sort={
-                sortCol === 'moduleTitle'
-                  ? sortDir === 'asc'
-                    ? 'ascending'
-                    : 'descending'
-                  : 'none'
-              }
             >
-              <button
-                type="button"
-                onClick={() => handleSort('moduleTitle')}
-                className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-              >
-                Module <SortIcon active={sortCol === 'moduleTitle'} direction={sortDir} />
-              </button>
-            </th>
-            <th
+              Module
+            </SortableHeader>
+            <SortableHeader<SortColumn>
+              column="completed"
+              activeColumn={sortCol}
+              direction={sortDir}
+              onSort={handleSort}
               className="px-3 py-2 font-medium"
-              aria-sort={
-                sortCol === 'completed' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-              }
             >
-              <button
-                type="button"
-                onClick={() => handleSort('completed')}
-                className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-              >
-                Completed <SortIcon active={sortCol === 'completed'} direction={sortDir} />
-              </button>
-            </th>
-            <th
+              Completed
+            </SortableHeader>
+            <SortableHeader<SortColumn>
+              column="progressPercentage"
+              activeColumn={sortCol}
+              direction={sortDir}
+              onSort={handleSort}
               className="px-3 py-2 font-medium"
-              aria-sort={
-                sortCol === 'progressPercentage'
-                  ? sortDir === 'asc'
-                    ? 'ascending'
-                    : 'descending'
-                  : 'none'
-              }
             >
-              <button
-                type="button"
-                onClick={() => handleSort('progressPercentage')}
-                className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-              >
-                Progress <SortIcon active={sortCol === 'progressPercentage'} direction={sortDir} />
-              </button>
-            </th>
-            <th
+              Progress
+            </SortableHeader>
+            <SortableHeader<SortColumn>
+              column="status"
+              activeColumn={sortCol}
+              direction={sortDir}
+              onSort={handleSort}
               className="px-3 py-2 font-medium"
-              aria-sort={
-                sortCol === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-              }
             >
-              <button
-                type="button"
-                onClick={() => handleSort('status')}
-                className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-              >
-                Status <SortIcon active={sortCol === 'status'} direction={sortDir} />
-              </button>
-            </th>
+              Status
+            </SortableHeader>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="enter-stagger">
           {sortedModules.map((module) => (
-            <tr key={module.moduleId} className="hover:bg-surface/60 transition-colors">
+            <tr
+              key={module.moduleId}
+              className="[transition:background-color_var(--motion-color)] hover:bg-(--surface-hover)"
+            >
               <td className="px-3 py-2.5 font-medium text-card-foreground">{module.moduleTitle}</td>
               <td className="px-3 py-2.5 tabular-nums text-muted font-mono">
                 {module.completedLessons}/{module.totalLessons}
@@ -206,7 +171,12 @@ export function ModuleBreakdownTable({ modules, isLoading }: ModuleBreakdownTabl
                 </div>
               </td>
               <td className="px-3 py-2.5 text-xs font-mono">
-                <span className={module.isCompleted ? 'text-success' : 'text-muted'}>
+                <span className="inline-flex items-center gap-1.5 text-muted">
+                  <Icon
+                    name={module.isCompleted ? 'check-circle' : 'pending'}
+                    size={16}
+                    className={module.isCompleted ? 'text-success' : 'text-muted'}
+                  />
                   {module.isCompleted ? 'Completed' : 'In progress'}
                 </span>
               </td>

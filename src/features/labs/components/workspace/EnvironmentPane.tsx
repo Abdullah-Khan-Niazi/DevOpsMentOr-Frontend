@@ -1,13 +1,20 @@
 import { useState } from 'react';
 import type { LearnerLabStepDto } from '@/features/labs/types';
-import { Button, Icon, Skeleton, TabSwitcher, type TabSwitcherItem } from '@/shared/components';
+import { Button, Icon, TabSwitcher, type TabSwitcherItem } from '@/shared/components';
 import { cn } from '@/shared/utils';
 import { useSlides, useWalkthrough } from '../../hooks/useLabSteps';
 import type { useLabEnvironment } from '../../hooks/useLabEnvironment';
 import { EnvironmentPanel, type EnvironmentPanelState } from './EnvironmentPanel';
 import { EnvironmentToolbar } from './EnvironmentToolbar';
 import { SlidesPanel } from './SlidesPanel';
+import { StagedLoader } from './StagedLoader';
 import { WalkthroughPanel } from './WalkthroughPanel';
+
+const ENV_CHECK_STAGES = [
+  'Checking lab environment',
+  'Reading its status',
+  'Almost ready',
+] as const;
 
 type EnvironmentTab = 'terminal' | 'slides' | 'walkthrough';
 
@@ -102,8 +109,9 @@ export function EnvironmentPane({
       aria-label="Loading lab environment"
       className="flex min-h-0 flex-1 flex-col gap-3 bg-ink-deep p-4 text-pearl-100"
     >
-      <Skeleton className="min-h-0 flex-1 rounded-md opacity-20" />
-      <p className="m-0 font-mono text-xs text-pearl-200">Checking lab environment…</p>
+      <div className="flex flex-1 items-center justify-center" aria-busy="true">
+        <StagedLoader stages={ENV_CHECK_STAGES} />
+      </div>
     </div>
   ) : (
     <EnvironmentPanel
@@ -175,19 +183,30 @@ export function EnvironmentPane({
                     onClick={() => onSelectStep?.(step.stepId)}
                     title={`Step ${step.position}: ${step.title} (${step.status})`}
                     aria-label={`Step ${step.position}: ${step.title}`}
+                    aria-current={active ? 'step' : undefined}
+                    data-selected={active ? 'true' : undefined}
                     className={cn(
-                      'h-1.5 rounded-full transition-all duration-(--duration-fast)',
-                      locked ? 'cursor-not-allowed' : 'cursor-pointer',
-                      passed
-                        ? 'w-8 bg-check-success'
-                        : active
-                          ? 'w-8 bg-pearl-100'
-                          : 'w-6 bg-pearl-100/20',
+                      'group state-layer flex h-5 items-center rounded-full px-0.5 text-pearl-100 [transition:scale_var(--motion-press)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 enabled:active:scale-90 disabled:cursor-not-allowed disabled:opacity-40',
                     )}
-                  />
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'block h-1.5 rounded-full [transition:width_var(--motion-indicator),height_var(--motion-indicator),background-color_var(--motion-color)] group-enabled:group-hover:h-2 group-enabled:group-active:h-1',
+                        passed
+                          ? 'w-8 bg-check-success group-enabled:group-hover:bg-check-success/80'
+                          : active
+                            ? 'w-8 bg-pearl-100 group-enabled:group-hover:bg-pearl-200'
+                            : 'w-6 bg-pearl-100/20 group-enabled:group-hover:bg-pearl-100/45',
+                      )}
+                    />
+                  </button>
                 );
               })}
             </div>
+            <span className="ml-2 font-mono text-xs text-pearl-100/70 tabular-nums">
+              {passedCount}/{steps.length}
+            </span>
           </div>
         ) : (
           <div />
@@ -201,9 +220,11 @@ export function EnvironmentPane({
                 variant="tertiary"
                 size="sm"
                 onClick={() => onNavigate(nextItem.to)}
+                iconName="arrow-right"
+                iconPosition="right"
                 className="lab-run-checks-btn h-7 px-3 font-mono text-xs"
               >
-                {`${nextItem.label} →`}
+                {nextItem.label}
               </Button>
             ) : (
               <span className="font-mono text-xs font-semibold text-check-success">
@@ -243,7 +264,7 @@ export function EnvironmentPane({
         <div
           aria-hidden={tab !== 'terminal'}
           className={cn(
-            'absolute inset-0 flex min-h-0 flex-col transition-opacity duration-(--duration-fast) ease-(--ease-apple-out)',
+            'absolute inset-0 flex min-h-0 flex-col [transition:opacity_var(--motion-fade),visibility_var(--motion-fade)]',
             tab === 'terminal'
               ? 'visible z-10 opacity-100 pointer-events-auto'
               : 'invisible z-0 opacity-0 pointer-events-none',
@@ -256,7 +277,7 @@ export function EnvironmentPane({
           <div
             aria-hidden={tab !== 'slides'}
             className={cn(
-              'absolute inset-0 flex min-h-0 flex-col transition-opacity duration-(--duration-fast) ease-(--ease-apple-out)',
+              'absolute inset-0 flex min-h-0 flex-col [transition:opacity_var(--motion-fade),visibility_var(--motion-fade)]',
               tab === 'slides'
                 ? 'visible z-10 opacity-100 pointer-events-auto'
                 : 'invisible z-0 opacity-0 pointer-events-none',
@@ -276,7 +297,7 @@ export function EnvironmentPane({
           <div
             aria-hidden={tab !== 'walkthrough'}
             className={cn(
-              'absolute inset-0 flex min-h-0 flex-col transition-opacity duration-(--duration-fast) ease-(--ease-apple-out)',
+              'absolute inset-0 flex min-h-0 flex-col [transition:opacity_var(--motion-fade),visibility_var(--motion-fade)]',
               tab === 'walkthrough'
                 ? 'visible z-10 opacity-100 pointer-events-auto'
                 : 'invisible z-0 opacity-0 pointer-events-none',

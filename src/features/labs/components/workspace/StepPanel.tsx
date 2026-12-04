@@ -6,6 +6,7 @@ import { Input } from '@/shared/components/Input';
 import { Markdown } from '@/shared/components/Markdown';
 import { Spinner } from '@/shared/components/Spinner';
 import { getErrorMessage } from '@/shared/services/apiError';
+import { serverClock } from '@/shared/services/serverClock';
 
 /** Lab environment as the page sees it: none (not started), pending (provisioning), running, stopped. */
 export type StepEnvironment = 'none' | 'pending' | 'running' | 'stopped';
@@ -31,6 +32,8 @@ export interface StepPanelProps {
   hideTaskCheckButton?: boolean;
   /** Hide the step title heading when the parent checklist row already displays it. */
   hideTitle?: boolean;
+  /** The latest answer to this question step was not accepted; the answer field shows the invalid state. */
+  answerRejected?: boolean;
 }
 
 const ENVIRONMENT_NOTICE: Record<Exclude<StepEnvironment, 'running'>, string> = {
@@ -48,20 +51,27 @@ interface QuestionFormProps {
   penalties: LearnerLabStepDto['penalties'];
   ready: boolean;
   checkPending: boolean;
+  rejected: boolean;
   onCheck: (answer: string) => void;
 }
 
+const REJECTED_ANSWER_MESSAGE = 'Answer not accepted. Change it and submit again.';
+
 /** Answer input for question steps. Remounted per step (keyed), so typed text never leaks across steps. */
-function QuestionForm({ penalties, ready, checkPending, onCheck }: QuestionFormProps) {
+function QuestionForm({ penalties, ready, checkPending, rejected, onCheck }: QuestionFormProps) {
   const inputId = useId();
   const [answer, setAnswer] = useState('');
+  // The rejection stays visible until the learner edits the answer again.
+  const [editedSinceSubmit, setEditedSinceSubmit] = useState(false);
   const trimmed = answer.trim();
   const canSubmit =
     ready && !checkPending && trimmed.length > 0 && trimmed.length <= MAX_STEP_ANSWER_LENGTH;
+  const showRejected = rejected && !editedSinceSubmit;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSubmit) return;
+    setEditedSinceSubmit(false);
     onCheck(trimmed);
   }
 
@@ -76,7 +86,11 @@ function QuestionForm({ penalties, ready, checkPending, onCheck }: QuestionFormP
         required
         autoComplete="off"
         spellCheck={false}
-        onChange={(event) => setAnswer(event.target.value)}
+        error={showRejected ? REJECTED_ANSWER_MESSAGE : undefined}
+        onChange={(event) => {
+          setAnswer(event.target.value);
+          setEditedSinceSubmit(true);
+        }}
         className="font-mono"
       />
       <div className="flex flex-wrap items-center gap-3">
@@ -106,7 +120,7 @@ function QuestionForm({ penalties, ready, checkPending, onCheck }: QuestionFormP
 
 /** Throttle notice. Counts down from the moment it mounts; the page clears `retryAfterSeconds` when the window ends. */
 function RetryNotice({ seconds }: { seconds: number }) {
-  const [until] = useState(() => new Date(Date.now() + seconds * 1000).toISOString());
+  const [until] = useState(() => new Date(serverClock.now() + seconds * 1000).toISOString());
   return (
     <p className="m-0 text-sm text-muted">
       Try again in <Countdown until={until} />
@@ -129,6 +143,7 @@ export function StepPanel({
   practiceResult = null,
   hideTaskCheckButton = false,
   hideTitle = false,
+  answerRejected = false,
 }: StepPanelProps) {
   const titleId = useId();
 
@@ -160,8 +175,8 @@ export function StepPanel({
 
       {showStaging ? (
         <div className="flex items-center gap-2 text-sm text-muted">
-          <Spinner />
-          <span>Preparing step</span>
+          <Spinner label="Preparing this step's files" />
+          <span>Preparing this step's files…</span>
         </div>
       ) : null}
 
@@ -232,6 +247,7 @@ export function StepPanel({
           penalties={step.penalties}
           ready={ready}
           checkPending={checkPending}
+          rejected={answerRejected}
           onCheck={onCheck}
         />
       )}

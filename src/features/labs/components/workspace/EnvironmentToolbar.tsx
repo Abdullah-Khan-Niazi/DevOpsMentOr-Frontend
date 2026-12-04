@@ -29,7 +29,7 @@ export function EnvironmentToolbar({
     <div className="flex shrink-0 items-center gap-2 px-2 py-1">
       {expiresAt ? (
         <div className="flex items-center gap-2 text-sm">
-          <span className="text-muted-foreground">Time left</span>
+          <span className="text-muted">Time left</span>
           <Countdown until={expiresAt} label="Time left" warnBelowSeconds={WARN_BELOW_SECONDS} />
         </div>
       ) : null}
@@ -57,6 +57,7 @@ export function EnvironmentToolbar({
         open={confirmOpen}
         title="End lab environment?"
         message="The environment and everything in it will be deleted."
+        consequence="Unsaved terminal work is lost. Your step progress is kept."
         confirmLabel="End lab environment"
         tone="danger"
         onCancel={() => setConfirmOpen(false)}

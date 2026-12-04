@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, generatePath, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, generatePath, useSearchParams } from 'react-router-dom';
 import {
   Button,
   EmptyState,
@@ -11,7 +11,7 @@ import {
   type TabSwitcherItem,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
-import { useUrlSearch, useUrlState } from '@/shared/hooks';
+import { useCountUp, useUrlSearch, useUrlState } from '@/shared/hooks';
 import { formatDuration, pluralize } from '@/shared/utils';
 import { useLabCatalog } from '@/features/labs/hooks/useLabs';
 import type { LabDto } from '@/features/labs/types';
@@ -67,7 +67,6 @@ function LearnHero({
   starterCourse: LearnerCourseDto | null;
   totalCourses: number;
 }) {
-  const navigate = useNavigate();
   const target = pointer ? continueTarget(pointer) : null;
 
   return (
@@ -83,30 +82,37 @@ function LearnHero({
                 <h1 className="text-2xl font-bold tracking-tight text-pearl-100 sm:text-3xl">
                   {pointer.lessonTitle}
                 </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-ink px-2.5 py-1 font-mono text-xs font-semibold text-pearl-100">
+                <span className="learn-hero__tag">
                   <Icon name="module" size={13} />
-                  {pointer.moduleTitle}
+                  <span className="truncate">{pointer.moduleTitle}</span>
                 </span>
               </div>
               <div className="max-w-md space-y-1.5">
                 <div className="flex items-center justify-between font-mono text-xs tabular-nums text-pearl-200">
-                  <span>Active progression</span>
+                  <span>Lesson progress</span>
                   <span>{pointer.progressPct}% complete</span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink">
+                <div
+                  role="progressbar"
+                  aria-label="Lesson progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(pointer.progressPct)}
+                  className="learn-hero__bar"
+                >
                   <div
-                    className="h-full rounded-full bg-pearl-100 transition-all duration-(--duration-base) ease-(--ease-apple-out)"
+                    className="learn-hero__bar-fill"
                     style={{ width: `${Math.min(100, Math.max(0, pointer.progressPct))}%` }}
                   />
                 </div>
               </div>
               <div className="pt-1">
-                <button type="button" onClick={() => navigate(target)} className="learn-hero__cta">
+                <Link to={target} className="learn-hero__cta state-layer">
                   <span>
                     {pointer.progressPct >= 100 ? 'Review active lesson' : 'Resume learning'}
                   </span>
                   <Icon name="arrow-right" size={16} />
-                </button>
+                </Link>
               </div>
             </>
           ) : (
@@ -115,31 +121,22 @@ function LearnHero({
                 <h1 className="text-2xl font-bold tracking-tight text-pearl-100 sm:text-3xl">
                   Courses
                 </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-ink px-2.5 py-1 font-mono text-xs font-semibold text-pearl-100">
+                <span className="learn-hero__tag">
                   <Icon name="terminal" size={13} />
-                  Hands-on DevOps · {pluralize(totalCourses, 'course', 'courses')}
+                  {pluralize(totalCourses, 'course', 'courses')}
                 </span>
               </div>
-              <p className="text-sm leading-relaxed text-pearl-200 sm:text-base">
-                Build practical infrastructure, container orchestration, and observability instincts
-                through interactive labs, guided slides, and live Linux sandboxes.
-              </p>
               {starterCourse ? (
                 <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigate(
-                        generatePath(ROUTES.LEARN_COURSE, {
-                          courseId: String(starterCourse.courseId),
-                        }),
-                      )
-                    }
-                    className="learn-hero__cta"
+                  <Link
+                    to={generatePath(ROUTES.LEARN_COURSE, {
+                      courseId: String(starterCourse.courseId),
+                    })}
+                    className="learn-hero__cta state-layer"
                   >
-                    <span>Explore {starterCourse.title}</span>
+                    <span className="truncate">Start {starterCourse.title}</span>
                     <Icon name="arrow-right" size={16} />
-                  </button>
+                  </Link>
                 </div>
               ) : null}
             </>
@@ -147,7 +144,9 @@ function LearnHero({
         </div>
 
         <div className="learn-hero__orbit hidden md:flex" aria-hidden="true">
-          <span className="learn-hero__orbit-center">LEARN</span>
+          <span className="learn-hero__orbit-center">
+            <Icon name="course" size={22} />
+          </span>
           <span className="learn-hero__orbit-node learn-hero__orbit-node--n">
             <Icon name="terminal" size={16} />
           </span>
@@ -172,16 +171,21 @@ function LabCard({ lab }: { lab: LabDto }) {
   return (
     <Link
       to={generatePath(ROUTES.LEARN_LAB, { labId: String(lab.labId) })}
-      className="motion-lift block h-full rounded-lg focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
+      className="block h-full rounded-lg focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
     >
-      <div className="learn-course-card">
+      <div className="learn-course-card state-layer">
         <div className="space-y-2.5">
           <div className="flex items-start justify-between gap-3">
             <h3 className="line-clamp-2 text-lg font-bold tracking-tight text-card-foreground">
               {lab.labName}
             </h3>
             {lab.isPremium ? (
-              <Icon name="lock" size={18} title="Premium" className="mt-0.5 shrink-0 text-muted" />
+              <Icon
+                name="lock"
+                size={18}
+                title="Premium lab"
+                className="mt-0.5 shrink-0 text-muted"
+              />
             ) : (
               <Icon name="terminal" size={18} className="mt-0.5 shrink-0 text-muted" />
             )}
@@ -215,13 +219,12 @@ function CompletedCourseBanner({
   nextCourse: LearnerCourseDto | null;
   onDismiss: () => void;
 }) {
-  const navigate = useNavigate();
   const hours = nextCourse ? formatDuration({ hours: nextCourse.estimatedHours }) : null;
 
   return (
     <section
       aria-label="Course completed"
-      className="motion-lift flex flex-col justify-between gap-6 rounded-xl border border-paper-line bg-pearl-100 p-6 shadow-xs sm:flex-row sm:items-center"
+      className="motion-page flex flex-col justify-between gap-6 rounded-xl border border-paper-line bg-pearl-100 p-6 shadow-xs sm:flex-row sm:items-center"
     >
       <div className="flex min-w-0 flex-1 items-start gap-4 sm:items-center">
         <Icon
@@ -253,16 +256,14 @@ function CompletedCourseBanner({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         {nextCourse ? (
           <Button
             variant="primary"
             size="md"
             iconName="arrow-right"
             iconPosition="right"
-            onClick={() =>
-              navigate(generatePath(ROUTES.LEARN_COURSE, { courseId: String(nextCourse.courseId) }))
-            }
+            href={generatePath(ROUTES.LEARN_COURSE, { courseId: String(nextCourse.courseId) })}
             className="shrink-0 whitespace-nowrap"
           >
             Proceed to next course
@@ -280,9 +281,29 @@ function CompletedCourseBanner({
   );
 }
 
+function ResultCount({
+  count,
+  singular,
+  plural,
+}: {
+  count: number;
+  singular: string;
+  plural: string;
+}) {
+  const shown = Math.round(useCountUp(count) ?? count);
+  return (
+    <span
+      aria-live="polite"
+      className="font-mono text-sm font-semibold tabular-nums text-card-foreground"
+    >
+      {pluralize(shown, singular, plural)}
+    </span>
+  );
+}
+
 /**
  * Learn catalog inspired by DataCamp in our Paper & Ink design system:
- * layered ink hero banner, dynamic DevOps topic pills, inline filter bar,
+ * layered ink hero banner, DevOps topic filters, inline filter bar,
  * and balanced 3-column course cards linking to full course outline pages.
  */
 export function LearnPage() {
@@ -422,8 +443,9 @@ export function LearnPage() {
             <button
               key={topic}
               type="button"
-              className="learn-topic-pill"
+              className="learn-topic-pill state-layer"
               data-active={selectedTopic === topic ? 'true' : 'false'}
+              aria-pressed={selectedTopic === topic}
               onClick={() => setSelectedTopic(topic)}
             >
               {topic === 'all' ? 'All topics' : topic}
@@ -433,11 +455,11 @@ export function LearnPage() {
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="font-mono text-sm font-semibold tabular-nums text-card-foreground">
-          {tab === 'labs'
-            ? pluralize(visibleLabs.length, 'lab', 'labs')
-            : pluralize(visibleCourses.length, 'course', 'courses')}
-        </span>
+        <ResultCount
+          count={tab === 'labs' ? visibleLabs.length : visibleCourses.length}
+          singular={tab === 'labs' ? 'lab' : 'course'}
+          plural={tab === 'labs' ? 'labs' : 'courses'}
+        />
 
         <div className="flex flex-wrap items-center gap-3">
           <SearchInput
@@ -486,7 +508,10 @@ export function LearnPage() {
             />
           )
         ) : (
-          <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <ul
+            key={`${tab}-${selectedTopic}`}
+            className="enter-stagger grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
+          >
             {visibleCourses.map((course) => (
               <li key={course.courseId} className="h-full">
                 <CourseCard
@@ -515,7 +540,10 @@ export function LearnPage() {
           />
         )
       ) : (
-        <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <ul
+          key={`${tab}-${selectedTopic}`}
+          className="enter-stagger grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
+        >
           {visibleLabs.map((lab) => (
             <li key={lab.labId} className="h-full">
               <LabCard lab={lab} />

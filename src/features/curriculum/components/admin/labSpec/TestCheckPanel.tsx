@@ -75,6 +75,7 @@ export function TestCheckPanel({
             size="sm"
             iconName="play"
             isLoading={start.isPending}
+            statusLabels={{ loading: 'Starting environment…' }}
             disabled={disabled}
             onClick={() => start.mutate(false)}
           >
@@ -107,6 +108,7 @@ export function TestCheckPanel({
           size="sm"
           iconName="refresh"
           isLoading={activeQuery.isFetching}
+          statusLabels={{ loading: 'Refreshing status…' }}
           onClick={() => void activeQuery.refetch()}
         >
           Refresh status
@@ -123,6 +125,7 @@ export function TestCheckPanel({
           size="sm"
           iconName="play"
           isLoading={runCheck.isPending}
+          statusLabels={{ loading: 'Running check…' }}
           disabled={disabled || !checkValid || retry.blocked}
           onClick={() => runCheck.mutate({ instanceId: instance.instanceId, check })}
         >

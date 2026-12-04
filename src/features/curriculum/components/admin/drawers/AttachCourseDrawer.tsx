@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import { useAuthStore } from '@/features/auth/stores/authStore';
 import {
   Button,
   Drawer,
@@ -13,6 +12,7 @@ import {
   SearchInput,
   Switch,
 } from '@/shared/components';
+import { usePermission } from '@/shared/hooks';
 import { getErrorMessage, hasCode } from '@/shared/services/apiError';
 import { useAdminCourses } from '../../../hooks/useAdminCurriculum';
 import { useAttachCourse } from '../../../hooks/useAdminTracks';
@@ -42,9 +42,7 @@ export interface AttachCourseDrawerProps {
 
 export function AttachCourseDrawer({ open, id, onClose, onCreated }: AttachCourseDrawerProps) {
   const trackId = id ?? 0;
-  const canManage = useAuthStore(
-    (state) => state.user?.permissions?.includes(MANAGE_PERMISSION) ?? false,
-  );
+  const canManage = usePermission(MANAGE_PERMISSION);
   const courses = useAdminCourses();
   const attach = useAttachCourse(trackId);
   const [query, setQuery] = useState('');
@@ -125,11 +123,7 @@ export function AttachCourseDrawer({ open, id, onClose, onCreated }: AttachCours
                     <button
                       type="button"
                       aria-pressed={selected}
-                      className={
-                        selected
-                          ? 'flex w-full items-center justify-between gap-3 rounded-md bg-pearl-200 px-3 py-2 text-left text-sm font-medium'
-                          : 'flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-pearl-200 focus-visible:bg-pearl-200 focus-visible:outline-none'
-                      }
+                      className="state-layer flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm"
                       onClick={() =>
                         setValue('courseId', course.courseId, {
                           shouldValidate: true,
@@ -177,8 +171,9 @@ export function AttachCourseDrawer({ open, id, onClose, onCreated }: AttachCours
             <Button
               type="submit"
               form={FORM_ID}
-              isLoading={saving}
-              isSuccess={attach.isSuccess && !saving}
+              status={saving ? 'loading' : attach.isSuccess ? 'success' : 'idle'}
+              statusLabels={{ loading: 'Attaching…', success: 'Attached' }}
+              onStatusSettled={() => attach.reset()}
             >
               Attach course
             </Button>

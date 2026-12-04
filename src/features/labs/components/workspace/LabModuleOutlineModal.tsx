@@ -97,18 +97,14 @@ function CourseOutlineModuleRow({
         type="button"
         aria-expanded={expanded}
         aria-controls={panelId}
+        data-selected={isCurrentModule ? 'true' : undefined}
         onClick={() => setExpanded((value) => !value)}
         className={cn(
-          'flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors hover:bg-paper-dim focus-visible:outline-none',
+          'state-layer flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-left',
           isCurrentModule && 'bg-paper/80',
         )}
       >
-        <Icon
-          name="chevron-down"
-          size={16}
-          className="chevron-rotate shrink-0 text-muted"
-          data-open={expanded ? 'true' : 'false'}
-        />
+        <Icon name="chevron-down" size={16} disclosure className="shrink-0 text-muted" />
 
         <span
           aria-hidden="true"
@@ -145,8 +141,8 @@ function CourseOutlineModuleRow({
         <div className="pl-8 pt-1 pb-2">
           {itemsQuery.isPending ? (
             <div className="flex items-center gap-2 px-3 py-2.5 text-xs text-muted">
-              <Spinner />
-              <span>Loading items…</span>
+              <Spinner label="Loading this module's items" />
+              <span>Loading this module's items…</span>
             </div>
           ) : itemsQuery.isError ? (
             <div className="px-3 py-2">
@@ -173,16 +169,17 @@ function CourseOutlineModuleRow({
                     <button
                       type="button"
                       disabled={!available}
+                      aria-current={current ? 'true' : undefined}
                       onClick={() => {
                         if (available && route) onSelectItem(route);
                       }}
                       className={cn(
-                        'flex w-full items-center justify-between gap-3 rounded-sm px-3 py-2 text-left transition-colors',
+                        'state-layer flex w-full items-center justify-between gap-3 rounded-sm px-3 py-2 text-left',
                         available ? 'cursor-pointer' : 'cursor-not-allowed opacity-55',
                         current
                           ? 'bg-pearl-200 font-semibold text-card-foreground'
                           : available
-                            ? 'text-card-foreground hover:bg-paper-dim'
+                            ? 'text-card-foreground'
                             : 'text-muted',
                       )}
                     >
@@ -206,11 +203,6 @@ function CourseOutlineModuleRow({
                       </span>
 
                       <span className="flex shrink-0 items-center gap-2">
-                        {current ? (
-                          <span className="rounded-xs bg-ink px-1.5 py-0.5 font-mono text-micro font-semibold text-pearl-100">
-                            Current
-                          </span>
-                        ) : null}
                         {!canAccess ? <Icon name="lock" size={14} className="text-muted" /> : null}
                       </span>
                     </button>
@@ -366,7 +358,7 @@ export function LabModuleOutlineModal({
         ) : (
           <div
             key={`${resolvedCourseId ?? 0}-${defaultModuleId ?? 0}`}
-            className="flex max-h-[60vh] flex-col gap-1 overflow-y-auto pr-1"
+            className="flex max-h-[60dvh] flex-col gap-1 overflow-y-auto pr-1"
           >
             {courseModules.map((mod, idx) => (
               <CourseOutlineModuleRow

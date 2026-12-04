@@ -32,7 +32,6 @@ import {
   Countdown,
   EmptyState,
   ErrorState,
-  Icon,
   IconButton,
   TabSwitcher,
   toast,
@@ -41,7 +40,7 @@ import {
 import { QUERY_KEYS, ROUTES } from '@/shared/constants';
 import { ERROR_CODES } from '@/shared/constants/errorCodes';
 import { useRetryAfter } from '@/shared/hooks';
-import { getStatusCode, hasCode } from '@/shared/services';
+import { getStatusCode, hasCode, serverClock } from '@/shared/services';
 import { cn } from '@/shared/utils';
 import { LabWorkspacePageSkeleton } from './LabWorkspacePageSkeleton';
 import '../styles/labs.css';
@@ -59,6 +58,7 @@ const SPLIT_DEFAULT = 34;
 const SPLIT_KEY_STEP = 2;
 const SPLIT_STORAGE_KEY = 'lab-split';
 const WARN_BELOW_SECONDS = 5 * 60;
+const LOW_TIME_WARNING_MS = WARN_BELOW_SECONDS * 1000;
 const AUTO_ADVANCE_MS = 1_200;
 const AUTO_PROCEED_ITEM_MS = 1_400;
 const UNMOUNT_TEARDOWN_DELAY_MS = 150;
@@ -200,6 +200,7 @@ export function LearnLabPage() {
   const env = useLabEnvironment(labId, validLab && runtimeAvailable);
 
   const [split, setSplit] = useState(readStoredSplit);
+  const [splitDragging, setSplitDragging] = useState(false);
   const [guideCollapsed, setGuideCollapsed] = useState(false);
   const [pane, setPane] = useState<PaneId>('steps');
   const [outlineOpen, setOutlineOpen] = useState(false);
@@ -273,6 +274,29 @@ export function LearnLabPage() {
   useEffect(() => {
     activeInstanceIdRef.current = isLiveInstance ? instance.instanceId : null;
   }, [isLiveInstance, instance]);
+
+  // Warn once, five minutes before the environment expires, even when the header countdown is out of view.
+  const instanceId = instance?.instanceId ?? null;
+  const extendInstance = env.extend;
+  const warnedExpiryRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (expiresAt === null || instanceId === null || !isLiveInstance) return undefined;
+    const warn = () => {
+      if (warnedExpiryRef.current === expiresAt) return;
+      warnedExpiryRef.current = expiresAt;
+      toast.warning('Less than 5 minutes left in this lab environment.', {
+        id: `lab-expiry-${instanceId}`,
+        action: { label: 'Extend', onClick: () => extendInstance(instanceId) },
+      });
+    };
+    const remaining = Date.parse(expiresAt) - LOW_TIME_WARNING_MS - serverClock.now();
+    if (remaining <= 0) {
+      warn();
+      return undefined;
+    }
+    const timer = window.setTimeout(warn, remaining);
+    return () => window.clearTimeout(timer);
+  }, [expiresAt, instanceId, isLiveInstance, extendInstance]);
 
   const terminateOnce = useCallback(
     (instanceId: number | null) => {
@@ -354,7 +378,7 @@ export function LearnLabPage() {
         setElapsedFor(expiresAt);
         void refetchActive();
       },
-      Math.max(0, Date.parse(expiresAt) - Date.now()),
+      Math.max(0, Date.parse(expiresAt) - serverClock.now()),
     );
     return () => window.clearTimeout(id);
   }, [expiresAt, refetchActive]);
@@ -481,6 +505,7 @@ export function LearnLabPage() {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
+    setSplitDragging(false);
     storeSplit(split);
   }
 
@@ -534,8 +559,8 @@ export function LearnLabPage() {
     if (!justCompletedLab || !sequence.ready || !sequence.nextItem) return undefined;
     toast.success(
       sequence.nextItem.crossesModule
-        ? 'Module complete — opening next module…'
-        : 'Lab complete — opening next item…',
+        ? 'Module complete: opening next module…'
+        : 'Lab complete: opening next item…',
     );
     const target = sequence.nextItem.to;
     const timer = window.setTimeout(() => {
@@ -652,9 +677,9 @@ export function LearnLabPage() {
       data-testid="unified-lab-workspace"
       className="fixed inset-0 z-(--z-workspace) flex min-h-0 flex-col bg-paper text-card-foreground"
     >
-      {/* DataCamp Top Studio Header */}
-      <header className="relative flex h-12 shrink-0 items-center justify-between border-b border-border bg-pearl-100 px-4">
-        {/* Left: Exit Arrow + Lab Title */}
+      {/* Lab top bar */}
+      <header className="relative flex h-12 shrink-0 items-center justify-between bg-pearl-100 px-4">
+        {/* Left: Exit arrow + lab title */}
         <div className="z-10 flex max-w-[34%] min-w-0 items-center gap-2">
           <IconButton
             icon="arrow-left"
@@ -673,48 +698,50 @@ export function LearnLabPage() {
           </h1>
         </div>
 
-        {/* Center: Navigation Pill [ ← | ≡ Outline | → ] */}
-        <div className="absolute left-1/2 z-20 hidden -translate-x-1/2 items-center sm:flex">
-          <nav className="lab-nav-pill" aria-label="Course item navigation">
-            <button
-              type="button"
-              disabled={!prevItem}
-              title={prevItem ? `Previous: ${prevItem.title}` : 'No previous item'}
-              aria-label="Previous item"
-              onClick={() => prevItem && navigateAway(prevItem.to)}
-              className="lab-nav-pill__btn"
-            >
-              <Icon name="arrow-left" size={14} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setOutlineOpen(true)}
-              className="lab-nav-pill__btn lab-nav-pill__btn--outline"
-              title="Open course outline"
-            >
-              <Icon name="menu" size={14} />
-              <span>Outline</span>
-            </button>
-            <button
-              type="button"
-              disabled={!nextItem}
-              title={nextItem ? `Next: ${nextItem.title}` : 'No next item'}
-              aria-label="Next item"
-              onClick={() => nextItem && navigateAway(nextItem.to)}
-              className="lab-nav-pill__btn"
-            >
-              <Icon name="arrow-right" size={14} />
-            </button>
-          </nav>
-        </div>
+        {/* Center: course item navigation (desktop) */}
+        <nav
+          className="absolute left-1/2 z-20 hidden -translate-x-1/2 items-center gap-1 sm:flex"
+          aria-label="Course item navigation"
+        >
+          <IconButton
+            icon="arrow-left"
+            label="Previous item"
+            size="sm"
+            disabled={!prevItem}
+            onClick={() => prevItem && navigateAway(prevItem.to)}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            iconName="menu"
+            onClick={() => setOutlineOpen(true)}
+            title="Open course outline"
+          >
+            Outline
+          </Button>
+          <IconButton
+            icon="arrow-right"
+            label="Next item"
+            size="sm"
+            disabled={!nextItem}
+            onClick={() => nextItem && navigateAway(nextItem.to)}
+          />
+        </nav>
 
-        {/* Right: Session Controls + Current Lab Earned XP */}
+        {/* Right: session controls + current lab earned XP */}
         <div className="z-10 ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+          {/* Outline stays reachable below sm, where the centre navigation is hidden. */}
+          <IconButton
+            icon="menu"
+            label="Open course outline"
+            size="sm"
+            className="sm:hidden"
+            onClick={() => setOutlineOpen(true)}
+          />
           {panelState === 'running' && instance !== null ? (
             <>
               {instance.expiresAt ? (
                 <div className="flex items-center gap-1.5 font-mono text-caption text-muted">
-                  <span className="hidden md:inline">TIME:</span>
                   <Countdown
                     until={instance.expiresAt}
                     label="Time left"
@@ -739,7 +766,7 @@ export function LearnLabPage() {
           ) : panelState === 'pending' ? (
             <div className="flex items-center gap-2 font-mono text-xs text-card-foreground">
               <span className="lab-signal-ping" aria-hidden="true" />
-              <span className="hidden md:inline">Bootstrapping Sandbox…</span>
+              <span className="hidden md:inline">Starting lab environment…</span>
             </div>
           ) : panelState === 'none' || panelState === 'stopped' ? (
             <Button
@@ -749,9 +776,8 @@ export function LearnLabPage() {
               isLoading={env.isStarting}
               loadingLabel="Starting…"
               onClick={handleStart}
-              className="h-7 px-2.5 font-mono text-xs"
             >
-              Start Sandbox
+              Start environment
             </Button>
           ) : null}
 
@@ -781,7 +807,7 @@ export function LearnLabPage() {
             <div
               aria-hidden={pane === 'environment'}
               className={cn(
-                'flex min-h-0 min-w-0 flex-col border-r border-border transition-opacity duration-(--duration-fast) ease-(--ease-apple-out) max-lg:absolute max-lg:inset-0 lg:w-(--lab-split) lg:shrink-0',
+                'flex min-h-0 min-w-0 flex-col [transition:opacity_var(--motion-fade),visibility_var(--motion-fade)] max-lg:absolute max-lg:inset-0 lg:w-(--lab-split) lg:shrink-0',
                 pane === 'environment'
                   ? 'max-lg:invisible max-lg:z-0 max-lg:opacity-0 max-lg:pointer-events-none'
                   : 'max-lg:visible max-lg:z-10 max-lg:opacity-100 max-lg:pointer-events-auto',
@@ -822,16 +848,21 @@ export function LearnLabPage() {
               role="separator"
               aria-orientation="vertical"
               aria-label="Resize panes"
+              aria-valuetext={`${Math.round(split)}% guide width`}
               aria-valuemin={SPLIT_MIN}
               aria-valuemax={SPLIT_MAX}
               aria-valuenow={Math.round(split)}
               tabIndex={0}
-              onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+              data-dragging={splitDragging || undefined}
+              onPointerDown={(event) => {
+                event.currentTarget.setPointerCapture(event.pointerId);
+                setSplitDragging(true);
+              }}
               onPointerMove={handleSeparatorPointerMove}
               onPointerUp={handleSeparatorPointerUp}
               onPointerCancel={handleSeparatorPointerUp}
               onKeyDown={handleSeparatorKeyDown}
-              className="hidden w-1 shrink-0 cursor-col-resize touch-none bg-paper-line/50 transition-colors hover:bg-ink/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 lg:block"
+              className="state-layer hidden w-1 shrink-0 cursor-col-resize touch-none rounded-full bg-paper-line/50 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 lg:block"
             />
           </>
         ) : null}
@@ -839,7 +870,7 @@ export function LearnLabPage() {
         <div
           aria-hidden={pane === 'steps' && !guideCollapsed}
           className={cn(
-            'flex min-h-0 min-w-0 flex-1 flex-col transition-opacity duration-(--duration-fast) ease-(--ease-apple-out) max-lg:absolute max-lg:inset-0',
+            'flex min-h-0 min-w-0 flex-1 flex-col [transition:opacity_var(--motion-fade),visibility_var(--motion-fade)] max-lg:absolute max-lg:inset-0',
             pane === 'steps' && !guideCollapsed
               ? 'max-lg:invisible max-lg:z-0 max-lg:opacity-0 max-lg:pointer-events-none'
               : 'max-lg:visible max-lg:z-10 max-lg:opacity-100 max-lg:pointer-events-auto',
@@ -929,9 +960,9 @@ export function LearnLabPage() {
 
       <ConfirmDialog
         open={confirmEndOpen}
-        title="Exit and terminate sandbox session?"
-        message="Leaving this lab ends your active container environment. You can resume your saved steps anytime."
-        confirmLabel="Exit Sandbox"
+        title="Exit and end lab environment?"
+        message="Leaving this lab ends your active lab environment. You can resume your saved steps anytime."
+        confirmLabel="Exit and end"
         tone="danger"
         isLoading={env.isEnding}
         onCancel={() => setConfirmEndOpen(false)}

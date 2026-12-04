@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import type { QuizAttemptResultDto } from '@/features/progress/types';
 import { Button } from '@/shared/components/Button';
 import { Countdown } from '@/shared/components/Countdown';
@@ -96,7 +95,7 @@ export function QuizResult({
       {result.breakdown.length > 0 ? (
         <section aria-label="Question breakdown" className="flex flex-col gap-3">
           <h2 className="text-base font-semibold text-card-foreground">Breakdown</h2>
-          <ol className="flex flex-col gap-4">
+          <ol className="enter-stagger flex flex-col gap-4">
             {result.breakdown.map((item, index) => (
               <li key={item.questionId} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-3 text-sm">
@@ -122,11 +121,7 @@ export function QuizResult({
       ) : null}
 
       <div className="flex flex-wrap gap-3">
-        {next ? (
-          <Link to={next.to} className="btn btn--primary btn--md">
-            {next.label}
-          </Link>
-        ) : null}
+        {next ? <Button href={next.to}>{next.label}</Button> : null}
         {result.reviewAvailable ? (
           <Button variant="secondary" onClick={onReview}>
             Review answers

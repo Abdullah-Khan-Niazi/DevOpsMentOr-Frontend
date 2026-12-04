@@ -1,8 +1,14 @@
-import { useState } from 'react';
-import { EmptyState, ErrorState, Skeleton } from '@/shared/components';
+import { useEffect, useState } from 'react';
+import { Button, EmptyState, ErrorState } from '@/shared/components';
 import { ERROR_CODES } from '@/shared/constants/errorCodes';
 import { hasCode } from '@/shared/services/apiError';
 import { safeHttpUrl } from '@/shared/utils';
+import { StagedLoader } from './StagedLoader';
+
+const SLIDES_STAGES = ['Fetching slides', 'Opening the deck', 'Almost ready'] as const;
+
+/** A deck that has not finished loading after this long is treated as stuck. */
+const SLIDES_LOAD_TIMEOUT_MS = 15_000;
 
 export interface SlidesPanelProps {
   /** Presigned deck URL from `GET /labs/:labId/slides`; null until loaded. */
@@ -15,15 +21,10 @@ export interface SlidesPanelProps {
   onRetry: () => void;
 }
 
-function SlidesSkeleton() {
+function SlidesLoading() {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-label="Loading slides"
-      className="flex min-h-0 flex-1 flex-col p-4"
-    >
-      <Skeleton className="min-h-0 flex-1 rounded-md" />
+    <div className="flex min-h-0 flex-1 items-center justify-center bg-pearl-100" aria-busy="true">
+      <StagedLoader tone="light" stages={SLIDES_STAGES} />
     </div>
   );
 }
@@ -33,22 +34,28 @@ function SlidesSkeleton() {
  * is frozen while the deck is open so the reader's page is never lost; a different URL is only
  * adopted when the tab is hidden (reopened later) or the PDF failed to load.
  */
-export function SlidesPanel({
-  url,
-  active: _active,
-  loading,
-  error,
-  onRetry,
-}: SlidesPanelProps) {
+export function SlidesPanel({ url, active: _active, loading, error, onRetry }: SlidesPanelProps) {
   const safeUrl = safeHttpUrl(url);
   const [frameUrl, setFrameUrl] = useState<string | null>(null);
   const [frameFailed, setFrameFailed] = useState(false);
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const [timedOutUrl, setTimedOutUrl] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   // Freeze the iframe URL once loaded so switching away and back never resets the reader's page.
   if (safeUrl && safeUrl !== frameUrl && (frameUrl === null || frameFailed)) {
     setFrameUrl(safeUrl);
     setFrameFailed(false);
   }
+
+  const pending = frameUrl !== null && loadedUrl !== frameUrl;
+  const timedOut = pending && timedOutUrl === frameUrl;
+
+  useEffect(() => {
+    if (!pending || !frameUrl) return undefined;
+    const timer = window.setTimeout(() => setTimedOutUrl(frameUrl), SLIDES_LOAD_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [pending, frameUrl, attempt]);
 
   if (hasCode(error, ERROR_CODES.SLIDES_NOT_FOUND)) {
     return (
@@ -66,7 +73,7 @@ export function SlidesPanel({
     );
   }
 
-  if (loading && !frameUrl) return <SlidesSkeleton />;
+  if (loading && !frameUrl) return <SlidesLoading />;
 
   if (!frameUrl) {
     return (
@@ -77,10 +84,53 @@ export function SlidesPanel({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-pearl-100">
+    <div
+      className="relative flex min-h-0 flex-1 flex-col bg-pearl-100"
+      aria-busy={pending && !timedOut ? 'true' : undefined}
+    >
+      {!timedOut ? (
+        <div className="absolute right-3 top-3 z-20">
+          <Button variant="secondary" size="sm" iconName="external-link" href={frameUrl} external>
+            Open in new tab
+          </Button>
+        </div>
+      ) : null}
+      {pending && !timedOut ? (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-pearl-100">
+          <StagedLoader tone="light" stages={SLIDES_STAGES} />
+        </div>
+      ) : null}
+      {timedOut ? (
+        <div
+          role="alert"
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-pearl-100 p-6 text-center"
+        >
+          <p className="m-0 max-w-md text-sm text-card-foreground">
+            The slides did not finish loading in this view.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              iconName="refresh"
+              onClick={() => {
+                setTimedOutUrl(null);
+                setAttempt((count) => count + 1);
+              }}
+            >
+              Reload slides
+            </Button>
+            <Button variant="ghost" size="sm" iconName="external-link" href={frameUrl} external>
+              Open in new tab
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <iframe
+        key={attempt}
         src={frameUrl}
         title="Course slides"
+        onLoad={() => setLoadedUrl(frameUrl)}
         onError={() => {
           setFrameFailed(true);
           onRetry();

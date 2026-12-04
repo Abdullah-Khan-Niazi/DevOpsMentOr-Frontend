@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { generatePath, Link, Navigate, useNavigate } from 'react-router-dom';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { generatePath, Link, Navigate } from 'react-router-dom';
 import {
   Button,
   EmptyState,
@@ -13,6 +13,8 @@ import { Icon, type IconName } from '@/shared/components/Icon';
 import { ROUTES } from '@/shared/constants';
 import { cn, formatDuration, formatNumber, pluralize } from '@/shared/utils';
 import { useAuthStore } from '@/features/auth/stores/authStore';
+import { AnimatedNumber } from '@/features/achievements/components/AnimatedNumber';
+import { useGamificationProfile } from '@/features/achievements/hooks/useGamification';
 import { useGamificationSummary } from '@/features/achievements/hooks/useGamificationSummary';
 import { DevOpsDomainArt } from '@/features/curriculum/components/learn/DevOpsDomainArt';
 import { useLearnCourses } from '@/features/curriculum/hooks/useCurriculum';
@@ -57,9 +59,16 @@ const COURSE_FILTER_TABS: ReadonlyArray<TabSwitcherItem<CourseFilterTab>> = [
 
 function getGreeting(): string {
   const hour = new Date().getHours();
-  if (hour < 12) return 'Good Morning';
-  if (hour < 18) return 'Good Afternoon';
-  return 'Good Evening';
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+/** YYYY-MM-DD in the viewer's local time zone (toISOString would shift the day via UTC). */
+function toLocalDateKey(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 /** Get the 7 dates of the current week (Sunday to Saturday) in YYYY-MM-DD */
@@ -73,7 +82,7 @@ function getCurrentWeekDates(): string[] {
   for (let i = 0; i < 7; i++) {
     const d = new Date(startOfWeek);
     d.setDate(startOfWeek.getDate() + i);
-    dates.push(d.toISOString().slice(0, 10));
+    dates.push(toLocalDateKey(d));
   }
   return dates;
 }
@@ -89,9 +98,20 @@ function continuePath(pointer: ContinueLearningPointerDto): string {
   return ROUTES.LEARN_LESSON.replace(':lessonId', String(pointer.lessonId));
 }
 
-/** Four KPI pills with subtle multi-shade corner tint from gamification summary. */
+interface MetricCard {
+  key: string;
+  icon: IconName;
+  value: ReactNode;
+  label: string;
+  to: string;
+  alt: boolean;
+}
+
+/** XP balance, total earned, rank, streak, badges and lessons done, each a link to its detail page. */
 function SummaryMetrics() {
   const summary = useGamificationSummary();
+  const profile = useGamificationProfile();
+  const progress = useCoursesProgress();
   if (summary.fetchStatus === 'idle' && summary.isPending) return null;
   if (summary.isPending) return <DashboardMetricsSkeleton />;
   if (summary.isError) {
@@ -104,44 +124,71 @@ function SummaryMetrics() {
   const data = summary.data;
   if (!data) return null;
 
-  const cards: Array<{ key: string; icon: IconName; value: string; label: string; alt: boolean }> =
-    [
-      {
-        key: 'balance',
-        icon: 'zap',
-        value: formatNumber(data.balance),
-        label: 'XP balance',
-        alt: false,
-      },
-      {
-        key: 'earned',
-        icon: 'award',
-        value: formatNumber(data.totalEarned),
-        label: 'Total XP',
-        alt: true,
-      },
-    ];
+  const cards: MetricCard[] = [
+    {
+      key: 'balance',
+      icon: 'zap',
+      value: <AnimatedNumber value={data.balance} />,
+      label: 'XP balance',
+      to: ROUTES.ACHIEVEMENTS,
+      alt: false,
+    },
+    {
+      key: 'earned',
+      icon: 'award',
+      value: <AnimatedNumber value={data.totalEarned} />,
+      label: 'Total XP',
+      to: ROUTES.ACHIEVEMENTS,
+      alt: true,
+    },
+  ];
   if (data.globalRank !== null) {
     cards.push({
       key: 'rank',
       icon: 'leaderboard',
       value: `#${formatNumber(data.globalRank)}`,
       label: 'Global rank',
+      to: ROUTES.LEADERBOARD,
       alt: false,
     });
   }
   cards.push({
     key: 'streak',
     icon: 'streak',
-    value: formatNumber(data.currentStreakDays),
+    value: <AnimatedNumber value={data.currentStreakDays} />,
     label: 'Day streak',
+    to: ROUTES.ACHIEVEMENTS,
     alt: true,
   });
+  if (profile.data) {
+    cards.push({
+      key: 'badges',
+      icon: 'medal',
+      value: <AnimatedNumber value={profile.data.badges.length} />,
+      label: 'Badges',
+      to: ROUTES.ACHIEVEMENTS,
+      alt: false,
+    });
+  }
+  if (progress.data) {
+    cards.push({
+      key: 'lessons',
+      icon: 'lesson',
+      value: (
+        <AnimatedNumber
+          value={progress.data.reduce((sum, course) => sum + course.completedLessonCount, 0)}
+        />
+      ),
+      label: 'Lessons done',
+      to: ROUTES.LEARN,
+      alt: true,
+    });
+  }
 
   return (
-    <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className="enter-stagger grid w-full grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
       {cards.map((card) => (
-        <div key={card.key} className="dash-kpi-card">
+        <Link key={card.key} to={card.to} className="dash-kpi-card state-layer">
           <span
             className={cn('dash-kpi-card__shade', card.alt && 'dash-kpi-card__shade--alt')}
             aria-hidden="true"
@@ -149,12 +196,12 @@ function SummaryMetrics() {
           <span className="dash-kpi-card__inner-ring" aria-hidden="true" />
           <Icon name={card.icon} size={18} className="relative z-1 shrink-0 text-ink" />
           <div className="relative z-1 min-w-0">
-            <div className="text-base font-bold leading-tight tabular-nums text-card-foreground">
+            <div className="truncate text-base font-bold leading-tight tabular-nums text-card-foreground">
               {card.value}
             </div>
             <div className="truncate text-xs font-medium text-muted">{card.label}</div>
           </div>
-        </div>
+        </Link>
       ))}
     </div>
   );
@@ -168,7 +215,6 @@ function ClassCard({
   className: string;
   organizationName: string;
 }) {
-  const navigate = useNavigate();
   return (
     <div className="flex flex-col justify-between gap-3 rounded-lg border border-paper-line bg-pearl-100 px-5 py-3.5 shadow-xs sm:flex-row sm:items-center">
       <div className="flex min-w-0 items-center gap-3">
@@ -178,7 +224,7 @@ function ClassCard({
           <p className="truncate text-xs text-muted">{organizationName}</p>
         </div>
       </div>
-      <Button variant="secondary" size="sm" onClick={() => navigate(ROUTES.STUDENT_MY_CLASS)}>
+      <Button variant="secondary" size="sm" href={ROUTES.STUDENT_MY_CLASS}>
         View class
       </Button>
     </div>
@@ -191,7 +237,6 @@ function ContinueSection({
 }: {
   onOpenMentor: (context: MentorLaunchContext) => void;
 }) {
-  const navigate = useNavigate();
   const pointerQuery = useContinueLearningPointer();
   const catalogQuery = useLearnCourses(pointerQuery.data === null);
 
@@ -211,7 +256,7 @@ function ContinueSection({
           <div className="dash-continue-notch">
             <button
               type="button"
-              className="dash-continue-notch__btn dash-continue-notch__btn--accent has-tooltip"
+              className="dash-continue-notch__btn dash-continue-notch__btn--accent state-layer has-tooltip"
               data-tooltip="Ask AI Mentor"
               aria-label="Ask AI Mentor about current lesson"
               onClick={() =>
@@ -223,17 +268,14 @@ function ContinueSection({
             >
               <Icon name="mentor" size={18} />
             </button>
-            <button
-              type="button"
-              className="dash-continue-notch__btn has-tooltip"
+            <Link
+              to={generatePath(ROUTES.LEARN_COURSE, { courseId: String(pointer.courseId) })}
+              className="dash-continue-notch__btn state-layer has-tooltip"
               data-tooltip="Course outline"
               aria-label="Open course outline"
-              onClick={() =>
-                navigate(generatePath(ROUTES.LEARN_COURSE, { courseId: String(pointer.courseId) }))
-              }
             >
               <Icon name="curriculum" size={18} />
-            </button>
+            </Link>
           </div>
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -259,7 +301,7 @@ function ContinueSection({
                   size="md"
                   iconName="arrow-right"
                   iconPosition="right"
-                  onClick={() => navigate(continuePath(pointer))}
+                  href={continuePath(pointer)}
                   className="shrink-0 whitespace-nowrap"
                 >
                   {pointer.progressPct >= 100 ? 'Review' : 'Resume learning'}
@@ -273,26 +315,21 @@ function ContinueSection({
           <div className="dash-continue-notch">
             <button
               type="button"
-              className="dash-continue-notch__btn dash-continue-notch__btn--accent has-tooltip"
+              className="dash-continue-notch__btn dash-continue-notch__btn--accent state-layer has-tooltip"
               data-tooltip="Ask AI Mentor"
               aria-label="Ask AI Mentor"
               onClick={() => onOpenMentor({})}
             >
               <Icon name="mentor" size={18} />
             </button>
-            <button
-              type="button"
-              className="dash-continue-notch__btn has-tooltip"
+            <Link
+              to={generatePath(ROUTES.LEARN_COURSE, { courseId: String(starterCourse.courseId) })}
+              className="dash-continue-notch__btn state-layer has-tooltip"
               data-tooltip="Course outline"
               aria-label="Open course outline"
-              onClick={() =>
-                navigate(
-                  generatePath(ROUTES.LEARN_COURSE, { courseId: String(starterCourse.courseId) }),
-                )
-              }
             >
               <Icon name="curriculum" size={18} />
-            </button>
+            </Link>
           </div>
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -319,13 +356,9 @@ function ContinueSection({
                   size="md"
                   iconName="arrow-right"
                   iconPosition="right"
-                  onClick={() =>
-                    navigate(
-                      generatePath(ROUTES.LEARN_COURSE, {
-                        courseId: String(starterCourse.courseId),
-                      }),
-                    )
-                  }
+                  href={generatePath(ROUTES.LEARN_COURSE, {
+                    courseId: String(starterCourse.courseId),
+                  })}
                   className="shrink-0 whitespace-nowrap"
                 >
                   Start course
@@ -340,7 +373,7 @@ function ContinueSection({
             icon="lesson"
             title="No courses available yet"
             action={
-              <Button variant="secondary" size="sm" onClick={() => navigate(ROUTES.LEARN)}>
+              <Button variant="secondary" size="sm" href={ROUTES.LEARN}>
                 Browse courses
               </Button>
             }
@@ -353,7 +386,6 @@ function ContinueSection({
 
 /** Recommended courses (2x2 compact grid matching the reference composition with DevOps layered art). */
 function CoursesSection() {
-  const navigate = useNavigate();
   const [filter, setFilter] = useState<CourseFilterTab>('all');
   const progressQuery = useCoursesProgress();
   const catalogQuery = useLearnCourses();
@@ -440,14 +472,14 @@ function CoursesSection() {
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="enter-stagger grid grid-cols-1 gap-4 sm:grid-cols-2">
           {visible.map((course) => {
             const hours = formatDuration({ hours: course.estimatedHours });
             return (
               <Link
                 key={course.courseId}
                 to={generatePath(ROUTES.LEARN_COURSE, { courseId: String(course.courseId) })}
-                className="dash-course-card motion-lift"
+                className="dash-course-card state-layer press-squish motion-lift"
               >
                 <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
                   <div className="space-y-1.5">
@@ -503,9 +535,9 @@ function CoursesSection() {
       <Button
         variant="secondary"
         size="md"
-        iconName="external-link"
+        iconName="arrow-right"
         iconPosition="right"
-        onClick={() => navigate(ROUTES.LEARN)}
+        href={ROUTES.LEARN}
         className="w-full justify-center"
       >
         See all courses
@@ -520,13 +552,10 @@ function StreakCard() {
   const activity = useActivityHistory(ACTIVITY_LIMIT);
   const coursesQuery = useCoursesProgress();
   const weekDates = useMemo(() => getCurrentWeekDates(), []);
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = toLocalDateKey(new Date());
 
   const activeDates = useMemo(
-    () =>
-      new Set(
-        (activity.data ?? []).map((item) => new Date(item.createdAt).toISOString().slice(0, 10)),
-      ),
+    () => new Set((activity.data ?? []).map((item) => toLocalDateKey(new Date(item.createdAt)))),
     [activity.data],
   );
 
@@ -551,9 +580,9 @@ function StreakCard() {
               ) : null}
             </div>
             {streakDays !== null ? (
-              <div className="flex items-center gap-1.5 rounded-full bg-paper-dim px-3 py-1.5 text-base font-bold tabular-nums text-card-foreground">
-                <Icon name="zap" size={16} />
-                <span>{formatNumber(streakDays)}</span>
+              <div className="flex items-center gap-1.5 text-2xl font-bold tabular-nums text-card-foreground">
+                <Icon name="streak" size={24} filled={streakDays > 0} />
+                <AnimatedNumber value={streakDays} />
               </div>
             ) : null}
           </div>
@@ -566,12 +595,13 @@ function StreakCard() {
               return (
                 <div
                   key={dateStr}
-                  className="flex flex-col items-center gap-1"
-                  title={`${dateStr}${isActive ? ' Active' : ''}`}
+                  className="enter-scale flex flex-col items-center gap-1"
+                  title={`${dateStr}${isActive ? ', active' : ''}`}
+                  style={{ '--i': idx } as CSSProperties}
                 >
                   <div
                     className={cn(
-                      'flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold transition-transform duration-(--duration-spring-snappy) ease-(--spring-snappy)',
+                      'flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold dash-streak-day',
                       isActive
                         ? 'scale-105 bg-ink text-pearl-100 shadow-xs'
                         : isToday
@@ -611,10 +641,10 @@ function StreakCard() {
           <div>
             <Link
               to={ROUTES.ACHIEVEMENTS}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-card-foreground hover:underline"
+              className="state-layer press-squish -mx-2 inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-semibold text-card-foreground hover:underline"
             >
               <span>View more details</span>
-              <Icon name="chevron-right" size={14} />
+              <Icon name="arrow-right" size={14} />
             </Link>
           </div>
         </>
@@ -624,14 +654,14 @@ function StreakCard() {
 }
 
 /** Interactive multi-shade ink AI Mentor card featuring the live Saturn-to-X MentorOrb. */
-function MentorOrbCard({ onOpen }: { onOpen: () => void }) {
+function MentorOrbCard({ onOpen, isOpen }: { onOpen: () => void; isOpen: boolean }) {
   const [hovered, setHovered] = useState(false);
 
   return (
     <div
       className="dash-mentor-card"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
     >
       <span className="dash-mentor-card__layer dash-mentor-card__layer--one" aria-hidden="true" />
       <span className="dash-mentor-card__layer dash-mentor-card__layer--two" aria-hidden="true" />
@@ -643,10 +673,18 @@ function MentorOrbCard({ onOpen }: { onOpen: () => void }) {
             Instant CLI guidance, debugging help, and concept breakdowns.
           </p>
         </div>
-        <MentorOrb state={hovered ? 'doodling' : 'rest'} size="lg" hovered={hovered} />
+        <MentorOrb
+          state={isOpen ? 'listening' : hovered ? 'doodling' : 'rest'}
+          size="lg"
+          hovered={hovered}
+        />
       </div>
 
-      <button type="button" className="dash-mentor-card__cta" onClick={onOpen}>
+      <button
+        type="button"
+        className="dash-mentor-card__cta state-layer press-squish"
+        onClick={onOpen}
+      >
         <span>Ask AI Mentor</span>
         <Icon name="arrow-right" size={16} />
       </button>
@@ -688,9 +726,9 @@ function LearnerDashboard() {
           <CoursesSection />
         </div>
 
-        <div className="min-w-0 space-y-5 lg:col-span-4">
+        <div className="enter-stagger min-w-0 space-y-5 lg:col-span-4">
           <StreakCard />
-          <MentorOrbCard onOpen={() => setMentorContext({})} />
+          <MentorOrbCard onOpen={() => setMentorContext({})} isOpen={mentorContext !== null} />
         </div>
       </div>
 
@@ -712,7 +750,7 @@ function AdminStatsDashboard() {
 
   return (
     <div>
-      <PageHeader title="Platform Dashboard" />
+      <PageHeader title="Platform dashboard" />
 
       {isLoading ? <DashboardStatsSkeleton /> : null}
 

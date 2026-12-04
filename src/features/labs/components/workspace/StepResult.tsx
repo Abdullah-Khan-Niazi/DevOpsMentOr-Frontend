@@ -65,7 +65,7 @@ export function StepResult({ result, onNext }: StepResultProps) {
   return (
     <div
       role="status"
-      className="flex flex-col gap-3 rounded-lg border border-error/30 bg-error/10 p-4"
+      className="motion-fade-in flex flex-col gap-3 rounded-lg border border-error/30 bg-error/10 p-4"
     >
       <div className="flex items-start gap-2">
         <Icon name="error" size={20} className="mt-0.5 shrink-0 text-error" />

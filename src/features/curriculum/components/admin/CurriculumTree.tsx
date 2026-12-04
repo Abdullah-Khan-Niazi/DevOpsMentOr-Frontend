@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { useAuthStore } from '@/features/auth/stores/authStore';
 import type { AdminTrackDto } from '@/features/labs/types/admin';
 import {
   Button,
@@ -13,6 +12,7 @@ import {
   TreeSkeleton,
   type IconName,
 } from '@/shared/components';
+import { usePermission } from '@/shared/hooks';
 import { cn } from '@/shared/utils';
 import {
   useAdminCourse,
@@ -55,6 +55,9 @@ const LABS_PERMISSION = 'platform.labs.manage';
 
 export type CurriculumRootLevel = 'track' | 'course' | 'module';
 
+/** Order of the root rows. `default` keeps the server order. */
+export type CurriculumSort = 'default' | 'name-asc' | 'name-desc' | 'hours' | 'published';
+
 export interface CurriculumTreeProps {
   rootLevel: CurriculumRootLevel;
   /** Debounced, trimmed search text. */
@@ -71,6 +74,12 @@ export interface CurriculumTreeProps {
    * every node. Nodes that mount later (lazy children) start in that state.
    */
   expand?: TreeExpandSignal | null;
+  /** Order of the root rows (tracks and courses). */
+  sort?: CurriculumSort;
+  /** Clears search and status; offered when the filters hide every row. */
+  onResetFilters?: () => void;
+  /** Creates the first row of the active level; offered when the level is empty. */
+  onCreate?: () => void;
 }
 
 export interface TreeExpandSignal {
@@ -91,8 +100,31 @@ interface TreeContext {
   canManageLabs: boolean;
   search: string;
   status: PublishFilter;
+  sort: CurriculumSort;
+  onResetFilters?: () => void;
+  onCreate?: () => void;
   selectedDrawer: CurriculumDrawer | null;
   onOpenDrawer: (kind: CurriculumDrawerKind, id: number) => void;
+}
+
+function sortRows<T>(
+  rows: T[],
+  sort: CurriculumSort,
+  pick: { name: (row: T) => string; published: (row: T) => boolean; hours?: (row: T) => number },
+): T[] {
+  if (sort === 'default') return rows;
+  const byName = (a: T, b: T) =>
+    pick.name(a).localeCompare(pick.name(b), undefined, { numeric: true });
+  const sorted = [...rows];
+  if (sort === 'name-asc') return sorted.sort(byName);
+  if (sort === 'name-desc') return sorted.sort((a, b) => byName(b, a));
+  if (sort === 'hours' && pick.hours) {
+    const hours = pick.hours;
+    return sorted.sort((a, b) => hours(b) - hours(a) || byName(a, b));
+  }
+  return sorted.sort(
+    (a, b) => Number(pick.published(b)) - Number(pick.published(a)) || byName(a, b),
+  );
 }
 
 const TREE_LABELS: Record<CurriculumRootLevel, string> = {
@@ -100,10 +132,6 @@ const TREE_LABELS: Record<CurriculumRootLevel, string> = {
   course: 'Courses',
   module: 'Modules',
 };
-
-function usePermission(permission: string): boolean {
-  return useAuthStore((state) => state.user?.permissions?.includes(permission) ?? false);
-}
 
 function matchesSearch(search: string, ...fields: Array<string | null | undefined>): boolean {
   if (!search) return true;
@@ -176,14 +204,18 @@ function NodeLabel({ text, draft }: { text: string; draft: boolean }) {
   return (
     <>
       {text}
-      {draft ? (
-        <span
-          className="has-tooltip ml-1 inline-flex shrink-0 align-middle text-muted"
-          data-tooltip="Draft"
-        >
-          <Icon name="visibility-off" size={14} title="Draft" />
-        </span>
-      ) : null}
+      <span
+        className={`has-tooltip ml-1 inline-flex shrink-0 align-middle ${draft ? 'text-muted' : 'text-success'}`}
+        data-tooltip={draft ? 'Draft' : 'Published'}
+        tabIndex={0}
+      >
+        <Icon
+          name={draft ? 'visibility-off' : 'check-circle'}
+          filled={!draft}
+          size={14}
+          title={draft ? 'Draft' : 'Published'}
+        />
+      </span>
     </>
   );
 }
@@ -274,7 +306,7 @@ function RowMenu({ label, actions }: { label: string; actions: MenuAction[] }) {
           aria-label={label}
           onKeyDown={handleMenuKeyDown}
           style={{ top: position.top, right: position.right }}
-          className="fixed z-(--z-dropdown) flex min-w-40 flex-col gap-0.5 rounded-md bg-card p-1 shadow-md"
+          className="starting-scale fixed z-(--z-dropdown) flex min-w-40 origin-top-right flex-col gap-0.5 rounded-md bg-card p-1 shadow-md"
         >
           {actions.map((action) => (
             <button
@@ -282,7 +314,7 @@ function RowMenu({ label, actions }: { label: string; actions: MenuAction[] }) {
               type="button"
               role="menuitem"
               className={cn(
-                'flex w-full items-center gap-2 whitespace-nowrap rounded-sm px-2 py-1.5 text-left text-sm hover:bg-pearl-200 focus-visible:bg-pearl-200 focus-visible:outline-none',
+                'state-layer flex w-full items-center gap-2 whitespace-nowrap rounded-sm px-2 py-1.5 text-left text-sm',
                 action.tone === 'danger' && 'text-signal',
               )}
               onClick={() => {
@@ -771,6 +803,7 @@ function ItemNode({ item, level, ctx }: ItemNodeProps) {
             <span
               className="has-tooltip inline-flex shrink-0 text-muted"
               data-tooltip="Steps not configured"
+              tabIndex={0}
             >
               <Icon name="warning" size={14} title="Steps not configured" />
             </span>
@@ -875,10 +908,53 @@ function RootError({ error, onRetry }: { error: unknown; onRetry: () => void }) 
   );
 }
 
-function RootEmpty({ noun, filtered, icon }: { noun: string; filtered: boolean; icon: IconName }) {
+function RootEmpty({
+  noun,
+  icon,
+  ctx,
+  createLabel,
+}: {
+  noun: string;
+  icon: IconName;
+  ctx: TreeContext;
+  /** Label of the create action offered when nothing exists yet (for example "New course"). */
+  createLabel?: string;
+}) {
+  const filtered = ctx.search !== '' || ctx.status !== 'all';
+  const statusText =
+    ctx.status === 'published' ? 'published' : ctx.status === 'draft' ? 'draft' : '';
+  const reasons = [
+    ctx.search !== '' ? `"${ctx.search}"` : null,
+    statusText ? `status ${statusText}` : null,
+  ].filter(Boolean);
   return (
     <li role="none">
-      <EmptyState title={filtered ? `No ${noun} match` : `No ${noun} yet`} icon={icon} />
+      {filtered ? (
+        <EmptyState
+          title={`No ${noun} match`}
+          message={`Nothing matches ${reasons.join(' with ')}. Clear the filters to see every ${noun.replace(/s$/, '')}.`}
+          icon={icon}
+          action={
+            ctx.onResetFilters ? (
+              <Button variant="secondary" iconName="restart" onClick={ctx.onResetFilters}>
+                Clear filters
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <EmptyState
+          title={`No ${noun} yet`}
+          icon={icon}
+          action={
+            ctx.canManage && ctx.onCreate && createLabel ? (
+              <Button variant="primary" iconName="plus" onClick={ctx.onCreate}>
+                {createLabel}
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
     </li>
   );
 }
@@ -904,14 +980,15 @@ function TracksRoot({ ctx }: { ctx: TreeContext }) {
         )),
   );
   if (visible.length === 0) {
-    return (
-      <RootEmpty noun="tracks" filtered={ctx.search !== '' || ctx.status !== 'all'} icon="track" />
-    );
+    return <RootEmpty noun="tracks" icon="track" ctx={ctx} createLabel="New track" />;
   }
   const autoOpen = visible.length === 1 || ctx.search !== '';
   return (
     <>
-      {visible.map((track) => (
+      {sortRows(visible, ctx.sort, {
+        name: (track) => track.trackName,
+        published: (track) => track.isActive,
+      }).map((track) => (
         <TrackNode key={track.trackId} track={track} ctx={ctx} defaultOpen={autoOpen} />
       ))}
     </>
@@ -928,17 +1005,15 @@ function CoursesRoot({ ctx }: { ctx: TreeContext }) {
 
   const rows = courses.data ?? [];
   if (rows.length === 0) {
-    return (
-      <RootEmpty
-        noun="courses"
-        filtered={ctx.search !== '' || ctx.status !== 'all'}
-        icon="course"
-      />
-    );
+    return <RootEmpty noun="courses" icon="course" ctx={ctx} createLabel="New course" />;
   }
   return (
     <>
-      {rows.map((course) => (
+      {sortRows(rows, ctx.sort, {
+        name: (course) => course.title,
+        published: (course) => course.isPublished,
+        hours: (course) => course.estimatedHours,
+      }).map((course) => (
         <CourseNode
           key={course.courseId}
           courseId={course.courseId}
@@ -973,13 +1048,7 @@ function ModulesRoot({ ctx, courseId }: { ctx: TreeContext; courseId: number | n
 
   const rows = modules.data ?? [];
   if (rows.length === 0) {
-    return (
-      <RootEmpty
-        noun="modules"
-        filtered={ctx.search !== '' || ctx.status !== 'all'}
-        icon="module"
-      />
-    );
+    return <RootEmpty noun="modules" icon="module" ctx={ctx} createLabel="New module" />;
   }
   return (
     <>
@@ -1010,6 +1079,9 @@ export function CurriculumTree({
   onOpenDrawer,
   flash = null,
   expand = null,
+  sort = 'default',
+  onResetFilters,
+  onCreate,
 }: CurriculumTreeProps) {
   const canManage = usePermission(MANAGE_PERMISSION);
   const canManageLabs = usePermission(LABS_PERMISSION);
@@ -1020,6 +1092,9 @@ export function CurriculumTree({
     canManageLabs,
     search,
     status,
+    sort,
+    onResetFilters,
+    onCreate,
     selectedDrawer,
     onOpenDrawer,
   };

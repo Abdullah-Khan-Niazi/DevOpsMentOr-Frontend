@@ -132,6 +132,11 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.isContentEditable || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
 }
 
+const TILE_CLASS = cn(
+  'flex min-h-16 flex-col items-center justify-center gap-2 rounded-lg border px-4 py-4 text-lg text-start transition-[background-color,transform,border-color] duration-(--duration-fast)',
+  'has-[:focus-visible]:[box-shadow:var(--focus-ring)]',
+);
+
 const OPTION_ROW_CLASS = cn(
   'flex min-h-11 items-center gap-3 rounded-md px-3 py-2.5 text-start text-base text-card-foreground transition-colors',
   'has-[:focus-visible]:[box-shadow:var(--focus-ring)] has-[:disabled]:cursor-default',
@@ -161,18 +166,36 @@ export function ChoiceResponse({ question, value, onChange, disabled }: QuizResp
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [disabled, question.options, onChange]);
 
+  // True or false: two large tiles side by side (the layout of the original quiz page).
+  const tiles = question.questionType === 'true_false' && question.options.length === 2;
+
   return (
-    <fieldset className="flex flex-col gap-1.5" disabled={disabled}>
+    <fieldset
+      className={cn(tiles ? 'grid grid-cols-2 gap-3' : 'flex flex-col gap-1.5')}
+      disabled={disabled}
+    >
       <legend className="sr-only">Choose one answer. Press 1 to 9 to pick an option.</legend>
       {question.options.map((option, index) => {
         const checked = selected === option.answerId;
         return (
           <label
             key={option.answerId}
+            data-selected={checked ? 'true' : undefined}
             className={cn(
-              OPTION_ROW_CLASS,
-              !disabled && 'cursor-pointer hover:bg-pearl-200',
-              checked && 'font-semibold',
+              tiles ? TILE_CLASS : OPTION_ROW_CLASS,
+              tiles &&
+                (checked
+                  ? 'border-ink bg-surface-selected font-semibold text-ink'
+                  : 'border-border bg-card text-card-foreground'),
+              !disabled && !tiles && 'state-layer cursor-pointer',
+              !disabled && tiles && 'cursor-pointer',
+              !disabled &&
+                tiles &&
+                (checked
+                  ? 'hover:bg-surface-selected-hover active:bg-surface-selected-pressed'
+                  : 'hover:bg-surface-hover active:bg-surface-pressed active:scale-[0.98]'),
+              disabled && tiles && 'cursor-not-allowed opacity-60',
+              checked && !tiles && 'font-semibold',
             )}
           >
             <input
@@ -185,11 +208,13 @@ export function ChoiceResponse({ question, value, onChange, disabled }: QuizResp
             />
             <Icon
               name={checked ? 'check-circle' : 'circle'}
-              size={20}
+              size={tiles ? 24 : 20}
               selected={checked}
               className={cn('shrink-0', checked ? 'text-ink' : 'text-text-tertiary')}
             />
-            <span className="min-w-0 flex-1">{option.answerText}</span>
+            <span className={cn('min-w-0', tiles ? 'text-center' : 'flex-1')}>
+              {option.answerText}
+            </span>
             {index < NUMBER_KEY_LIMIT ? (
               <span aria-hidden="true" className="text-xs tabular-nums text-text-tertiary">
                 {index + 1}
@@ -221,9 +246,10 @@ export function MultiResponse({ question, value, onChange, disabled }: QuizRespo
         return (
           <label
             key={option.answerId}
+            data-selected={checked ? 'true' : undefined}
             className={cn(
               OPTION_ROW_CLASS,
-              !disabled && 'cursor-pointer hover:bg-pearl-200',
+              !disabled && 'state-layer cursor-pointer',
               checked && 'font-semibold',
             )}
           >
@@ -349,7 +375,7 @@ export function OrderingResponse({ question, value, onChange, disabled }: QuizRe
               }}
               className={cn(
                 'flex min-h-11 items-center gap-3 rounded-md px-3 py-2.5 text-card-foreground transition-colors',
-                !disabled && 'cursor-grab hover:bg-pearl-200',
+                !disabled && 'state-layer cursor-grab',
               )}
             >
               <Icon name="drag" size={18} className="shrink-0 text-text-tertiary" />

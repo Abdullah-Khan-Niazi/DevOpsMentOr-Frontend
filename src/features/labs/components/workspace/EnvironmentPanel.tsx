@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
-import { Button, Icon } from '@/shared/components';
+import { Button, Icon, ProgressBar } from '@/shared/components';
 import { getErrorMessage } from '@/shared/services';
 import { safeHttpUrl } from '@/shared/utils';
 import type { ActiveInstanceDto } from '@/features/labs/types';
+import { StagedLoader } from './StagedLoader';
 import { TerminalFrame } from './TerminalFrame';
+
+const BOOT_STAGES = ['Starting lab environment', 'Attaching terminal', 'Almost ready'] as const;
 
 export type EnvironmentPanelState =
   'none' | 'pending' | 'running' | 'reconnecting' | 'stopped' | 'error' | 'timeout';
@@ -76,7 +79,7 @@ export function EnvironmentPanel({
       <DarkState
         icon="terminal"
         title={`End ${otherActive.labName} to start this lab`}
-        message="Only one active sandbox session can run at a time."
+        message="Only one lab environment can run at a time."
         action={
           <Button variant="secondary" size="sm" iconName="stop" onClick={onEndOther}>
             End other lab environment
@@ -93,10 +96,10 @@ export function EnvironmentPanel({
             size="sm"
             iconName="play"
             isLoading={startPending}
-            loadingLabel="Starting sandbox…"
+            loadingLabel="Starting lab environment…"
             onClick={onStart}
           >
-            Start Sandbox
+            Start lab environment
           </Button>
         }
       />
@@ -109,18 +112,14 @@ export function EnvironmentPanel({
         aria-label="Bootstrapping lab environment"
         className="flex flex-1 flex-col items-center justify-center gap-4 bg-ink-deep p-8 text-center text-pearl-100"
       >
-        <span className="spin-ring size-11 text-pearl-100" aria-hidden="true" />
-        <div className="flex max-w-md flex-col gap-1.5">
-          <h3 className="m-0 font-mono text-base font-bold tracking-tight text-pearl-100">
-            Bootstrapping Lab Environment…
-          </h3>
-          <p className="m-0 font-mono text-xs leading-relaxed text-pearl-200">
-            Allocating dedicated container namespace and connecting terminal stream.
-          </p>
-        </div>
-        <div className="h-1 w-48 overflow-hidden rounded-full bg-pearl-100/15" aria-hidden="true">
-          <div className="lab-bootstrap-bar__fill h-full rounded-full bg-signal" />
-        </div>
+        <StagedLoader stages={BOOT_STAGES} className="text-base font-bold" />
+        <ProgressBar
+          indeterminate
+          value={0}
+          label="Bootstrapping lab environment"
+          size="sm"
+          className="w-48"
+        />
       </div>
     );
   } else if (state === 'running' && terminalUrl) {
@@ -141,18 +140,17 @@ export function EnvironmentPanel({
     content = (
       <DarkState
         icon="stop"
-        title="Sandbox session stopped"
-        message="Relaunch the sandbox whenever you are ready to continue."
+        title="Lab environment stopped"
         action={
           <Button
             variant="secondary"
             size="sm"
             iconName="restart"
             isLoading={startPending}
-            loadingLabel="Restarting sandbox…"
+            loadingLabel="Restarting lab environment…"
             onClick={onRestart}
           >
-            Start Sandbox
+            Start lab environment
           </Button>
         }
       />
@@ -173,7 +171,7 @@ export function EnvironmentPanel({
     content = (
       <DarkState
         icon="error"
-        title="Sandbox Allocation Failed"
+        title="Lab environment allocation failed"
         message={
           error ? getErrorMessage(error, 'Could not allocate container namespace.') : undefined
         }

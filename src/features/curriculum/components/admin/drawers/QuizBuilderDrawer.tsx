@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { useAuthStore } from '@/features/auth/stores/authStore';
 import {
   Button,
   ConfirmDialog,
@@ -9,9 +8,10 @@ import {
   EmptyState,
   ErrorState,
   Icon,
-  toast,
+  InlineAlert,
 } from '@/shared/components';
-import { getFieldErrors, getStatusCode } from '@/shared/services/apiError';
+import { usePermission } from '@/shared/hooks';
+import { getErrorMessage, getFieldErrors, getStatusCode } from '@/shared/services/apiError';
 import { cn } from '@/shared/utils';
 import {
   useAdminQuiz,
@@ -81,6 +81,12 @@ function isDirty(draft: Draft | null): boolean {
  * Server field messages mapped to form paths: `config.wrongPenalty` is `wrongPenalty`,
  * `config.terminal.check.command` is `check.command`.
  */
+function invalidFieldsMessage(count: number): string {
+  return count === 1
+    ? 'One field needs attention. Fix the highlighted field, then save again.'
+    : `${count} fields need attention. Fix the highlighted fields, then save again.`;
+}
+
 function serverFieldErrors(error: unknown): Record<string, string> {
   const errors: Record<string, string> = {};
   for (const [path, message] of Object.entries(getFieldErrors(error))) {
@@ -91,9 +97,7 @@ function serverFieldErrors(error: unknown): Record<string, string> {
 }
 
 export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerProps) {
-  const canManage = useAuthStore(
-    (state) => state.user?.permissions?.includes(MANAGE_PERMISSION) ?? false,
-  );
+  const canManage = usePermission(MANAGE_PERMISSION);
   const quizQuery = useAdminQuiz(quizId, open);
   const createQuestion = useCreateQuestion(quizId);
   const updateQuestion = useUpdateQuestion(quizId);
@@ -102,6 +106,7 @@ export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerPr
 
   const [draft, setDraft] = useState<Draft | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
   // A pending action waiting for the discard decision (switching question, adding one).
   const [pendingSwitch, setPendingSwitch] = useState<(() => void) | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -132,6 +137,7 @@ export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerPr
   function loadDraft(next: Draft | null) {
     setDraft(next);
     setErrors({});
+    setSaveError(null);
   }
 
   /** Re-reads a saved question into the open draft; the editor instance stays mounted. */
@@ -152,6 +158,7 @@ export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerPr
   function changeValues(values: unknown) {
     setDraft((current) => (current ? { ...current, values } : current));
     setErrors({});
+    setSaveError(null);
   }
 
   async function handleSave() {
@@ -159,22 +166,31 @@ export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerPr
     const editor = getEditor(draft.questionType);
     const parsed = editor.schema.safeParse(draft.values);
     if (!parsed.success) {
-      setErrors(issuesToErrors(parsed.error.issues));
-      toast.error('Check the highlighted fields.');
+      const fieldErrors = issuesToErrors(parsed.error.issues);
+      setErrors(fieldErrors);
+      setSaveError(invalidFieldsMessage(Object.keys(fieldErrors).length));
       return;
     }
     const payload = editor.toPayload(draft.values);
+    setSaveError(null);
     try {
       const saved =
         draft.questionId === null
           ? await createQuestion.mutateAsync(payload)
           : await updateQuestion.mutateAsync({ questionId: draft.questionId, payload });
       refreshDraft(saved);
-      if (draft.questionId === null) toast.success('Question added.');
     } catch (error) {
       const fieldErrors = serverFieldErrors(error);
       setErrors(fieldErrors);
-      toast.error(Object.keys(fieldErrors).length > 0 ? 'Check the highlighted fields.' : error);
+      const fieldCount = Object.keys(fieldErrors).length;
+      if (fieldCount > 0) {
+        setSaveError(invalidFieldsMessage(fieldCount));
+      } else {
+        const status = getStatusCode(error);
+        setSaveError(
+          `Couldn't save the question${status === null ? '' : ` (error ${status})`}: ${getErrorMessage(error)} Your edits are still here, so you can save again.`,
+        );
+      }
     }
   }
 
@@ -183,7 +199,6 @@ export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerPr
     const questionId = draft.questionId;
     await deleteQuestion.mutateAsync(questionId);
     setDraft((current) => (current?.questionId === questionId ? null : current));
-    toast.success('Question deleted.');
   }
 
   async function deactivateSelected() {
@@ -195,7 +210,6 @@ export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerPr
         ? { ...draftFromQuestion(saved), key: current.key }
         : current,
     );
-    toast.success('Question deactivated.');
   }
 
   function renderQuestion(question: AdminQuestionDto) {
@@ -207,17 +221,11 @@ export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerPr
         aria-current={selected ? 'true' : undefined}
         onClick={() => selectQuestion(question)}
         className={cn(
-          'flex w-full items-start gap-2 rounded-md px-2 py-2 text-left transition-colors hover:bg-pearl-200',
-          selected && 'bg-pearl-200',
+          'state-layer flex w-full items-start gap-2 rounded-md px-2 py-2 text-left',
           !question.isActive && 'text-muted',
         )}
       >
-        <Icon
-          name={questionDefinition.icon}
-          size={18}
-          selected={selected}
-          className="mt-0.5 shrink-0"
-        />
+        <Icon name={questionDefinition.icon} size={18} className="mt-0.5 shrink-0" />
         <span className="min-w-0 flex-1 line-clamp-2 text-sm">{question.questionText}</span>
         <span className="shrink-0 text-xs text-muted">{question.points} pts</span>
         {!question.isActive ? (
@@ -229,7 +237,7 @@ export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerPr
 
   const newQuestionRow =
     draft !== null && draft.questionId === null && definition ? (
-      <div className="flex items-center gap-2 rounded-md bg-pearl-200 px-2 py-2 text-sm">
+      <div className="flex items-center gap-2 rounded-md bg-(--surface-selected) px-2 py-2 text-sm">
         <Icon name={definition.icon} size={18} selected className="shrink-0" />
         <span className="min-w-0 flex-1">{definition.label}</span>
         <span className="shrink-0 text-xs text-muted">Not saved</span>
@@ -267,8 +275,9 @@ export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerPr
               <Button
                 type="button"
                 variant="primary"
-                isLoading={saving}
-                isSuccess={updateQuestion.isSuccess && !saving}
+                status={saving ? 'loading' : updateQuestion.isSuccess ? 'success' : 'idle'}
+                statusLabels={{ loading: 'Saving…', success: 'Saved' }}
+                onStatusSettled={() => updateQuestion.reset()}
                 disabled={draft === null}
                 onClick={() => void handleSave()}
               >
@@ -309,7 +318,7 @@ export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerPr
                     <DropdownMenu.Content
                       align="end"
                       sideOffset={8}
-                      className="z-(--z-dropdown) min-w-56 rounded-xl border border-border bg-card p-1.5 text-card-foreground shadow-xl"
+                      className="starting-scale z-(--z-dropdown) min-w-56 origin-top-right rounded-xl border border-border bg-card p-1.5 text-card-foreground shadow-xl"
                     >
                       {QUESTION_TYPES.map((type) => {
                         const typeDefinition = QUESTION_EDITORS[type];
@@ -317,7 +326,7 @@ export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerPr
                           <DropdownMenu.Item
                             key={type}
                             onSelect={() => addQuestion(type)}
-                            className="flex cursor-pointer select-none items-center gap-2.5 rounded-lg px-3 py-2 text-sm outline-none data-[highlighted]:bg-surface-hover"
+                            className="state-layer flex cursor-pointer select-none items-center gap-2.5 rounded-lg px-3 py-2 text-sm outline-none data-[highlighted]:[--state-layer-opacity:var(--state-hover)]"
                           >
                             <Icon name={typeDefinition.icon} size={16} className="shrink-0" />
                             <span>{typeDefinition.label}</span>
@@ -345,7 +354,8 @@ export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerPr
             {newQuestionRow}
           </aside>
 
-          <section className="min-w-0 flex-1">
+          <section className="flex min-w-0 flex-1 flex-col gap-4">
+            {saveError ? <InlineAlert tone="error">{saveError}</InlineAlert> : null}
             {draft && definition ? (
               <definition.Editor
                 key={draft.key}

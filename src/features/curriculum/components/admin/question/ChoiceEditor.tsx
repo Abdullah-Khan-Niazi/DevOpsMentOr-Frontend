@@ -147,7 +147,8 @@ export function OptionRows({
   errors,
   placeholder,
 }: OptionRowsProps) {
-  const groupName = `options-${useId()}`;
+  const groupId = useId();
+  const groupName = `options-${groupId}`;
   const full = rows.length >= max;
 
   function updateRow(index: number, patch: Partial<OptionRow>) {
@@ -223,8 +224,10 @@ export function OptionRows({
     );
 
   return (
-    <div className="flex flex-col gap-3">
-      <span className="input-label">{label}</span>
+    <div role="group" aria-labelledby={`${groupId}-label`} className="flex flex-col gap-3">
+      <span id={`${groupId}-label`} className="input-label">
+        {label}
+      </span>
       {body}
       <FieldError message={errors.answers} />
       <div>

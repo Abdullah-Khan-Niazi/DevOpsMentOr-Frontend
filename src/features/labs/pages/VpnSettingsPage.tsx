@@ -1,18 +1,19 @@
 import '../styles/labs.css';
-import { useState } from 'react';
-import { Button, Card, EmptyState, ErrorState, PageHeader } from '@/shared/components';
-import { VpnSettingsSkeleton } from './VpnSettingsSkeleton';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+} from '@/shared/components';
 import { useVpnConfig } from '../hooks';
-import type { VpnRegion } from '../types';
+
+const CONFIG_LINK_EXPIRY_NOTE = 'The download link expires one hour after it is issued.';
 
 /** LAB-10: VPN assignment details with signed .ovpn download link. */
 export function VpnSettingsPage() {
-  const [region, setRegion] = useState<VpnRegion>('US');
   const { data, isLoading, isError, error, refetch, isFetching } = useVpnConfig();
-
-  if (isLoading) {
-    return <VpnSettingsSkeleton />;
-  }
 
   return (
     <div className="vpn-settings">
@@ -27,60 +28,57 @@ export function VpnSettingsPage() {
         />
       ) : (
         <Card className="vpn-settings__card">
-          {data ? (
-            <dl className="vpn-settings__meta">
-              <div>
-                <dt>Server</dt>
-                <dd>{data.serverName}</dd>
-              </div>
-              <div>
-                <dt>Location</dt>
-                <dd>{data.serverLocation ?? 'Not disclosed'}</dd>
-              </div>
-              <div>
-                <dt>Region</dt>
-                <dd>{data.region}</dd>
-              </div>
-              <div>
-                <dt>Assigned</dt>
-                <dd>{new Date(data.assignedAt).toLocaleString()}</dd>
-              </div>
-              {data.expiresAt && (
+          <div aria-busy={isLoading || undefined}>
+            {isLoading ? (
+              <LoadingState
+                stages={['Loading VPN settings', 'Checking your access profile', 'Almost ready']}
+              />
+            ) : data ? (
+              <dl className="vpn-settings__meta">
                 <div>
-                  <dt>Expires</dt>
-                  <dd>{new Date(data.expiresAt).toLocaleString()}</dd>
+                  <dt>Server</dt>
+                  <dd>{data.serverName}</dd>
                 </div>
-              )}
-            </dl>
-          ) : (
-            <EmptyState title="No VPN assignment yet" icon="vpn" />
-          )}
+                <div>
+                  <dt>Location</dt>
+                  <dd>{data.serverLocation ?? 'Not disclosed'}</dd>
+                </div>
+                <div>
+                  <dt>Region</dt>
+                  <dd>{data.region}</dd>
+                </div>
+                <div>
+                  <dt>Assigned</dt>
+                  <dd>{new Date(data.assignedAt).toLocaleString()}</dd>
+                </div>
+                {data.expiresAt && (
+                  <div>
+                    <dt>Expires</dt>
+                    <dd>{new Date(data.expiresAt).toLocaleString()}</dd>
+                  </div>
+                )}
+              </dl>
+            ) : (
+              <EmptyState title="No VPN assignment yet" icon="vpn" />
+            )}
+          </div>
 
           <div className="vpn-settings__actions">
-            <div className="vpn-settings__region">
-              <label className="input-label" htmlFor="vpn-region-settings">
-                Request region
-              </label>
-              <select
-                id="vpn-region-settings"
-                className="input-field"
-                value={region}
-                onChange={(e) => setRegion(e.target.value as VpnRegion)}
-              >
-                {(['US', 'EU', 'ASIA', 'AUSTRALIA', 'SOUTH_AMERICA', 'AFRICA'] as VpnRegion[]).map(
-                  (r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ),
-                )}
-              </select>
-              <Button variant="secondary" isLoading={isFetching} onClick={() => void refetch()}>
-                Refresh
-              </Button>
-            </div>
+            <Button
+              variant="secondary"
+              isLoading={isFetching}
+              disabled={isLoading}
+              onClick={() => void refetch()}
+            >
+              Refresh
+            </Button>
             {data?.ovpnConfigUrl && (
-              <Button href={data.ovpnConfigUrl} external>
+              <Button
+                href={data.ovpnConfigUrl}
+                external
+                title={CONFIG_LINK_EXPIRY_NOTE}
+                aria-label={`Download OpenVPN config. ${CONFIG_LINK_EXPIRY_NOTE}`}
+              >
                 Download OpenVPN config
               </Button>
             )}

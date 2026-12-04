@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
+  Button,
   Card,
   ErrorState,
+  Icon,
   PageHeader,
   Select,
   Skeleton,
@@ -157,17 +159,19 @@ export function ProfessorClassProgressPage() {
               <PageHeader
                 title={detail.data.student.fullName ?? 'Student'}
                 actions={
-                  <button
-                    type="button"
-                    onClick={() => setSelectedUserId(null)}
-                    className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary"
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => setSelectedUserId(null)}>
                     Close detail
-                  </button>
+                  </Button>
                 }
               />
               <CourseProgressCard course={detail.data.course} isLoading={false} />
               <Card className="p-5">
+                {detail.data.student.email ? (
+                  <p className="mb-3 inline-flex items-center gap-2 text-sm text-muted">
+                    <Icon name="email" size={16} />
+                    {detail.data.student.email}
+                  </p>
+                ) : null}
                 <h2 className="mb-3 text-sm font-semibold text-card-foreground">
                   Module breakdown
                 </h2>

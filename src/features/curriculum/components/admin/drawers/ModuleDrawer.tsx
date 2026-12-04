@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { useAuthStore } from '@/features/auth/stores/authStore';
 import {
   Button,
   Drawer,
@@ -16,6 +15,7 @@ import {
   Switch,
   Textarea,
 } from '@/shared/components';
+import { usePermission } from '@/shared/hooks';
 import type { IconName } from '@/shared/components';
 import { getErrorMessage, getFieldErrors, getStatusCode } from '@/shared/services/apiError';
 import { DeleteEntityDialog } from '../DeleteEntityDialog';
@@ -94,9 +94,7 @@ export function ModuleDrawer({ open, mode, id, parentId, onClose, onCreated }: M
   const isEdit = mode === 'edit' && id !== null;
   const moduleId = id ?? 0;
   const createCourseId = parentId ?? 0;
-  const canManage = useAuthStore(
-    (state) => state.user?.permissions?.includes(MANAGE_PERMISSION) ?? false,
-  );
+  const canManage = usePermission(MANAGE_PERMISSION);
 
   const detailQuery = useAdminModule(moduleId, open && isEdit);
   const detail = isEdit ? detailQuery.data : undefined;
@@ -316,8 +314,9 @@ export function ModuleDrawer({ open, mode, id, parentId, onClose, onCreated }: M
               <Button
                 type="submit"
                 form={FORM_ID}
-                isLoading={saving}
-                isSuccess={updateModule.isSuccess && !saving}
+                status={saving ? 'loading' : updateModule.isSuccess ? 'success' : 'idle'}
+                statusLabels={{ loading: isEdit ? 'Saving…' : 'Creating…', success: 'Saved' }}
+                onStatusSettled={() => updateModule.reset()}
               >
                 {isEdit ? 'Save' : 'Create module'}
               </Button>

@@ -24,12 +24,10 @@ export function ScenarioPanel({ markdown, defaultOpen }: ScenarioPanelProps) {
           aria-expanded={open}
           aria-controls={contentId}
           onClick={() => setOpen((value) => !value)}
-          className="flex w-full cursor-pointer items-center justify-between gap-3 py-1 text-left text-base font-semibold text-card-foreground"
+          className="state-layer flex w-full cursor-pointer items-center justify-between gap-3 rounded-sm px-2 py-1 text-left text-base font-semibold text-card-foreground"
         >
           Scenario
-          <span className="chevron-rotate inline-flex shrink-0" data-open={open ? 'true' : 'false'}>
-            <Icon name="chevron-down" size={20} />
-          </span>
+          <Icon name="chevron-down" size={20} disclosure className="shrink-0" />
         </button>
       </h2>
       <Collapsible open={open} id={contentId}>

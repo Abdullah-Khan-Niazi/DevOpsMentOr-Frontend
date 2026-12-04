@@ -8,11 +8,15 @@ import {
   ErrorState,
   PageHeader,
   Pagination,
+  SearchInput,
+  Select,
+  SortableHeader,
   toast,
-  Icon,
 } from '@/shared/components';
 import { useQueryClient } from '@tanstack/react-query';
+import { QUERY_KEYS } from '@/shared/constants';
 import { useAdminLabInstances } from '../hooks';
+import { getErrorMessage } from '@/shared/services/apiError';
 import { labsService } from '../services';
 import { AdminLabInstancesSkeleton } from './AdminLabInstancesSkeleton';
 
@@ -21,15 +25,13 @@ const PAGE_SIZE = 20;
 type SortColumn = 'instanceId' | 'username' | 'labName' | 'status' | 'assignedIp' | 'expiresAt';
 type SortDirection = 'asc' | 'desc';
 
-function SortIcon({ active, direction }: { active: boolean; direction: SortDirection }) {
-  return (
-    <span
-      className={`inline-block ml-1 transition-opacity ${active ? 'opacity-100 font-bold' : 'opacity-30'}`}
-    >
-      <Icon name={active ? (direction === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort'} size={14} />
-    </span>
-  );
-}
+const STATUS_OPTIONS = [
+  { value: 'running', label: 'running' },
+  { value: 'pending', label: 'pending' },
+  { value: 'stopped', label: 'stopped' },
+  { value: 'terminated', label: 'terminated' },
+  { value: 'error', label: 'error' },
+];
 
 /** LAB-22: instance fleet - filter by status/search and force-terminate. */
 export function AdminLabInstancesPage() {
@@ -61,7 +63,7 @@ export function AdminLabInstancesPage() {
   };
 
   const invalidate = (): void => {
-    void queryClient.invalidateQueries({ queryKey: ['admin', 'lab-instances'] });
+    void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminLabs.instancesRoot });
   };
 
   const terminate = (instanceId: number): void => {
@@ -73,7 +75,9 @@ export function AdminLabInstancesPage() {
         invalidate();
       })
       .catch((err: unknown) => {
-        toast.error((err as { message?: string }).message ?? 'Could not terminate instance.');
+        toast.error(
+          `Instance ${instanceId} was not terminated. ${getErrorMessage(err, 'The server did not respond.')} Try again.`,
+        );
       })
       .finally(() => {
         setTerminatingId(null);
@@ -81,7 +85,7 @@ export function AdminLabInstancesPage() {
       });
   };
 
-  const instances = data?.instances ?? [];
+  const instances = useMemo(() => data?.instances ?? [], [data]);
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -129,10 +133,12 @@ export function AdminLabInstancesPage() {
     return <AdminLabInstancesSkeleton />;
   }
 
+  const sortProps = { activeColumn: sortCol, direction: sortDir, onSort: handleSort };
+
   return (
     <div className="space-y-6 w-full min-w-0 max-w-full">
       <PageHeader
-        title="Lab Instances"
+        title="Lab instances"
         actions={
           <Button
             variant="secondary"
@@ -140,41 +146,37 @@ export function AdminLabInstancesPage() {
             onClick={() => void refetch()}
             isLoading={isRefetching}
           >
-            Refresh Fleet
+            Refresh fleet
           </Button>
         }
       />
 
       <Card>
-        {/* Single-line responsive filter toolbar */}
-        <div className="mb-4 flex items-center gap-1.5 w-full">
-          <input
-            id="instance-search"
-            className="filter-input flex-1 min-w-0 transition-colors focus:border-accent"
-            placeholder="Search lab name or username…"
+        {/* Filter toolbar wraps on narrow screens */}
+        <div className="mb-4 flex flex-wrap items-center gap-2 w-full">
+          <SearchInput
+            label="Search lab name or username"
+            size="sm"
+            className="min-w-0 flex-1 basis-56"
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
+            onValueChange={(next) => {
+              setSearch(next);
               setPage(1);
             }}
           />
 
-          <select
-            id="instance-status"
-            className="filter-input flex-initial min-w-0 transition-colors focus:border-accent"
+          <Select
+            aria-label="Filter by status"
+            size="sm"
+            inline
             value={status}
             onChange={(e) => {
               setStatus(e.target.value);
               setPage(1);
             }}
-          >
-            <option value="">All Statuses</option>
-            <option value="running">running</option>
-            <option value="pending">pending</option>
-            <option value="stopped">stopped</option>
-            <option value="terminated">terminated</option>
-            <option value="error">error</option>
-          </select>
+            options={STATUS_OPTIONS}
+            placeholder="All statuses"
+          />
 
           {(search || status) && (
             <Button
@@ -185,7 +187,6 @@ export function AdminLabInstancesPage() {
                 setStatus('');
                 setPage(1);
               }}
-              className="h-7 text-[0.6875rem] rounded-none px-2 shrink-0 transition-transform active:scale-[0.98]"
             >
               Reset
             </Button>
@@ -206,133 +207,65 @@ export function AdminLabInstancesPage() {
             <div className="w-full max-w-full overflow-x-auto">
               <table className="w-full text-left text-xs font-mono border-collapse">
                 <thead>
-                  <tr className="text-[0.6875rem] text-muted">
-                    <th
+                  <tr className="text-muted">
+                    <SortableHeader<SortColumn>
+                      column="instanceId"
                       className="px-3 py-2 font-medium"
-                      aria-sort={
-                        sortCol === 'instanceId'
-                          ? sortDir === 'asc'
-                            ? 'ascending'
-                            : 'descending'
-                          : 'none'
-                      }
+                      {...sortProps}
                     >
-                      <button
-                        type="button"
-                        onClick={() => handleSort('instanceId')}
-                        className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-                      >
-                        Instance ID{' '}
-                        <SortIcon active={sortCol === 'instanceId'} direction={sortDir} />
-                      </button>
-                    </th>
-                    <th
+                      Instance ID
+                    </SortableHeader>
+                    <SortableHeader<SortColumn>
+                      column="username"
                       className="px-3 py-2 font-medium"
-                      aria-sort={
-                        sortCol === 'username'
-                          ? sortDir === 'asc'
-                            ? 'ascending'
-                            : 'descending'
-                          : 'none'
-                      }
+                      {...sortProps}
                     >
-                      <button
-                        type="button"
-                        onClick={() => handleSort('username')}
-                        className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-                      >
-                        Learner <SortIcon active={sortCol === 'username'} direction={sortDir} />
-                      </button>
-                    </th>
-                    <th
+                      Learner
+                    </SortableHeader>
+                    <SortableHeader<SortColumn>
+                      column="labName"
                       className="px-3 py-2 font-medium"
-                      aria-sort={
-                        sortCol === 'labName'
-                          ? sortDir === 'asc'
-                            ? 'ascending'
-                            : 'descending'
-                          : 'none'
-                      }
+                      {...sortProps}
                     >
-                      <button
-                        type="button"
-                        onClick={() => handleSort('labName')}
-                        className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-                      >
-                        Lab <SortIcon active={sortCol === 'labName'} direction={sortDir} />
-                      </button>
-                    </th>
-                    <th
+                      Lab
+                    </SortableHeader>
+                    <SortableHeader<SortColumn>
+                      column="status"
                       className="px-3 py-2 font-medium"
-                      aria-sort={
-                        sortCol === 'status'
-                          ? sortDir === 'asc'
-                            ? 'ascending'
-                            : 'descending'
-                          : 'none'
-                      }
+                      {...sortProps}
                     >
-                      <button
-                        type="button"
-                        onClick={() => handleSort('status')}
-                        className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-                      >
-                        Status <SortIcon active={sortCol === 'status'} direction={sortDir} />
-                      </button>
-                    </th>
-                    <th
+                      Status
+                    </SortableHeader>
+                    <SortableHeader<SortColumn>
+                      column="assignedIp"
                       className="px-3 py-2 font-medium"
-                      aria-sort={
-                        sortCol === 'assignedIp'
-                          ? sortDir === 'asc'
-                            ? 'ascending'
-                            : 'descending'
-                          : 'none'
-                      }
+                      {...sortProps}
                     >
-                      <button
-                        type="button"
-                        onClick={() => handleSort('assignedIp')}
-                        className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-                      >
-                        Assigned IP{' '}
-                        <SortIcon active={sortCol === 'assignedIp'} direction={sortDir} />
-                      </button>
-                    </th>
-                    <th
+                      Assigned IP
+                    </SortableHeader>
+                    <SortableHeader<SortColumn>
+                      column="expiresAt"
                       className="px-3 py-2 font-medium"
-                      aria-sort={
-                        sortCol === 'expiresAt'
-                          ? sortDir === 'asc'
-                            ? 'ascending'
-                            : 'descending'
-                          : 'none'
-                      }
+                      {...sortProps}
                     >
-                      <button
-                        type="button"
-                        onClick={() => handleSort('expiresAt')}
-                        className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-                      >
-                        Expires <SortIcon active={sortCol === 'expiresAt'} direction={sortDir} />
-                      </button>
-                    </th>
+                      Expires
+                    </SortableHeader>
                     <th className="px-3 py-2 font-medium text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="enter-stagger">
                   {sortedInstances.map((instance) => (
                     <tr
                       key={instance.instanceId}
-                      className="hover:bg-surface/50 active:bg-surface-hover/60 transition-colors"
+                      className="[transition:background-color_var(--motion-color)] hover:bg-(--surface-hover) active:bg-(--surface-pressed)"
                     >
-                      <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">
+                      <td className="px-3 py-2.5 whitespace-nowrap text-muted">
                         #{instance.instanceId}
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap font-semibold text-card-foreground">
                         {instance.username ?? `user#${instance.userId}`}
                       </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">
+                      <td className="px-3 py-2.5 whitespace-nowrap text-muted">
                         {instance.labName ?? `lab#${instance.labId ?? '?'}`}
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap font-mono text-xs">
@@ -386,7 +319,9 @@ export function AdminLabInstancesPage() {
       <ConfirmDialog
         open={pendingTerminateId !== null}
         title="Terminate instance?"
-        message={`Instance ${pendingTerminateId ?? ''} will be terminated. This cannot be undone.`}
+        message={`Instance ${pendingTerminateId ?? ''} will be terminated.`}
+        consequence="The learner's session ends immediately and any unsaved terminal work is lost. This cannot be undone."
+        tone="danger"
         confirmLabel="Terminate"
         isLoading={terminatingId !== null}
         onCancel={() => setPendingTerminateId(null)}

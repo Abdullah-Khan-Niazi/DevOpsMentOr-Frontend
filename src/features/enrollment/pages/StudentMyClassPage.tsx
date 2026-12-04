@@ -1,7 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
-import { Card, EmptyState, ErrorState, PageHeader } from '@/shared/components';
+import { Card, EmptyState, ErrorState, LoadingState, PageHeader } from '@/shared/components';
 import { cn } from '@/shared/utils';
-import { StudentMyClassPageSkeleton } from './StudentMyClassPageSkeleton';
 import { useMyClass, useMyClasses } from '../hooks';
 
 /** F3 contract §09 SCR-F3-10: all of a student's class enrollments (ENR-03). */
@@ -29,7 +28,14 @@ export function StudentMyClassPage() {
     );
   };
 
-  if (classesQuery.isLoading) return <StudentMyClassPageSkeleton />;
+  if (classesQuery.isLoading) {
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <PageHeader title="My classes" />
+        <LoadingState label="Loading your classes" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -57,10 +63,10 @@ export function StudentMyClassPage() {
                     onClick={() => selectClass(entry.classId)}
                     aria-current={active ? 'true' : undefined}
                     className={cn(
-                      'w-full rounded-lg border px-3 py-2 text-left transition-colors',
+                      'state-layer w-full rounded-lg border px-3 py-2 text-left transition-colors',
                       active
                         ? 'border-border-strong bg-surface text-card-foreground'
-                        : 'border-border bg-card text-muted hover:bg-surface-hover hover:text-card-foreground',
+                        : 'border-border bg-card text-muted hover:text-card-foreground',
                     )}
                   >
                     <span className="block truncate text-sm font-medium">{entry.className}</span>

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { useAuthStore } from '@/features/auth/stores/authStore';
 import {
   Button,
   Drawer,
@@ -17,6 +16,7 @@ import {
   Switch,
   Textarea,
 } from '@/shared/components';
+import { usePermission } from '@/shared/hooks';
 import {
   getErrorMessage,
   getFieldErrors,
@@ -169,9 +169,7 @@ export interface CourseDrawerProps {
 export function CourseDrawer({ open, mode, id, onClose, onCreated }: CourseDrawerProps) {
   const isEdit = mode === 'edit' && id !== null;
   const courseId = id ?? 0;
-  const canManage = useAuthStore(
-    (state) => state.user?.permissions?.includes(MANAGE_PERMISSION) ?? false,
-  );
+  const canManage = usePermission(MANAGE_PERMISSION);
 
   const detailQuery = useAdminCourse(courseId, open && isEdit);
   const courseList = useAdminCourses();
@@ -549,8 +547,9 @@ export function CourseDrawer({ open, mode, id, onClose, onCreated }: CourseDrawe
               <Button
                 type="submit"
                 form={FORM_ID}
-                isLoading={saving}
-                isSuccess={updateCourse.isSuccess && !saving}
+                status={saving ? 'loading' : updateCourse.isSuccess ? 'success' : 'idle'}
+                statusLabels={{ loading: isEdit ? 'Saving…' : 'Creating…', success: 'Saved' }}
+                onStatusSettled={() => updateCourse.reset()}
               >
                 {isEdit ? 'Save' : 'Create course'}
               </Button>

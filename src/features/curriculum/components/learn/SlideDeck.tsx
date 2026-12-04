@@ -70,7 +70,8 @@ export function SlideDeck({ markdown }: SlideDeckProps) {
       aria-label="Slide deck"
       className="flex flex-col gap-4"
     >
-      {/* Slides share one grid cell; the active slide fades and slides in on the Apple easing. */}
+      {/* Slides share one grid cell; the active slide slides in on the spatial page role, and under
+          reduced motion only fades. */}
       <div className="grid min-h-72 overflow-hidden">
         {slides.map((slide, slideIndex) => {
           const active = slideIndex === index;
@@ -80,7 +81,7 @@ export function SlideDeck({ markdown }: SlideDeckProps) {
               aria-roledescription="slide"
               aria-label={`Slide ${slideIndex + 1} of ${count}`}
               className={cn(
-                'col-start-1 row-start-1 px-1 transition-[opacity,transform,visibility] duration-(--duration-page) ease-(--ease-apple) motion-reduce:transition-none',
+                'col-start-1 row-start-1 px-1 [transition:opacity_var(--motion-page),translate_var(--motion-page),visibility_var(--motion-page)] motion-reduce:[transition:opacity_var(--motion-reduced),visibility_var(--motion-reduced)]',
                 active ? 'visible translate-x-0 opacity-100' : 'invisible translate-x-4 opacity-0',
               )}
             >
@@ -111,7 +112,7 @@ export function SlideDeck({ markdown }: SlideDeckProps) {
           className="flex-1"
         />
         <span
-          className="shrink-0 font-mono text-sm tabular-nums text-muted-foreground"
+          className="shrink-0 font-mono text-sm tabular-nums text-muted"
           aria-live="polite"
           aria-atomic="true"
         >

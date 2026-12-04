@@ -32,6 +32,7 @@ export interface AiMentorDrawerProps {
 }
 
 const MAX_MESSAGE_LENGTH = 2000;
+// Keep in sync with --motion-sheet-exit (200ms) in labs.css.
 const MODAL_EXIT_MS = 200;
 const SUCCESS_HOLD_MS = 1200;
 
@@ -104,7 +105,10 @@ export function AiMentorDrawer({
   }, [orbState, onBotStateChange]);
 
   useEffect(() => {
-    historyRef.current?.scrollTo({ top: historyRef.current.scrollHeight, behavior: 'smooth' });
+    const history = historyRef.current;
+    if (!history) return;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    history.scrollTo({ top: history.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
   }, [messages, pendingText, error]);
 
   useEffect(() => {
@@ -335,7 +339,14 @@ export function AiMentorDrawer({
                   {pendingText.length > 0 ? (
                     <Markdown variant="compact">{pendingText}</Markdown>
                   ) : (
-                    <span className="text-sm text-muted">Thinking…</span>
+                    <span className="flex items-center gap-2 text-sm text-muted">
+                      <span className="ai-mentor-typing" aria-hidden="true">
+                        <span />
+                        <span />
+                        <span />
+                      </span>
+                      Thinking…
+                    </span>
                   )}
                 </div>
               </div>
@@ -388,27 +399,29 @@ export function AiMentorDrawer({
                     'Enter to send · Shift+Enter for newline'
                   )}
                 </span>
-                {streaming ? (
-                  <button
-                    type="button"
-                    aria-label="Stop reply"
-                    className="ai-mentor-modal__send-btn"
-                    onClick={stop}
-                  >
-                    <Icon name="stop" size={16} />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    aria-label="Send message"
-                    className="ai-mentor-modal__send-btn"
-                    onClick={submit}
-                    disabled={!canSend}
-                    aria-describedby={blocked ? 'ai-mentor-retry-status' : undefined}
-                  >
-                    <Icon name="arrow-up" size={16} />
-                  </button>
-                )}
+                <span key={streaming ? 'stop' : 'send'} className="motion-fade-in inline-flex">
+                  {streaming ? (
+                    <button
+                      type="button"
+                      aria-label="Stop reply"
+                      className="ai-mentor-modal__send-btn"
+                      onClick={stop}
+                    >
+                      <Icon name="stop" size={16} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label="Send message"
+                      className="ai-mentor-modal__send-btn"
+                      onClick={submit}
+                      disabled={!canSend}
+                      aria-describedby={blocked ? 'ai-mentor-retry-status' : undefined}
+                    >
+                      <Icon name="arrow-up" size={16} />
+                    </button>
+                  )}
+                </span>
               </div>
             </div>
           </footer>
@@ -418,8 +431,5 @@ export function AiMentorDrawer({
     document.body,
   );
 }
-
-/** @deprecated legacy name of `AiMentorDrawer` (LabWorkspace, removed in wave 4). */
-export const AiMentorModal = AiMentorDrawer;
 
 export default AiMentorDrawer;

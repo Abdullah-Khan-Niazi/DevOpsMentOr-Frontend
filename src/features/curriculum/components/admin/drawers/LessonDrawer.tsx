@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import { useAuthStore } from '@/features/auth/stores/authStore';
 import {
   Button,
   Checkbox,
@@ -16,9 +15,9 @@ import {
   NumberInput,
   Switch,
   TabSwitcher,
-  toast,
   type TabSwitcherItem,
 } from '@/shared/components';
+import { usePermission } from '@/shared/hooks';
 import {
   getErrorMessage,
   getFieldErrors,
@@ -171,9 +170,7 @@ export function LessonDrawer({ open, mode, id, parentId, onClose, onCreated }: L
   const isEdit = mode === 'edit' && id !== null;
   const lessonId = id ?? 0;
   const createModuleId = parentId ?? 0;
-  const canManage = useAuthStore(
-    (state) => state.user?.permissions?.includes(MANAGE_PERMISSION) ?? false,
-  );
+  const canManage = usePermission(MANAGE_PERMISSION);
 
   const lessonQuery = useAdminLesson(lessonId, open && isEdit);
   const lesson = isEdit ? lessonQuery.data : undefined;
@@ -257,7 +254,6 @@ export function LessonDrawer({ open, mode, id, parentId, onClose, onCreated }: L
         return;
       }
       const created = await createItem.mutateAsync({ kind: 'lesson', ...payload });
-      toast.success('Lesson created.');
       if (onCreated) onCreated(created.itemId);
       else handleClose();
     } catch (error) {
@@ -519,8 +515,9 @@ export function LessonDrawer({ open, mode, id, parentId, onClose, onCreated }: L
               <Button
                 type="submit"
                 form={FORM_ID}
-                isLoading={saving}
-                isSuccess={updateLesson.isSuccess && !saving}
+                status={saving ? 'loading' : updateLesson.isSuccess ? 'success' : 'idle'}
+                statusLabels={{ loading: isEdit ? 'Saving…' : 'Creating…', success: 'Saved' }}
+                onStatusSettled={() => updateLesson.reset()}
               >
                 {isEdit ? 'Save' : 'Create lesson'}
               </Button>
@@ -536,7 +533,6 @@ export function LessonDrawer({ open, mode, id, parentId, onClose, onCreated }: L
         onClose={() => setDeleteOpen(false)}
         onConfirm={async () => {
           await deleteItem.mutateAsync(lessonId);
-          toast.success('Lesson deleted.');
           handleClose();
         }}
         insteadAction={{

@@ -1,7 +1,7 @@
 import type { StudentProgressDto } from '../types';
 import { ProgressBar } from '@/shared/components/ProgressBar';
 import { Button } from '@/shared/components/Button';
-import { EmptyState, Icon, Skeleton } from '@/shared/components';
+import { EmptyState, Icon, Skeleton, SortableHeader } from '@/shared/components';
 
 export interface SortKey {
   column: 'fullName' | 'progressPercentage' | 'labsCompleted' | 'lastActiveAt' | 'status';
@@ -29,25 +29,9 @@ function studentStatus(student: Pick<StudentProgressDto, 'progressPercentage'>):
   return student.progressPercentage >= 100 ? 'Completed' : 'In progress';
 }
 
-function SortIcon({ active, direction }: { active: boolean; direction: 'asc' | 'desc' }) {
-  if (!active) {
-    return (
-      <Icon
-        name="sort"
-        size={14}
-        className="w-3.5 h-3.5 text-muted/60 group-hover:text-muted transition-colors"
-      />
-    );
-  }
-  if (direction === 'asc') {
-    return <Icon name="arrow-up" size={14} className="w-3.5 h-3.5 text-ink transition-transform" />;
-  }
-  return <Icon name="arrow-down" size={14} className="w-3.5 h-3.5 text-ink transition-transform" />;
-}
-
 function SkeletonRows() {
   return (
-    <tbody>
+    <tbody className="enter-stagger">
       {Array.from({ length: 6 }, (_, index) => (
         <tr key={index}>
           <td className="px-4 py-3.5">
@@ -75,41 +59,6 @@ function SkeletonRows() {
         </tr>
       ))}
     </tbody>
-  );
-}
-
-function SortableHeader({
-  label,
-  column,
-  sort,
-  onSortChange,
-}: {
-  label: string;
-  column: SortKey['column'];
-  sort: SortKey;
-  onSortChange: (sort: SortKey) => void;
-}) {
-  const active = sort.column === column;
-  return (
-    <th
-      aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
-      className="px-4 py-3 font-semibold text-xs tracking-wider uppercase text-muted"
-    >
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() =>
-          onSortChange({
-            column,
-            direction: active && sort.direction === 'asc' ? 'desc' : 'asc',
-          })
-        }
-        className="group"
-      >
-        <span>{label}</span>
-        <SortIcon active={active} direction={sort.direction} />
-      </Button>
-    </th>
   );
 }
 
@@ -149,53 +98,73 @@ export function StudentProgressTable({
     return <EmptyState title="No students enrolled yet." icon="users" />;
   }
 
+  const handleSort = (column: SortKey['column']) => {
+    onSortChange({
+      column,
+      direction: sort.column === column && sort.direction === 'asc' ? 'desc' : 'asc',
+    });
+  };
+
   return (
     <div className="w-full max-w-full overflow-x-auto rounded-lg border border-border/80 bg-pearl-100 shadow-sm">
       <table className="w-full text-left text-sm">
         <thead>
           <tr className="bg-pearl-200/50 text-xs text-muted">
-            <SortableHeader
-              label="Student"
+            <SortableHeader<SortKey['column']>
               column="fullName"
-              sort={sort}
-              onSortChange={onSortChange}
-            />
-            <SortableHeader
-              label="Progress"
+              activeColumn={sort.column}
+              direction={sort.direction}
+              onSort={handleSort}
+              className="px-4 py-3 font-medium text-xs text-muted"
+            >
+              Student
+            </SortableHeader>
+            <SortableHeader<SortKey['column']>
               column="progressPercentage"
-              sort={sort}
-              onSortChange={onSortChange}
-            />
-            <SortableHeader
-              label="Labs"
+              activeColumn={sort.column}
+              direction={sort.direction}
+              onSort={handleSort}
+              className="px-4 py-3 font-medium text-xs text-muted"
+            >
+              Progress
+            </SortableHeader>
+            <SortableHeader<SortKey['column']>
               column="labsCompleted"
-              sort={sort}
-              onSortChange={onSortChange}
-            />
-            <SortableHeader
-              label="Last active"
+              activeColumn={sort.column}
+              direction={sort.direction}
+              onSort={handleSort}
+              className="px-4 py-3 font-medium text-xs text-muted"
+            >
+              Labs
+            </SortableHeader>
+            <SortableHeader<SortKey['column']>
               column="lastActiveAt"
-              sort={sort}
-              onSortChange={onSortChange}
-            />
-            <SortableHeader
-              label="Status"
+              activeColumn={sort.column}
+              direction={sort.direction}
+              onSort={handleSort}
+              className="px-4 py-3 font-medium text-xs text-muted"
+            >
+              Last active
+            </SortableHeader>
+            <SortableHeader<SortKey['column']>
               column="status"
-              sort={sort}
-              onSortChange={onSortChange}
-            />
+              activeColumn={sort.column}
+              direction={sort.direction}
+              onSort={handleSort}
+              className="px-4 py-3 font-medium text-xs text-muted"
+            >
+              Status
+            </SortableHeader>
             {onSelectStudent ? (
-              <th className="px-4 py-3 font-semibold text-xs tracking-wider uppercase text-muted">
-                Actions
-              </th>
+              <th className="px-4 py-3 font-medium text-xs text-muted">Actions</th>
             ) : null}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="enter-stagger">
           {students.map((student) => (
             <tr
               key={student.userId}
-              className="transition-colors duration-150 hover:bg-surface-hover cursor-default"
+              className="transition-colors duration-(--duration-fast) hover:bg-surface-hover cursor-default"
             >
               <td className="px-4 py-3">
                 <div className="font-medium text-card-foreground">
@@ -228,12 +197,14 @@ export function StudentProgressTable({
               </td>
               <td className="px-4 py-3">
                 <span
-                  className={
-                    student.progressPercentage >= 100
-                      ? 'text-xs font-medium text-success'
-                      : 'text-xs font-medium text-muted'
-                  }
+                  className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+                    student.progressPercentage >= 100 ? 'text-success' : 'text-muted'
+                  }`}
                 >
+                  <Icon
+                    name={student.progressPercentage >= 100 ? 'check-circle' : 'pending'}
+                    size={16}
+                  />
                   {studentStatus(student)}
                 </span>
               </td>

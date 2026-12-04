@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import { useAuthStore } from '@/features/auth/stores/authStore';
 import {
   Button,
   Drawer,
@@ -17,13 +16,13 @@ import {
   toast,
   type TabSwitcherItem,
 } from '@/shared/components';
+import { usePermission } from '@/shared/hooks';
 import {
   getErrorMessage,
   getFieldErrors,
   getStatusCode,
   hasCode,
 } from '@/shared/services/apiError';
-import { cn } from '@/shared/utils';
 import {
   useAdminLesson,
   useAdminModule,
@@ -80,10 +79,6 @@ function isLabReady(lab: Pick<AdminLabDto, 'specStatus' | 'isActive'>): boolean 
 
 function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
-}
-
-function usePermission(permission: string): boolean {
-  return useAuthStore((state) => state.user?.permissions?.includes(permission) ?? false);
 }
 
 function LabReadiness({ lab }: { lab: Pick<AdminLabDto, 'specStatus' | 'isActive'> }) {
@@ -182,14 +177,8 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
       setFilter('all');
       selectLab(result.lab.labId);
     } catch (error) {
-      if (hasCode(error, 'CATALOG_LAB_NOT_FOUND')) {
-        toast.error(error);
-        void catalogQuery.refetch();
-      } else if (hasCode(error, 'CATALOG_UNAVAILABLE')) {
-        setImportFailure({ slug, error });
-      } else {
-        toast.error(error);
-      }
+      if (hasCode(error, 'CATALOG_LAB_NOT_FOUND')) void catalogQuery.refetch();
+      setImportFailure({ slug, error });
     }
   }
 
@@ -201,7 +190,6 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
         labId: values.labId,
         title: values.title || undefined,
       });
-      toast.success('Lab added.');
       if (onCreated) onCreated(created.itemId);
       else handleClose();
     } catch (error) {
@@ -256,12 +244,9 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
                   type="button"
                   aria-pressed={selected}
                   onClick={() => selectLab(lab.labId)}
-                  className={cn(
-                    'flex w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-left transition-colors focus-visible:outline-none',
-                    selected ? 'bg-pearl-200' : 'hover:bg-pearl-200 focus-visible:bg-pearl-200',
-                  )}
+                  className="state-layer flex w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-left"
                 >
-                  <Icon name="lab" size={18} selected={selected} className="shrink-0" />
+                  <Icon name="lab" size={18} className="shrink-0" />
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                       <span className="font-mono text-sm text-muted">{lab.slug}</span>
@@ -361,7 +346,13 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
             Cancel
           </Button>
           {formReady && canManage ? (
-            <Button type="submit" form={FORM_ID} isLoading={saving} disabled={importLab.isPending}>
+            <Button
+              type="submit"
+              form={FORM_ID}
+              isLoading={saving}
+              statusLabels={{ loading: 'Adding lab…' }}
+              disabled={importLab.isPending}
+            >
               Add lab
             </Button>
           ) : null}
@@ -402,6 +393,7 @@ function CatalogList({ labs, importingSlug, onImport }: CatalogListProps) {
             size="sm"
             iconName="download"
             isLoading={importingSlug === lab.slug}
+            statusLabels={{ loading: 'Importing…' }}
             disabled={importingSlug !== undefined}
             onClick={() => onImport(lab.slug)}
           >
@@ -572,8 +564,9 @@ function EditLabItemDrawer({
             <Button
               type="submit"
               form={FORM_ID}
-              isLoading={saving}
-              isSuccess={updateTitle.isSuccess && !saving}
+              status={saving ? 'loading' : updateTitle.isSuccess ? 'success' : 'idle'}
+              statusLabels={{ loading: 'Saving…', success: 'Saved' }}
+              onStatusSettled={() => updateTitle.reset()}
             >
               Save
             </Button>

@@ -220,6 +220,7 @@ export function MentorOrb({
   const stateRef = useRef<MentorOrbState>(state);
   const hoveredRef = useRef<boolean>(hovered);
   const drawOnceRef = useRef<(() => void) | null>(null);
+  const rootRef = useRef<HTMLSpanElement | null>(null);
 
   useEffect(() => {
     stateRef.current = state;
@@ -228,10 +229,10 @@ export function MentorOrb({
   }, [state, hovered]);
 
   useEffect(() => {
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
+    const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let reduced = reduceQuery.matches;
+    let visible = !document.hidden;
+    let inView = true;
     let frameId = 0;
     let angle = 0;
     let ringAngle = 0;
@@ -376,30 +377,73 @@ export function MentorOrb({
         el.style.height = `${diameterPct.toFixed(3)}%`;
         el.style.opacity = ringOpacity.toFixed(2);
       }
+    };
 
-      if (!singleStatic) {
-        frameId = window.requestAnimationFrame((nextNow) => paintFrame(nextNow, false));
+    const isRunning = () => !reduced && visible && inView;
+
+    const stopLoop = () => {
+      if (frameId) {
+        window.cancelAnimationFrame(frameId);
+        frameId = 0;
       }
     };
 
-    if (prefersReducedMotion) {
-      drawOnceRef.current = () => paintFrame(performance.now(), true);
-      drawOnceRef.current();
-    } else {
+    const loop = (now: number) => {
+      frameId = 0;
+      paintFrame(now, false);
+      if (isRunning()) {
+        frameId = window.requestAnimationFrame(loop);
+      }
+    };
+
+    // Single place that decides between the animated loop, one static frame and paused.
+    const sync = () => {
+      stopLoop();
+      if (reduced) {
+        drawOnceRef.current = () => paintFrame(performance.now(), true);
+        drawOnceRef.current();
+        return;
+      }
       drawOnceRef.current = null;
-      frameId = window.requestAnimationFrame((now) => paintFrame(now, false));
-    }
+      if (isRunning()) {
+        lastTime = performance.now();
+        frameId = window.requestAnimationFrame(loop);
+      }
+    };
+
+    const onReduceChange = (event: MediaQueryListEvent) => {
+      reduced = event.matches;
+      sync();
+    };
+    const onVisibilityChange = () => {
+      visible = !document.hidden;
+      sync();
+    };
+    const observer =
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver(([entry]) => {
+            inView = entry.isIntersecting;
+            sync();
+          });
+    if (observer && rootRef.current) observer.observe(rootRef.current);
+
+    reduceQuery.addEventListener('change', onReduceChange);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    sync();
 
     return () => {
+      reduceQuery.removeEventListener('change', onReduceChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      observer?.disconnect();
+      stopLoop();
       drawOnceRef.current = null;
-      if (frameId) {
-        window.cancelAnimationFrame(frameId);
-      }
     };
   }, []);
 
   return (
     <span
+      ref={rootRef}
       className={`relative inline-flex shrink-0 overflow-visible ${ORB_SIZE_CLASS[size]} mentor-orb mentor-orb--${state} ${className}`.trim()}
       data-orb-state={state}
       data-hovered={hovered ? 'true' : 'false'}

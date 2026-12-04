@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { useAuthStore } from '@/features/auth/stores/authStore';
 import {
   Button,
   Drawer,
@@ -15,6 +14,7 @@ import {
   Switch,
   toast,
 } from '@/shared/components';
+import { usePermission } from '@/shared/hooks';
 import {
   getErrorMessage,
   getFieldErrors,
@@ -115,9 +115,7 @@ export function QuizSettingsDrawer({
   const isEdit = mode === 'edit' && id !== null;
   const quizId = id ?? 0;
   const createModuleId = parentId ?? 0;
-  const canManage = useAuthStore(
-    (state) => state.user?.permissions?.includes(MANAGE_PERMISSION) ?? false,
-  );
+  const canManage = usePermission(MANAGE_PERMISSION);
 
   const quizQuery = useAdminQuiz(quizId, open && isEdit);
   const quiz = isEdit ? quizQuery.data : undefined;
@@ -380,8 +378,9 @@ export function QuizSettingsDrawer({
               <Button
                 type="submit"
                 form={FORM_ID}
-                isLoading={saving}
-                isSuccess={updateQuiz.isSuccess && !saving}
+                status={saving ? 'loading' : updateQuiz.isSuccess ? 'success' : 'idle'}
+                statusLabels={{ loading: isEdit ? 'Saving…' : 'Creating…', success: 'Saved' }}
+                onStatusSettled={() => updateQuiz.reset()}
               >
                 {isEdit ? 'Save' : 'Create quiz'}
               </Button>
@@ -397,7 +396,6 @@ export function QuizSettingsDrawer({
         onClose={() => setDeleteOpen(false)}
         onConfirm={async () => {
           await deleteItem.mutateAsync(itemId);
-          toast.success('Quiz deleted.');
           handleClose();
         }}
         insteadAction={{

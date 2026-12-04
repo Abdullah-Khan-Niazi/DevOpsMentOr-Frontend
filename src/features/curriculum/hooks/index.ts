@@ -1,4 +1,5 @@
 export {
+  findResumeItem,
   getModuleItemRoute,
   useCourseSequence,
   type CourseSequenceTarget,
@@ -9,6 +10,7 @@ export {
   useAllLearnModules,
   useLearnCourse,
   useLearnCourseModules,
+  useLearnCourseResources,
   useLearnCourses,
   useLearnLesson,
   useLearnModule,

@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react';
-import { useAuthStore } from '@/features/auth/stores/authStore';
 import {
   Button,
   ErrorState,
@@ -10,6 +9,7 @@ import {
   TabSwitcher,
   type TabSwitcherItem,
 } from '@/shared/components';
+import { usePermission } from '@/shared/hooks';
 import { useAdminCourses } from '../../hooks/useAdminCurriculum';
 import { useAdminTracks } from '../../hooks/useAdminTracks';
 import type { PublishFilter } from '../../types/admin';
@@ -18,6 +18,7 @@ import { CurriculumPageSkeleton } from './CurriculumPageSkeleton';
 import {
   CurriculumTree,
   type CurriculumRootLevel,
+  type CurriculumSort,
   type TreeExpandSignal,
   type TreeFlash,
 } from './CurriculumTree';
@@ -48,9 +49,17 @@ const STATUS_OPTIONS: ReadonlyArray<{ value: PublishFilter; label: string }> = [
   { value: 'draft', label: 'Drafts' },
 ];
 
-function usePermission(permission: string): boolean {
-  return useAuthStore((state) => state.user?.permissions?.includes(permission) ?? false);
-}
+const TRACK_SORT_OPTIONS: ReadonlyArray<{ value: CurriculumSort; label: string }> = [
+  { value: 'default', label: 'Default order' },
+  { value: 'name-asc', label: 'Name A to Z' },
+  { value: 'name-desc', label: 'Name Z to A' },
+  { value: 'published', label: 'Published first' },
+];
+
+const COURSE_SORT_OPTIONS: ReadonlyArray<{ value: CurriculumSort; label: string }> = [
+  ...TRACK_SORT_OPTIONS,
+  { value: 'hours', label: 'Most hours' },
+];
 
 export function CurriculumControlPanel() {
   const url = useCurriculumUrlState();
@@ -60,6 +69,7 @@ export function CurriculumControlPanel() {
   const [trackCreateOpen, setTrackCreateOpen] = useState(false);
   const [expand, setExpand] = useState<TreeExpandSignal | null>(null);
   const [flash, setFlash] = useState<TreeFlash | null>(null);
+  const [sort, setSort] = useState<CurriculumSort>('default');
 
   if (tracks.isPending || courses.isPending) {
     return <CurriculumPageSkeleton />;
@@ -154,6 +164,16 @@ export function CurriculumControlPanel() {
           options={STATUS_OPTIONS}
           onChange={(event) => url.setStatus(event.target.value as PublishFilter)}
         />
+        {url.tab !== 'modules' ? (
+          <Select
+            inline
+            aria-label="Sort order"
+            size="sm"
+            value={sort}
+            options={url.tab === 'courses' ? COURSE_SORT_OPTIONS : TRACK_SORT_OPTIONS}
+            onChange={(event) => setSort(event.target.value as CurriculumSort)}
+          />
+        ) : null}
         {url.tab === 'modules' && courseList.length > 1 && activeCourseId !== null ? (
           <Select
             inline
@@ -194,6 +214,16 @@ export function CurriculumControlPanel() {
           onOpenDrawer={url.openDrawer}
           flash={flash}
           expand={expand}
+          sort={sort}
+          onResetFilters={() => {
+            url.setSearchValue('');
+            url.setStatus('all');
+          }}
+          onCreate={() => {
+            if (url.tab === 'tracks') setTrackCreateOpen(true);
+            else if (url.tab === 'courses') url.openDrawer('course-new', 0);
+            else if (activeCourseId !== null) url.openDrawer('module-new', activeCourseId);
+          }}
         />
       </div>
 

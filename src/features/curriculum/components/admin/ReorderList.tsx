@@ -23,8 +23,6 @@ export interface ReorderListProps<T> {
   ariaLabel?: string;
 }
 
-const ROW_TRANSITION = 'transform var(--duration-base) var(--ease-apple)';
-
 interface DragState {
   id: number | string;
   from: number;
@@ -179,11 +177,11 @@ export function ReorderList<T>({
                       ? `translateY(${offset}px)`
                       : undefined,
                 // The dragged row follows the pointer 1:1; its neighbours glide aside.
-                transition: isDragged ? 'none' : ROW_TRANSITION,
+                transition: isDragged ? 'none' : undefined,
               }}
               className={cn(
-                'flex items-start gap-2 rounded-md',
-                isDragged && 'relative z-10 bg-pearl-200 shadow-md',
+                'flex items-start gap-2 rounded-md [transition:transform_var(--motion-indicator)] motion-reduce:transition-none',
+                isDragged && 'relative z-10 bg-(--surface-selected) shadow-md',
               )}
             >
               <span
@@ -194,8 +192,10 @@ export function ReorderList<T>({
                 onPointerCancel={() => endDrag(false)}
                 onLostPointerCapture={() => endDrag(false)}
                 className={cn(
-                  'mt-2 flex shrink-0 touch-none select-none text-muted',
-                  disabled ? 'opacity-40' : 'cursor-grab active:cursor-grabbing',
+                  'mt-2 flex shrink-0 touch-none select-none rounded-xs text-muted',
+                  disabled
+                    ? 'cursor-not-allowed opacity-(--state-disabled-content)'
+                    : 'press-squish cursor-grab hover:text-ink focus-visible:[box-shadow:var(--focus-ring)] active:cursor-grabbing',
                 )}
               >
                 <Icon name="drag" size={20} />

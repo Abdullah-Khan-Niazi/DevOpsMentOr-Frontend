@@ -70,7 +70,7 @@ export function QuestionRail({ questions, currentIndex, onSelect }: QuestionRail
                 tabIndex={current ? 0 : -1}
                 onClick={() => onSelect(index)}
                 className={cn(
-                  'flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-start text-sm transition-colors hover:bg-pearl-200',
+                  'state-layer flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-start text-sm',
                   current ? 'font-semibold text-ink' : 'font-normal text-text-secondary',
                 )}
               >

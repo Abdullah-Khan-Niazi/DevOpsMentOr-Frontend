@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   Button,
@@ -13,8 +13,8 @@ import {
 import { ROUTES } from '@/shared/constants';
 import { ERROR_CODES } from '@/shared/constants/errorCodes';
 import { getStatusCode, hasCode, isApiError } from '@/shared/services';
-import { safeHttpUrl } from '@/shared/utils';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { safeHttpUrl, safeLinkUrl } from '@/shared/utils';
+import { usePermission } from '@/shared/hooks';
 import {
   useCompleteLesson,
   useModuleItemsProgress,
@@ -25,6 +25,7 @@ import { useCourseSequence, useLearnLesson } from '../hooks';
 import { AccessDeniedState } from '../components/learn/AccessDeniedState';
 import { CourseCompleteOverlay } from '../components/learn/CourseCompleteOverlay';
 import { LessonPager } from '../components/learn/LessonPager';
+import { LessonProgressStrip } from '../components/learn/LessonProgressStrip';
 import { SlideDeck } from '../components/learn/SlideDeck';
 import { LessonPageSkeleton } from './LessonPageSkeleton';
 
@@ -70,9 +71,7 @@ function LessonView({ lessonId }: LessonViewProps) {
   });
   const progressQuery = useModuleItemsProgress(moduleId, Boolean(lesson));
 
-  const canWriteProgress = useAuthStore((state) =>
-    (state.user?.permissions ?? []).includes('progress.self.write'),
-  );
+  const canWriteProgress = usePermission('progress.self.write');
   const startLesson = useStartLesson();
   const completeLesson = useCompleteLesson();
   const startRequestedRef = useRef<number | null>(null);
@@ -80,6 +79,7 @@ function LessonView({ lessonId }: LessonViewProps) {
   const [startedAt] = useState(() => Date.now());
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [justCompleted, setJustCompleted] = useState(false);
+  const [stayHere, setStayHere] = useState(false);
 
   useEffect(() => {
     if (!canWriteProgress || !lesson || lesson.kind !== 'lesson') return;
@@ -94,17 +94,24 @@ function LessonView({ lessonId }: LessonViewProps) {
   const crossesModule = sequence.nextItem?.crossesModule ?? false;
 
   useEffect(() => {
-    if (!justCompleted || !sequence.ready || nextTargetUrl === null) return undefined;
+    if (!justCompleted || stayHere || !sequence.ready || nextTargetUrl === null) return undefined;
     toast.success(
       crossesModule
-        ? 'Module complete — opening next module…'
-        : 'Lesson complete — opening next item…',
+        ? 'Module complete: opening next module…'
+        : 'Lesson complete: opening next item…',
+      { action: { label: 'Stay here', onClick: () => setStayHere(true) } },
     );
     const timer = window.setTimeout(() => {
       navigate(nextTargetUrl);
     }, AUTO_PROCEED_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [justCompleted, sequence.ready, nextTargetUrl, crossesModule, navigate]);
+  }, [justCompleted, stayHere, sequence.ready, nextTargetUrl, crossesModule, navigate]);
+
+  const completedIds = useMemo(
+    () =>
+      new Set((progressQuery.data ?? []).filter((row) => row.isCompleted).map((row) => row.itemId)),
+    [progressQuery.data],
+  );
 
   if (lessonQuery.isPending) return <LessonPageSkeleton />;
 
@@ -168,6 +175,7 @@ function LessonView({ lessonId }: LessonViewProps) {
     false;
   const canComplete = startedLessonId === lesson.lessonId && !isCompleted;
   const completion = completeLesson.data;
+  const slidesHref = safeLinkUrl(lesson.slidesUrl);
 
   const retryStart = () => {
     startLesson.mutate(lesson.lessonId, {
@@ -199,7 +207,7 @@ function LessonView({ lessonId }: LessonViewProps) {
         preload="metadata"
         src={videoSrc}
         aria-label={`Video: ${lesson.title}`}
-        className="aspect-video w-full rounded-md bg-black"
+        className="aspect-video w-full rounded-md bg-ink"
       >
         Your browser cannot play this video.
       </video>
@@ -224,15 +232,37 @@ function LessonView({ lessonId }: LessonViewProps) {
         title={lesson.title}
         backTo={ROUTES.LEARN_MODULE.replace(':moduleId', String(lesson.moduleId))}
         actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            iconName="list"
-            onClick={() => setOutlineOpen(true)}
-          >
-            Course outline
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {slidesHref ? (
+              <Button variant="secondary" size="sm" iconName="slides" href={slidesHref} external>
+                Slides
+              </Button>
+            ) : null}
+            <Button
+              variant="secondary"
+              size="sm"
+              iconName="list"
+              onClick={() => setOutlineOpen(true)}
+            >
+              Course outline
+            </Button>
+          </div>
         }
+      />
+
+      <LessonProgressStrip
+        items={sequence.moduleItems}
+        currentIndex={sequence.currentItemIndex}
+        completedIds={completedIds}
+        module={
+          sequence.currentModule
+            ? {
+                title: sequence.currentModule.title,
+                to: ROUTES.LEARN_MODULE.replace(':moduleId', String(lesson.moduleId)),
+              }
+            : null
+        }
+        tags={lesson.tags.map((tag) => tag.tagName)}
       />
 
       {body}
@@ -267,7 +297,8 @@ function LessonView({ lessonId }: LessonViewProps) {
               <Button
                 variant="primary"
                 iconName="check-circle"
-                isLoading={completeLesson.isPending}
+                status={completeLesson.isPending ? 'loading' : 'idle'}
+                statusLabels={{ loading: 'Marking complete…' }}
                 disabled={!canComplete}
                 onClick={handleComplete}
               >
@@ -282,7 +313,7 @@ function LessonView({ lessonId }: LessonViewProps) {
                 variant="secondary"
                 iconName="arrow-right"
                 iconPosition="right"
-                onClick={() => navigate(nextTarget.to)}
+                href={nextTarget.to}
               >
                 Next
               </Button>

@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { useAuthStore } from '@/features/auth/stores/authStore';
 import type {
   AdminTrackDetailDto,
   CreateTrackPayload,
@@ -17,12 +16,13 @@ import {
   FieldError,
   Icon,
   IconButton,
+  InlineAlert,
   Input,
   Select,
   Switch,
   Textarea,
-  toast,
 } from '@/shared/components';
+import { usePermission } from '@/shared/hooks';
 import {
   getErrorMessage,
   getFieldErrors,
@@ -112,9 +112,7 @@ export interface TrackDrawerProps {
 export function TrackDrawer({ open, mode, id, onClose, onCreated }: TrackDrawerProps) {
   const isEdit = mode === 'edit' && id !== null;
   const trackId = id ?? 0;
-  const canManage = useAuthStore(
-    (state) => state.user?.permissions?.includes(MANAGE_PERMISSION) ?? false,
-  );
+  const canManage = usePermission(MANAGE_PERMISSION);
 
   const trackQuery = useAdminTrack(trackId, open && isEdit);
   const trackList = useAdminTracks();
@@ -130,6 +128,7 @@ export function TrackDrawer({ open, mode, id, onClose, onCreated }: TrackDrawerP
   // Slug follows the name until the admin edits the slug itself (create only).
   const [slugEdited, setSlugEdited] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [existingNotice, setExistingNotice] = useState<string | null>(null);
 
   const {
     control,
@@ -157,6 +156,7 @@ export function TrackDrawer({ open, mode, id, onClose, onCreated }: TrackDrawerP
   // Closing clears the drawer's transient state; the next open reloads the form.
   function handleClose() {
     setFormError(null);
+    setExistingNotice(null);
     setSlugEdited(false);
     onClose();
   }
@@ -168,7 +168,7 @@ export function TrackDrawer({ open, mode, id, onClose, onCreated }: TrackDrawerP
       // The platform has one track: switch to editing the existing one.
       const existing = (await trackList.refetch()).data?.[0];
       if (existing && onCreated) {
-        toast.info(getErrorMessage(error));
+        setExistingNotice(getErrorMessage(error));
         setSlugEdited(false);
         onCreated(existing.trackId);
         return;
@@ -386,6 +386,7 @@ export function TrackDrawer({ open, mode, id, onClose, onCreated }: TrackDrawerP
             </section>
           ) : null}
 
+          {existingNotice ? <InlineAlert tone="info">{existingNotice}</InlineAlert> : null}
           <FieldError id="track-drawer-error" message={formError} />
         </form>
       </fieldset>
@@ -409,8 +410,9 @@ export function TrackDrawer({ open, mode, id, onClose, onCreated }: TrackDrawerP
             <Button
               type="submit"
               form={FORM_ID}
-              isLoading={saving}
-              isSuccess={updateTrack.isSuccess && !saving}
+              status={saving ? 'loading' : updateTrack.isSuccess ? 'success' : 'idle'}
+              statusLabels={{ loading: isEdit ? 'Saving…' : 'Creating…', success: 'Saved' }}
+              onStatusSettled={() => updateTrack.reset()}
             >
               {isEdit ? 'Save' : 'Create track'}
             </Button>

@@ -31,7 +31,7 @@ export function ContinueLearningCard({ pointer, isLoading }: ContinueLearningCar
         <p className="mt-2 text-sm text-muted-foreground">Start your journey: open Module 1.</p>
         <Link
           to={ROUTES.LEARN}
-          className="mt-4 inline-block rounded-md px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50"
+          className="state-layer mt-4 inline-block rounded-md px-3 py-2 text-sm font-medium text-brand-700"
         >
           Browse curriculum
         </Link>
@@ -42,17 +42,16 @@ export function ContinueLearningCard({ pointer, isLoading }: ContinueLearningCar
   return (
     <div className="rounded-md border border-border bg-card p-5">
       <h2 className="text-sm font-semibold text-card-foreground">Continue learning</h2>
-      <p className="mt-2 text-xs uppercase tracking-wide text-muted">{pointer.moduleTitle}</p>
+      <p className="mt-2 text-sm text-muted">{pointer.moduleTitle}</p>
       <p className="mt-1 text-base font-medium text-card-foreground">{pointer.lessonTitle}</p>
       <div className="mt-3">
         <ProgressBar value={pointer.progressPct} label="Course progress" size="sm" />
       </div>
-      <Link
-        to={ROUTES.LEARN_LESSON.replace(':lessonId', String(pointer.lessonId))}
-        className="mt-4 inline-block"
-      >
-        <Button size="sm">Resume lesson</Button>
-      </Link>
+      <div className="mt-4">
+        <Button size="sm" href={ROUTES.LEARN_LESSON.replace(':lessonId', String(pointer.lessonId))}>
+          Resume lesson
+        </Button>
+      </div>
     </div>
   );
 }

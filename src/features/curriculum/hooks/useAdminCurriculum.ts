@@ -246,7 +246,7 @@ export function useSetCoursePublished(
 /**
  * Deletes a course; optimistic on the course list queried with `listParams`.
  * Errors are not toasted: `DeleteEntityDialog` shows 409
- * `COURSE_HAS_LEARNER_DATA` / `COURSE_ASSIGNED` inline and toasts the rest.
+ * `COURSE_HAS_LEARNER_DATA` / `COURSE_ASSIGNED` inline and the dialog shows every other failure inline too.
  */
 export function useDeleteCourse(listParams: AdminCourseListParams = {}) {
   return useOptimisticMutation<number, void, AdminCourseListItemDto[]>({

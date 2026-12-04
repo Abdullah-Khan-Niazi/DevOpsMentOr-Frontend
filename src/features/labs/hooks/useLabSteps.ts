@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/shared/constants';
 import { ERROR_CODES } from '@/shared/constants/errorCodes';
-import { applyXpDelta, hasCode, isTimeoutError } from '@/shared/services';
+import { applyXpDelta, hasCode, isTimeoutError, serverClock } from '@/shared/services';
 import { labsService } from '../services';
 import type {
   HintRevealResultDto,
@@ -288,7 +288,7 @@ export function useSlides(labId: number, enabled = true) {
   useEffect(() => {
     if (!enabled || expiresAt === null) return;
     const expiry = Date.parse(expiresAt);
-    if (Number.isNaN(expiry) || expiry - SLIDES_EXPIRY_MARGIN_MS > Date.now()) return;
+    if (Number.isNaN(expiry) || expiry - SLIDES_EXPIRY_MARGIN_MS > serverClock.now()) return;
     void refetch();
   }, [enabled, expiresAt, refetch]);
 

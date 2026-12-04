@@ -1,5 +1,4 @@
-import { Link } from 'react-router-dom';
-import { Icon, type IconName } from '@/shared/components';
+import { Button } from '@/shared/components';
 
 interface PagerTarget {
   title: string;
@@ -11,51 +10,30 @@ interface LessonPagerProps {
   next: PagerTarget | null;
 }
 
-/**
- * A router link styled as a secondary button (`.btn` classes), so no button is nested inside an
- * anchor. Long item titles truncate.
- */
-function PagerLink({
-  target,
-  icon,
-  iconPosition,
-  className,
-}: {
-  target: PagerTarget;
-  icon: IconName;
-  iconPosition: 'left' | 'right';
-  className?: string;
-}) {
-  const iconNode = (
-    <span className="btn__icon" aria-hidden="true">
-      <Icon name={icon} size={18} />
-    </span>
-  );
-  return (
-    <Link
-      to={target.to}
-      className={`btn btn--secondary btn--md motion-press min-w-0 max-w-full ${className ?? ''}`.trim()}
-    >
-      <span className="btn__content min-w-0">
-        {iconPosition === 'left' ? iconNode : null}
-        <span className="btn__label min-w-0">
-          <span className="truncate">{target.title}</span>
-        </span>
-        {iconPosition === 'right' ? iconNode : null}
-      </span>
-    </Link>
-  );
-}
-
-/** Previous and next item buttons for a module. Renders nothing when neither exists. */
+/** Previous and next item buttons for a module (router links). Long item titles truncate. */
 export function LessonPager({ prev, next }: LessonPagerProps) {
   if (!prev && !next) return null;
 
   return (
-    <nav aria-label="Module items" className="flex flex-wrap items-center gap-3">
-      {prev ? <PagerLink target={prev} icon="arrow-left" iconPosition="left" /> : null}
+    <nav
+      aria-label="Module items"
+      className="flex flex-wrap items-center gap-3 [&_.btn]:max-w-full [&_.btn__content]:min-w-0 [&_.btn__label]:min-w-0"
+    >
+      {prev ? (
+        <Button variant="secondary" iconName="arrow-left" href={prev.to}>
+          <span className="truncate">{prev.title}</span>
+        </Button>
+      ) : null}
       {next ? (
-        <PagerLink target={next} icon="arrow-right" iconPosition="right" className="ml-auto" />
+        <Button
+          variant="secondary"
+          iconName="arrow-right"
+          iconPosition="right"
+          href={next.to}
+          className="ml-auto"
+        >
+          <span className="truncate">{next.title}</span>
+        </Button>
       ) : null}
     </nav>
   );

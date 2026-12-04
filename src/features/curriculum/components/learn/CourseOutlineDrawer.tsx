@@ -1,13 +1,27 @@
 import { useState } from 'react';
 import { generatePath, useNavigate } from 'react-router-dom';
-import { Drawer, ErrorState, Icon, Tree, TreeItem, TreeSkeleton } from '@/shared/components';
+import {
+  Button,
+  Drawer,
+  ErrorState,
+  Icon,
+  Tree,
+  TreeItem,
+  TreeSkeleton,
+} from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
+import { formatDuration, pluralize } from '@/shared/utils';
+import {
+  useCourseModulesProgress,
+  useModuleItemsProgress,
+} from '@/features/progress/hooks/useProgress';
 import {
   useLearnCourse,
   useLearnCourseModules,
   useLearnModuleItems,
 } from '../../hooks/useCurriculum';
 import type { ModuleDto, ModuleItemDto } from '../../types';
+import { getModuleItemRoute } from '../../hooks/useCourseSequence';
 import { ItemKindIcon } from './ItemKindIcon';
 
 interface CourseOutlineDrawerProps {
@@ -22,28 +36,18 @@ interface CourseOutlineDrawerProps {
 
 const noop = () => undefined;
 
-/** Route for a module item by kind, or null when the item has no destination. */
-function itemRoute(item: ModuleItemDto): string | null {
-  if (item.kind === 'lab') {
-    return item.lab
-      ? `${generatePath(ROUTES.LEARN_LAB, { labId: String(item.lab.labId) })}?itemId=${item.itemId}`
-      : null;
-  }
-  if (item.kind === 'quiz') {
-    return item.quiz ? generatePath(ROUTES.LEARN_QUIZ, { quizId: String(item.quiz.quizId) }) : null;
-  }
-  return generatePath(ROUTES.LEARN_LESSON, { lessonId: String(item.itemId) });
-}
-
 interface ItemNodeProps {
   item: ModuleItemDto;
+  /** `{module}.{position}` index shown before the title. */
+  index: string;
+  completed: boolean;
   canAccess: boolean;
   selected: boolean;
   onOpen: (route: string) => void;
 }
 
-function ItemNode({ item, canAccess, selected, onOpen }: ItemNodeProps) {
-  const route = itemRoute(item);
+function ItemNode({ item, index, completed, canAccess, selected, onOpen }: ItemNodeProps) {
+  const route = getModuleItemRoute(item);
   const unavailableLab = item.kind === 'lab' && (item.lab?.stepCount ?? 0) === 0;
   const available = canAccess && route !== null && !unavailableLab;
 
@@ -54,10 +58,21 @@ function ItemNode({ item, canAccess, selected, onOpen }: ItemNodeProps) {
       label={
         <span className="flex min-w-0 items-center gap-2">
           <ItemKindIcon kind={item.kind} contentType={item.contentType} size={18} />
+          <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+            {index}
+          </span>
           <span className="truncate">{item.title}</span>
         </span>
       }
-      meta={canAccess ? undefined : <Icon name="lock" size={16} title="Locked" />}
+      meta={
+        canAccess ? (
+          completed ? (
+            <Icon name="check-circle" filled size={16} title="Completed" className="text-success" />
+          ) : undefined
+        ) : (
+          <Icon name="lock" size={16} title="Locked" />
+        )
+      }
       expandable={false}
       open={false}
       onToggle={noop}
@@ -72,6 +87,7 @@ interface ModuleNodeProps {
   module: ModuleDto;
   canAccess: boolean;
   currentItemId?: number;
+  moduleCompleted: boolean;
   initiallyOpen: boolean;
   onOpenItem: (route: string) => void;
 }
@@ -81,19 +97,51 @@ function ModuleNode({
   module,
   canAccess,
   currentItemId,
+  moduleCompleted,
   initiallyOpen,
   onOpenItem,
 }: ModuleNodeProps) {
   const [open, setOpen] = useState(initiallyOpen);
   const items = useLearnModuleItems(module.moduleId, open);
+  const itemsProgress = useModuleItemsProgress(module.moduleId, open && canAccess);
   const sortedItems = [...(items.data ?? [])].sort((a, b) => a.position - b.position);
+  const completedIds = new Set(
+    (itemsProgress.data ?? []).filter((row) => row.isCompleted).map((row) => row.itemId),
+  );
+  const duration = formatDuration({ minutes: module.estimatedMinutes });
 
   return (
     <TreeItem
       id={`outline-module-${module.moduleId}`}
       level={1}
-      label={module.title}
-      meta={canAccess ? undefined : <Icon name="lock" size={16} title="Locked" />}
+      label={
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate">
+            <span className="mr-2 font-mono text-xs tabular-nums text-muted-foreground">
+              {module.moduleOrder}
+            </span>
+            {module.title}
+          </span>
+          <span className="truncate text-xs font-normal text-muted-foreground">
+            {[pluralize(module.lessonCount, 'item', 'items'), duration].filter(Boolean).join(' · ')}
+          </span>
+        </span>
+      }
+      meta={
+        canAccess ? (
+          moduleCompleted ? (
+            <Icon
+              name="check-circle"
+              filled
+              size={16}
+              title="Module completed"
+              className="text-success"
+            />
+          ) : undefined
+        ) : (
+          <Icon name="lock" size={16} title="Locked" />
+        )
+      }
       icon="module"
       expandable
       open={open}
@@ -107,6 +155,8 @@ function ModuleNode({
         <ItemNode
           key={item.itemId}
           item={item}
+          index={`${module.moduleOrder}.${item.position}`}
+          completed={completedIds.has(item.itemId)}
           canAccess={canAccess}
           selected={item.itemId === currentItemId}
           onOpen={onOpenItem}
@@ -132,6 +182,10 @@ export function CourseOutlineDrawer({
   const course = useLearnCourse(courseId, open);
   const modules = useLearnCourseModules(courseId, open);
   const canAccess = course.data?.access.canAccess === true;
+  const modulesProgress = useCourseModulesProgress(courseId, open && canAccess);
+  const completedModuleIds = new Set(
+    (modulesProgress.data ?? []).filter((row) => row.isCompleted).map((row) => row.moduleId),
+  );
 
   function openItem(route: string) {
     navigate(route);
@@ -139,7 +193,21 @@ export function CourseOutlineDrawer({
   }
 
   return (
-    <Drawer open={open} onClose={onClose} title="Course outline" size="md">
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title="Course outline"
+      size="md"
+      footer={
+        <Button
+          variant="ghost"
+          iconName="course"
+          href={generatePath(ROUTES.LEARN_COURSE, { courseId: String(courseId) })}
+        >
+          Open course
+        </Button>
+      }
+    >
       {modules.isError ? (
         <ErrorState error={modules.error} onRetry={() => void modules.refetch()} />
       ) : modules.isPending ? (
@@ -152,6 +220,7 @@ export function CourseOutlineDrawer({
               module={module}
               canAccess={canAccess}
               currentItemId={currentItemId}
+              moduleCompleted={completedModuleIds.has(module.moduleId)}
               initiallyOpen={module.moduleId === currentModuleId}
               onOpenItem={openItem}
             />

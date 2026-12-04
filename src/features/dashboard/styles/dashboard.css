@@ -1,4 +1,4 @@
-/* ─── Personal Dashboard (Quixel-inspired structure translated to Paper & Ink tokens) ─ */
+/* Personal Dashboard (Quixel-inspired structure translated to Paper & Ink tokens) */
 /* Zero hardcoded hex values. Zero dividers/eyebrows. Top-right concave cutout only. */
 
 .dash-kpi-card {
@@ -14,16 +14,37 @@
   padding: var(--space-3) var(--space-4);
   box-shadow: var(--shadow-xs);
   isolation: isolate;
+  color: inherit;
+  text-decoration: none;
   transition:
-    border-color var(--duration-fast) var(--ease-apple-out),
-    transform var(--duration-spring-snappy) var(--spring-snappy),
-    box-shadow var(--duration-fast) var(--ease-apple-out);
+    border-color var(--motion-color),
+    translate var(--motion-lift),
+    scale var(--motion-press),
+    box-shadow var(--motion-color);
 }
 
 .dash-kpi-card:hover {
   border-color: var(--paper-line-strong);
-  transform: translateY(-0.0625rem);
+  translate: 0 var(--lift-y);
   box-shadow: var(--shadow-sm);
+}
+
+.dash-kpi-card:active {
+  scale: var(--press-scale);
+}
+
+.dash-kpi-card:focus-visible,
+.dash-continue-notch__btn:focus-visible,
+.dash-course-card:focus-visible,
+.dash-mentor-card__cta:focus-visible {
+  outline: 0.125rem solid var(--ink);
+  outline-offset: 0.125rem;
+}
+
+.dash-streak-day {
+  transition:
+    scale var(--motion-press),
+    background-color var(--motion-color);
 }
 
 .dash-kpi-card__shade {
@@ -67,12 +88,12 @@
   padding: var(--space-5);
   box-shadow: var(--shadow-xs);
   transition:
-    transform var(--duration-spring-snappy) var(--spring-snappy),
-    box-shadow var(--duration-fast) var(--ease-apple-out);
+    translate var(--motion-lift),
+    box-shadow var(--motion-color);
 }
 
 .dash-continue-card:hover {
-  transform: translateY(var(--lift-y));
+  translate: 0 var(--lift-y);
   box-shadow: var(--shadow-sm);
 }
 
@@ -132,11 +153,12 @@
   background-color: var(--pearl-100);
   color: var(--ink);
   cursor: pointer;
+  text-decoration: none;
   transition:
-    transform var(--duration-spring-snappy) var(--spring-snappy),
-    background-color var(--duration-fast) var(--ease-apple-out),
-    border-color var(--duration-fast) var(--ease-apple-out),
-    color var(--duration-fast) var(--ease-apple-out);
+    scale var(--motion-press),
+    background-color var(--motion-color),
+    border-color var(--motion-color),
+    color var(--motion-color);
 }
 
 .dash-continue-notch__btn--accent {
@@ -146,7 +168,7 @@
 }
 
 .dash-continue-notch__btn:hover:not(:disabled) {
-  transform: scale(1.06);
+  scale: 1.06;
   border-color: var(--ink);
 }
 
@@ -157,7 +179,7 @@
 }
 
 .dash-continue-notch__btn:active:not(:disabled) {
-  transform: scale(var(--press-scale));
+  scale: var(--press-scale);
 }
 
 /* Recommended 2x2 Course Card (reasonable height + right layered DevOps art) */
@@ -172,14 +194,15 @@
   padding: var(--space-4);
   box-shadow: var(--shadow-xs);
   transition:
-    transform var(--duration-spring-snappy) var(--spring-snappy),
-    border-color var(--duration-fast) var(--ease-apple-out),
-    box-shadow var(--duration-fast) var(--ease-apple-out);
+    translate var(--motion-lift),
+    scale var(--motion-press),
+    border-color var(--motion-color),
+    box-shadow var(--motion-color);
 }
 
 .dash-course-card:hover {
   border-color: var(--paper-line-strong);
-  transform: translateY(var(--lift-y));
+  translate: 0 var(--lift-y);
   box-shadow: var(--shadow-sm);
 }
 
@@ -198,12 +221,12 @@
   box-shadow: var(--shadow-md);
   isolation: isolate;
   transition:
-    transform var(--duration-spring-snappy) var(--spring-snappy),
-    box-shadow var(--duration-fast) var(--ease-apple-out);
+    translate var(--motion-lift),
+    box-shadow var(--motion-color);
 }
 
 .dash-mentor-card:hover {
-  transform: translateY(var(--lift-y));
+  translate: 0 var(--lift-y);
   box-shadow: var(--shadow-lg);
 }
 
@@ -231,7 +254,8 @@
 }
 
 .dash-mentor-card .mentor-orb--rest,
-.dash-mentor-card .mentor-orb--doodling {
+.dash-mentor-card .mentor-orb--doodling,
+.dash-mentor-card .mentor-orb--listening {
   color: var(--pearl-100);
 }
 
@@ -252,17 +276,17 @@
   font-weight: 600;
   cursor: pointer;
   transition:
-    transform var(--duration-spring-snappy) var(--spring-snappy),
-    background-color var(--duration-fast) var(--ease-apple-out);
+    scale var(--motion-press),
+    background-color var(--motion-color);
 }
 
 .dash-mentor-card__cta:hover {
   background-color: var(--pearl-200);
-  transform: scale(1.02);
+  scale: 1.02;
 }
 
 .dash-mentor-card__cta:active {
-  transform: scale(var(--press-scale));
+  scale: var(--press-scale);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -271,8 +295,10 @@
   .dash-continue-notch__btn,
   .dash-course-card,
   .dash-mentor-card,
-  .dash-mentor-card__cta {
+  .dash-mentor-card__cta,
+  .dash-streak-day {
     transition: none;
-    transform: none;
+    translate: none;
+    scale: none;
   }
 }

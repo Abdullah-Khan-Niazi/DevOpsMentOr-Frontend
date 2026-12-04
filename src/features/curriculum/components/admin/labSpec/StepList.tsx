@@ -1,5 +1,4 @@
 import { Icon, IconButton } from '@/shared/components';
-import { cn } from '@/shared/utils';
 import { ReorderList } from '../ReorderList';
 import { MAX_STEPS, type StepDraft } from './labSpecSchema';
 
@@ -59,15 +58,11 @@ export function StepList({
                 type="button"
                 aria-current={selected ? 'step' : undefined}
                 onClick={() => onSelect(draft.key)}
-                className={cn(
-                  'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left transition-colors hover:bg-surface-hover',
-                  selected && 'bg-surface-hover text-card-foreground',
-                )}
+                className="state-layer flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left"
               >
                 <Icon
                   name={draft.step.kind === 'task' ? 'task' : 'quiz'}
                   size={18}
-                  selected={selected}
                   className={selected ? undefined : 'text-muted'}
                 />
                 <span className="min-w-0 flex-1">

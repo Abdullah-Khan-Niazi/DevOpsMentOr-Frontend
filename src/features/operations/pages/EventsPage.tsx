@@ -1,6 +1,14 @@
 import '../styles/operations.css';
 import { useState } from 'react';
-import { EmptyState, ErrorState, PageHeader, Pagination, toast } from '@/shared/components';
+import {
+  Checkbox,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  Pagination,
+  Select,
+  toast,
+} from '@/shared/components';
 import { useAuthStore } from '@/features/auth';
 import { EventsSkeleton } from './EventsSkeleton';
 import { EventCard } from '../components/EventCard';
@@ -8,8 +16,7 @@ import { useCancelRegistration, useEvents, useRegisterEvent } from '../hooks/use
 import type { EventType } from '../types';
 
 // SCR-F8-04: public events page - filter bar (type + upcoming toggle) over a
-// responsive card grid. Registration requires a session; waitlist toasts
-// surface when capacity is reached server-side.
+// responsive card grid. Registration requires a session.
 
 const PAGE_SIZE = 12;
 
@@ -22,11 +29,16 @@ const TYPE_OPTIONS: Array<{ value: EventType | 'all'; label: string }> = [
   { value: 'meetup', label: 'Meetup' },
 ];
 
+function reasonOf(error: unknown): string {
+  return error instanceof Error && error.message ? error.message.replace(/\.$/, '') : '';
+}
+
 export function EventsPage() {
   const user = useAuthStore((state) => state.user);
   const [page, setPage] = useState(1);
   const [eventType, setEventType] = useState<EventType | 'all'>('all');
   const [upcomingOnly, setUpcomingOnly] = useState(true);
+  const [rowError, setRowError] = useState<{ eventId: number; message: string } | null>(null);
   const { data, isLoading, isError, refetch, isRefetching, isPlaceholderData } = useEvents(
     page,
     upcomingOnly,
@@ -34,27 +46,42 @@ export function EventsPage() {
   const register = useRegisterEvent();
   const cancel = useCancelRegistration();
 
+  const pendingEventId = register.isPending
+    ? register.variables
+    : cancel.isPending
+      ? cancel.variables
+      : undefined;
+
   const handleRegister = (eventId: number) => {
-    if (!user) {
-      toast.error('Sign in to register for events.');
-      return;
-    }
+    setRowError(null);
     register.mutate(eventId, {
       onSuccess: (result) => {
-        if (result.status === 'waitlisted') {
-          toast.success('Event is full. You have been waitlisted.');
-        } else {
-          toast.success('Registered for the event.');
-        }
+        toast.success(
+          result.status === 'waitlisted'
+            ? 'The event is full. You are on the waitlist.'
+            : 'You are registered for the event.',
+        );
       },
-      onError: () => toast.error('Could not register for the event.'),
+      onError: (error) =>
+        setRowError({
+          eventId,
+          message: `Registration failed${reasonOf(error) ? `: ${reasonOf(error)}` : ''}. Try again, or check that the event is still open.`,
+        }),
     });
   };
 
   const handleCancel = (eventId: number) => {
+    setRowError(null);
     cancel.mutate(eventId, {
-      onSuccess: () => toast.success('Registration cancelled.'),
-      onError: () => toast.error('Could not cancel the registration.'),
+      onSuccess: () =>
+        toast.success('Registration cancelled.', {
+          action: { label: 'Undo', onClick: () => handleRegister(eventId) },
+        }),
+      onError: (error) =>
+        setRowError({
+          eventId,
+          message: `Cancellation failed${reasonOf(error) ? `: ${reasonOf(error)}` : ''}. Try again, or keep your registration.`,
+        }),
     });
   };
 
@@ -69,40 +96,30 @@ export function EventsPage() {
       <PageHeader title="Events" />
 
       <div className="events-page__filters">
-        <label className="events-page__filter-label">
-          <span className="events-page__filter-text">Type</span>
-          <select
-            className="events-page__select"
-            value={eventType}
-            onChange={(event) => {
-              setEventType(event.target.value as EventType | 'all');
-              setPage(1);
-            }}
-          >
-            {TYPE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="events-page__filter-label events-page__filter-label--inline">
-          <input
-            type="checkbox"
-            checked={upcomingOnly}
-            onChange={(event) => {
-              setUpcomingOnly(event.target.checked);
-              setPage(1);
-            }}
-          />
-          <span className="events-page__filter-text">Upcoming only</span>
-        </label>
+        <Select
+          label="Type"
+          inline
+          value={eventType}
+          options={TYPE_OPTIONS}
+          onChange={(event) => {
+            setEventType(event.target.value as EventType | 'all');
+            setPage(1);
+          }}
+        />
+        <Checkbox
+          label="Upcoming only"
+          checked={upcomingOnly}
+          onChange={(event) => {
+            setUpcomingOnly(event.target.checked);
+            setPage(1);
+          }}
+        />
       </div>
 
       {isError ? (
         <ErrorState
           title="Could not load events"
-          message="Please try again later."
+          message="The event list did not load. Try again."
           onRetry={() => void refetch()}
           retrying={isRefetching}
         />
@@ -115,14 +132,16 @@ export function EventsPage() {
           }
           aria-busy={isPlaceholderData}
         >
-          <div className="events-page__grid">
+          <div className="events-page__grid enter-stagger">
             {filtered.map((event) => (
               <EventCard
                 key={event.eventId}
                 event={event}
                 onRegister={handleRegister}
                 onCancel={handleCancel}
-                isPending={register.isPending || cancel.isPending}
+                isPending={pendingEventId === event.eventId}
+                isSignedIn={Boolean(user)}
+                error={rowError?.eventId === event.eventId ? rowError.message : null}
               />
             ))}
           </div>

@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { Link, generatePath } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { Button, ErrorState, Icon, IconButton, Markdown, Skeleton } from '@/shared/components';
 import { useQuery } from '@tanstack/react-query';
-import { QUERY_KEYS } from '@/shared/constants';
+import { QUERY_KEYS, ROUTES } from '@/shared/constants';
 import { labsService } from '@/features/labs/services/labsService';
 import type { CourseWalkthroughResourceDto } from '../../types';
 import { useLearnCourseResources } from '../../hooks/useCurriculum';
@@ -22,6 +23,13 @@ function triggerBlobDownload(filename: string, content: string): void {
   anchor.click();
   document.body.removeChild(anchor);
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
+/** Subtitle text that just repeats the title adds nothing, so it is dropped. */
+function distinctSubtitle(title: string, subtitle: string | null | undefined): string | null {
+  const text = subtitle?.trim();
+  if (!text) return null;
+  return text.toLowerCase() === title.trim().toLowerCase() ? null : text;
 }
 
 function WalkthroughPreviewModal({
@@ -165,7 +173,7 @@ export function CourseResourcesPanel({ courseId, canAccess }: CourseResourcesPan
           No downloadable slides or walkthroughs are attached to this course yet.
         </p>
       ) : (
-        <div className="flex flex-col gap-2.5">
+        <div className="enter-stagger flex flex-col gap-2.5">
           {slides ? (
             <div className="course-resource-row">
               <div className="flex min-w-0 items-center gap-2.5">
@@ -174,29 +182,30 @@ export function CourseResourcesPanel({ courseId, canAccess }: CourseResourcesPan
                   <p className="truncate text-sm font-semibold text-card-foreground">
                     {slides.title}
                   </p>
-                  <p className="truncate font-mono text-xs text-muted">{slides.fileName}</p>
+                  {distinctSubtitle(slides.title, slides.fileName) ? (
+                    <p className="truncate font-mono text-xs text-muted">{slides.fileName}</p>
+                  ) : null}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <a
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  iconName="external-link"
                   href={slides.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-pearl-300 hover:text-ink"
-                  aria-label="Open course slides in new tab"
-                  title="View slides"
+                  external
                 >
-                  <Icon name="external-link" size={16} />
-                </a>
-                <a
+                  Open<span className="sr-only"> {slides.title} (opens in a new tab)</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  iconName="download"
                   href={slides.downloadUrl}
                   download={slides.fileName}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-pearl-300 hover:text-ink"
-                  aria-label="Download course slides"
-                  title="Download slides"
                 >
-                  <Icon name="download" size={16} />
-                </a>
+                  Download<span className="sr-only"> {slides.title}</span>
+                </Button>
               </div>
             </div>
           ) : null}
@@ -213,29 +222,24 @@ export function CourseResourcesPanel({ courseId, canAccess }: CourseResourcesPan
                   <p className="truncate text-sm font-semibold text-card-foreground">
                     {file.title}
                   </p>
-                  <p className="truncate font-mono text-xs text-muted">{file.fileName}</p>
+                  {distinctSubtitle(file.title, file.fileName) ? (
+                    <p className="truncate font-mono text-xs text-muted">{file.fileName}</p>
+                  ) : null}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <a
-                  href={file.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-pearl-300 hover:text-ink"
-                  aria-label={`Open ${file.title}`}
-                  title="Open file"
-                >
-                  <Icon name="external-link" size={16} />
-                </a>
-                <a
+                <Button variant="ghost" size="sm" iconName="external-link" href={file.url} external>
+                  Open<span className="sr-only"> {file.title} (opens in a new tab)</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  iconName="download"
                   href={file.downloadUrl}
                   download={file.fileName}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-pearl-300 hover:text-ink"
-                  aria-label={`Download ${file.title}`}
-                  title="Download file"
                 >
-                  <Icon name="download" size={16} />
-                </a>
+                  Download<span className="sr-only"> {file.title}</span>
+                </Button>
               </div>
             </div>
           ))}
@@ -245,10 +249,15 @@ export function CourseResourcesPanel({ courseId, canAccess }: CourseResourcesPan
               <div className="flex min-w-0 items-center gap-2.5">
                 <Icon name="walkthrough" size={18} className="shrink-0 text-ink" />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-card-foreground">
+                  <Link
+                    to={generatePath(ROUTES.LEARN_LAB, { labId: String(item.labId) })}
+                    className="state-layer block truncate rounded-xs text-sm font-semibold text-card-foreground hover:underline focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
+                  >
                     {item.title}
-                  </p>
-                  <p className="truncate text-xs text-muted">{item.moduleTitle}</p>
+                  </Link>
+                  {distinctSubtitle(item.title, item.moduleTitle) ? (
+                    <p className="truncate text-xs text-muted">{item.moduleTitle}</p>
+                  ) : null}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
@@ -257,13 +266,15 @@ export function CourseResourcesPanel({ courseId, canAccess }: CourseResourcesPan
                   label={`View walkthrough for ${item.title}`}
                   size="sm"
                   showTooltip={false}
+                  selected={activeWalkthrough?.labId === item.labId}
                   onClick={() => setActiveWalkthrough(item)}
                 />
                 <IconButton
-                  icon={downloadingLabId === item.labId ? 'hourglass' : 'download'}
+                  icon="download"
                   label={`Download walkthrough for ${item.title}`}
                   size="sm"
                   showTooltip={false}
+                  isLoading={downloadingLabId === item.labId}
                   disabled={downloadingLabId === item.labId}
                   onClick={() => void handleDownloadWalkthrough(item)}
                 />

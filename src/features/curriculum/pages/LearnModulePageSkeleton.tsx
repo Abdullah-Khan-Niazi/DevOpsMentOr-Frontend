@@ -3,8 +3,13 @@ import { Skeleton } from '@/shared/components/Skeleton';
 /** Module page placeholder: header with outline action, progress bar, description and item rows. */
 export function LearnModulePageSkeleton() {
   return (
-    <div className="page-skeleton" role="status" aria-label="Loading module" aria-busy="true">
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div
+      className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-8"
+      role="status"
+      aria-label="Loading module"
+      aria-busy="true"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
           <Skeleton className="h-8 w-8 rounded-full" />
           <Skeleton className="h-8 w-72 rounded-md" />

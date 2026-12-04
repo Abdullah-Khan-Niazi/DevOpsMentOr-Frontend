@@ -6,7 +6,8 @@ import { useFocusTrap } from '@/shared/hooks/useFocusTrap';
 import { useScrollLock } from '@/shared/hooks/useScrollLock';
 import './CourseCompleteOverlay.css';
 
-const EXIT_MS = 160;
+/** Mirrors `--motion-sheet-exit` (200ms) so the unmount lands after the exit animation. */
+const EXIT_MS = 200;
 const DEFAULT_DURATION_MS = 2_500;
 
 export interface CourseCompleteOverlayProps {
@@ -33,6 +34,7 @@ export function CourseCompleteOverlay({
 }: CourseCompleteOverlayProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  const continueRef = useRef<HTMLButtonElement>(null);
   const onContinueRef = useRef(onContinue);
   const titleId = useId();
   const { mounted, closing } = usePresence(open, EXIT_MS);
@@ -50,7 +52,7 @@ export function CourseCompleteOverlay({
   }, [open, durationMs]);
 
   useOverlayLayer(open && mounted, () => onContinueRef.current(), rootRef);
-  useFocusTrap(cardRef, open && mounted, { initialFocusRef: cardRef });
+  useFocusTrap(cardRef, open && mounted, { initialFocusRef: continueRef });
   useScrollLock(open && mounted);
 
   if (!mounted || typeof document === 'undefined') return null;
@@ -68,7 +70,6 @@ export function CourseCompleteOverlay({
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
-          tabIndex={-1}
         >
           <Icon name="trophy" size={36} filled className="text-check-success" />
           <div className="flex flex-col gap-1">
@@ -87,10 +88,9 @@ export function CourseCompleteOverlay({
             />
           </div>
 
-          <p className="m-0 font-mono text-xs text-muted">Returning to Learn…</p>
-
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <Button
+              ref={continueRef}
               variant="primary"
               size="sm"
               iconName="arrow-right"

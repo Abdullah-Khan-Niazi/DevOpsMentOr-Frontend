@@ -1,7 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Card, ErrorState, Input, Skeleton, toast } from '@/shared/components';
+import {
+  Button,
+  Card,
+  ErrorState,
+  Input,
+  InlineAlert,
+  LoadingState,
+  toast,
+  type ButtonStatus,
+} from '@/shared/components';
 import { AuthLayout } from '@/features/auth/components/AuthLayout';
 import { QUERY_KEYS, ROUTES } from '@/shared/constants';
 import { getErrorMessage } from '@/shared/services';
@@ -10,17 +19,6 @@ import { refreshAuthSession } from '@/features/auth/utils/refreshAuthSession';
 import { extractInvitationToken, parseJoinInput } from '@/features/auth/utils/invitation';
 import { enrollmentService } from '../services';
 import { useAcceptInvitation, useValidateInvitation } from '../hooks';
-
-/** Invitation preview while it is checked: mirrors the accept card. */
-function EnrollAcceptSkeleton() {
-  return (
-    <Card className="space-y-4 p-6" role="status" aria-label="Checking invitation" aria-busy="true">
-      <Skeleton className="h-4 w-3/4 rounded-xs" />
-      <Skeleton className="h-4 w-1/2 rounded-xs" />
-      <Skeleton className="h-10 w-full rounded-md" />
-    </Card>
-  );
-}
 
 /** F3 contract §09 SCR-F3-08: invitation accept (ENR-01 preview + ENR-02 accept), AuthLayout shell. */
 export function EnrollAcceptPage() {
@@ -51,6 +49,12 @@ export function EnrollAcceptPage() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const accept = useAcceptInvitation();
   const [accepted, setAccepted] = useState(false);
+  const [sessionRefreshFailed, setSessionRefreshFailed] = useState(false);
+  const acceptStatus: ButtonStatus = accept.isPending
+    ? 'loading'
+    : accept.isError
+      ? 'error'
+      : 'idle';
   const queryClient = useQueryClient();
 
   const preview = useValidateInvitation(token);
@@ -108,7 +112,6 @@ export function EnrollAcceptPage() {
   const handleAccept = () => {
     accept.mutate(token, {
       onSuccess: async () => {
-        toast.success('Invitation accepted.');
         setAccepted(true);
 
         // Refresh identity so the new role (org_student / professor) shows up
@@ -117,9 +120,7 @@ export function EnrollAcceptPage() {
         // store alone would leave the API denying the new workspace.
         const refreshed = await refreshAuthSession();
         if (!refreshed) {
-          toast.error(
-            'Your session could not be refreshed. Sign in again to open your new workspace.',
-          );
+          setSessionRefreshFailed(true);
         }
 
         // Refetch context-scoped data so the success screen and the next
@@ -128,7 +129,6 @@ export function EnrollAcceptPage() {
         void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.enrollment.myClasses });
         void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.enrollment.myClass() });
       },
-      onError: (error) => toast.error(error),
     });
   };
 
@@ -140,6 +140,7 @@ export function EnrollAcceptPage() {
             <Input
               label="Invitation code or link"
               placeholder="Paste invite link or enter access code"
+              hint="Invitations are valid for 72 hours from issuance."
               value={inputCode}
               error={inputError ?? undefined}
               onChange={(e) => {
@@ -153,7 +154,7 @@ export function EnrollAcceptPage() {
               type="submit"
               className="w-full"
               isLoading={isJoiningCode}
-              loadingLabel="Joining class…"
+              statusLabels={{ loading: 'Joining class…' }}
             >
               Verify & Join
             </Button>
@@ -175,7 +176,9 @@ export function EnrollAcceptPage() {
   if (preview.isLoading) {
     return (
       <AuthLayout title="Invitation">
-        <EnrollAcceptSkeleton />
+        <Card className="p-6" aria-busy="true">
+          <LoadingState label="Checking invitation" />
+        </Card>
       </AuthLayout>
     );
   }
@@ -215,14 +218,17 @@ export function EnrollAcceptPage() {
             ) : null}
             .
           </p>
-          <Link
-            to={invitee.kind === 'class' ? ROUTES.STUDENT_MY_CLASS : ROUTES.ORG_DASHBOARD}
-            className="inline-block w-full"
+          {sessionRefreshFailed ? (
+            <InlineAlert tone="warning">
+              Your session needs a refresh. Sign in again to open your new workspace.
+            </InlineAlert>
+          ) : null}
+          <Button
+            href={invitee.kind === 'class' ? ROUTES.STUDENT_MY_CLASS : ROUTES.ORG_DASHBOARD}
+            className="w-full"
           >
-            <Button className="w-full">
-              {invitee.kind === 'class' ? 'Go to Class Workspace' : 'Go to Organization Workspace'}
-            </Button>
-          </Link>
+            {invitee.kind === 'class' ? 'Go to Class Workspace' : 'Go to Organization Workspace'}
+          </Button>
         </Card>
       </AuthLayout>
     );
@@ -243,50 +249,57 @@ export function EnrollAcceptPage() {
           ) : null}
           .
         </p>
+        <p className="text-xs text-muted">Access window: valid for 72 hours from issuance.</p>
 
         {isAuthenticated ? (
-          <Button
-            className="w-full"
-            onClick={handleAccept}
-            isLoading={accept.isPending}
-            loadingLabel="Accepting invitation…"
-          >
-            Accept invitation
-          </Button>
+          <div className="space-y-3">
+            {accept.isError ? (
+              <InlineAlert tone="error" title="Invitation not accepted">
+                {`${accept.error instanceof Error && accept.error.message ? `${accept.error.message.replace(/\.$/, '')}. ` : ''}Check that you are signed in with the invited email, then try again.`}
+              </InlineAlert>
+            ) : null}
+            <Button
+              className="w-full"
+              onClick={handleAccept}
+              status={acceptStatus}
+              statusLabels={{
+                loading: 'Accepting invitation…',
+                success: 'Accepted',
+                error: "Couldn't accept",
+              }}
+              onStatusSettled={() => accept.reset()}
+            >
+              Accept invitation
+            </Button>
+          </div>
         ) : (
           <div className="space-y-3 pt-2">
             <p className="text-xs text-muted">
               You must sign in or register with the invited email to claim this seat.
             </p>
             <div className="flex flex-col gap-2">
-              <Link
-                to={`${ROUTES.LOGIN}?redirect=${encodeURIComponent(`${ROUTES.ENROLL_ACCEPT}?token=${encodeURIComponent(token)}`)}`}
+              <Button
+                href={`${ROUTES.LOGIN}?redirect=${encodeURIComponent(`${ROUTES.ENROLL_ACCEPT}?token=${encodeURIComponent(token)}`)}`}
                 className="w-full"
+                variant="primary"
               >
-                <Button className="w-full" variant="primary">
-                  Sign in to accept
-                </Button>
-              </Link>
-              <Link
-                to={`${ROUTES.SIGNUP}?token=${encodeURIComponent(token)}${invitee.inviteeEmail ? `&email=${encodeURIComponent(invitee.inviteeEmail)}` : ''}`}
+                Sign in to accept
+              </Button>
+              <Button
+                href={`${ROUTES.SIGNUP}?token=${encodeURIComponent(token)}${invitee.inviteeEmail ? `&email=${encodeURIComponent(invitee.inviteeEmail)}` : ''}`}
                 className="w-full"
+                variant="secondary"
               >
-                <Button className="w-full" variant="secondary">
-                  Complete onboarding to accept
-                </Button>
-              </Link>
+                Complete onboarding to accept
+              </Button>
             </div>
           </div>
         )}
 
         <div className="text-center">
-          <button
-            type="button"
-            onClick={handleResetToken}
-            className="text-xs text-muted hover:text-card-foreground transition-colors"
-          >
+          <Button variant="ghost" size="sm" onClick={handleResetToken}>
             Use a different code
-          </button>
+          </Button>
         </div>
       </Card>
     </AuthLayout>
