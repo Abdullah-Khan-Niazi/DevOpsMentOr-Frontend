@@ -3,12 +3,15 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   Button,
   Card,
-  DetailFormSkeleton,
+  ConfirmDialog,
+  LoadingState,
   ErrorState,
+  Icon,
   PageHeader,
   Pagination,
   TabPanel,
   TabSwitcher,
+  Textarea,
   type TabSwitcherItem,
   toast,
 } from '@/shared/components';
@@ -53,7 +56,7 @@ const TABS: ReadonlyArray<TabSwitcherItem<UserDetailTab>> = [
   { id: 'profile', label: 'Profile & Identity', icon: 'person' },
   { id: 'security', label: 'Security & Logins', icon: 'shield' },
   { id: 'engagement', label: 'Activity & Progress', icon: 'chart' },
-  { id: 'governance', label: 'Danger Zone', icon: 'warning' },
+  { id: 'governance', label: 'Danger zone', icon: 'warning' },
 ];
 
 export function AdminUserDetailPage() {
@@ -93,7 +96,8 @@ export function AdminUserDetailPage() {
   const ACTIVITY_PAGE_SIZE = 10;
   const [activeTab, setActiveTab] = useUrlState<UserDetailTab>('tab', TAB_IDS, 'profile');
   const [banReason, setBanReason] = useState('');
-  const [deleteConfirmStep, setDeleteConfirmStep] = useState(false);
+  const [banConfirmOpen, setBanConfirmOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const canBan = banReason.trim().length >= 10;
 
@@ -111,23 +115,29 @@ export function AdminUserDetailPage() {
   }
 
   if (query.isLoading || !query.data) {
-    return <DetailFormSkeleton />;
+    return <LoadingState label="Loading user profile" />;
   }
 
   const user = query.data;
   const isAdmin = user.roles.includes('platform_admin');
 
+  const banReasonError =
+    banReason.trim().length > 0 && !canBan
+      ? `Add ${10 - banReason.trim().length} more character${10 - banReason.trim().length === 1 ? '' : 's'} to the reason (10 minimum)`
+      : undefined;
+
   const handleBan = () => {
-    if (!canBan) {
-      toast.error('Ban reason must be at least 10 characters.');
-      return;
-    }
+    if (!canBan) return;
     ban.mutate(banReason, {
       onSuccess: () => {
         toast.success('User banned');
         setBanReason('');
+        setBanConfirmOpen(false);
       },
-      onError: (error) => toast.error(error.message),
+      onError: (error) => {
+        setBanConfirmOpen(false);
+        toast.error(error.message);
+      },
     });
   };
 
@@ -142,7 +152,7 @@ export function AdminUserDetailPage() {
     remove.mutate(undefined, {
       onSuccess: () => {
         toast.success('User soft-deleted successfully');
-        setDeleteConfirmStep(false);
+        setDeleteConfirmOpen(false);
       },
       onError: (error) => toast.error(error.message),
     });
@@ -217,16 +227,13 @@ export function AdminUserDetailPage() {
           {user.skills.length > 0 ? (
             <div>
               <h3 className="text-xs font-semibold text-muted mb-2">Skills</h3>
-              <div className="flex flex-wrap gap-2">
+              <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-card-foreground">
                 {user.skills.map((skill) => (
-                  <span
-                    key={skill.skillId}
-                    className="rounded-xs bg-surface px-2.5 py-1 text-xs text-card-foreground"
-                  >
+                  <li key={skill.skillId}>
                     {skill.skillName} <span className="text-muted">{skill.proficiencyLevel}</span>
-                  </span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           ) : null}
         </Card>
@@ -236,13 +243,13 @@ export function AdminUserDetailPage() {
         <div className="space-y-6">
           <Card className="p-6">
             <h2 className="mb-4 text-base font-semibold text-card-foreground">
-              Governance & Ban Status
+              Governance & ban status
             </h2>
             {user.isBanned ? (
-              <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+              <div className="rounded-md border border-signal/40 bg-signal/5 p-4 text-sm text-card-foreground">
                 <p className="font-medium">User is currently banned.</p>
                 {user.banReason ? (
-                  <p className="mt-1 text-xs text-red-700">Reason: {user.banReason}</p>
+                  <p className="mt-1 text-xs text-muted">Reason: {user.banReason}</p>
                 ) : null}
                 <div className="mt-3">
                   <Button
@@ -257,31 +264,34 @@ export function AdminUserDetailPage() {
                 </div>
               </div>
             ) : isAdmin ? (
-              <p className="text-sm text-muted">Platform administrators cannot be banned.</p>
+              <p className="flex items-center gap-2 text-sm text-muted">
+                <Icon name="info" size={16} className="shrink-0" />
+                Platform administrators cannot be banned.
+              </p>
             ) : user.deletedAt ? (
-              <p className="text-sm text-muted">User is deleted. Restore account before banning.</p>
+              <p className="flex items-center gap-2 text-sm text-muted">
+                <Icon name="info" size={16} className="shrink-0" />
+                Restore the account before banning.
+              </p>
             ) : (
               <div className="space-y-3">
                 <div>
-                  <label htmlFor="ban-reason" className="input-label">
-                    Ban reason (minimum 10 characters)
-                  </label>
-                  <textarea
+                  <Textarea
                     id="ban-reason"
+                    label="Ban reason (minimum 10 characters)"
                     rows={2}
-                    className="input-field w-full resize-y"
                     placeholder="Provide justification for governance logs…"
                     value={banReason}
                     onChange={(e) => setBanReason(e.target.value)}
+                    error={banReasonError}
                   />
                 </div>
                 <Button
                   type="button"
                   variant="danger"
                   size="sm"
-                  onClick={handleBan}
-                  isLoading={ban.isPending}
-                  disabled={!canBan}
+                  onClick={() => setBanConfirmOpen(true)}
+                  disabled={!canBan || ban.isPending}
                 >
                   Ban user
                 </Button>
@@ -290,40 +300,44 @@ export function AdminUserDetailPage() {
           </Card>
 
           <Card className="p-6">
-            <h2 className="mb-3 text-base font-semibold text-card-foreground">Login History</h2>
+            <h2 className="mb-3 text-base font-semibold text-card-foreground">Login history</h2>
             {user.loginHistory.length === 0 ? (
               <p className="text-sm text-muted">No recorded sign-ins yet.</p>
             ) : (
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="text-xs text-muted">
-                    <th className="px-3 py-2 font-medium">Date</th>
-                    <th className="px-3 py-2 font-medium">Method</th>
-                    <th className="px-3 py-2 font-medium">IP Address</th>
-                    <th className="px-3 py-2 font-medium">Outcome</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {user.loginHistory.map((login) => (
-                    <tr key={login.loginId}>
-                      <td className="px-3 py-2">{formatDate(login.createdAt)}</td>
-                      <td className="px-3 py-2 uppercase text-xs">{login.loginType}</td>
-                      <td className="px-3 py-2">{login.ipAddress ?? '-'}</td>
-                      <td className="px-3 py-2 text-muted-foreground">
-                        {login.isSuccessful ? (
-                          <span className="font-mono text-card-foreground font-medium">
-                            Success
-                          </span>
-                        ) : (
-                          <span className="text-red-600 font-medium">
-                            Failed {login.failureReason ? `(${login.failureReason})` : ''}
-                          </span>
-                        )}
-                      </td>
+              <div className="w-full max-w-full overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="text-xs text-muted">
+                      <th className="px-3 py-2 font-medium">Date</th>
+                      <th className="px-3 py-2 font-medium">Method</th>
+                      <th className="px-3 py-2 font-medium">IP address</th>
+                      <th className="px-3 py-2 font-medium">Outcome</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {user.loginHistory.map((login) => (
+                      <tr key={login.loginId}>
+                        <td className="whitespace-nowrap px-3 py-2">
+                          {formatDate(login.createdAt)}
+                        </td>
+                        <td className="px-3 py-2 text-xs">{login.loginType}</td>
+                        <td className="px-3 py-2">{login.ipAddress ?? '-'}</td>
+                        <td className="px-3 py-2 text-muted">
+                          {login.isSuccessful ? (
+                            <span className="font-mono font-medium text-card-foreground">
+                              Success
+                            </span>
+                          ) : (
+                            <span className="font-medium text-signal">
+                              Failed {login.failureReason ? `(${login.failureReason})` : ''}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </Card>
         </div>
@@ -333,7 +347,7 @@ export function AdminUserDetailPage() {
         <div className="space-y-6">
           <Card className="p-6">
             <h2 className="mb-4 text-base font-semibold text-card-foreground">
-              Engagement Metrics
+              Engagement metrics
             </h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="border border-border p-4 bg-surface rounded-md">
@@ -349,13 +363,13 @@ export function AdminUserDetailPage() {
                 </p>
               </div>
               <div className="border border-border p-4 bg-surface rounded-md">
-                <span className="text-xs text-muted">Profile Views</span>
+                <span className="text-xs text-muted">Profile views</span>
                 <p className="mt-1 text-2xl font-bold text-card-foreground">
                   {user.profile?.profileViews ?? 0}
                 </p>
               </div>
               <div className="border border-border p-4 bg-surface rounded-md">
-                <span className="text-xs text-muted">Reputation Score</span>
+                <span className="text-xs text-muted">Reputation score</span>
                 <p className="mt-1 text-2xl font-bold text-card-foreground">
                   {user.profile?.reputationScore ?? 0}
                 </p>
@@ -378,12 +392,9 @@ export function AdminUserDetailPage() {
                   isLoading={progressQuery.isLoading}
                 />
                 <Card className="p-6">
-                  <h3 className="text-sm font-semibold text-card-foreground">Quiz Attempts</h3>
+                  <h3 className="text-sm font-semibold text-card-foreground">Quiz attempts</h3>
                   {progressQuery.isLoading ? (
-                    <div className="mt-4 space-y-2">
-                      <div className="h-3 w-2/3 bg-border animate-pulse rounded-xs" />
-                      <div className="h-3 w-1/2 bg-border animate-pulse rounded-xs" />
-                    </div>
+                    <LoadingState label="Loading quiz attempts" />
                   ) : (progressQuery.data?.quizAttempts.length ?? 0) === 0 ? (
                     <p className="mt-4 text-sm text-muted">No quiz attempts recorded yet.</p>
                   ) : (
@@ -402,7 +413,7 @@ export function AdminUserDetailPage() {
                               className={
                                 attempt.isPassed
                                   ? 'font-mono text-card-foreground font-bold'
-                                  : 'text-red-500 font-medium'
+                                  : 'font-medium text-signal'
                               }
                             >
                               {attempt.isPassed ? 'Passed' : 'Failed'}
@@ -417,7 +428,7 @@ export function AdminUserDetailPage() {
 
               <Card className="p-6">
                 <h3 className="mb-4 text-sm font-semibold text-card-foreground">
-                  Module Breakdown
+                  Module breakdown
                 </h3>
                 <ModuleBreakdownTable
                   modules={progressQuery.data?.modules ?? []}
@@ -427,7 +438,7 @@ export function AdminUserDetailPage() {
 
               <Card className="p-6">
                 <h3 className="mb-4 text-sm font-semibold text-card-foreground">
-                  Curriculum & Lab Activity Log
+                  Curriculum & lab activity log
                 </h3>
                 <ActivityLogTable
                   items={(progressQuery.data?.activity ?? []).slice(
@@ -455,14 +466,18 @@ export function AdminUserDetailPage() {
       </TabPanel>
 
       <TabPanel idPrefix="user-detail" id="governance" active={activeTab === 'governance'}>
-        <Card className="border-red-200 p-6">
-          <h2 className="mb-4 text-base font-semibold text-card-foreground">Danger Zone</h2>
+        <Card className="p-6">
+          <h2 className="mb-4 text-base font-semibold text-card-foreground">Danger zone</h2>
 
           {user.deletedAt ? (
-            <div className="rounded-md border border-warning/40 bg-warning/10 p-4 text-sm text-warning">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="rounded-md bg-warning/10 p-4 text-sm text-warning">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h3 className="font-semibold">User is Soft-Deleted</h3>
+                  <h3 className="font-semibold">User is soft-deleted</h3>
+                  <p className="mt-1 text-sm">
+                    Deleted on {formatDate(user.deletedAt)}. You can restore this account at any
+                    time.
+                  </p>
                 </div>
                 <Button
                   type="button"
@@ -476,47 +491,50 @@ export function AdminUserDetailPage() {
               </div>
             </div>
           ) : (
-            <div className="rounded-md border border-red-200 bg-red-50/50 p-4">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="rounded-md bg-signal/5 p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h3 className="font-medium text-red-900">Soft-delete user</h3>
+                  <h3 className="font-medium text-card-foreground">Soft-delete user</h3>
                 </div>
-                {deleteConfirmStep ? (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setDeleteConfirmStep(false)}
-                      disabled={remove.isPending}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="danger"
-                      size="sm"
-                      onClick={handleDelete}
-                      isLoading={remove.isPending}
-                    >
-                      Confirm delete
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="danger"
-                    size="sm"
-                    onClick={() => setDeleteConfirmStep(true)}
-                  >
-                    Delete user
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={() => setDeleteConfirmOpen(true)}
+                >
+                  Delete user
+                </Button>
               </div>
             </div>
           )}
         </Card>
       </TabPanel>
+
+      <ConfirmDialog
+        open={banConfirmOpen}
+        tone="danger"
+        title="Ban this user?"
+        message={`${user.fullName ?? user.username} will be blocked from the platform.`}
+        consequence="They cannot sign in until an administrator unbans the account. The reason is recorded in the governance log."
+        confirmLabel="Ban user"
+        isLoading={ban.isPending}
+        onConfirm={handleBan}
+        onCancel={() => setBanConfirmOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={deleteConfirmOpen}
+        tone="danger"
+        title="Soft-delete this user?"
+        message={`${user.fullName ?? user.username} will be removed from the platform.`}
+        consequence="Their sign-ins stop working and the account is hidden from lists. You can restore the account from this page at any time."
+        confirmText={user.username}
+        confirmLabel="Delete user"
+        statusLabels={{ loading: 'Deleting…', success: 'Deleted', error: "Couldn't delete" }}
+        isLoading={remove.isPending}
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteConfirmOpen(false)}
+      />
     </div>
   );
 }

@@ -18,9 +18,6 @@
 }
 
 .billing-kpi-strip__label {
-  font-family: var(--font-mono);
   font-size: var(--text-caption);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wide);
   color: var(--color-text-tertiary);
 }

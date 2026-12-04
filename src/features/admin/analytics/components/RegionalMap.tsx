@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { TabSwitcher } from '@/shared/components';
+import { ProgressBar, TabSwitcher } from '@/shared/components';
+import '../styles/analytics-admin.css';
 import type { CountryDistributionDto } from '../types';
 import { WORLD_COUNTRIES, WORLD_MAP_VIEWBOX } from './worldMapData';
 
@@ -69,11 +70,11 @@ export function RegionalMap({ countries, className = '' }: RegionalMapProps) {
           onChange={setSelectedRegion}
           className="shrink-0"
           items={[
-            { id: 'ALL', label: 'ALL', icon: 'globe' },
-            { id: 'ASIA', label: 'ASIA', icon: 'globe' },
-            { id: 'EUROPE', label: 'EUROPE', icon: 'globe' },
-            { id: 'AMERICAS', label: 'AMERICAS', icon: 'globe' },
-            { id: 'OCEANIA', label: 'OCEANIA', icon: 'globe' },
+            { id: 'ALL', label: 'All', icon: 'globe' },
+            { id: 'ASIA', label: 'Asia', icon: 'globe' },
+            { id: 'EUROPE', label: 'Europe', icon: 'globe' },
+            { id: 'AMERICAS', label: 'Americas', icon: 'globe' },
+            { id: 'OCEANIA', label: 'Oceania', icon: 'globe' },
           ]}
         />
       </div>
@@ -96,8 +97,9 @@ export function RegionalMap({ countries, className = '' }: RegionalMapProps) {
         >
           <svg
             viewBox={REGION_VIEWBOXES[selectedRegion]}
-            className="w-full h-full overflow-hidden transition-all duration-300"
-            aria-label="Real Vector World Choropleth Map"
+            className="w-full h-full overflow-hidden"
+            role="img"
+            aria-label="World map of learners by country"
           >
             <defs>
               {/* Subtle technical lat/long grid pattern */}
@@ -128,7 +130,7 @@ export function RegionalMap({ countries, className = '' }: RegionalMapProps) {
             />
 
             {/* All 180 Real Sovereign Geometries from ISO 3166-1 Database */}
-            <g className="transition-all duration-150">
+            <g>
               {WORLD_COUNTRIES.map((c) => {
                 const code = c.id.toUpperCase();
                 const stat = countryStatsMap.get(code);
@@ -156,7 +158,7 @@ export function RegionalMap({ countries, className = '' }: RegionalMapProps) {
                   <g
                     key={c.id}
                     id={`country-${c.id}`}
-                    className="cursor-pointer"
+                    className="analytics-map-country"
                     onMouseEnter={() => setHoveredCode(code)}
                     onMouseLeave={() => setHoveredCode(null)}
                   >
@@ -175,7 +177,6 @@ export function RegionalMap({ countries, className = '' }: RegionalMapProps) {
                           strokeWidth: isHovered ? 1.4 : hasUsers ? 0.8 : 0.4,
                         }}
                         strokeLinejoin="round"
-                        className="transition-all duration-100"
                       />
                     ))}
                   </g>
@@ -187,7 +188,7 @@ export function RegionalMap({ countries, className = '' }: RegionalMapProps) {
           {/* Floating Contextual Tooltip - Dynamically Anchored Near Mouse Cursor */}
           {hoveredCountry && (
             <div
-              className="absolute bg-surface border border-accent p-3 shadow-2xl font-mono text-xs z-30 pointer-events-none transition-all duration-75"
+              className="motion-fade-in absolute max-w-[calc(100%-1.5rem)] bg-surface border border-accent p-3 shadow-2xl font-mono text-xs z-30 pointer-events-none"
               style={{
                 left: mouseCoords
                   ? mouseCoords.x > 480
@@ -203,14 +204,14 @@ export function RegionalMap({ countries, className = '' }: RegionalMapProps) {
               }}
             >
               <div className="flex items-center gap-2 mb-2">
-                <span className="text-accent font-bold text-[0.625rem]">
+                <span className="text-accent font-bold text-micro">
                   {hoveredCountry.countryCode}
                 </span>
                 <span className="font-semibold text-card-foreground">
                   {hoveredCountry.countryName}
                 </span>
               </div>
-              <div className="space-y-1 text-[0.6875rem]">
+              <div className="space-y-1 text-caption">
                 <div className="flex items-center justify-between gap-6 text-muted">
                   <span>Enrolled Learners:</span>
                   <span className="font-bold text-card-foreground">
@@ -240,7 +241,7 @@ export function RegionalMap({ countries, className = '' }: RegionalMapProps) {
           )}
 
           {/* Map Choropleth Legend (Lower Left Corner) */}
-          <div className="absolute bottom-3 left-3 bg-surface/90 border border-border p-2 font-mono text-[0.625rem] text-muted flex items-center gap-2">
+          <div className="absolute bottom-3 left-3 bg-surface/90 border border-border p-2 font-mono text-micro text-muted flex items-center gap-2">
             <span>Fewer Learners</span>
             <div className="flex items-center gap-0.5">
               <span className="w-3 h-2 bg-surface-hover border border-border" />
@@ -253,53 +254,53 @@ export function RegionalMap({ countries, className = '' }: RegionalMapProps) {
         </div>
       </div>
 
-      {/* Ranked Country Breakdown Matrix with Microinteractions */}
-      <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-4 text-xs font-mono">
+      {/* Ranked country breakdown: hover or focus highlights the matching map country */}
+      <ul className="enter-stagger grid gap-2 sm:grid-cols-2 md:grid-cols-4 text-xs font-mono">
         {countries.map((c) => {
           const code = c.countryCode.toUpperCase();
           const pct = Math.round((c.userCount / Math.max(totalUsers, 1)) * 1000) / 10;
           const isHovered = hoveredCode === code;
+          const highlight = () => setHoveredCode(code);
+          const clear = () => setHoveredCode(null);
 
           return (
-            <div
+            <li
               key={c.countryCode}
-              className={`p-2.5 border transition-all duration-150 cursor-pointer flex flex-col justify-between gap-1.5 ${
-                isHovered
-                  ? 'border-accent bg-accent/15 -translate-y-0.5'
-                  : 'border-border bg-surface/40 hover:bg-surface/80 hover:border-card-foreground'
-              }`}
-
-              onMouseEnter={() => setHoveredCode(code)}
-              onMouseLeave={() => setHoveredCode(null)}
+              tabIndex={0}
+              data-selected={isHovered ? 'true' : undefined}
+              className="state-layer analytics-map-country-card relative p-2.5 rounded-sm border border-border bg-surface/40 flex flex-col justify-between gap-1.5"
+              onMouseEnter={highlight}
+              onMouseLeave={clear}
+              onFocus={highlight}
+              onBlur={clear}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-accent text-[0.625rem] font-bold">{c.countryCode}</span>
-                  <span className="text-card-foreground font-medium truncate text-[0.6875rem]">
+                  <span className="text-accent text-micro font-bold">{c.countryCode}</span>
+                  <span className="text-card-foreground font-medium truncate text-caption">
                     {c.countryName || getCountryName(c.countryCode)}
                   </span>
                 </div>
-                <span className="font-bold text-card-foreground text-[0.6875rem] shrink-0">
+                <span className="font-bold text-card-foreground text-caption shrink-0">
                   {c.userCount.toLocaleString()}
                 </span>
               </div>
 
-              {/* Proportional Segmented Progress Gauge */}
-              <div className="w-full h-1 bg-border-subtle overflow-hidden mt-0.5">
-                <div
-                  className="h-full bg-accent transition-all duration-300"
-                  style={{ width: `${Math.round((c.userCount / maxUsers) * 100)}%` }}
-                />
-              </div>
+              <ProgressBar
+                size="sm"
+                value={Math.round((c.userCount / maxUsers) * 100)}
+                max={100}
+                label={`${c.countryName || getCountryName(c.countryCode)} share of learners`}
+              />
 
-              <div className="flex items-center justify-between text-[0.625rem] text-muted">
-                <span>Platform Share</span>
+              <div className="flex items-center justify-between text-micro text-muted">
+                <span>Platform share</span>
                 <span className="text-accent">{pct}%</span>
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </div>
   );
 }

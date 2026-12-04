@@ -1,5 +1,17 @@
 import { useMemo, useState } from 'react';
-import { Button, Card, ConfirmDialog, EmptyState, ErrorState, toast } from '@/shared/components';
+import {
+  Button,
+  Card,
+  Checkbox,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  Icon,
+  Input,
+  Select,
+  toast,
+  type IconName,
+} from '@/shared/components';
 import { cn } from '@/shared/utils';
 import { ClassAssignmentsPanelSkeleton } from './ClassAssignmentsPanelSkeleton';
 import type { AssignmentDeadlineState, ClassAssignmentWithStatsDto } from '../types';
@@ -25,6 +37,14 @@ const STATE_CLASSES: Record<AssignmentDeadlineState, string> = {
   due_soon: 'text-warning',
   on_track: 'text-muted',
   no_deadline: 'text-muted',
+};
+
+const STATE_ICONS: Record<AssignmentDeadlineState, IconName> = {
+  completed: 'check-circle',
+  overdue: 'error',
+  due_soon: 'clock',
+  on_track: 'track',
+  no_deadline: 'pending',
 };
 
 function formatDate(value: string | null): string {
@@ -141,53 +161,39 @@ export function ClassAssignmentsPanel({ classId, canManage }: ClassAssignmentsPa
           <h3 className="text-base font-semibold text-card-foreground">Assign a course</h3>
 
           <div className="grid gap-4 lg:grid-cols-[2fr_1.4fr_auto_auto] lg:items-end">
-            <div>
-              <label htmlFor="assignment-course" className="input-label">
-                Course
-              </label>
-              <select
-                id="assignment-course"
-                className="input-field mt-1 w-full"
-                value={courseId}
-                onChange={(event) => setCourseId(event.target.value)}
-                disabled={catalogQuery.isLoading || availableCourses.length === 0}
-              >
-                <option value="">
-                  {catalogQuery.isLoading
-                    ? 'Loading courses…'
-                    : availableCourses.length === 0
-                      ? 'Every published course is already assigned'
-                      : 'Select a course…'}
-                </option>
-                {availableCourses.map((course) => (
-                  <option key={course.courseId} value={String(course.courseId)}>
-                    {course.title}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Select
+              id="assignment-course"
+              label="Course"
+              value={courseId}
+              onChange={(event) => setCourseId(event.target.value)}
+              disabled={catalogQuery.isLoading || availableCourses.length === 0}
+              placeholder={
+                catalogQuery.isLoading
+                  ? 'Loading courses…'
+                  : availableCourses.length === 0
+                    ? 'Every published course is already assigned'
+                    : 'Select a course…'
+              }
+              options={availableCourses.map((course) => ({
+                value: String(course.courseId),
+                label: course.title,
+              }))}
+            />
 
-            <div>
-              <label htmlFor="assignment-due" className="input-label">
-                Deadline (optional)
-              </label>
-              <input
-                id="assignment-due"
-                type="datetime-local"
-                className="input-field mt-1 w-full"
-                value={dueDate}
-                onChange={(event) => setDueDate(event.target.value)}
-              />
-            </div>
+            <Input
+              id="assignment-due"
+              type="datetime-local"
+              label="Deadline (optional)"
+              value={dueDate}
+              onChange={(event) => setDueDate(event.target.value)}
+            />
 
-            <label className="flex items-center gap-2 pb-2 text-xs text-card-foreground">
-              <input
-                type="checkbox"
-                checked={isMandatory}
-                onChange={(event) => setIsMandatory(event.target.checked)}
-              />
-              Mandatory
-            </label>
+            <Checkbox
+              className="pb-1"
+              label="Mandatory"
+              checked={isMandatory}
+              onChange={(event) => setIsMandatory(event.target.checked)}
+            />
 
             <Button
               onClick={handleCreate}
@@ -224,10 +230,16 @@ export function ClassAssignmentsPanel({ classId, canManage }: ClassAssignmentsPa
                     </p>
                     <p className="mt-0.5 text-xs text-muted">
                       {formatDate(assignment.dueDate)}
-                      {assignment.isMandatory ? ', Mandatory' : ', Optional'}
+                      {assignment.isMandatory ? ', mandatory' : ', optional'}
                     </p>
                   </div>
-                  <span className={cn('text-xs font-medium', STATE_CLASSES[assignment.state])}>
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1.5 text-xs font-medium',
+                      STATE_CLASSES[assignment.state],
+                    )}
+                  >
+                    <Icon name={STATE_ICONS[assignment.state]} size={16} />
                     {STATE_LABELS[assignment.state]}
                   </span>
                 </div>
@@ -243,26 +255,18 @@ export function ClassAssignmentsPanel({ classId, canManage }: ClassAssignmentsPa
 
                 {canManage ? (
                   <div className="flex flex-wrap items-end gap-2 pt-3">
-                    <div>
-                      <label
-                        htmlFor={`assignment-due-${assignment.assignmentId}`}
-                        className="input-label"
-                      >
-                        Change deadline
-                      </label>
-                      <input
-                        id={`assignment-due-${assignment.assignmentId}`}
-                        type="datetime-local"
-                        className="input-field mt-1"
-                        value={dueValue}
-                        onChange={(event) =>
-                          setEditingDue((prev) => ({
-                            ...prev,
-                            [assignment.assignmentId]: event.target.value,
-                          }))
-                        }
-                      />
-                    </div>
+                    <Input
+                      id={`assignment-due-${assignment.assignmentId}`}
+                      type="datetime-local"
+                      label="Change deadline"
+                      value={dueValue}
+                      onChange={(event) =>
+                        setEditingDue((prev) => ({
+                          ...prev,
+                          [assignment.assignmentId]: event.target.value,
+                        }))
+                      }
+                    />
                     <Button
                       size="sm"
                       variant="secondary"

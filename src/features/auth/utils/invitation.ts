@@ -94,7 +94,10 @@ export function parseJoinInput(raw: string): ParsedJoinInput {
     const isOrgAdmin = url.pathname.startsWith(ROUTES.ORG_ADMIN_ACCEPT);
     const isEnroll = url.pathname.startsWith(ROUTES.ENROLL_ACCEPT);
     if (!isOrgAdmin && !isEnroll) {
-      return { kind: 'invalid', error: 'This is not a valid class or organization invitation link.' };
+      return {
+        kind: 'invalid',
+        error: 'This is not a valid class or organization invitation link.',
+      };
     }
 
     const token = extractInvitationToken(trimmed);

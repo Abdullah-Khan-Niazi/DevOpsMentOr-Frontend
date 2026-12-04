@@ -47,7 +47,7 @@ export function useCreateClass() {
     mutationFn: (payload: CreateClassPayload) => classService.createClass(payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.classes });
-      void queryClient.invalidateQueries({ queryKey: ['org', 'me'] });
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.me });
     },
   });
 }
@@ -109,7 +109,7 @@ export function useWithdrawStudent(classId: string | number) {
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.classes });
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.users });
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.me });
-      void queryClient.invalidateQueries({ queryKey: ['org', 'analytics'] });
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.analytics });
     },
   });
 }
@@ -124,7 +124,7 @@ export function useEnrollStudent(classId: string | number) {
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.classes });
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.users });
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.me });
-      void queryClient.invalidateQueries({ queryKey: ['org', 'analytics'] });
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.analytics });
     },
   });
 }
@@ -158,7 +158,7 @@ export function useDeleteClass(classId: string | number) {
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.invitations(classId) });
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.users });
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.me });
-      void queryClient.invalidateQueries({ queryKey: ['org', 'analytics'] });
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.analytics });
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.enrollment.myClasses });
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.enrollment.myClass() });
     },

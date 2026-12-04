@@ -2,14 +2,20 @@ import '../styles/announcements-admin.css';
 import { useState } from 'react';
 import {
   Button,
+  type ButtonStatus,
   Card,
+  ConfirmDialog,
   EmptyState,
   ErrorState,
   Icon,
+  InlineAlert,
   Input,
   PageHeader,
+  Select,
+  Textarea,
   toast,
 } from '@/shared/components';
+import { getErrorMessage } from '@/shared/services/apiError';
 import { AdminAnnouncementsSkeleton } from './AdminAnnouncementsSkeleton';
 import { useAdminAnnouncements } from '../hooks/useAdminAnnouncements';
 import type { AdminAnnouncementDto, AnnouncementPriority, AnnouncementType } from '../types';
@@ -41,6 +47,12 @@ const PRIORITY_LABEL: Record<AnnouncementPriority, string> = {
   critical: 'Critical',
 };
 
+const TYPE_OPTIONS = ANNOUNCEMENT_TYPES.map((type) => ({ value: type, label: TYPE_LABEL[type] }));
+const PRIORITY_OPTIONS = PRIORITIES.map((value) => ({
+  value,
+  label: PRIORITY_LABEL[value],
+}));
+
 function formatDate(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : '-';
 }
@@ -53,8 +65,17 @@ export function AdminAnnouncementsPage() {
   const [priority, setPriority] = useState<AnnouncementPriority>('medium');
   const [expiresAt, setExpiresAt] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [titleError, setTitleError] = useState<string | undefined>(undefined);
+  const [contentError, setContentError] = useState<string | undefined>(undefined);
+  const [saveStatus, setSaveStatus] = useState<ButtonStatus>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [pendingPublish, setPendingPublish] = useState<AdminAnnouncementDto | null>(null);
 
   const resetForm = () => {
+    setTitleError(undefined);
+    setContentError(undefined);
+    setSaveError(null);
+    setSaveStatus('idle');
     setTitle('');
     setContent('');
     setAnnouncementType('general');
@@ -73,14 +94,20 @@ export function AdminAnnouncementsPage() {
   };
 
   const handleSubmit = () => {
-    if (title.trim().length < 3) {
-      toast.error('Title must be at least 3 characters.');
-      return;
-    }
-    if (content.trim().length < 5) {
-      toast.error('Content must be at least 5 characters.');
-      return;
-    }
+    const titleLength = title.trim().length;
+    const contentLength = content.trim().length;
+    const titleProblem =
+      titleLength < 3
+        ? `Title needs ${3 - titleLength} more ${3 - titleLength === 1 ? 'character' : 'characters'} (3 minimum)`
+        : undefined;
+    const contentProblem =
+      contentLength < 5
+        ? `Content needs ${5 - contentLength} more ${5 - contentLength === 1 ? 'character' : 'characters'} (5 minimum)`
+        : undefined;
+    setTitleError(titleProblem);
+    setContentError(contentProblem);
+    if (titleProblem || contentProblem) return;
+    setSaveError(null);
     const payload = {
       title: title.trim(),
       content: content.trim(),
@@ -88,32 +115,33 @@ export function AdminAnnouncementsPage() {
       priority,
       expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
     };
+    const onError = (error: unknown, fallback: string) => {
+      setSaveStatus('error');
+      setSaveError(getErrorMessage(error, fallback));
+    };
     if (editingId !== null) {
       update.mutate(
         { announcementId: editingId, payload },
         {
-          onSuccess: () => {
-            toast.success('Announcement updated.');
-            resetForm();
-          },
-          onError: () => toast.error('Could not update the announcement.'),
+          onSuccess: () => setSaveStatus('success'),
+          onError: (error) => onError(error, 'The announcement was not updated. Try again.'),
         },
       );
     } else {
       create.mutate(payload, {
-        onSuccess: () => {
-          toast.success('Announcement draft created.');
-          resetForm();
-        },
-        onError: () => toast.error('Could not create the announcement.'),
+        onSuccess: () => setSaveStatus('success'),
+        onError: (error) => onError(error, 'The draft was not created. Try again.'),
       });
     }
   };
 
-  const handlePublish = (announcement: AdminAnnouncementDto) => {
-    publish.mutate(announcement.announcementId, {
-      onSuccess: () => toast.success(`"${announcement.title}" published.`),
-      onError: () => toast.error('Could not publish the announcement.'),
+  // Publishing sends the announcement to users, so it is confirmed first.
+  const confirmPublish = (): Promise<void> => {
+    if (!pendingPublish) return Promise.resolve();
+    const { announcementId, title: publishTitle } = pendingPublish;
+    return publish.mutateAsync(announcementId).then(() => {
+      setPendingPublish(null);
+      toast.success(`"${publishTitle}" published.`);
     });
   };
 
@@ -128,65 +156,64 @@ export function AdminAnnouncementsPage() {
         <Input
           label="Title"
           value={title}
-          onChange={(event) => setTitle(event.target.value)}
+          error={titleError}
+          onChange={(event) => {
+            setTitle(event.target.value);
+            setTitleError(undefined);
+          }}
           maxLength={120}
         />
-        <label className="announcements-admin-page__field">
-          <span className="announcements-admin-page__label">Content</span>
-          <textarea
-            className="announcements-admin-page__textarea"
-            rows={4}
-            maxLength={2000}
-            value={content}
-            onChange={(event) => setContent(event.target.value)}
-          />
-        </label>
+        <Textarea
+          label="Content"
+          rows={4}
+          maxLength={2000}
+          value={content}
+          error={contentError}
+          onChange={(event) => {
+            setContent(event.target.value);
+            setContentError(undefined);
+          }}
+        />
         <div className="announcements-admin-page__row">
-          <label className="announcements-admin-page__field">
-            <span className="announcements-admin-page__label">Type</span>
-            <select
-              className="announcements-admin-page__select"
-              value={announcementType}
-              onChange={(event) => setAnnouncementType(event.target.value as AnnouncementType)}
-            >
-              {ANNOUNCEMENT_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {TYPE_LABEL[type]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="announcements-admin-page__field">
-            <span className="announcements-admin-page__label">Priority</span>
-            <select
-              className="announcements-admin-page__select"
-              value={priority}
-              onChange={(event) => setPriority(event.target.value as AnnouncementPriority)}
-            >
-              {PRIORITIES.map((value) => (
-                <option key={value} value={value}>
-                  {PRIORITY_LABEL[value]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="announcements-admin-page__field">
-            <span className="announcements-admin-page__label">Expires at (optional)</span>
-            <input
-              type="datetime-local"
-              className="announcements-admin-page__select"
-              value={expiresAt}
-              onChange={(event) => setExpiresAt(event.target.value)}
-            />
-          </label>
+          <Select
+            label="Type"
+            options={TYPE_OPTIONS}
+            value={announcementType}
+            onChange={(event) => setAnnouncementType(event.target.value as AnnouncementType)}
+          />
+          <Select
+            label="Priority"
+            options={PRIORITY_OPTIONS}
+            value={priority}
+            onChange={(event) => setPriority(event.target.value as AnnouncementPriority)}
+          />
+          <Input
+            label="Expires at (optional)"
+            type="datetime-local"
+            value={expiresAt}
+            onChange={(event) => setExpiresAt(event.target.value)}
+          />
         </div>
+        {saveError ? <InlineAlert tone="error">{saveError}</InlineAlert> : null}
         <div className="announcements-admin-page__form-actions">
           {editingId !== null ? (
             <Button variant="secondary" onClick={resetForm}>
               Cancel edit
             </Button>
           ) : null}
-          <Button onClick={handleSubmit} isLoading={create.isPending || update.isPending}>
+          <Button
+            onClick={handleSubmit}
+            status={create.isPending || update.isPending ? 'loading' : saveStatus}
+            statusLabels={{
+              loading: 'Saving…',
+              success: editingId !== null ? 'Saved' : 'Draft created',
+              error: "Couldn't save",
+            }}
+            onStatusSettled={(settled) => {
+              setSaveStatus('idle');
+              if (settled === 'success') resetForm();
+            }}
+          >
             {editingId !== null ? 'Save changes' : 'Create draft'}
           </Button>
         </div>
@@ -202,7 +229,7 @@ export function AdminAnnouncementsPage() {
       ) : query.isLoading ? (
         <AdminAnnouncementsSkeleton />
       ) : (
-        <div className="announcements-admin-page__list">
+        <div className="announcements-admin-page__list enter-stagger">
           {query.data?.length === 0 ? (
             <EmptyState icon="megaphone" title="No announcements yet" />
           ) : null}
@@ -232,10 +259,7 @@ export function AdminAnnouncementsPage() {
                 {!announcement.isPublished ? (
                   <Button
                     size="sm"
-                    onClick={() => handlePublish(announcement)}
-                    isLoading={
-                      publish.isPending && publish.variables === announcement.announcementId
-                    }
+                    onClick={() => setPendingPublish(announcement)}
                     disabled={publish.isPending}
                   >
                     Publish
@@ -246,6 +270,20 @@ export function AdminAnnouncementsPage() {
           ))}
         </div>
       )}
+      <ConfirmDialog
+        open={pendingPublish !== null}
+        tone="warning"
+        title="Publish this announcement?"
+        message={pendingPublish ? `"${pendingPublish.title}" will be published.` : ''}
+        consequence="Once published, the announcement is visible to users."
+        confirmLabel="Publish announcement"
+        statusLabels={{ loading: 'Publishing…', success: 'Published', error: "Couldn't publish" }}
+        onCancel={() => setPendingPublish(null)}
+        onConfirm={confirmPublish}
+        onError={(error) =>
+          toast.error(getErrorMessage(error, 'The announcement was not published. Try again.'))
+        }
+      />
     </div>
   );
 }

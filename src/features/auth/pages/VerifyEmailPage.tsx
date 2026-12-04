@@ -80,7 +80,6 @@ export default function VerifyEmailPage() {
           setCooldown(60);
           setRemaining(OTP_TTL_SECONDS);
           setInfo(null);
-          toast.success('A fresh verification code has been sent.');
         },
         onError: (error) => toast.error(error.message),
       },
@@ -160,7 +159,8 @@ export default function VerifyEmailPage() {
         <Button
           type="button"
           className="w-full"
-          isLoading={verify.isPending}
+          status={verify.isPending ? 'loading' : 'idle'}
+          statusLabels={{ loading: 'Verifying your email…' }}
           disabled={code.length < 6 || !email.trim() || isExpired}
           onClick={submitCode}
         >
@@ -175,7 +175,7 @@ export default function VerifyEmailPage() {
             onClick={resendCode}
             disabled={cooldown > 0 || resend.isPending || !email.trim()}
           >
-            {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
+            {cooldown > 0 ? `Code sent. Resend in ${cooldown}s` : 'Resend code'}
           </button>
         </p>
 

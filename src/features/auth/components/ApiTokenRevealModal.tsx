@@ -1,8 +1,7 @@
-import { useState } from 'react';
-import { Button, Modal } from '@/shared/components';
+import { Button, CopyButton, Modal } from '@/shared/components';
 
-// ApiTokenRevealModal — one-time raw token display with copy button.
-// The raw token cannot be recovered after close; the modal warns accordingly.
+// ApiTokenRevealModal: one-time raw token display. The raw token cannot be recovered after close,
+// so the modal says so. Copy is transient on the button itself (no toast).
 
 interface ApiTokenRevealModalProps {
   open: boolean;
@@ -17,18 +16,6 @@ export function ApiTokenRevealModal({
   rawToken,
   onClose,
 }: ApiTokenRevealModalProps) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(rawToken);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  };
-
   return (
     <Modal open={open} onClose={onClose} title="API token created">
       <p className="modal-panel__body">
@@ -38,9 +25,13 @@ export function ApiTokenRevealModal({
       <div className="token-reveal">
         <span className="token-reveal__name">{tokenName}</span>
         <code className="token-reveal__value">{rawToken}</code>
-        <Button type="button" variant="secondary" className="w-full" onClick={handleCopy}>
-          {copied ? 'Copied' : 'Copy token'}
-        </Button>
+        <CopyButton
+          value={rawToken}
+          variant="text"
+          label="Copy token"
+          copiedLabel="Copied"
+          className="w-full"
+        />
       </div>
 
       <div className="modal-panel__actions">

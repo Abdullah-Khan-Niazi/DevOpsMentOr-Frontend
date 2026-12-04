@@ -1,5 +1,4 @@
-import { EmptyState, ErrorState, PageHeader } from '@/shared/components';
-import { RolesPageSkeleton } from '../components/RolesPageSkeleton';
+import { EmptyState, ErrorState, LoadingState, PageHeader } from '@/shared/components';
 import { RolesList } from '../components';
 import { useRoles } from '../hooks';
 
@@ -7,7 +6,14 @@ export default function RolesPage() {
   const { data, isLoading, isError, error, refetch, isRefetching } = useRoles();
   const roles = data ?? [];
 
-  if (isLoading) return <RolesPageSkeleton />;
+  if (isLoading) {
+    return (
+      <div aria-busy="true">
+        <PageHeader title="Roles" />
+        <LoadingState label="Loading roles" />
+      </div>
+    );
+  }
 
   return (
     <div>

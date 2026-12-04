@@ -1,25 +1,33 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
-import { Button, Input, PasswordInput, toast } from '@/shared/components';
+import {
+  Button,
+  Input,
+  InlineAlert,
+  PasswordInput,
+  PasswordRules,
+  toast,
+} from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
+import { precise } from '@/shared/validation';
 import { useResetPassword } from '../hooks';
 import { AuthLayout } from '../components/AuthLayout';
 import { OtpInputGroup } from '../components/OtpInputGroup';
+import { describeAuthFailure } from '@/shared/utils';
 import '../styles/auth.css';
 
-const resetSchema = z
-  .object({
-    email: z.string().email('Enter a valid email address'),
-    password: z.string().min(8, 'Password must be at least 8 characters').max(72),
-    confirmPassword: z.string().min(1, 'Please confirm your password'),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: 'Passwords do not match',
-    path: ['confirmPassword'],
-  });
+const resetSchema = precise.matchFields(
+  z.object({
+    email: precise.email(),
+    password: precise.password(),
+    confirmPassword: z.string(),
+  }),
+  'password',
+  'confirmPassword',
+);
 
 type ResetFormValues = z.infer<typeof resetSchema>;
 
@@ -27,6 +35,7 @@ export default function ResetPasswordPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [code, setCode] = useState('');
+  const [codeTouched, setCodeTouched] = useState(false);
   const reset = useResetPassword();
 
   // Pre-populate email from ForgotPasswordPage navigation state.
@@ -35,14 +44,25 @@ export default function ResetPasswordPage() {
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<ResetFormValues>({
     resolver: zodResolver(resetSchema),
+    mode: 'onTouched',
     defaultValues: { email: prefillEmail, password: '', confirmPassword: '' },
   });
 
+  const password = useWatch({ control, name: 'password' }) ?? '';
+  const codeMissing = codeTouched && code.length < 6;
+  const resetFailure = reset.isError
+    ? describeAuthFailure(reset.error, 'reset the password')
+    : null;
+
   const onSubmit = (values: ResetFormValues) => {
-    if (code.length < 6) return;
+    if (code.length < 6) {
+      setCodeTouched(true);
+      return;
+    }
     reset.mutate(
       { email: values.email, code, newPassword: values.password },
       {
@@ -50,7 +70,6 @@ export default function ResetPasswordPage() {
           toast.success(data.data.message);
           void navigate(ROUTES.LOGIN, { replace: true, state: { reset: true } });
         },
-        onError: (error) => toast.error(error.message),
       },
     );
   };
@@ -59,6 +78,12 @@ export default function ResetPasswordPage() {
     <AuthLayout title="Reset password">
       <div className="flex flex-col gap-4">
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+          {resetFailure ? (
+            <InlineAlert tone="error" title="Couldn't reset the password">
+              {resetFailure}
+            </InlineAlert>
+          ) : null}
+
           <Input
             label="Email address"
             type="email"
@@ -72,19 +97,29 @@ export default function ResetPasswordPage() {
             <span className="otp-field__label">Reset code</span>
             <OtpInputGroup
               value={code}
-              onChange={setCode}
+              onChange={(value) => {
+                setCode(value);
+                if (value.length >= 6) setCodeTouched(false);
+              }}
               disabled={reset.isPending}
               aria-label="6-digit reset code"
             />
+            {codeMissing ? (
+              <p className="auth-field-error" role="alert">
+                Enter all 6 digits of the reset code from your email.
+              </p>
+            ) : null}
           </div>
 
           <PasswordInput
             label="New password"
             autoComplete="new-password"
-            placeholder="Min. 8 characters"
+            placeholder="At least 8 characters"
             error={errors.password?.message}
             {...register('password')}
           />
+          <PasswordRules value={password} />
+
           <PasswordInput
             label="Confirm new password"
             autoComplete="new-password"
@@ -93,17 +128,11 @@ export default function ResetPasswordPage() {
             {...register('confirmPassword')}
           />
 
-          {reset.isError ? (
-            <p className="auth-alert auth-alert--error" role="alert">
-              {reset.error.message}
-            </p>
-          ) : null}
-
           <Button
             type="submit"
             className="w-full"
-            isLoading={reset.isPending}
-            disabled={code.length < 6}
+            status={reset.isPending ? 'loading' : 'idle'}
+            statusLabels={{ loading: 'Resetting password…' }}
           >
             Reset password
           </Button>

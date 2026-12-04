@@ -1,4 +1,5 @@
 import { Card } from '@/shared/components';
+import { useCountUp } from '@/shared/hooks';
 import type { AdminBillingOverview } from '../types';
 import './billing-kpi-strip.css';
 
@@ -9,21 +10,30 @@ function formatMoney(usd: number): string {
 /** SCR-F9-05: billing KPI strip (BIL-22). */
 export function BillingKpiStrip({ overview }: { overview: AdminBillingOverview }) {
   const kpis = [
-    { label: 'Active subscriptions', value: overview.activeSubscriptions.toLocaleString() },
-    { label: 'MRR estimate', value: formatMoney(overview.monthlyRevenue) },
-    { label: 'Active coupons', value: overview.activeCoupons.toLocaleString() },
-    { label: 'Pending refunds', value: overview.openRefundFlags.toLocaleString() },
+    { label: 'Active subscriptions', value: overview.activeSubscriptions, money: false },
+    { label: 'MRR estimate', value: overview.monthlyRevenue, money: true },
+    { label: 'Active coupons', value: overview.activeCoupons, money: false },
+    { label: 'Pending refunds', value: overview.openRefundFlags, money: false },
   ];
 
   return (
-    <div className="billing-kpi-strip">
+    <div className="billing-kpi-strip enter-stagger">
       {kpis.map((kpi) => (
-        <Card key={kpi.label} className="billing-kpi-strip__tile">
-          <span className="billing-kpi-strip__value">{kpi.value}</span>
-          <span className="billing-kpi-strip__label">{kpi.label}</span>
-        </Card>
+        <BillingKpiTile key={kpi.label} {...kpi} />
       ))}
     </div>
+  );
+}
+
+function BillingKpiTile({ label, value, money }: { label: string; value: number; money: boolean }) {
+  const counted = useCountUp(value) ?? value;
+  return (
+    <Card className="billing-kpi-strip__tile">
+      <span className="billing-kpi-strip__value">
+        {money ? formatMoney(counted) : Math.round(counted).toLocaleString()}
+      </span>
+      <span className="billing-kpi-strip__label">{label}</span>
+    </Card>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Drawer, Input, toast } from '@/shared/components';
+import { Button, Drawer, InlineAlert, Input, Select, Textarea, toast } from '@/shared/components';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { useCreateClass, useOrgProfessors } from '../hooks';
 import { classService } from '../services';
@@ -38,6 +38,7 @@ function NewCohortDrawerForm({
   const [description, setDescription] = useState('');
   const [maxStudents, setMaxStudents] = useState('50');
   const [selectedProfessorId, setSelectedProfessorId] = useState<string>('');
+  const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const createClassMutation = useCreateClass();
@@ -71,15 +72,16 @@ function NewCohortDrawerForm({
     e.preventDefault();
     setNameError(null);
     setSlugError(null);
+    setFormError(null);
 
     const trimmedName = className.trim();
     let hasError = false;
     if (!trimmedName) {
-      setNameError('Cohort name is required.');
+      setNameError('Enter a cohort name, for example "CS 101: Intro to Systems".');
       hasError = true;
     }
     if (!slug.trim()) {
-      setSlugError('Identifier / slug is required.');
+      setSlugError('Enter an identifier, using lowercase letters, numbers and hyphens.');
       hasError = true;
     }
     if (hasError) {
@@ -107,8 +109,10 @@ function NewCohortDrawerForm({
       onSuccess?.();
       onClose();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to create cohort.';
-      toast.error(message);
+      const message = err instanceof Error ? err.message : '';
+      setFormError(
+        `The cohort was not created. ${message || 'The server did not accept the request.'} Change the details above and try again.`,
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -118,7 +122,7 @@ function NewCohortDrawerForm({
     <Drawer
       open={open}
       onClose={onClose}
-      title="New Class Cohort"
+      title="New cohort"
       dirty={dirty}
       busy={isSubmitting}
       footer={(requestClose) => (
@@ -127,14 +131,15 @@ function NewCohortDrawerForm({
             Cancel
           </Button>
           <Button type="submit" form="new-cohort-form" isLoading={isSubmitting}>
-            Provision Cohort
+            Provision cohort
           </Button>
         </>
       )}
     >
       <form id="new-cohort-form" onSubmit={handleSubmit} className="space-y-4">
+        {formError ? <InlineAlert tone="error">{formError}</InlineAlert> : null}
         <Input
-          label="Cohort / Class Name"
+          label="Cohort name"
           placeholder="e.g. CS 101: Intro to Systems"
           value={className}
           error={nameError ?? undefined}
@@ -143,7 +148,7 @@ function NewCohortDrawerForm({
         />
 
         <Input
-          label="Identifier / Slug"
+          label="Identifier or slug"
           placeholder="e.g. cs-101-systems"
           value={slug}
           error={slugError ?? undefined}
@@ -154,23 +159,18 @@ function NewCohortDrawerForm({
           required
         />
 
-        <div>
-          <label htmlFor="cohort-desc" className="input-label">
-            Description
-          </label>
-          <textarea
-            id="cohort-desc"
-            rows={3}
-            className="input-field w-full"
-            placeholder="Syllabus outline, expectations, or cohort objectives…"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-        </div>
+        <Textarea
+          id="cohort-desc"
+          label="Description"
+          rows={3}
+          placeholder="Syllabus outline, expectations, or cohort objectives…"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
-            label="Student Capacity Ceiling"
+            label="Student capacity"
             type="number"
             min={1}
             placeholder="50"
@@ -180,24 +180,17 @@ function NewCohortDrawerForm({
           />
 
           {canAssignProfessor ? (
-            <div>
-              <label htmlFor="cohort-professor" className="input-label">
-                Lead Faculty / Professor
-              </label>
-              <select
-                id="cohort-professor"
-                className="input-field w-full"
-                value={selectedProfessorId}
-                onChange={(e) => setSelectedProfessorId(e.target.value)}
-              >
-                <option value="">Unassigned (assign later)</option>
-                {professors.map((p) => (
-                  <option key={p.userId} value={String(p.userId)}>
-                    {p.fullName ? `${p.fullName} (${p.email})` : p.email}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Select
+              id="cohort-professor"
+              label="Lead faculty or professor"
+              value={selectedProfessorId}
+              onChange={(e) => setSelectedProfessorId(e.target.value)}
+              placeholder="Unassigned (assign later)"
+              options={professors.map((p) => ({
+                value: String(p.userId),
+                label: p.fullName ? `${p.fullName} (${p.email})` : p.email,
+              }))}
+            />
           ) : null}
         </div>
       </form>

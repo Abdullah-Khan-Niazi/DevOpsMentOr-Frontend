@@ -5,12 +5,13 @@ import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { Button, Input, PasswordInput } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
+import { precise } from '@/shared/validation';
 import { useAdminLogin } from '@/features/auth/hooks';
 import { OtpInputGroup } from '@/features/auth/components/OtpInputGroup';
 
 const adminLoginSchema = z.object({
-  email: z.string().email('Enter a valid email address'),
-  password: z.string().min(1, 'Password is required'),
+  email: precise.email(),
+  password: precise.passwordRequired(),
 });
 
 type AdminLoginFormValues = z.infer<typeof adminLoginSchema>;

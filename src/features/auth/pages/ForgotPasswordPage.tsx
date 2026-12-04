@@ -1,36 +1,56 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Input, toast } from '@/shared/components';
+import { z } from 'zod';
+import { Button, Input, InlineAlert } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
+import { precise } from '@/shared/validation';
 import { useForgotPassword } from '../hooks';
 import { AuthLayout } from '../components/AuthLayout';
+import { describeAuthFailure } from '@/shared/utils';
 import '../styles/auth.css';
 
+const forgotSchema = z.object({
+  email: precise.email(),
+});
+
+type ForgotFormValues = z.infer<typeof forgotSchema>;
+
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const forgot = useForgotPassword();
   const navigate = useNavigate();
 
-  const onSubmit = () => {
-    if (!email.trim()) return;
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<ForgotFormValues>({
+    resolver: zodResolver(forgotSchema),
+    mode: 'onTouched',
+    defaultValues: { email: '' },
+  });
+
+  const onSubmit = (values: ForgotFormValues) => {
     forgot.mutate(
-      { email },
+      { email: values.email },
       {
         onSuccess: () => {
-          setSent(true);
+          setSentTo(values.email);
         },
-        onError: (error) => toast.error(error.message),
       },
     );
   };
 
-  if (sent) {
+  const failure = forgot.isError ? describeAuthFailure(forgot.error, 'send the reset code') : null;
+
+  if (sentTo) {
     return (
       <AuthLayout title="Check your email">
         <div className="flex flex-col gap-4">
           <p className="auth-alert" role="status">
-            If an account exists for <strong>{email}</strong>, a reset code is on its way. It
+            If an account exists for <strong>{sentTo}</strong>, a reset code is on its way. It
             expires in 15 minutes, so use it soon.
           </p>
 
@@ -38,7 +58,7 @@ export default function ForgotPasswordPage() {
             type="button"
             className="w-full"
             onClick={() =>
-              void navigate(ROUTES.RESET_PASSWORD, { state: { email }, replace: false })
+              void navigate(ROUTES.RESET_PASSWORD, { state: { email: sentTo }, replace: false })
             }
           >
             Enter reset code
@@ -50,7 +70,7 @@ export default function ForgotPasswordPage() {
             className="w-full"
             onClick={() => {
               forgot.reset();
-              setSent(false);
+              setSentTo(null);
             }}
           >
             Use a different email
@@ -63,34 +83,27 @@ export default function ForgotPasswordPage() {
   return (
     <AuthLayout title="Forgot password">
       <div className="flex flex-col gap-4">
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSubmit();
-          }}
-          noValidate
-        >
+        <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+          {failure ? (
+            <InlineAlert tone="error" title="Couldn't send the code">
+              {failure}
+            </InlineAlert>
+          ) : null}
+
           <Input
             label="Email address"
             type="email"
             autoComplete="email"
             placeholder="you@example.com"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            error={errors.email?.message}
+            {...register('email')}
           />
-
-          {forgot.isError ? (
-            <p className="auth-alert auth-alert--error" role="alert">
-              {forgot.error.message}
-            </p>
-          ) : null}
 
           <Button
             type="submit"
             className="w-full"
-            isLoading={forgot.isPending}
-            disabled={!email.trim()}
+            status={forgot.isPending ? 'loading' : 'idle'}
+            statusLabels={{ loading: 'Sending reset code…' }}
           >
             Send reset code
           </Button>

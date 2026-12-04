@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, EmptyState } from '@/shared/components';
+import { Button, EmptyState, Select } from '@/shared/components';
 import type { ProfessorDto } from '../types';
 
 interface ProfessorAssignmentSelectorProps {
@@ -32,24 +32,17 @@ export function ProfessorAssignmentSelector({
 
   return (
     <div className="space-y-3">
-      <div>
-        <label htmlFor="professor-select" className="input-label">
-          Professor
-        </label>
-        <select
-          id="professor-select"
-          className="input-field w-full"
-          value={selected}
-          onChange={(e) => setSelected(e.target.value)}
-        >
-          <option value="">Select a professor…</option>
-          {professors.map((professor) => (
-            <option key={professor.userId} value={professor.userId}>
-              {professor.fullName ?? professor.email} ({professor.email})
-            </option>
-          ))}
-        </select>
-      </div>
+      <Select
+        id="professor-select"
+        label="Professor"
+        value={selected}
+        onChange={(e) => setSelected(e.target.value)}
+        placeholder="Select a professor…"
+        options={professors.map((professor) => ({
+          value: String(professor.userId),
+          label: `${professor.fullName ?? professor.email} (${professor.email})`,
+        }))}
+      />
       <div className="flex justify-end">
         <Button onClick={handleAssign} isLoading={submitting} disabled={!selected}>
           Assign professor

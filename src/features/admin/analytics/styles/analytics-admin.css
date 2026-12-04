@@ -1,81 +1,145 @@
-/* ─── F8 Admin Analytics (SCR-F8-16) ───────────────────────────────────────── */
-/* Dual-theme tokens only - zero hardcoded hex values. */
+/* Admin analytics chrome: motion by role and state hooks for the chart components.
+   Colours, type and spacing come from Tailwind utilities that map to globals.css tokens.
+   Reduced motion is handled by the global block in globals.css (transitions drop to 1ms). */
 
-.analytics-admin-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.analytics-admin-page__kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11.25rem, 1fr));
-  gap: var(--space-4);
-}
-
+/* KPI tiles: decorative lift on hover, not a control. */
 .analytics-kpi {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-4);
-  border: 0.0625rem solid var(--color-border-default);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-raised);
-}
-
-.analytics-kpi__value {
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: var(--color-accent-500);
-  font-variant-numeric: tabular-nums;
-}
-
-.analytics-kpi__label {
-  color: var(--color-text-secondary);
-  font-size: 0.8125rem;
-}
-
-.analytics-admin-page__chart-card {
-  padding: var(--space-6);
-}
-
-.analytics-admin-page__chart-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-4);
-}
-
-.analytics-admin-page__chart-title {
-  font-size: var(--text-body-l);
-  font-weight: 600;
-}
-
-.analytics-admin-page__range {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.analytics-admin-page__range-btn {
-  padding: var(--space-1) var(--space-3);
-  border: 0.0625rem solid var(--color-border-default);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-base);
-  color: var(--color-text-secondary);
-  font-size: 0.8125rem;
-  cursor: pointer;
   transition:
-    color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
+    translate var(--motion-lift),
+    border-color var(--motion-color),
+    box-shadow var(--motion-color);
 }
 
-.analytics-admin-page__range-btn[data-active='true'] {
-  border-color: var(--color-accent-600);
-  color: var(--color-accent-400);
+.analytics-kpi:hover {
+  translate: 0 -0.25rem;
+  border-color: var(--ink);
+  box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
-.analytics-admin-page__chart {
-  width: 100%;
-  min-width: 0;
+.analytics-kpi__caption,
+.analytics-kpi__value {
+  transition: color var(--motion-color);
+}
+
+/* Live telemetry dot. */
+.analytics-live-dot {
+  animation: analytics-live-pulse 2s var(--ease-standard) infinite;
+}
+
+@keyframes analytics-live-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* Platform activity legend toggles: aria-pressed drives the state layer. */
+.analytics-legend-toggle {
+  transition: color var(--motion-color);
+}
+
+.analytics-legend-toggle__swatch {
+  transition: opacity var(--motion-state);
+}
+
+.analytics-legend-toggle[aria-pressed='false'] .analytics-legend-toggle__swatch {
+  opacity: 0.4;
+}
+
+.analytics-legend-toggle[aria-pressed='false'] .analytics-legend-toggle__label {
+  color: var(--text-tertiary);
+}
+
+.analytics-legend-toggle:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+/* Heatmap day cells: real buttons, hover and selected scale, focus ring. */
+.analytics-heat-cell {
+  position: relative;
+  display: block;
+  width: 0.75rem;
+  height: 0.75rem;
+  padding: 0;
+  border: 0;
+  transition:
+    scale var(--motion-press),
+    box-shadow var(--motion-color);
+}
+
+.analytics-heat-cell:hover,
+.analytics-heat-cell[data-selected='true'] {
+  scale: 1.25;
+  z-index: 20;
+}
+
+.analytics-heat-cell[data-selected='true'] {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.analytics-heat-cell:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Conversion funnel stage cards: static cards with a hover border and shadow. */
+.analytics-funnel-stage {
+  transition:
+    border-color var(--motion-color),
+    box-shadow var(--motion-color);
+}
+
+/* Hatched pie: slice hover emphasis and legend rows that mirror hover on focus. */
+.analytics-pie-slice {
+  transition:
+    filter var(--motion-state),
+    stroke var(--motion-color);
+}
+
+.analytics-pie-legend__item {
+  transition:
+    color var(--motion-color),
+    background-color var(--motion-color),
+    border-color var(--motion-color);
+}
+
+.analytics-pie-legend__item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Regional map: country shapes and the ranked country cards. */
+.analytics-map-country path {
+  transition:
+    fill var(--motion-color),
+    fill-opacity var(--motion-color),
+    stroke var(--motion-color),
+    stroke-width var(--motion-color);
+}
+
+.analytics-map-country-card {
+  transition:
+    translate var(--motion-lift),
+    border-color var(--motion-color),
+    background-color var(--motion-color);
+}
+
+.analytics-map-country-card[data-selected='true'] {
+  translate: 0 -0.125rem;
+  border-color: var(--accent);
+}
+
+.analytics-map-country-card:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Pixelated bar chart: stacked segments. */
+.analytics-pixel-stack {
+  transition: opacity var(--motion-state);
+}
+
+.analytics-pixel-segment {
+  transition:
+    background-color var(--motion-color),
+    opacity var(--motion-state);
 }

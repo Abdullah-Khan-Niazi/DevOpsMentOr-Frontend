@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Drawer, ErrorState, toast } from '@/shared/components';
+import { Button, Card, Drawer, ErrorState, Select, toast } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { useOrgClasses, useOrgUserDetail } from '../hooks';
 import { classService } from '../services';
@@ -37,10 +37,10 @@ export function OrgMemberDetailDrawer({
 
   const roleText =
     member?.role === 'org_admin'
-      ? 'Organization Admin'
+      ? 'Organization admin'
       : member?.role === 'professor'
         ? 'Professor'
-        : 'Student Learner';
+        : 'Student learner';
 
   const unassignedCohorts = allCohorts.filter(
     (c) => !member?.classes.some((mc) => mc.classId === c.classId),
@@ -94,7 +94,7 @@ export function OrgMemberDetailDrawer({
     <Drawer
       open={isOpen && Boolean(userId)}
       onClose={onClose}
-      title="Member Profile"
+      title="Member profile"
       size="lg"
       busy={busy}
       footer={(requestClose) => (
@@ -113,37 +113,37 @@ export function OrgMemberDetailDrawer({
         />
       ) : (
         <div className="space-y-6">
-          {/* Member Identity Card */}
-          <Card className="p-4 space-y-3">
+          {/* Member identity */}
+          <Card className="space-y-3 p-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-md border border-border bg-surface text-base font-bold text-card-foreground shrink-0 font-mono">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-surface font-mono text-base font-bold text-card-foreground">
                 {(member.fullName || member.username || 'U').charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <h3 className="font-bold text-card-foreground text-sm truncate">
+                <h3 className="truncate text-sm font-bold text-card-foreground">
                   {member.fullName || member.username}
                 </h3>
-                <p className="text-xs text-muted truncate font-mono">{member.email}</p>
+                <p className="truncate font-mono text-xs text-muted">{member.email}</p>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3 pt-3 text-xs">
               <div>
-                <span className="text-muted block">Role</span>
-                <span className="font-mono text-card-foreground font-medium">{roleText}</span>
+                <span className="block text-muted">Role</span>
+                <span className="font-mono font-medium text-card-foreground">{roleText}</span>
               </div>
               <div>
-                <span className="text-muted block">Account Status</span>
+                <span className="block text-muted">Account status</span>
                 <span className="font-mono text-card-foreground capitalize">{member.status}</span>
               </div>
               <div>
-                <span className="text-muted block">Country of Origin</span>
+                <span className="block text-muted">Country of origin</span>
                 <span className="font-mono text-card-foreground">
                   {member.countryCode ? member.countryCode.toUpperCase() : 'Not recorded'}
                 </span>
               </div>
               <div>
-                <span className="text-muted block">Joined Date</span>
+                <span className="block text-muted">Joined date</span>
                 <span className="font-mono text-card-foreground">
                   {new Date(member.enrolledAt).toLocaleDateString()}
                 </span>
@@ -151,43 +151,39 @@ export function OrgMemberDetailDrawer({
             </div>
           </Card>
 
-          {/* Telemetry Metrics Strip */}
-          <div>
-            <h4 className="text-xs uppercase tracking-wider font-mono text-muted mb-2">
-              Learning Telemetry
-            </h4>
-            <div className="grid grid-cols-3 gap-2">
+          {/* Learning telemetry */}
+          <div className="space-y-2">
+            <h4 className="text-sm font-semibold text-card-foreground">Learning telemetry</h4>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <Card className="p-3 text-center">
-                <div className="text-2xl font-bold font-mono text-card-foreground">
+                <div className="font-mono text-2xl font-bold text-card-foreground">
                   {member.completedModules}
                 </div>
-                <div className="text-[0.6875rem] text-muted mt-0.5">Modules Completed</div>
+                <div className="mt-0.5 text-xs text-muted">Modules completed</div>
               </Card>
               <Card className="p-3 text-center">
-                <div className="text-2xl font-bold font-mono text-card-foreground">
+                <div className="font-mono text-2xl font-bold text-card-foreground">
                   {member.quizzesPassed}
                 </div>
-                <div className="text-[0.6875rem] text-muted mt-0.5">Quizzes Passed</div>
+                <div className="mt-0.5 text-xs text-muted">Quizzes passed</div>
               </Card>
               <Card className="p-3 text-center">
-                <div className="text-2xl font-bold font-mono text-card-foreground">
+                <div className="font-mono text-2xl font-bold text-card-foreground">
                   {member.labHours}h
                 </div>
-                <div className="text-[0.6875rem] text-muted mt-0.5">Lab Hours</div>
+                <div className="mt-0.5 text-xs text-muted">Lab hours</div>
               </Card>
             </div>
           </div>
 
-          {/* Associated Cohorts */}
+          {/* Associated cohorts */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs uppercase tracking-wider font-mono text-muted">
-                Associated Cohorts ({member.classes.length})
-              </h4>
-            </div>
+            <h4 className="text-sm font-semibold text-card-foreground">
+              Associated cohorts ({member.classes.length})
+            </h4>
 
             {member.classes.length === 0 ? (
-              <div className="border border-border/80 bg-surface/40 p-4 text-center text-xs text-muted font-mono rounded-md">
+              <div className="rounded-md bg-surface/40 p-4 text-center font-mono text-xs text-muted">
                 No cohort assignments recorded for this member.
               </div>
             ) : (
@@ -195,19 +191,19 @@ export function OrgMemberDetailDrawer({
                 {member.classes.map((cls) => (
                   <div
                     key={cls.classId}
-                    className="p-3 flex items-center justify-between hover:bg-surface/50 transition-colors"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md p-3 hover:bg-(--surface-hover)"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-xs font-semibold text-card-foreground">{cls.className}</p>
-                      <p className="text-[0.625rem] font-mono text-muted">Cohort #{cls.classId}</p>
+                      <p className="font-mono text-xs text-muted">Cohort #{cls.classId}</p>
                     </div>
                     <div className="flex items-center gap-2.5">
                       <Link
                         to={ROUTES.ORG_CLASS_DETAIL.replace(':classId', String(cls.classId))}
-                        className="text-xs text-brand-600 hover:text-brand-700 font-mono hover:underline"
+                        className="state-layer -mx-1 rounded-sm px-1 font-mono text-xs text-brand-600 hover:text-brand-700 hover:underline"
                         onClick={onClose}
                       >
-                        Open &rarr;
+                        Open
                       </Link>
                       {member.role === 'org_student' && (
                         <Button
@@ -226,27 +222,28 @@ export function OrgMemberDetailDrawer({
               </div>
             )}
 
-            {/* Add / Assign Cohort Selector */}
+            {/* Add / assign cohort */}
             {member.role !== 'org_admin' && unassignedCohorts.length > 0 && (
-              <div className="border border-dashed border-border p-3 space-y-2 bg-surface/20 rounded-md">
-                <p className="text-xs font-semibold text-card-foreground">
-                  {member.role === 'professor'
-                    ? 'Assign to Another Cohort'
-                    : 'Enroll in Additional Cohort'}
-                </p>
-                <div className="flex items-center gap-2">
-                  <select
-                    className="input-field grow text-xs font-mono"
-                    value={selectedCohortToAdd}
-                    onChange={(e) => setSelectedCohortToAdd(e.target.value)}
-                  >
-                    <option value="">Select a cohort to assign…</option>
-                    {unassignedCohorts.map((c) => (
-                      <option key={c.classId} value={String(c.classId)}>
-                        {c.className} ({c.studentCount}/{c.maxStudents})
-                      </option>
-                    ))}
-                  </select>
+              <div className="space-y-2 rounded-md border border-dashed border-border bg-surface/20 p-3">
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="min-w-0 grow">
+                    <Select
+                      size="sm"
+                      label={
+                        member.role === 'professor'
+                          ? 'Assign to another cohort'
+                          : 'Enroll in additional cohort'
+                      }
+                      className="font-mono text-xs"
+                      placeholder="Select a cohort to assign…"
+                      value={selectedCohortToAdd}
+                      onChange={(e) => setSelectedCohortToAdd(e.target.value)}
+                      options={unassignedCohorts.map((c) => ({
+                        value: String(c.classId),
+                        label: `${c.className} (${c.studentCount}/${c.maxStudents})`,
+                      }))}
+                    />
+                  </div>
                   <Button
                     size="sm"
                     variant="secondary"

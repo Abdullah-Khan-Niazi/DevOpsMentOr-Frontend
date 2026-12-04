@@ -1,20 +1,10 @@
 import { useState, useMemo } from 'react';
-import { Button, EmptyState, Icon } from '@/shared/components';
+import { Button, EmptyState, Icon, SortableHeader } from '@/shared/components';
 import type { RosterStudentDto } from '../types';
 import { OrgTableSkeleton } from './OrgTableSkeleton';
 
 type SortColumn = 'fullName' | 'status' | 'enrolledAt';
 type SortDirection = 'asc' | 'desc';
-
-function SortIcon({ active, direction }: { active: boolean; direction: SortDirection }) {
-  return (
-    <span
-      className={`inline-block ml-1 transition-opacity ${active ? 'opacity-100 font-bold' : 'opacity-30'}`}
-    >
-      <Icon name={active ? (direction === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort'} size={14} />
-    </span>
-  );
-}
 
 interface ClassRosterTableProps {
   students: RosterStudentDto[];
@@ -82,63 +72,51 @@ export function ClassRosterTable({
     <div className="w-full max-w-full overflow-x-auto">
       <table className="w-full text-left text-sm border-collapse">
         <thead>
-          <tr className="text-xs uppercase tracking-wide text-muted font-mono">
-            <th
+          <tr className="text-xs text-muted">
+            <SortableHeader
+              column="fullName"
+              activeColumn={sortCol}
+              direction={sortDir}
+              onSort={handleSort}
               className="px-3 py-2 font-medium"
-              aria-sort={
-                sortCol === 'fullName' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-              }
             >
-              <button
-                type="button"
-                onClick={() => handleSort('fullName')}
-                className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-              >
-                Student <SortIcon active={sortCol === 'fullName'} direction={sortDir} />
-              </button>
-            </th>
-            <th
+              Student
+            </SortableHeader>
+            <SortableHeader
+              column="status"
+              activeColumn={sortCol}
+              direction={sortDir}
+              onSort={handleSort}
               className="px-3 py-2 font-medium"
-              aria-sort={
-                sortCol === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-              }
             >
-              <button
-                type="button"
-                onClick={() => handleSort('status')}
-                className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-              >
-                Status <SortIcon active={sortCol === 'status'} direction={sortDir} />
-              </button>
-            </th>
-            <th
+              Status
+            </SortableHeader>
+            <SortableHeader
+              column="enrolledAt"
+              activeColumn={sortCol}
+              direction={sortDir}
+              onSort={handleSort}
               className="px-3 py-2 font-medium"
-              aria-sort={
-                sortCol === 'enrolledAt' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-              }
             >
-              <button
-                type="button"
-                onClick={() => handleSort('enrolledAt')}
-                className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-              >
-                Enrolled <SortIcon active={sortCol === 'enrolledAt'} direction={sortDir} />
-              </button>
-            </th>
-            {canManage ? <th className="px-3 py-2 font-medium text-right">Actions</th> : null}
+              Enrolled
+            </SortableHeader>
+            {canManage ? <th className="px-3 py-2 text-right font-medium">Actions</th> : null}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="enter-stagger">
           {sortedStudents.map((student) => (
-            <tr key={student.userId} className="hover:bg-surface/60 transition-colors">
+            <tr key={student.userId} className="hover:bg-(--surface-hover)">
               <td className="px-3 py-2.5">
                 <div className="font-medium text-card-foreground">{student.fullName ?? '-'}</div>
                 <div className="text-xs text-muted font-mono">{student.email}</div>
               </td>
               <td className="px-3 py-2.5 text-xs font-mono">
                 <span
-                  className={student.isActive ? 'text-card-foreground' : 'text-muted line-through'}
+                  className={`inline-flex items-center gap-1.5 font-medium ${
+                    student.isActive ? 'text-success' : 'text-muted'
+                  }`}
                 >
+                  <Icon name={student.isActive ? 'check-circle' : 'block'} size={16} />
                   {student.isActive ? 'Active' : 'Withdrawn'}
                 </span>
               </td>

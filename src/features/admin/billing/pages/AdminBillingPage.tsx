@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import {
   Button,
-  DetailFormSkeleton,
+  ConfirmDialog,
   ErrorState,
+  Input,
+  InlineAlert,
   PageHeader,
   Pagination,
-  Skeleton,
+  Select,
+  LoadingState,
   TabPanel,
   TabSwitcher,
   type TabSwitcherItem,
@@ -25,6 +28,7 @@ import {
 } from '../hooks/useAdminBilling';
 import type { AdminBillingOverview, AdminSubscriptionRow, PlanType } from '../types';
 import { Modal } from '@/shared/components/Modal';
+import { getErrorMessage } from '@/shared/services/apiError';
 import './admin-billing.css';
 
 const TAB_IDS = ['subscriptions', 'orders', 'coupons'] as const;
@@ -84,22 +88,33 @@ function CouponCreateForm({ onClose }: { onClose: () => void }) {
     return date.toISOString().slice(0, 10);
   });
 
+  const [errors, setErrors] = useState<{
+    code?: string;
+    discountValue?: string;
+    expiresAt?: string;
+  }>({});
+
   const submit = (): void => {
     const value = Number(discountValue);
     const max = Number(maxUses);
     const normalizedCode = code.trim().toUpperCase();
-    if (!code.trim() || !Number.isFinite(value) || value <= 0) {
-      toast.error('Code and a positive discount are required.');
-      return;
+    const nextErrors: typeof errors = {};
+    if (!code.trim()) {
+      nextErrors.code = 'Enter a coupon code, like SUMMER25';
     }
-    if (discountType === 'percentage' && value > 100) {
-      toast.error('Percentage discount must be 0-100.');
-      return;
+    if (!Number.isFinite(value) || value <= 0) {
+      nextErrors.discountValue =
+        discountType === 'percentage'
+          ? 'Enter a percentage above 0, like 25'
+          : 'Enter an amount above 0, like 20.00';
+    } else if (discountType === 'percentage' && value > 100) {
+      nextErrors.discountValue = 'Percentage must be 100 or less, like 25';
     }
     if (!expiresAt || new Date(`${expiresAt}T23:59:59.999Z`) <= new Date()) {
-      toast.error('Expiry date must be in the future.');
-      return;
+      nextErrors.expiresAt = 'Choose a date after today';
     }
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
     create.mutate(
       {
         code: normalizedCode,
@@ -109,60 +124,77 @@ function CouponCreateForm({ onClose }: { onClose: () => void }) {
         expiresAt: new Date(`${expiresAt}T23:59:59.999Z`).toISOString(),
       },
       {
-        onSuccess: () => {
-          toast.success(`Coupon ${normalizedCode} created.`);
-          onClose();
-        },
+        onSuccess: () => onClose(),
       },
     );
   };
 
   return (
     <div className="admin-billing__form">
-      <label className="admin-billing__field">
-        <span>Code</span>
-        <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="SUMMER25" />
-      </label>
-      <label className="admin-billing__field">
-        <span>Type</span>
-        <select
-          value={discountType}
-          onChange={(e) => setDiscountType(e.target.value as 'percentage' | 'fixed_amount')}
-        >
-          <option value="percentage">Percentage</option>
-          <option value="fixed_amount">Fixed amount</option>
-        </select>
-      </label>
-      <label className="admin-billing__field">
-        <span>{discountType === 'percentage' ? 'Percent off' : 'Amount off'}</span>
-        <input
-          value={discountValue}
-          onChange={(e) => setDiscountValue(e.target.value)}
-          placeholder={discountType === 'percentage' ? '25' : '20.00'}
-        />
-      </label>
-      <label className="admin-billing__field">
-        <span>Max uses</span>
-        <input value={maxUses} onChange={(e) => setMaxUses(e.target.value)} placeholder="1" />
-      </label>
-      <label className="admin-billing__field">
-        <span>Expires (UTC)</span>
-        <input
-          type="date"
-          value={expiresAt}
-          onChange={(e) => setExpiresAt(e.target.value)}
-          min={new Date().toISOString().slice(0, 10)}
-        />
-      </label>
+      <Input
+        label="Code"
+        value={code}
+        error={errors.code}
+        onChange={(e) => {
+          setCode(e.target.value);
+          setErrors((prev) => ({ ...prev, code: undefined }));
+        }}
+        placeholder="SUMMER25"
+      />
+      <Select
+        label="Type"
+        value={discountType}
+        onChange={(e) => setDiscountType(e.target.value as 'percentage' | 'fixed_amount')}
+        options={[
+          { value: 'percentage', label: 'Percentage' },
+          { value: 'fixed_amount', label: 'Fixed amount' },
+        ]}
+      />
+      <Input
+        label={discountType === 'percentage' ? 'Percent off' : 'Amount off'}
+        value={discountValue}
+        error={errors.discountValue}
+        onChange={(e) => {
+          setDiscountValue(e.target.value);
+          setErrors((prev) => ({ ...prev, discountValue: undefined }));
+        }}
+        placeholder={discountType === 'percentage' ? '25' : '20.00'}
+      />
+      <Input
+        label="Max uses"
+        value={maxUses}
+        onChange={(e) => setMaxUses(e.target.value)}
+        placeholder="1"
+      />
+      <Input
+        label="Expires (UTC)"
+        type="date"
+        value={expiresAt}
+        error={errors.expiresAt}
+        onChange={(e) => {
+          setExpiresAt(e.target.value);
+          setErrors((prev) => ({ ...prev, expiresAt: undefined }));
+        }}
+        min={new Date().toISOString().slice(0, 10)}
+      />
       <div className="admin-billing__form-actions">
         <Button variant="ghost" size="sm" onClick={onClose}>
           Cancel
         </Button>
-        <Button size="sm" onClick={submit} isLoading={create.isPending}>
+        <Button
+          size="sm"
+          onClick={submit}
+          status={create.isPending ? 'loading' : 'idle'}
+          statusLabels={{ loading: 'Creating…' }}
+        >
           Create
         </Button>
       </div>
-      {create.isError ? <p className="admin-billing__error">{create.error.message}</p> : null}
+      {create.isError ? (
+        <InlineAlert tone="error">
+          {getErrorMessage(create.error, 'The coupon was not created. Try again.')}
+        </InlineAlert>
+      ) : null}
     </div>
   );
 }
@@ -206,16 +238,19 @@ export function AdminBillingPage() {
       },
       {
         onSuccess: () => {
-          toast.success('Subscription updated.');
           setAdjusting(null);
           setDraft(null);
         },
+        onError: (error) =>
+          toast.error(getErrorMessage(error, 'The subscription was not updated. Try again.')),
       },
     );
   };
 
   if (overview.isLoading) {
-    return <DetailFormSkeleton />;
+    return (
+      <LoadingState stages={['Loading billing overview', 'Totalling subscriptions and revenue']} />
+    );
   }
 
   if (overview.isError) {
@@ -239,92 +274,84 @@ export function AdminBillingPage() {
         idPrefix="billing"
       />
 
-      {active.isLoading ? (
-        <div className="space-y-2 py-4">
-          {Array.from({ length: 5 }, (_, i) => (
-            <div key={i} className="flex items-center justify-between py-2.5 px-3">
-              <Skeleton className="h-4 w-40 rounded-xs" />
-              <Skeleton className="h-4 w-24 rounded-xs" />
-              <Skeleton className="h-4 w-20 rounded-xs" />
-              <Skeleton className="h-4 w-20 rounded-xs" />
-              <Skeleton className="h-4 w-28 rounded-xs" />
-            </div>
-          ))}
-        </div>
-      ) : null}
+      {active.isLoading ? <LoadingState label={`Loading ${tab} list`} /> : null}
       {active.isError ? <p className="admin-billing__hint">Could not load data.</p> : null}
 
       <TabPanel idPrefix="billing" id="subscriptions" active={tab === 'subscriptions'}>
         {!subscriptions.isLoading && !subscriptions.isError ? (
-          <table className="admin-billing__table">
-            <thead>
-              <tr>
-                <th>User</th>
-                <th>Plan</th>
-                <th>Auto-renew</th>
-                <th>Status</th>
-                <th>Renews on</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {(subscriptions.data?.items ?? []).map((row) => (
-                <tr key={row.subscriptionId}>
-                  <td>{row.userEmail || row.userFullName || `User #${row.userId}`}</td>
-                  <td>{row.planName}</td>
-                  <td>{row.autoRenew ? 'On' : 'Off'}</td>
-                  <td>{row.isActive ? 'Active' : 'Inactive'}</td>
-                  <td>{formatDate(row.endDate)}</td>
-                  <td>
-                    <Button variant="ghost" size="sm" onClick={() => openAdjust(row)}>
-                      Adjust
-                    </Button>
-                  </td>
+          <div className="admin-billing__scroll">
+            <table className="admin-billing__table">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Plan</th>
+                  <th>Auto-renew</th>
+                  <th>Status</th>
+                  <th>Renews on</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {(subscriptions.data?.items ?? []).map((row) => (
+                  <tr key={row.subscriptionId}>
+                    <td>{row.userEmail || row.userFullName || `User #${row.userId}`}</td>
+                    <td>{row.planName}</td>
+                    <td>{row.autoRenew ? 'On' : 'Off'}</td>
+                    <td>{row.isActive ? 'Active' : 'Inactive'}</td>
+                    <td>{formatDate(row.endDate)}</td>
+                    <td>
+                      <Button variant="ghost" size="sm" onClick={() => openAdjust(row)}>
+                        Adjust
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : null}
       </TabPanel>
 
       <TabPanel idPrefix="billing" id="orders" active={tab === 'orders'}>
         {!orders.isLoading && !orders.isError ? (
-          <table className="admin-billing__table">
-            <thead>
-              <tr>
-                <th>Order</th>
-                <th>User</th>
-                <th>Total</th>
-                <th>Status</th>
-                <th>Paid</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {(orders.data?.items ?? []).map((row) => (
-                <tr key={row.orderId}>
-                  <td>{row.orderNumber}</td>
-                  <td>{row.userEmail || row.userFullName || `User #${row.userId}`}</td>
-                  <td>{formatMoney(row.finalAmount, row.currency)}</td>
-                  <td>{ORDER_STATUS_LABELS[row.status]}</td>
-                  <td>{formatDate(row.paidAt)}</td>
-                  <td>
-                    {row.status === 'paid' ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          setRefunding({ orderId: row.orderId, orderNumber: row.orderNumber })
-                        }
-                      >
-                        Flag refund
-                      </Button>
-                    ) : null}
-                  </td>
+          <div className="admin-billing__scroll">
+            <table className="admin-billing__table">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>User</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                  <th>Paid</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {(orders.data?.items ?? []).map((row) => (
+                  <tr key={row.orderId}>
+                    <td>{row.orderNumber}</td>
+                    <td>{row.userEmail || row.userFullName || `User #${row.userId}`}</td>
+                    <td>{formatMoney(row.finalAmount, row.currency)}</td>
+                    <td>{ORDER_STATUS_LABELS[row.status]}</td>
+                    <td>{formatDate(row.paidAt)}</td>
+                    <td>
+                      {row.status === 'paid' ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setRefunding({ orderId: row.orderId, orderNumber: row.orderNumber })
+                          }
+                        >
+                          Flag refund
+                        </Button>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : null}
       </TabPanel>
 
@@ -336,48 +363,50 @@ export function AdminBillingPage() {
                 New coupon
               </Button>
             </div>
-            <table className="admin-billing__table">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Discount</th>
-                  <th>Redeemed</th>
-                  <th>Expires</th>
-                  <th>Active</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {(coupons.data?.items ?? []).map((row) => (
-                  <tr key={row.couponId}>
-                    <td>{row.code}</td>
-                    <td>
-                      {row.discountType === 'percentage'
-                        ? `${row.discountValue}%`
-                        : `$${row.discountValue.toFixed(2)}`}
-                    </td>
-                    <td>
-                      {row.usedCount}
-                      {row.maxUses > 0 ? ` / ${row.maxUses}` : ''}
-                    </td>
-                    <td>{formatDate(row.expiresAt)}</td>
-                    <td>{row.isActive ? 'Yes' : 'No'}</td>
-                    <td>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        isLoading={toggleCoupon.isPending}
-                        onClick={() =>
-                          toggleCoupon.mutate({ couponId: row.couponId, isActive: !row.isActive })
-                        }
-                      >
-                        {row.isActive ? 'Deactivate' : 'Activate'}
-                      </Button>
-                    </td>
+            <div className="admin-billing__scroll">
+              <table className="admin-billing__table">
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Discount</th>
+                    <th>Redeemed</th>
+                    <th>Expires</th>
+                    <th>Active</th>
+                    <th />
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(coupons.data?.items ?? []).map((row) => (
+                    <tr key={row.couponId}>
+                      <td>{row.code}</td>
+                      <td>
+                        {row.discountType === 'percentage'
+                          ? `${row.discountValue}%`
+                          : `$${row.discountValue.toFixed(2)}`}
+                      </td>
+                      <td>
+                        {row.usedCount}
+                        {row.maxUses > 0 ? ` / ${row.maxUses}` : ''}
+                      </td>
+                      <td>{formatDate(row.expiresAt)}</td>
+                      <td>{row.isActive ? 'Yes' : 'No'}</td>
+                      <td>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          isLoading={toggleCoupon.isPending}
+                          onClick={() =>
+                            toggleCoupon.mutate({ couponId: row.couponId, isActive: !row.isActive })
+                          }
+                        >
+                          {row.isActive ? 'Deactivate' : 'Activate'}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : null}
       </TabPanel>
@@ -395,44 +424,40 @@ export function AdminBillingPage() {
       {adjusting && draft ? (
         <Modal open title={`Adjust ${adjusting.planName}`} onClose={() => setAdjusting(null)}>
           <div className="admin-billing__form">
-            <label className="admin-billing__field">
-              <span>Plan</span>
-              <select
-                value={draft.planType}
-                onChange={(e) => setDraft({ ...draft, planType: e.target.value as PlanType })}
-              >
-                {Object.entries(PLAN_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="admin-billing__field">
-              <span>Auto-renew</span>
-              <select
-                value={draft.autoRenew ? '1' : '0'}
-                onChange={(e) => setDraft({ ...draft, autoRenew: e.target.value === '1' })}
-              >
-                <option value="1">On</option>
-                <option value="0">Off</option>
-              </select>
-            </label>
-            <label className="admin-billing__field">
-              <span>Status</span>
-              <select
-                value={draft.isActive ? '1' : '0'}
-                onChange={(e) => setDraft({ ...draft, isActive: e.target.value === '1' })}
-              >
-                <option value="1">Active</option>
-                <option value="0">Inactive</option>
-              </select>
-            </label>
+            <Select
+              label="Plan"
+              value={draft.planType}
+              onChange={(e) => setDraft({ ...draft, planType: e.target.value as PlanType })}
+              options={Object.entries(PLAN_LABELS).map(([value, label]) => ({ value, label }))}
+            />
+            <Select
+              label="Auto-renew"
+              value={draft.autoRenew ? '1' : '0'}
+              onChange={(e) => setDraft({ ...draft, autoRenew: e.target.value === '1' })}
+              options={[
+                { value: '1', label: 'On' },
+                { value: '0', label: 'Off' },
+              ]}
+            />
+            <Select
+              label="Status"
+              value={draft.isActive ? '1' : '0'}
+              onChange={(e) => setDraft({ ...draft, isActive: e.target.value === '1' })}
+              options={[
+                { value: '1', label: 'Active' },
+                { value: '0', label: 'Inactive' },
+              ]}
+            />
             <div className="admin-billing__form-actions">
               <Button variant="ghost" size="sm" onClick={() => setAdjusting(null)}>
                 Cancel
               </Button>
-              <Button size="sm" isLoading={adjust.isPending} onClick={saveAdjust}>
+              <Button
+                size="sm"
+                status={adjust.isPending ? 'loading' : 'idle'}
+                statusLabels={{ loading: 'Saving…' }}
+                onClick={saveAdjust}
+              >
                 Save
               </Button>
             </div>
@@ -447,36 +472,25 @@ export function AdminBillingPage() {
         </Modal>
       ) : null}
 
-      {refunding ? (
-        <Modal
-          open
-          title={`Flag refund for ${refunding.orderNumber}?`}
-          onClose={() => setRefunding(null)}
-        >
-          <div className="admin-billing__form">
-            <div className="admin-billing__form-actions">
-              <Button variant="ghost" size="sm" onClick={() => setRefunding(null)}>
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                isLoading={refund.isPending}
-                onClick={() => {
-                  refund.mutate(refunding.orderId, {
-                    onSuccess: () => {
-                      toast.success('Refund flagged.');
-                      setRefunding(null);
-                    },
-                  });
-                }}
-              >
-                Flag refund
-              </Button>
-            </div>
-            {refund.isError ? <p className="admin-billing__error">{refund.error.message}</p> : null}
-          </div>
-        </Modal>
-      ) : null}
+      <ConfirmDialog
+        open={refunding !== null}
+        tone="warning"
+        title={refunding ? `Flag refund for ${refunding.orderNumber}?` : 'Flag refund?'}
+        message="The payment will be marked for refund processing."
+        consequence="Flagged orders are counted in the open refund flags on this page."
+        confirmLabel="Flag refund"
+        statusLabels={{ loading: 'Flagging…', success: 'Flagged', error: "Couldn't flag" }}
+        onCancel={() => setRefunding(null)}
+        onConfirm={() =>
+          refund.mutateAsync(refunding?.orderId ?? 0).then(() => {
+            setRefunding(null);
+            toast.success('Refund flagged.');
+          })
+        }
+        onError={(error) =>
+          toast.error(getErrorMessage(error, 'Could not flag the refund. Try again.'))
+        }
+      />
     </div>
   );
 }

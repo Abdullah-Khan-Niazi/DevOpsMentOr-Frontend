@@ -48,48 +48,6 @@
   gap: var(--space-4);
 }
 
-.email-templates-admin-page__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.email-templates-admin-page__label {
-  font-size: var(--text-body-s);
-  font-weight: 500;
-}
-
-.email-templates-admin-page__textarea {
-  width: 100%;
-  padding: var(--space-3);
-  border: 0.0625rem solid var(--color-border-default);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-base);
-  color: var(--color-text-primary);
-  font: inherit;
-  resize: vertical;
-}
-
-.email-templates-admin-page__textarea--mono {
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-}
-
-.email-templates-admin-page__check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-text-secondary);
-  font-size: var(--text-body-s);
-  cursor: pointer;
-}
-
-.email-templates-admin-page__check input {
-  accent-color: var(--color-accent-600);
-  width: 1rem;
-  height: 1rem;
-}
-
 .email-templates-admin-page__actions {
   display: flex;
   justify-content: flex-end;
@@ -108,7 +66,7 @@
 
 .email-templates-admin-page__preview-html {
   width: 100%;
-  min-height: 60vh;
+  min-height: 60dvh;
   border: 0;
-  background: white;
+  background: var(--color-paper);
 }

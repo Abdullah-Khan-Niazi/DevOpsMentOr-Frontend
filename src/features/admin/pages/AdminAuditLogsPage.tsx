@@ -1,5 +1,15 @@
 import { useState, useEffect } from 'react';
-import { Button, Card, EmptyState, ErrorState, PageHeader, Pagination } from '@/shared/components';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Input,
+  PageHeader,
+  Pagination,
+  Select,
+  SearchInput,
+} from '@/shared/components';
 import { useAdminAuditLogs, useAdminAuditMetadata } from '../hooks';
 import { AdminAuditLogRowsSkeleton, AdminAuditLogsSkeleton } from './AdminAuditLogsSkeleton';
 
@@ -82,76 +92,58 @@ export function AdminAuditLogsPage() {
 
   return (
     <div className="space-y-6 w-full min-w-0 max-w-full">
-      <PageHeader title="Audit Logs" />
+      <PageHeader title="Audit logs" />
 
       <Card>
-        {/* Single Responsive Filter Toolbar - No Apply Button */}
-        <div className="mb-4 flex items-center gap-1.5 w-full">
-          <input
+        <div className="mb-4 flex w-full flex-wrap items-end gap-3">
+          <SearchInput
             id="audit-search"
-            className="filter-input flex-1 min-w-0 transition-colors focus:border-accent"
-            placeholder="Search admin, action, IP…"
+            className="min-w-0 flex-1 basis-56"
+            label="Search admin, action, IP"
             value={draftSearch}
-            onChange={(e) => setDraftSearch(e.target.value)}
+            onValueChange={setDraftSearch}
           />
 
-          <select
+          <Select
             id="audit-action"
-            className="filter-input flex-initial min-w-0 transition-colors focus:border-accent"
+            label="Action"
+            inline
             value={filters.action}
             onChange={(e) => updateFilter({ action: e.target.value })}
-          >
-            <option value="">All actions</option>
-            {metadata?.actions.map((act) => (
-              <option key={act} value={act}>
-                {act}
-              </option>
-            ))}
-          </select>
+            options={(metadata?.actions ?? []).map((act) => ({ value: act, label: act }))}
+            placeholder="All actions"
+          />
 
-          <select
+          <Select
             id="audit-target-type"
-            className="filter-input flex-initial min-w-0 transition-colors focus:border-accent"
+            label="Target"
+            inline
             value={filters.targetType}
             onChange={(e) => updateFilter({ targetType: e.target.value })}
-          >
-            <option value="">All targets</option>
-            {metadata?.targetTypes.map((tt) => (
-              <option key={tt} value={tt}>
-                {tt}
-              </option>
-            ))}
-          </select>
+            options={(metadata?.targetTypes ?? []).map((tt) => ({ value: tt, label: tt }))}
+            placeholder="All targets"
+          />
 
-          <div className="flex items-center gap-1 shrink-0">
-            <span className="text-[0.625rem] text-muted uppercase shrink-0">From:</span>
-            <input
-              id="audit-from"
-              type="date"
-              className="filter-input w-24 transition-colors focus:border-accent"
-              value={filters.from}
-              onChange={(e) => updateFilter({ from: e.target.value })}
-            />
-          </div>
+          <Input
+            id="audit-from"
+            type="date"
+            label="From"
+            className="w-auto"
+            value={filters.from}
+            onChange={(e) => updateFilter({ from: e.target.value })}
+          />
 
-          <div className="flex items-center gap-1 shrink-0">
-            <span className="text-[0.625rem] text-muted uppercase shrink-0">To:</span>
-            <input
-              id="audit-to"
-              type="date"
-              className="filter-input w-24 transition-colors focus:border-accent"
-              value={filters.to}
-              onChange={(e) => updateFilter({ to: e.target.value })}
-            />
-          </div>
+          <Input
+            id="audit-to"
+            type="date"
+            label="To"
+            className="w-auto"
+            value={filters.to}
+            onChange={(e) => updateFilter({ to: e.target.value })}
+          />
 
           {hasActiveFilters && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={resetFilters}
-              className="h-7 text-[0.6875rem] rounded-none px-2 shrink-0 transition-transform active:scale-[0.98]"
-            >
+            <Button variant="ghost" size="sm" onClick={resetFilters}>
               Reset
             </Button>
           )}
@@ -167,22 +159,22 @@ export function AdminAuditLogsPage() {
           <div className="w-full max-w-full overflow-x-auto">
             <table className="w-full text-left text-xs font-mono">
               <thead>
-                <tr className="text-[0.6875rem] uppercase tracking-wide text-muted">
+                <tr className="text-xs text-muted">
                   <th className="px-3 py-2 font-medium">Timestamp</th>
                   <th className="px-3 py-2 font-medium">Actor</th>
                   <th className="px-3 py-2 font-medium">Action</th>
                   <th className="px-3 py-2 font-medium">Target</th>
-                  <th className="px-3 py-2 font-medium">IP Address</th>
-                  <th className="px-3 py-2 font-medium">Changes Payload</th>
+                  <th className="px-3 py-2 font-medium">IP address</th>
+                  <th className="px-3 py-2 font-medium">Changes payload</th>
                 </tr>
               </thead>
               <tbody>
                 {data.data.map((log) => (
                   <tr
                     key={log.logId}
-                    className="hover:bg-surface/50 active:bg-surface-hover/60 transition-colors"
+                    className="[transition:background-color_var(--motion-color)] hover:bg-surface-hover"
                   >
-                    <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">
+                    <td className="px-3 py-2.5 whitespace-nowrap text-muted">
                       {formatDate(log.createdAt)}
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap">
@@ -190,7 +182,7 @@ export function AdminAuditLogsPage() {
                         {log.adminFullName ?? log.adminEmail}
                       </div>
                       {log.adminFullName && log.adminEmail && (
-                        <div className="text-[0.625rem] text-muted">{log.adminEmail}</div>
+                        <div className="text-xs text-muted">{log.adminEmail}</div>
                       )}
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap">
@@ -198,7 +190,7 @@ export function AdminAuditLogsPage() {
                         {log.action}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">
+                    <td className="px-3 py-2.5 whitespace-nowrap text-muted">
                       {log.targetType ? (
                         <span>
                           {log.targetType}
@@ -213,7 +205,7 @@ export function AdminAuditLogsPage() {
                     </td>
                     <td className="px-3 py-2.5 max-w-xs truncate">
                       {log.changes ? (
-                        <span className="text-xs text-muted-foreground truncate block max-w-sm font-mono">
+                        <span className="block max-w-sm truncate font-mono text-xs text-muted">
                           {typeof log.changes === 'string'
                             ? log.changes
                             : JSON.stringify(log.changes)}

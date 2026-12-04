@@ -1,19 +1,25 @@
 import '../styles/moderation-admin.css';
+import { useState } from 'react';
 import {
   Button,
+  type ButtonStatus,
   Card,
-  ErrorState,
+  ConfirmDialog,
   EmptyState,
+  ErrorState,
   Icon,
   PageHeader,
   TabPanel,
   TabSwitcher,
   type TabSwitcherItem,
-  TablePageSkeleton,
+  LoadingState,
   toast,
 } from '@/shared/components';
 import { useUrlState } from '@/shared/hooks';
+import { getErrorMessage } from '@/shared/services/apiError';
 import { useAdminComments, useAdminReviews } from '../hooks/useAdminModeration';
+import { ModerationStatus } from '../components/ModerationStatus';
+import { commentStatus, reviewStatus } from '../components/moderationStatusInfo';
 import type { AdminCommentDto, AdminReviewDto } from '../types';
 
 // SCR-F8-11: admin content moderation. Pending review queue with approve
@@ -36,15 +42,23 @@ const REVIEW_TABS: ReadonlyArray<TabSwitcherItem<ReviewTab>> = [
   { id: 'all', label: 'All', icon: 'list' },
 ];
 
-/** Muted status glyph; the label is the tooltip and the accessible name. */
-function StatusIcon({
-  name,
-  label,
-}: {
-  name: 'check-circle' | 'pending' | 'visibility' | 'visibility-off';
-  label: string;
-}) {
-  return <Icon name={name} size={18} title={label} className="shrink-0 text-muted-foreground" />;
+/** Maps one row's mutation state to a button status. Other rows stay idle. */
+function rowStatus(mutation: { status: string; variables: unknown }, id: number): ButtonStatus {
+  if (mutation.variables !== id) return 'idle';
+  if (mutation.status === 'pending') return 'loading';
+  if (mutation.status === 'success') return 'success';
+  if (mutation.status === 'error') return 'error';
+  return 'idle';
+}
+
+const ACTION_STATUS_LABELS = {
+  loading: 'Saving…',
+  success: 'Done',
+  error: "Couldn't save",
+} as const;
+
+function authorName(author: { fullName: string | null; userId: number }): string {
+  return author.fullName ?? `User ${author.userId}`;
 }
 
 function RatingStars({ rating }: { rating: number }) {
@@ -52,7 +66,7 @@ function RatingStars({ rating }: { rating: number }) {
     <span
       role="img"
       aria-label={`${rating} of 5 stars`}
-      className="inline-flex items-center gap-0.5 text-muted-foreground"
+      className="inline-flex items-center gap-0.5 text-muted"
     >
       {Array.from({ length: 5 }, (_, index) => (
         <Icon key={index} name="star" size={14} filled={index < rating} />
@@ -66,22 +80,19 @@ function ReviewCard({
   onApprove,
   onDelete,
   isPending,
+  approveStatus,
 }: {
   review: AdminReviewDto;
   onApprove: (reviewId: number) => void;
-  onDelete: (reviewId: number) => void;
+  onDelete: (review: AdminReviewDto) => void;
   isPending: boolean;
+  approveStatus: ButtonStatus;
 }) {
   return (
     <Card className="moderation-item">
       <div className="moderation-item__head">
-        <span className="moderation-item__author">
-          {review.author.fullName ?? `User ${review.author.userId}`}
-        </span>
-        <StatusIcon
-          name={review.isApproved ? 'check-circle' : 'pending'}
-          label={review.isApproved ? 'Approved' : 'Pending'}
-        />
+        <span className="moderation-item__author">{authorName(review.author)}</span>
+        <ModerationStatus {...reviewStatus(review.isApproved)} />
       </div>
       <p className="moderation-item__meta flex flex-wrap items-center gap-3">
         <span>
@@ -94,16 +105,17 @@ function ReviewCard({
       {review.content ? <p className="moderation-item__content">{review.content}</p> : null}
       <div className="moderation-item__actions">
         {!review.isApproved ? (
-          <Button size="sm" onClick={() => onApprove(review.reviewId)} disabled={isPending}>
+          <Button
+            size="sm"
+            onClick={() => onApprove(review.reviewId)}
+            status={approveStatus}
+            statusLabels={{ loading: 'Approving…', success: 'Approved', error: "Couldn't approve" }}
+            disabled={isPending}
+          >
             Approve
           </Button>
         ) : null}
-        <Button
-          variant="danger"
-          size="sm"
-          onClick={() => onDelete(review.reviewId)}
-          disabled={isPending}
-        >
+        <Button variant="danger" size="sm" onClick={() => onDelete(review)} disabled={isPending}>
           Delete
         </Button>
       </div>
@@ -116,22 +128,21 @@ function CommentCard({
   onPin,
   onHide,
   isPending,
+  pinStatus,
+  hideStatus,
 }: {
   comment: AdminCommentDto;
   onPin: (commentId: number) => void;
   onHide: (commentId: number) => void;
   isPending: boolean;
+  pinStatus: ButtonStatus;
+  hideStatus: ButtonStatus;
 }) {
   return (
     <Card className="moderation-item">
       <div className="moderation-item__head">
-        <span className="moderation-item__author">
-          {comment.author.fullName ?? `User ${comment.author.userId}`}
-        </span>
-        <StatusIcon
-          name={comment.isHidden ? 'visibility-off' : 'visibility'}
-          label={comment.isHidden ? 'Hidden' : 'Visible'}
-        />
+        <span className="moderation-item__author">{authorName(comment.author)}</span>
+        <ModerationStatus {...commentStatus(comment.isHidden)} />
       </div>
       <p className="moderation-item__meta flex flex-wrap items-center gap-3">
         <span>
@@ -142,13 +153,21 @@ function CommentCard({
       </p>
       <p className="moderation-item__content">{comment.content}</p>
       <div className="moderation-item__actions">
-        <Button size="sm" onClick={() => onPin(comment.commentId)} disabled={isPending}>
+        <Button
+          size="sm"
+          onClick={() => onPin(comment.commentId)}
+          status={pinStatus}
+          statusLabels={ACTION_STATUS_LABELS}
+          disabled={isPending}
+        >
           {comment.isPinned ? 'Unpin' : 'Pin'}
         </Button>
         <Button
           variant="danger"
           size="sm"
           onClick={() => onHide(comment.commentId)}
+          status={hideStatus}
+          statusLabels={ACTION_STATUS_LABELS}
           disabled={isPending}
         >
           {comment.isHidden ? 'Unhide' : 'Hide'}
@@ -165,8 +184,16 @@ export function AdminModerationPage() {
     REVIEW_TAB_IDS,
     'pending',
   );
+  const [pendingDelete, setPendingDelete] = useState<AdminReviewDto | null>(null);
   const { query, approve, remove } = useAdminReviews(reviewTab, 1);
   const { query: commentsQuery, pin, hide } = useAdminComments(1);
+
+  // Returns the promise so the dialog shows loading, then success or error. Errors reach onError.
+  const deleteReview = (review: AdminReviewDto): Promise<void> =>
+    remove.mutateAsync(review.reviewId).then(() => {
+      setPendingDelete(null);
+      toast.success('Review deleted.');
+    });
 
   return (
     <div className="moderation-admin-page">
@@ -191,28 +218,31 @@ export function AdminModerationPage() {
         </div>
 
         {query.isError ? (
-          <ErrorState title="Could not load reviews" message="Please try again later." />
+          <ErrorState
+            title="Could not load reviews"
+            error={query.error}
+            onRetry={() => void query.refetch()}
+            retrying={query.isRefetching}
+          />
         ) : query.isLoading ? (
-          <TablePageSkeleton />
+          <LoadingState label="Loading reviews awaiting moderation" />
         ) : query.data && query.data.data.length > 0 ? (
-          <div className="moderation-admin-page__list">
+          <div className="moderation-admin-page__list enter-stagger">
             {query.data.data.map((review) => (
               <ReviewCard
                 key={review.reviewId}
                 review={review}
                 onApprove={(reviewId) =>
                   approve.mutate(reviewId, {
-                    onSuccess: () => toast.success('Review approved.'),
-                    onError: () => toast.error('Could not approve the review.'),
+                    onError: (error) =>
+                      toast.error(
+                        getErrorMessage(error, 'Could not approve the review. Try again.'),
+                      ),
                   })
                 }
-                onDelete={(reviewId) =>
-                  remove.mutate(reviewId, {
-                    onSuccess: () => toast.success('Review deleted.'),
-                    onError: () => toast.error('Could not delete the review.'),
-                  })
-                }
+                onDelete={setPendingDelete}
                 isPending={approve.isPending || remove.isPending}
+                approveStatus={rowStatus(approve, review.reviewId)}
               />
             ))}
           </div>
@@ -223,30 +253,39 @@ export function AdminModerationPage() {
 
       <TabPanel idPrefix="moderation" id="comments" active={tab === 'comments'}>
         {commentsQuery.isError ? (
-          <ErrorState title="Could not load comments" message="Please try again later." />
+          <ErrorState
+            title="Could not load comments"
+            error={commentsQuery.error}
+            onRetry={() => void commentsQuery.refetch()}
+            retrying={commentsQuery.isRefetching}
+          />
         ) : commentsQuery.isLoading ? (
-          <TablePageSkeleton />
+          <LoadingState label="Loading comments" />
         ) : commentsQuery.data && commentsQuery.data.data.length > 0 ? (
-          <div className="moderation-admin-page__list">
+          <div className="moderation-admin-page__list enter-stagger">
             {commentsQuery.data.data.map((comment) => (
               <CommentCard
                 key={comment.commentId}
                 comment={comment}
                 onPin={(commentId) =>
                   pin.mutate(commentId, {
-                    onSuccess: (result) =>
-                      toast.success(result.isPinned ? 'Comment pinned.' : 'Comment unpinned.'),
-                    onError: () => toast.error('Could not update the comment.'),
+                    onError: (error) =>
+                      toast.error(
+                        getErrorMessage(error, 'Could not update the comment. Try again.'),
+                      ),
                   })
                 }
                 onHide={(commentId) =>
                   hide.mutate(commentId, {
-                    onSuccess: (result) =>
-                      toast.success(result.isHidden ? 'Comment hidden.' : 'Comment unhidden.'),
-                    onError: () => toast.error('Could not update the comment.'),
+                    onError: (error) =>
+                      toast.error(
+                        getErrorMessage(error, 'Could not update the comment. Try again.'),
+                      ),
                   })
                 }
                 isPending={pin.isPending || hide.isPending}
+                pinStatus={rowStatus(pin, comment.commentId)}
+                hideStatus={rowStatus(hide, comment.commentId)}
               />
             ))}
           </div>
@@ -254,6 +293,29 @@ export function AdminModerationPage() {
           <EmptyState title="No comments yet." />
         )}
       </TabPanel>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        tone="danger"
+        title="Delete this review?"
+        message={
+          pendingDelete
+            ? `The review by ${authorName(pendingDelete.author)} on ${pendingDelete.targetType} #${pendingDelete.targetId} will be deleted.`
+            : ''
+        }
+        consequence={
+          pendingDelete
+            ? `The review and its ${pendingDelete.rating ?? 0}-star rating are removed from ${pendingDelete.targetType} #${pendingDelete.targetId}. This can't be undone.`
+            : undefined
+        }
+        confirmLabel="Delete review"
+        statusLabels={{ loading: 'Deleting…', success: 'Deleted', error: "Couldn't delete" }}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => (pendingDelete ? deleteReview(pendingDelete) : Promise.resolve())}
+        onError={(error) =>
+          toast.error(getErrorMessage(error, 'Could not delete the review. Try again.'))
+        }
+      />
     </div>
   );
 }

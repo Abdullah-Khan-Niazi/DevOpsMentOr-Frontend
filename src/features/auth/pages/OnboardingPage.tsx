@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, toast } from '@/shared/components';
+import { Button, InlineAlert, toast } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { useAuthStore } from '@/features/auth';
 import { extractInvitationToken } from '../utils/invitation';
@@ -87,9 +87,14 @@ function FinishStep({
     started.current = true;
 
     if (!oauth?.pendingToken) {
-      toast.error('OAuth session is missing or expired. Please sign in with your provider again.');
       reset();
-      void navigate(ROUTES.LOGIN, { replace: true });
+      void navigate(ROUTES.LOGIN, {
+        replace: true,
+        state: {
+          notice:
+            'Your Google or GitHub sign-in session expired before setup finished. Sign in with that provider again to continue.',
+        },
+      });
       return;
     }
 
@@ -102,7 +107,11 @@ function FinishStep({
     if (effectiveType === 'organization') {
       const org = useOnboardingStore.getState().organization;
       if (!org) {
-        toast.error('Organization details are missing.');
+        useOnboardingStore
+          .getState()
+          .setStepNotice(
+            'Your organization details were not kept, so we opened the organization step. Enter them again to continue.',
+          );
         useOnboardingStore.getState().setStep('organization');
         return;
       }
@@ -121,7 +130,11 @@ function FinishStep({
     } else if (effectiveType === 'member') {
       const invitationCode = useOnboardingStore.getState().invitationCode;
       if (!invitationCode) {
-        toast.error('Invitation code is missing.');
+        useOnboardingStore
+          .getState()
+          .setStepNotice(
+            'Your invitation code was not kept, so we opened the invitation step. Paste the code or invite link to continue.',
+          );
         useOnboardingStore.getState().setStep('invitation');
         return;
       }
@@ -174,6 +187,8 @@ export default function OnboardingPage() {
   const accountType = useOnboardingStore((s) => s.accountType);
   const step = useOnboardingStore((s) => s.step);
   const setStep = useOnboardingStore((s) => s.setStep);
+  const stepNotice = useOnboardingStore((s) => s.stepNotice);
+  const setStepNotice = useOnboardingStore((s) => s.setStepNotice);
   const reset = useOnboardingStore((s) => s.reset);
   const complete = useOAuthComplete();
   const [searchParams] = useSearchParams();
@@ -231,11 +246,13 @@ export default function OnboardingPage() {
   const goNext = () => {
     const ord = getStepOrder(flow ?? 'email', useOnboardingStore.getState().accountType);
     const index = ord.indexOf(step);
+    setStepNotice(null);
     setStep(ord[index + 1] ?? step);
   };
   const goBack = () => {
     const ord = getStepOrder(flow ?? 'email', useOnboardingStore.getState().accountType);
     const index = ord.indexOf(step);
+    setStepNotice(null);
     if (index > 0) setStep(ord[index - 1]);
   };
 
@@ -281,7 +298,12 @@ export default function OnboardingPage() {
 
   return (
     <AuthLayout title={getOnboardingCopy(flow, step).title}>
-      <div className="auth-onboarding-body">{renderStep()}</div>
+      <div className="auth-onboarding-body">
+        {stepNotice && (step === 'organization' || step === 'invitation') ? (
+          <InlineAlert tone="warning">{stepNotice}</InlineAlert>
+        ) : null}
+        {renderStep()}
+      </div>
 
       {step !== 'finish' ? (
         <>

@@ -2,14 +2,19 @@ import '../styles/email-templates-admin.css';
 import { useState } from 'react';
 import {
   Button,
+  type ButtonStatus,
   Card,
+  Checkbox,
   EmptyState,
   ErrorState,
+  InlineAlert,
   Input,
   Modal,
   PageHeader,
+  Textarea,
   toast,
 } from '@/shared/components';
+import { getErrorMessage } from '@/shared/services/apiError';
 import { AdminEmailTemplatesSkeleton } from './AdminEmailTemplatesSkeleton';
 import { useAdminEmailTemplates } from '../hooks/useAdminEmailTemplates';
 import type { EmailTemplateDto } from '../types';
@@ -29,8 +34,16 @@ export function AdminEmailTemplatesPage() {
   const [editing, setEditing] = useState<EmailTemplateDto | null>(null);
   const [edit, setEdit] = useState<EditState | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [subjectError, setSubjectError] = useState<string | undefined>(undefined);
+  const [bodyError, setBodyError] = useState<string | undefined>(undefined);
+  const [saveStatus, setSaveStatus] = useState<ButtonStatus>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const startEdit = (template: EmailTemplateDto) => {
+    setSubjectError(undefined);
+    setBodyError(undefined);
+    setSaveError(null);
+    setSaveStatus('idle');
     setEditing(template);
     setEdit({
       subject: template.subject,
@@ -42,14 +55,16 @@ export function AdminEmailTemplatesPage() {
 
   const handleSave = () => {
     if (!editing || !edit) return;
-    if (edit.subject.trim().length < 5) {
-      toast.error('Subject must be at least 5 characters.');
-      return;
-    }
-    if (!edit.bodyHtml.trim()) {
-      toast.error('HTML body is required.');
-      return;
-    }
+    const subjectLength = edit.subject.trim().length;
+    const subjectProblem =
+      subjectLength < 5
+        ? `Subject needs ${5 - subjectLength} more ${5 - subjectLength === 1 ? 'character' : 'characters'} (5 minimum)`
+        : undefined;
+    const bodyProblem = edit.bodyHtml.trim() ? undefined : 'Enter the HTML body, like <p>Hello</p>';
+    setSubjectError(subjectProblem);
+    setBodyError(bodyProblem);
+    if (subjectProblem || bodyProblem) return;
+    setSaveError(null);
     update.mutate(
       {
         templateId: editing.templateId,
@@ -61,12 +76,11 @@ export function AdminEmailTemplatesPage() {
         },
       },
       {
-        onSuccess: () => {
-          toast.success('Template saved.');
-          setEditing(null);
-          setEdit(null);
+        onSuccess: () => setSaveStatus('success'),
+        onError: (error) => {
+          setSaveStatus('error');
+          setSaveError(getErrorMessage(error, 'The template was not saved. Try again.'));
         },
-        onError: () => toast.error('Could not save the template.'),
       },
     );
   };
@@ -75,7 +89,8 @@ export function AdminEmailTemplatesPage() {
     if (!editing) return;
     preview.mutate(editing.templateId, {
       onSuccess: () => setPreviewOpen(true),
-      onError: () => toast.error('Could not render the preview.'),
+      onError: (error) =>
+        toast.error(getErrorMessage(error, 'Could not render the preview. Try again.')),
     });
   };
 
@@ -93,7 +108,7 @@ export function AdminEmailTemplatesPage() {
       ) : query.isLoading ? (
         <AdminEmailTemplatesSkeleton />
       ) : (
-        <div className="email-templates-admin-page__list">
+        <div className="email-templates-admin-page__list enter-stagger">
           {query.data?.length === 0 ? <EmptyState icon="email" title="No email templates" /> : null}
           {query.data?.map((template) => (
             <Card key={template.templateId} className="email-templates-admin-page__item">
@@ -129,40 +144,52 @@ export function AdminEmailTemplatesPage() {
             <Input
               label="Subject"
               value={edit.subject}
-              onChange={(event) => setEdit({ ...edit, subject: event.target.value })}
+              error={subjectError}
+              onChange={(event) => {
+                setEdit({ ...edit, subject: event.target.value });
+                setSubjectError(undefined);
+              }}
               maxLength={160}
             />
-            <label className="email-templates-admin-page__field">
-              <span className="email-templates-admin-page__label">HTML body</span>
-              <textarea
-                className="email-templates-admin-page__textarea email-templates-admin-page__textarea--mono"
-                rows={10}
-                value={edit.bodyHtml}
-                onChange={(event) => setEdit({ ...edit, bodyHtml: event.target.value })}
-              />
-            </label>
-            <label className="email-templates-admin-page__field">
-              <span className="email-templates-admin-page__label">Plain-text body</span>
-              <textarea
-                className="email-templates-admin-page__textarea"
-                rows={4}
-                value={edit.bodyText}
-                onChange={(event) => setEdit({ ...edit, bodyText: event.target.value })}
-              />
-            </label>
-            <label className="email-templates-admin-page__check">
-              <input
-                type="checkbox"
-                checked={edit.isActive}
-                onChange={(event) => setEdit({ ...edit, isActive: event.target.checked })}
-              />
-              <span>Active (dispatchable)</span>
-            </label>
+            <Textarea
+              label="HTML body"
+              mono
+              rows={10}
+              value={edit.bodyHtml}
+              error={bodyError}
+              onChange={(event) => {
+                setEdit({ ...edit, bodyHtml: event.target.value });
+                setBodyError(undefined);
+              }}
+            />
+            <Textarea
+              label="Plain-text body"
+              rows={4}
+              value={edit.bodyText}
+              onChange={(event) => setEdit({ ...edit, bodyText: event.target.value })}
+            />
+            <Checkbox
+              label="Active (dispatchable)"
+              checked={edit.isActive}
+              onChange={(event) => setEdit({ ...edit, isActive: event.target.checked })}
+            />
+            {saveError ? <InlineAlert tone="error">{saveError}</InlineAlert> : null}
             <div className="email-templates-admin-page__actions">
               <Button variant="secondary" onClick={handlePreview} isLoading={preview.isPending}>
                 Preview
               </Button>
-              <Button onClick={handleSave} isLoading={update.isPending}>
+              <Button
+                onClick={handleSave}
+                status={update.isPending ? 'loading' : saveStatus}
+                statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
+                onStatusSettled={(settled) => {
+                  setSaveStatus('idle');
+                  if (settled === 'success') {
+                    setEditing(null);
+                    setEdit(null);
+                  }
+                }}
+              >
                 Save template
               </Button>
             </div>

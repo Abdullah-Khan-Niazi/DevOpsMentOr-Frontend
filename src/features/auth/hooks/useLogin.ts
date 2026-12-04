@@ -21,9 +21,11 @@ export function useLogin() {
       if (data.data.user.isVerified) {
         const defaultRoute = getDefaultRouteForUser(data.data.user);
         const params = new URLSearchParams(location.search);
-        const stateFromRaw = (location.state as {
-          from?: string | { pathname?: string; search?: string };
-        } | null)?.from;
+        const stateFromRaw = (
+          location.state as {
+            from?: string | { pathname?: string; search?: string };
+          } | null
+        )?.from;
         const stateFromPath =
           typeof stateFromRaw === 'string'
             ? stateFromRaw

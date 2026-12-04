@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants';
-import { toast } from '@/shared/components';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { useOnboardingStore } from '@/features/auth/stores/onboardingStore';
 import { authService } from '@/features/auth/services';
@@ -135,12 +134,21 @@ function OAuthCallbackPage() {
           return;
         }
 
-        toast.error('OAuth response was missing session details.');
-        void navigate(ROUTES.LOGIN, { replace: true });
+        void navigate(ROUTES.LOGIN, {
+          replace: true,
+          state: {
+            notice:
+              'The sign-in provider did not return your session details. Try signing in with it again.',
+          },
+        });
       })
       .catch((err) => {
-        toast.error(err?.message ?? 'OAuth sign in failed.');
-        void navigate(ROUTES.LOGIN, { replace: true });
+        void navigate(ROUTES.LOGIN, {
+          replace: true,
+          state: {
+            notice: `Sign in with the provider failed${err?.message ? `: ${err.message}` : '.'} Try again, or use your email and password.`,
+          },
+        });
       });
   }, [provider, callback, navigate, setSession]);
 

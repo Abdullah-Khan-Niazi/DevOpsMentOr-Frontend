@@ -16,7 +16,6 @@ export default function AdminPlatformAdminsPage() {
   const handleSend = (values: AdminInvitePayload) => {
     send.mutate(values, {
       onSuccess: () => {
-        toast.success('Invitation sent');
         void refetch();
       },
       onError: (error) => toast.error(error.message),
@@ -52,7 +51,19 @@ export default function AdminPlatformAdminsPage() {
       <div className="admin-stack">
         <Card className="admin-card">
           <h2 className="admin-card__title">Invite an administrator</h2>
-          <AdminInviteForm isPending={send.isPending} onSubmit={handleSend} />
+          <AdminInviteForm
+            status={
+              send.isPending
+                ? 'loading'
+                : send.isSuccess
+                  ? 'success'
+                  : send.isError
+                    ? 'error'
+                    : 'idle'
+            }
+            onStatusSettled={send.reset}
+            onSubmit={handleSend}
+          />
         </Card>
 
         <Card className="admin-card">
@@ -79,6 +90,7 @@ export default function AdminPlatformAdminsPage() {
         open={revokeTarget !== null}
         title="Revoke invitation?"
         message={`Revoke this invitation? ${revokeTarget?.fullName ?? ''} (${revokeTarget?.email ?? ''}) will no longer be able to activate the account.`}
+        consequence="The invitation link stops working immediately. Send a new invitation to let this person activate the account."
         confirmLabel="Revoke"
         isLoading={revokingId !== null}
         onCancel={() => setRevokeTarget(null)}

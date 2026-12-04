@@ -18,41 +18,10 @@
   font-weight: 600;
 }
 
-.announcements-admin-page__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.announcements-admin-page__label {
-  font-size: var(--text-body-s);
-  font-weight: 500;
-}
-
-.announcements-admin-page__textarea {
-  width: 100%;
-  padding: var(--space-3);
-  border: 0.0625rem solid var(--color-border-default);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-base);
-  color: var(--color-text-primary);
-  font: inherit;
-  resize: vertical;
-}
-
 .announcements-admin-page__row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11.25rem, 1fr));
   gap: var(--space-4);
-}
-
-.announcements-admin-page__select {
-  padding: var(--space-2) var(--space-3);
-  border: 0.0625rem solid var(--color-border-default);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-base);
-  color: var(--color-text-primary);
-  font: inherit;
 }
 
 .announcements-admin-page__form-actions {

@@ -2,13 +2,19 @@ import '../styles/gamification-admin.css';
 import { useState } from 'react';
 import {
   Button,
+  type ButtonStatus,
   Card,
+  Checkbox,
   Drawer,
   EmptyState,
   ErrorState,
+  Input,
+  InlineAlert,
   PageHeader,
-  toast,
+  Select,
+  Textarea,
 } from '@/shared/components';
+import { getErrorMessage } from '@/shared/services/apiError';
 import { AdminAchievementsSkeleton } from './AdminAchievementsSkeleton';
 import { useAdminAchievements } from '../hooks/useAdminGamification';
 import type { CreateAchievementPayload } from '../types';
@@ -47,6 +53,13 @@ export function AdminAchievementsPage() {
   const [draft, setDraft] = useState<AchievementDraft | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<ButtonStatus>('idle');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<string | null>(null);
+  const [rowResult, setRowResult] = useState<{
+    id: number;
+    status: ButtonStatus;
+  } | null>(null);
 
   const openCreate = (): void => {
     setEditingId(null);
@@ -76,9 +89,10 @@ export function AdminAchievementsPage() {
   const save = (): void => {
     if (!draft) return;
     if (draft.name.trim().length < 3) {
-      toast.error('Achievement name must be at least 3 characters.');
+      setFormError('Achievement name needs at least 3 characters');
       return;
     }
+    setFormError(null);
     let triggerValue: Record<string, unknown>;
     try {
       triggerValue = JSON.parse(draft.triggerValue) as Record<string, unknown>;
@@ -90,7 +104,7 @@ export function AdminAchievementsPage() {
         throw new Error('Trigger value must be a valid JSON object.');
       }
     } catch (err: unknown) {
-      toast.error((err as { message?: string }).message ?? 'Trigger value must be valid JSON.');
+      setFormError(getErrorMessage(err, 'Trigger value must be a JSON object, like {"count": 5}'));
       return;
     }
     const payload: CreateAchievementPayload = {
@@ -102,17 +116,16 @@ export function AdminAchievementsPage() {
     };
     if (draft.description.trim()) payload.description = draft.description.trim();
     setSaving(true);
+    setSaveStatus('idle');
     const request =
       editingId !== null
         ? update.mutateAsync({ achievementId: editingId, payload })
         : create.mutateAsync(payload);
     request
-      .then(() => {
-        toast.success(editingId !== null ? 'Achievement updated.' : 'Achievement created.');
-        close();
-      })
+      .then(() => setSaveStatus('success'))
       .catch((err: unknown) => {
-        toast.error((err as { message?: string }).message ?? 'Could not save the achievement.');
+        setSaveStatus('error');
+        setFormError(getErrorMessage(err, 'The achievement was not saved. Try again.'));
       })
       .finally(() => setSaving(false));
   };
@@ -120,13 +133,14 @@ export function AdminAchievementsPage() {
   const toggleActive = (achievementId: number): void => {
     const achievement = (query.data ?? []).find((item) => item.achievementId === achievementId);
     if (!achievement) return;
+    setRowError(null);
+    setRowResult(null);
     update
       .mutateAsync({ achievementId, payload: { isActive: !achievement.isActive } })
-      .then(() => {
-        toast.success(achievement.isActive ? 'Achievement deactivated.' : 'Achievement activated.');
-      })
+      .then(() => setRowResult({ id: achievementId, status: 'success' }))
       .catch((err: unknown) => {
-        toast.error((err as { message?: string }).message ?? 'Could not update the achievement.');
+        setRowResult({ id: achievementId, status: 'error' });
+        setRowError(getErrorMessage(err, `${achievement.name} was not updated. Try again.`));
       });
   };
 
@@ -151,58 +165,71 @@ export function AdminAchievementsPage() {
         <EmptyState icon="award" title="No achievements configured" />
       ) : (
         <Card>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Achievement</th>
-                <th>Trigger</th>
-                <th>Points</th>
-                <th>Status</th>
-                <th aria-label="actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {(query.data ?? []).map((achievement) => (
-                <tr key={achievement.achievementId}>
-                  <td>
-                    <strong>{achievement.name}</strong>
-                    {achievement.description ? (
-                      <div className="admin-table__muted">{achievement.description}</div>
-                    ) : null}
-                  </td>
-                  <td>{achievement.triggerType ?? '–'}</td>
-                  <td>{achievement.pointsAwarded}</td>
-                  <td>{achievement.isActive ? 'Active' : 'Inactive'}</td>
-                  <td>
-                    <div className="admin-table__actions">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => openEdit(achievement.achievementId)}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => toggleActive(achievement.achievementId)}
-                        isLoading={
-                          update.isPending &&
-                          update.variables?.achievementId === achievement.achievementId
-                        }
-                        disabled={update.isPending}
-                      >
-                        {achievement.isActive ? 'Deactivate' : 'Activate'}
-                      </Button>
-                    </div>
-                  </td>
+          <div className="gamification-admin__scroll">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Achievement</th>
+                  <th>Trigger</th>
+                  <th>Points</th>
+                  <th>Status</th>
+                  <th aria-label="actions" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {(query.data ?? []).map((achievement) => (
+                  <tr key={achievement.achievementId}>
+                    <td>
+                      <strong>{achievement.name}</strong>
+                      {achievement.description ? (
+                        <div className="admin-table__muted">{achievement.description}</div>
+                      ) : null}
+                    </td>
+                    <td>{achievement.triggerType ?? '–'}</td>
+                    <td>{achievement.pointsAwarded}</td>
+                    <td>{achievement.isActive ? 'Active' : 'Inactive'}</td>
+                    <td>
+                      <div className="admin-table__actions">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => openEdit(achievement.achievementId)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => toggleActive(achievement.achievementId)}
+                          status={
+                            update.isPending &&
+                            update.variables?.achievementId === achievement.achievementId
+                              ? 'loading'
+                              : rowResult?.id === achievement.achievementId
+                                ? rowResult.status
+                                : 'idle'
+                          }
+                          statusLabels={{
+                            loading: 'Saving…',
+                            success: 'Saved',
+                            error: "Couldn't save",
+                          }}
+                          onStatusSettled={() => setRowResult(null)}
+                          disabled={update.isPending}
+                        >
+                          {achievement.isActive ? 'Deactivate' : 'Activate'}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
 
+      {rowError ? <InlineAlert tone="error">{rowError}</InlineAlert> : null}
       {draft ? (
         <Drawer
           open
@@ -214,79 +241,73 @@ export function AdminAchievementsPage() {
               <Button variant="ghost" onClick={requestClose}>
                 Cancel
               </Button>
-              <Button onClick={save} isLoading={saving}>
+              <Button
+                onClick={save}
+                status={saving ? 'loading' : saveStatus}
+                statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
+                onStatusSettled={(settled) => {
+                  setSaveStatus('idle');
+                  if (settled === 'success') close();
+                }}
+              >
                 {editingId !== null ? 'Save changes' : 'Create achievement'}
               </Button>
             </>
           )}
         >
+          {formError ? <InlineAlert tone="error">{formError}</InlineAlert> : null}
           <div className="gamification-admin__form">
-            <label className="input-label">
-              Name
-              <input
-                className="input-field"
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-              />
-            </label>
-            <label className="input-label">
-              Description
-              <textarea
-                className="input-field"
-                rows={2}
-                value={draft.description}
-                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-              />
-            </label>
+            <Input
+              id="achievement-name"
+              label="Name"
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            />
+            <Textarea
+              id="achievement-description"
+              label="Description"
+              rows={2}
+              value={draft.description}
+              onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+            />
             <div className="gamification-admin__grid">
-              <label className="input-label">
-                Trigger type
-                <select
-                  className="input-field"
-                  value={draft.triggerType}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      triggerType: e.target.value as CreateAchievementPayload['triggerType'],
-                    })
-                  }
-                >
-                  {TRIGGER_TYPES.map((trigger) => (
-                    <option key={trigger.value} value={trigger.value}>
-                      {trigger.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="input-label">
-                Points awarded
-                <input
-                  className="input-field"
-                  type="number"
-                  min={0}
-                  value={draft.pointsAwarded}
-                  onChange={(e) => setDraft({ ...draft, pointsAwarded: e.target.value })}
-                />
-              </label>
+              <Select
+                id="achievement-trigger-type"
+                label="Trigger type"
+                value={draft.triggerType}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    triggerType: e.target.value as CreateAchievementPayload['triggerType'],
+                  })
+                }
+                options={TRIGGER_TYPES.map((trigger) => ({
+                  value: trigger.value,
+                  label: trigger.label,
+                }))}
+              />
+              <Input
+                id="achievement-points"
+                label="Points awarded"
+                type="number"
+                min={0}
+                value={draft.pointsAwarded}
+                onChange={(e) => setDraft({ ...draft, pointsAwarded: e.target.value })}
+              />
             </div>
-            <label className="input-label">
-              Trigger value (JSON object)
-              <textarea
-                className="input-field"
-                rows={3}
-                placeholder='{"count": 5}'
-                value={draft.triggerValue}
-                onChange={(e) => setDraft({ ...draft, triggerValue: e.target.value })}
-              />
-            </label>
-            <label className="gamification-admin__check">
-              <input
-                type="checkbox"
-                checked={draft.isActive}
-                onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })}
-              />
-              Active
-            </label>
+            <Textarea
+              id="achievement-trigger-value"
+              label="Trigger value (JSON object)"
+              rows={3}
+              placeholder='{"count": 5}'
+              value={draft.triggerValue}
+              onChange={(e) => setDraft({ ...draft, triggerValue: e.target.value })}
+            />
+            <Checkbox
+              label="Active"
+              checked={draft.isActive}
+              onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })}
+            />
           </div>
         </Drawer>
       ) : null}

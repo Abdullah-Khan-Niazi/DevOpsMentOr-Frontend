@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 import { EmptyState, TabSwitcher } from '@/shared/components';
 import { TELEMETRY_TOKENS, SURFACE_TOKENS } from '@/shared/constants';
+import '../styles/analytics-admin.css';
 
 export interface ActivityTrendPoint {
   date: string;
@@ -64,8 +65,8 @@ export function ActivityLineChart({
       {/* Header with Title & Range Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xs font-semibold uppercase tracking-wider font-mono text-card-foreground">
-            Platform Activity Trajectory
+          <h2 className="text-sm font-semibold text-card-foreground">
+            Platform activity trajectory
           </h2>
         </div>
 
@@ -86,54 +87,57 @@ export function ActivityLineChart({
         </div>
       </div>
 
-      {/* Series Toggle Filters with Circular Indicators */}
-      <div className="flex flex-wrap items-center gap-4 text-xs font-mono pt-1">
+      {/* Series toggles: aria-pressed carries the on/off state into the state layer */}
+      <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
         <button
           type="button"
+          aria-pressed={visibleSeries.activeUsers}
           onClick={() => setVisibleSeries((prev) => ({ ...prev, activeUsers: !prev.activeUsers }))}
-          className={`inline-flex items-center gap-1.5 transition-opacity cursor-pointer ${
-            visibleSeries.activeUsers ? 'opacity-100' : 'opacity-40 line-through'
-          }`}
+          className="state-layer analytics-legend-toggle inline-flex items-center gap-1.5 rounded-sm px-2 py-1 cursor-pointer"
         >
           <span
-            className="w-2 h-2 rounded-full inline-block shrink-0"
+            className="analytics-legend-toggle__swatch w-2 h-2 rounded-full inline-block shrink-0"
             style={{ backgroundColor: TELEMETRY_TOKENS.activeLearners }}
           />
-          <span className="text-card-foreground font-medium">Active Learners</span>
+          <span className="analytics-legend-toggle__label text-card-foreground font-medium">
+            Active learners
+          </span>
         </button>
 
         <button
           type="button"
+          aria-pressed={visibleSeries.newSignups}
           onClick={() => setVisibleSeries((prev) => ({ ...prev, newSignups: !prev.newSignups }))}
-          className={`inline-flex items-center gap-1.5 transition-opacity cursor-pointer ${
-            visibleSeries.newSignups ? 'opacity-100' : 'opacity-40 line-through'
-          }`}
+          className="state-layer analytics-legend-toggle inline-flex items-center gap-1.5 rounded-sm px-2 py-1 cursor-pointer"
         >
           <span
-            className="w-2 h-2 rounded-full inline-block shrink-0"
+            className="analytics-legend-toggle__swatch w-2 h-2 rounded-full inline-block shrink-0"
             style={{ backgroundColor: TELEMETRY_TOKENS.newSignups }}
           />
-          <span className="text-card-foreground font-medium">New Signups</span>
+          <span className="analytics-legend-toggle__label text-card-foreground font-medium">
+            New signups
+          </span>
         </button>
 
         {data.some((d) => d.courseCompletions !== undefined) && (
           <button
             type="button"
+            aria-pressed={visibleSeries.courseCompletions}
             onClick={() =>
               setVisibleSeries((prev) => ({
                 ...prev,
                 courseCompletions: !prev.courseCompletions,
               }))
             }
-            className={`inline-flex items-center gap-1.5 transition-opacity cursor-pointer ${
-              visibleSeries.courseCompletions ? 'opacity-100' : 'opacity-40 line-through'
-            }`}
+            className="state-layer analytics-legend-toggle inline-flex items-center gap-1.5 rounded-sm px-2 py-1 cursor-pointer"
           >
             <span
-              className="w-2 h-2 rounded-full inline-block shrink-0"
+              className="analytics-legend-toggle__swatch w-2 h-2 rounded-full inline-block shrink-0"
               style={{ backgroundColor: TELEMETRY_TOKENS.completions }}
             />
-            <span className="text-card-foreground font-medium">Completions</span>
+            <span className="analytics-legend-toggle__label text-card-foreground font-medium">
+              Completions
+            </span>
           </button>
         )}
       </div>
@@ -167,7 +171,7 @@ export function ActivityLineChart({
               content={({ active, payload, label }) => {
                 if (!active || !payload || payload.length === 0) return null;
                 return (
-                  <div className="border border-border bg-surface p-2.5 shadow-xl font-mono text-xs rounded-lg">
+                  <div className="motion-fade-in border border-border bg-surface p-2.5 shadow-xl font-mono text-xs rounded-lg">
                     <div className="font-bold text-card-foreground mb-2">
                       <span>Date: {label}</span>
                     </div>
@@ -175,7 +179,7 @@ export function ActivityLineChart({
                       {payload.map((entry) => (
                         <div
                           key={entry.name}
-                          className="flex items-center justify-between gap-4 text-[0.6875rem]"
+                          className="flex items-center justify-between gap-4 text-caption"
                         >
                           <span
                             className="flex items-center gap-1.5"

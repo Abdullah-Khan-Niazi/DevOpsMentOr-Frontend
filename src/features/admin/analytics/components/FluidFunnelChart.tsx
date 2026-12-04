@@ -172,46 +172,22 @@ export function FluidFunnelChart({
         <svg
           viewBox={`0 0 ${totalWidth} ${totalHeight}`}
           className="w-full h-auto overflow-hidden select-none"
-          aria-label="Fluid Conversion Funnel Chart"
+          role="img"
+          aria-label="Conversion funnel by stage"
         >
           {/* Outer Layer: Translucent Ribbon */}
-          <path
-            d={outerPath}
-            fill="currentColor"
-            className="text-border-subtle/50 opacity-40 transition-all duration-300"
-          />
+          <path d={outerPath} fill="currentColor" className="text-border-subtle/50 opacity-40" />
 
           {/* Inner Layer: Lighter Core Stream */}
-          <path
-            d={innerPath}
-            fill="currentColor"
-            className="text-muted/40 transition-all duration-300"
-          />
+          <path d={innerPath} fill="currentColor" className="text-muted/40" />
 
-          {/* Vertical Separator Hairlines between Stages */}
-          {stages.slice(1).map((_, idx) => {
-            const x = (idx + 1) * stageWidth;
-            return (
-              <line
-                key={idx}
-                x1={x}
-                y1={15}
-                x2={x}
-                y2={totalHeight - 20}
-                stroke="var(--color-border-subtle)"
-                strokeWidth="1"
-                strokeDasharray="2 2"
-              />
-            );
-          })}
-
-          {/* Column Contents: Metric, Center White Percentage Pill, Stage Label */}
+          {/* Column contents: count, stage conversion, stage label */}
           {stages.map((stage, idx) => {
             const xCenter = idx * stageWidth + stageWidth / 2;
             const pct = stage.percentage ?? Math.round((stage.count / baseCount) * 100);
 
             return (
-              <g key={stage.stage} className="transition-all duration-200">
+              <g key={stage.stage}>
                 {/* Metric Count at Top */}
                 <text
                   x={xCenter}
@@ -224,37 +200,23 @@ export function FluidFunnelChart({
                     : stage.count.toLocaleString()}
                 </text>
 
-                {/* White Rounded Badge Pill in Center with Black Text (Image 2) */}
-                <g transform={`translate(${xCenter - 22}, ${centerY - 11})`}>
-                  <rect
-                    width="44"
-                    height="22"
-                    rx="11"
-                    ry="11"
-                    style={{
-                      fill: 'var(--pearl-100)',
-                      stroke: 'var(--paper-line)',
-                      strokeWidth: 1,
-                    }}
-                    className="filter drop-shadow-sm"
-                  />
-                  <text
-                    x="22"
-                    y="15"
-                    textAnchor="middle"
-                    style={{ fill: 'var(--ink)' }}
-                    className="font-mono font-bold text-[0.6875rem]"
-                  >
-                    {pct}%
-                  </text>
-                </g>
+                {/* Stage conversion, plain text on the ribbon */}
+                <text
+                  x={xCenter}
+                  y={centerY + 5}
+                  textAnchor="middle"
+                  style={{ fill: 'var(--ink)' }}
+                  className="font-mono font-bold text-xs"
+                >
+                  {pct}%
+                </text>
 
                 {/* Stage Title at Bottom */}
                 <text
                   x={xCenter}
                   y={totalHeight - 10}
                   textAnchor="middle"
-                  className="fill-muted font-mono text-[0.6875rem]"
+                  className="fill-muted font-mono text-caption"
                 >
                   {stage.stage}
                 </text>

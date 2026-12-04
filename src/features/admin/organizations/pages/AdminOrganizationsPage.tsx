@@ -1,20 +1,27 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Button,
   Card,
+  Drawer,
   EmptyState,
   ErrorState,
   Input,
+  InlineAlert,
   PageHeader,
   Pagination,
-  Drawer,
+  SearchInput,
+  Select,
+  Textarea,
   toast,
 } from '@/shared/components';
+import { getErrorMessage } from '@/shared/services/apiError';
+import { requiredMessage, slugIssue } from '@/shared/validation';
 import { ROUTES } from '@/shared/constants';
 import { AdminOrganizationsSkeleton } from './AdminOrganizationsSkeleton';
 import { useAdminOrganizations, useCreateOrganization } from '../hooks';
 import type { CreateOrgPayload } from '../hooks';
+import './admin-organizations.css';
 
 const PAGE_SIZE = 15;
 
@@ -29,7 +36,6 @@ const EMPTY_FORM: CreateOrgPayload = {
 
 /** F3 contract §09 SCR-F3-01: platform-admin organization management (ORG-01/02). */
 export function AdminOrganizationsPage() {
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
@@ -45,6 +51,7 @@ export function AdminOrganizationsPage() {
   const [form, setForm] = useState<CreateOrgPayload>(EMPTY_FORM);
   const [nameError, setNameError] = useState<string | null>(null);
   const [slugError, setSlugError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -72,6 +79,7 @@ export function AdminOrganizationsPage() {
 
   const closeCreateDrawer = () => {
     setIsDrawerOpen(false);
+    setCreateError(null);
     setNameError(null);
     setSlugError(null);
     if (searchParams.get('create')) {
@@ -84,17 +92,22 @@ export function AdminOrganizationsPage() {
   const submitCreate = () => {
     let hasError = false;
     if (!form.name.trim()) {
-      setNameError('Organization name is required.');
+      setNameError(requiredMessage('Organization name'));
       hasError = true;
     } else {
       setNameError(null);
     }
-    if (!form.slug.trim()) {
-      setSlugError('URL slug is required.');
+    const slugProblem =
+      form.slug.trim() === ''
+        ? 'Enter a URL slug, like acme-university'
+        : slugIssue(form.slug.trim().toLowerCase());
+    if (slugProblem) {
+      setSlugError(slugProblem);
       hasError = true;
     } else {
       setSlugError(null);
     }
+    setCreateError(null);
 
     if (hasError) return;
 
@@ -115,7 +128,8 @@ export function AdminOrganizationsPage() {
           setPage(1);
           void refetch();
         },
-        onError: (e) => toast.error(e.message),
+        onError: (error) =>
+          setCreateError(getErrorMessage(error, 'The organization was not created. Try again.')),
       },
     );
   };
@@ -169,6 +183,19 @@ export function AdminOrganizationsPage() {
     return Array.from(set);
   }, [data]);
 
+  const industryOptions = [
+    { value: 'all', label: 'All industries' },
+    ...availableIndustries.map((ind) => ({ value: ind, label: ind })),
+  ];
+
+  const hasActiveFilters =
+    draft !== '' ||
+    search !== '' ||
+    selectedIndustry !== 'all' ||
+    sortBy !== 'newest' ||
+    billingFilter !== 'all' ||
+    timeFilter !== 'all';
+
   return (
     <div className="space-y-6 w-full min-w-0 max-w-full">
       <PageHeader
@@ -181,75 +208,75 @@ export function AdminOrganizationsPage() {
       />
 
       <Card>
-        <div className="mb-4 flex items-center gap-1.5 w-full">
-          <input
-            id="org-search"
-            className="filter-input flex-1 min-w-0 transition-colors focus:border-accent"
-            placeholder="Search name or slug…"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
+        <div className="mb-4 flex flex-wrap items-center gap-2 w-full">
+          <div className="min-w-0 flex-1 basis-56">
+            <SearchInput
+              id="org-search"
+              label="Search organizations"
+              placeholder="Search name or slug…"
+              value={draft}
+              onValueChange={setDraft}
+            />
+          </div>
 
-          <select
+          <Select
             id="org-industry-filter"
-            className="filter-input flex-initial min-w-0 transition-colors focus:border-accent"
+            aria-label="Filter by industry"
+            inline
+            size="sm"
             value={selectedIndustry}
             onChange={(e) => setSelectedIndustry(e.target.value)}
-          >
-            <option value="all">All Industries</option>
-            {availableIndustries.map((ind) => (
-              <option key={ind} value={ind}>
-                {ind}
-              </option>
-            ))}
-          </select>
+            options={industryOptions}
+          />
 
-          <select
+          <Select
             id="org-sort-filter"
-            className="filter-input flex-initial min-w-0 transition-colors focus:border-accent"
+            aria-label="Sort organizations"
+            inline
+            size="sm"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-          >
-            <option value="newest">Newest First</option>
-            <option value="oldest">Oldest First</option>
-            <option value="name_asc">Name (A-Z)</option>
-            <option value="name_desc">Name (Z-A)</option>
-          </select>
+            options={[
+              { value: 'newest', label: 'Newest first' },
+              { value: 'oldest', label: 'Oldest first' },
+              { value: 'name_asc', label: 'Name (A-Z)' },
+              { value: 'name_desc', label: 'Name (Z-A)' },
+            ]}
+          />
 
-          <select
+          <Select
             id="org-billing-filter"
-            className="filter-input flex-initial min-w-0 transition-colors focus:border-accent"
+            aria-label="Filter by billing contact"
+            inline
+            size="sm"
             value={billingFilter}
             onChange={(e) => setBillingFilter(e.target.value as typeof billingFilter)}
-          >
-            <option value="all">All Contacts</option>
-            <option value="with_billing">Has Billing</option>
-            <option value="without_billing">No Billing</option>
-          </select>
+            options={[
+              { value: 'all', label: 'All contacts' },
+              { value: 'with_billing', label: 'Has billing' },
+              { value: 'without_billing', label: 'No billing' },
+            ]}
+          />
 
-          <select
+          <Select
             id="org-time-filter"
-            className="filter-input flex-initial min-w-0 transition-colors focus:border-accent"
+            aria-label="Filter by creation date"
+            inline
+            size="sm"
             value={timeFilter}
             onChange={(e) => setTimeFilter(e.target.value as typeof timeFilter)}
-          >
-            <option value="all">All Time</option>
-            <option value="30d">Past 30D</option>
-            <option value="90d">Past 90D</option>
-            <option value="1y">Past 1Y</option>
-          </select>
+            options={[
+              { value: 'all', label: 'All time' },
+              { value: '30d', label: 'Past 30 days' },
+              { value: '90d', label: 'Past 90 days' },
+              { value: '1y', label: 'Past year' },
+            ]}
+          />
 
-          {(draft ||
-            search ||
-            selectedIndustry !== 'all' ||
-            sortBy !== 'newest' ||
-            billingFilter !== 'all' ||
-            timeFilter !== 'all') && (
+          {hasActiveFilters && (
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 text-[0.6875rem] rounded-none px-2 shrink-0 transition-transform active:scale-[0.98]"
-
               onClick={() => {
                 setDraft('');
                 setSearch('');
@@ -289,43 +316,36 @@ export function AdminOrganizationsPage() {
           />
         ) : (
           <>
-            <div className="w-full max-w-full overflow-x-auto">
-              <table className="w-full text-left text-sm">
+            <div className="admin-org-table-wrap">
+              <table className="admin-org-table">
                 <thead>
-                  <tr className="text-xs uppercase tracking-wide text-muted">
-                    <th className="px-3 py-2 font-medium">Organization</th>
-                    <th className="px-3 py-2 font-medium">Slug</th>
-                    <th className="px-3 py-2 font-medium">Industry</th>
-                    <th className="px-3 py-2 font-medium text-right">Created</th>
+                  <tr>
+                    <th className="text-left">Organization</th>
+                    <th className="text-left">Slug</th>
+                    <th className="text-left">Industry</th>
+                    <th className="text-right">Created</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredOrgs.map((org) => (
-                    <tr
-                      key={org.organizationId}
-                      onClick={() =>
-                        navigate(
-                          ROUTES.ADMIN_ORGANIZATION_DETAIL.replace(
+                    <tr key={org.organizationId}>
+                      <td>
+                        <Link
+                          to={ROUTES.ADMIN_ORGANIZATION_DETAIL.replace(
                             ':orgId',
                             String(org.organizationId),
-                          ),
-                        )
-                      }
-                      className="hover:bg-surface/80 active:bg-surface-hover/60 cursor-pointer transition-colors group"
-                    >
-                      <td className="px-3 py-3">
-                        <div className="font-medium text-card-foreground group-hover:text-brand-600 transition-colors">
+                          )}
+                          className="admin-org-row-link"
+                        >
                           {org.name}
-                        </div>
+                        </Link>
                         {org.billingEmail ? (
                           <div className="text-xs text-muted">{org.billingEmail}</div>
                         ) : null}
                       </td>
-                      <td className="px-3 py-3 font-mono text-xs text-muted-foreground">
-                        {org.slug}
-                      </td>
-                      <td className="px-3 py-3 text-muted-foreground">{org.industry ?? '-'}</td>
-                      <td className="px-3 py-3 text-muted-foreground text-right tabular-nums">
+                      <td className="font-mono text-xs text-muted">{org.slug}</td>
+                      <td className="text-muted">{org.industry ?? '-'}</td>
+                      <td className="text-muted text-right text-xs tabular-nums">
                         {new Date(org.createdAt).toLocaleDateString()}
                       </td>
                     </tr>
@@ -392,9 +412,11 @@ export function AdminOrganizationsPage() {
             }}
             required
           />
+          {createError ? <InlineAlert tone="error">{createError}</InlineAlert> : null}
           <Input
             label="URL slug"
             placeholder="e.g. acme-university"
+            hint="Unique lowercase identifier used in platform workspaces."
             value={form.slug}
             error={slugError ?? undefined}
             onChange={(e) => {
@@ -403,18 +425,14 @@ export function AdminOrganizationsPage() {
             }}
             required
           />
-          <div>
-            <label htmlFor="drawer-org-desc" className="input-label">
-              Description
-            </label>
-            <textarea
-              id="drawer-org-desc"
-              rows={3}
-              className="input-field w-full"
-              value={form.description ?? ''}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-            />
-          </div>
+          <Textarea
+            id="drawer-org-desc"
+            label="Description"
+            placeholder="Brief description of the tenant or department…"
+            rows={3}
+            value={form.description ?? ''}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
               label="Website"

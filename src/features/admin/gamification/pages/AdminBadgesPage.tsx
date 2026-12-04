@@ -2,13 +2,19 @@ import '../styles/gamification-admin.css';
 import { useState } from 'react';
 import {
   Button,
+  type ButtonStatus,
   Card,
+  Checkbox,
   Drawer,
   EmptyState,
   ErrorState,
+  Input,
+  InlineAlert,
   PageHeader,
-  toast,
+  Select,
+  Textarea,
 } from '@/shared/components';
+import { getErrorMessage } from '@/shared/services/apiError';
 import { AdminBadgesSkeleton } from './AdminBadgesSkeleton';
 import { useAdminBadges } from '../hooks/useAdminGamification';
 import type { BadgeDto, CreateBadgePayload } from '../types';
@@ -91,6 +97,13 @@ export function AdminBadgesPage() {
   const [draft, setDraft] = useState<BadgeDraft | null>(null);
   const [editing, setEditing] = useState<BadgeDto | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<ButtonStatus>('idle');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<string | null>(null);
+  const [rowResult, setRowResult] = useState<{
+    id: number;
+    status: ButtonStatus;
+  } | null>(null);
 
   const openCreate = (): void => {
     setEditing(null);
@@ -113,52 +126,59 @@ export function AdminBadgesPage() {
   };
 
   const close = (): void => {
+    setFormError(null);
+    setSaveStatus('idle');
     setDraft(null);
     setEditing(null);
   };
 
   const save = (): void => {
     if (!draft) return;
-    if (draft.badgeName.trim().length < 3 || draft.slug.trim().length < 3) {
-      toast.error('Badge name and slug must be at least 3 characters.');
+    if (draft.badgeName.trim().length < 3) {
+      setFormError('Badge name needs at least 3 characters');
+      return;
+    }
+    if (draft.slug.trim().length < 3) {
+      setFormError('Slug needs at least 3 characters, like first-steps');
       return;
     }
     if (!/^[a-z0-9-]+$/.test(draft.slug.trim())) {
-      toast.error('Slug may only contain lowercase letters, numbers and dashes.');
+      setFormError('Slug can only use lowercase letters, numbers and dashes, like first-steps');
       return;
     }
+    setFormError(null);
     let payload: CreateBadgePayload;
     try {
       payload = toPayload(draft);
     } catch (err: unknown) {
-      toast.error((err as { message?: string }).message ?? 'Could not save the badge.');
+      setFormError(getErrorMessage(err, 'The trigger value is not valid JSON, like {"count": 5}'));
       return;
     }
     setSaving(true);
+    setSaveStatus('idle');
     const request = editing
       ? update.mutateAsync({ badgeId: editing.badgeId, payload })
       : create.mutateAsync(payload);
     request
-      .then(() => {
-        toast.success(editing ? 'Badge updated.' : 'Badge created.');
-        close();
-      })
+      .then(() => setSaveStatus('success'))
       .catch((err: unknown) => {
-        toast.error((err as { message?: string }).message ?? 'Could not save the badge.');
+        setSaveStatus('error');
+        setFormError(getErrorMessage(err, 'The badge was not saved. Try again.'));
       })
       .finally(() => setSaving(false));
   };
 
   const toggleHidden = (badge: BadgeDto): void => {
+    setRowError(null);
+    setRowResult(null);
     update
       .mutateAsync({ badgeId: badge.badgeId, payload: { isHidden: !badge.isHidden } })
-      .then(() => {
-        toast.success(
-          badge.isHidden ? 'Badge is now visible to learners.' : 'Badge hidden from learners.',
-        );
-      })
+      .then(() => setRowResult({ id: badge.badgeId, status: 'success' }))
       .catch((err: unknown) => {
-        toast.error((err as { message?: string }).message ?? 'Could not update visibility.');
+        setRowResult({ id: badge.badgeId, status: 'error' });
+        setRowError(
+          getErrorMessage(err, `${badge.badgeName} visibility was not changed. Try again.`),
+        );
       });
   };
 
@@ -180,49 +200,64 @@ export function AdminBadgesPage() {
         <EmptyState icon="medal" title="No badges configured" />
       ) : (
         <Card>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Badge</th>
-                <th>Type</th>
-                <th>Points</th>
-                <th>Visibility</th>
-                <th aria-label="actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {(query.data ?? []).map((badge) => (
-                <tr key={badge.badgeId}>
-                  <td>
-                    <strong>{badge.badgeName}</strong>
-                    <span className="admin-table__muted">/{badge.slug}</span>
-                  </td>
-                  <td>{badge.badgeType}</td>
-                  <td>{badge.pointsRequired}</td>
-                  <td>{badge.isHidden ? 'Hidden' : 'Visible'}</td>
-                  <td>
-                    <div className="admin-table__actions">
-                      <Button variant="secondary" size="sm" onClick={() => openEdit(badge)}>
-                        Edit
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => toggleHidden(badge)}
-                        isLoading={update.isPending && update.variables?.badgeId === badge.badgeId}
-                        disabled={update.isPending}
-                      >
-                        {badge.isHidden ? 'Unhide' : 'Hide'}
-                      </Button>
-                    </div>
-                  </td>
+          <div className="gamification-admin__scroll">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Badge</th>
+                  <th>Type</th>
+                  <th>Points</th>
+                  <th>Visibility</th>
+                  <th aria-label="actions" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {(query.data ?? []).map((badge) => (
+                  <tr key={badge.badgeId}>
+                    <td>
+                      <strong>{badge.badgeName}</strong>
+                      <span className="admin-table__muted">/{badge.slug}</span>
+                    </td>
+                    <td>{badge.badgeType}</td>
+                    <td>{badge.pointsRequired}</td>
+                    <td>{badge.isHidden ? 'Hidden' : 'Visible'}</td>
+                    <td>
+                      <div className="admin-table__actions">
+                        <Button variant="secondary" size="sm" onClick={() => openEdit(badge)}>
+                          Edit
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => toggleHidden(badge)}
+                          status={
+                            update.isPending && update.variables?.badgeId === badge.badgeId
+                              ? 'loading'
+                              : rowResult?.id === badge.badgeId
+                                ? rowResult.status
+                                : 'idle'
+                          }
+                          statusLabels={{
+                            loading: 'Saving…',
+                            success: 'Saved',
+                            error: "Couldn't save",
+                          }}
+                          onStatusSettled={() => setRowResult(null)}
+                          disabled={update.isPending}
+                        >
+                          {badge.isHidden ? 'Unhide' : 'Hide'}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
 
+      {rowError ? <InlineAlert tone="error">{rowError}</InlineAlert> : null}
       {draft ? (
         <Drawer
           open
@@ -234,118 +269,103 @@ export function AdminBadgesPage() {
               <Button variant="ghost" onClick={requestClose}>
                 Cancel
               </Button>
-              <Button onClick={save} isLoading={saving}>
+              <Button
+                onClick={save}
+                status={saving ? 'loading' : saveStatus}
+                statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
+                onStatusSettled={(settled) => {
+                  setSaveStatus('idle');
+                  if (settled === 'success') close();
+                }}
+              >
                 {editing ? 'Save changes' : 'Create badge'}
               </Button>
             </>
           )}
         >
+          {formError ? <InlineAlert tone="error">{formError}</InlineAlert> : null}
           <div className="gamification-admin__form">
             <div className="gamification-admin__grid">
-              <label className="input-label">
-                Badge name
-                <input
-                  className="input-field"
-                  value={draft.badgeName}
-                  onChange={(e) => setDraft({ ...draft, badgeName: e.target.value })}
-                />
-              </label>
-              <label className="input-label">
-                Slug
-                <input
-                  className="input-field"
-                  value={draft.slug}
-                  onChange={(e) =>
-                    setDraft({ ...draft, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') })
-                  }
-                />
-              </label>
-              <label className="input-label">
-                Type
-                <select
-                  className="input-field"
-                  value={draft.badgeType}
-                  onChange={(e) =>
-                    setDraft({ ...draft, badgeType: e.target.value as BadgeDto['badgeType'] })
-                  }
-                >
-                  {BADGE_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="input-label">
-                Points required
-                <input
-                  className="input-field"
-                  type="number"
-                  min={0}
-                  value={draft.pointsRequired}
-                  onChange={(e) => setDraft({ ...draft, pointsRequired: e.target.value })}
-                />
-              </label>
+              <Input
+                id="badge-name"
+                label="Badge name"
+                value={draft.badgeName}
+                onChange={(e) => setDraft({ ...draft, badgeName: e.target.value })}
+              />
+              <Input
+                id="badge-slug"
+                label="Slug"
+                value={draft.slug}
+                onChange={(e) =>
+                  setDraft({ ...draft, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') })
+                }
+              />
+              <Select
+                id="badge-type"
+                label="Type"
+                value={draft.badgeType}
+                onChange={(e) =>
+                  setDraft({ ...draft, badgeType: e.target.value as BadgeDto['badgeType'] })
+                }
+                options={BADGE_TYPES.map((type) => ({ value: type, label: type }))}
+              />
+              <Input
+                id="badge-points"
+                label="Points required"
+                type="number"
+                min={0}
+                value={draft.pointsRequired}
+                onChange={(e) => setDraft({ ...draft, pointsRequired: e.target.value })}
+              />
             </div>
-            <label className="input-label">
-              Description
-              <textarea
-                className="input-field"
-                rows={2}
-                value={draft.description}
-                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-              />
-            </label>
-            <label className="input-label">
-              Icon URL
-              <input
-                className="input-field"
-                placeholder="https://…"
-                value={draft.iconUrl}
-                onChange={(e) => setDraft({ ...draft, iconUrl: e.target.value })}
-              />
-            </label>
+            <Textarea
+              id="badge-description"
+              label="Description"
+              rows={2}
+              value={draft.description}
+              onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+            />
+            <Input
+              id="badge-icon-url"
+              label="Icon URL"
+              placeholder="https://…"
+              value={draft.iconUrl}
+              onChange={(e) => setDraft({ ...draft, iconUrl: e.target.value })}
+            />
             <fieldset className="gamification-admin__section">
               <legend>Award criteria (optional)</legend>
-              <label className="input-label">
-                Trigger type
-                <select
-                  className="input-field"
-                  value={draft.triggerType}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      triggerType: e.target.value as BadgeDraft['triggerType'],
-                    })
-                  }
-                >
-                  <option value="">None</option>
-                  {TRIGGER_TYPES.map((trigger) => (
-                    <option key={trigger.triggerType} value={trigger.triggerType}>
-                      {trigger.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="input-label">
-                Trigger value (JSON object)
-                <textarea
-                  className="input-field"
-                  rows={3}
-                  placeholder='{"count": 1}'
-                  value={draft.triggerValue}
-                  onChange={(e) => setDraft({ ...draft, triggerValue: e.target.value })}
-                />
-              </label>
-            </fieldset>
-            <label className="gamification-admin__check">
-              <input
-                type="checkbox"
-                checked={draft.isHidden}
-                onChange={(e) => setDraft({ ...draft, isHidden: e.target.checked })}
+              <Select
+                id="badge-trigger-type"
+                label="Trigger type"
+                value={draft.triggerType}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    triggerType: e.target.value as BadgeDraft['triggerType'],
+                  })
+                }
+                options={[
+                  { value: '', label: 'None' },
+                  ...TRIGGER_TYPES.map((trigger) => ({
+                    value: trigger.triggerType,
+                    label: trigger.label,
+                  })),
+                ]}
               />
-              Hidden from learners
-            </label>
+              <Textarea
+                id="badge-trigger-value"
+                label="Trigger value (JSON object)"
+                rows={3}
+                placeholder='{"count": 1}'
+                value={draft.triggerValue}
+                onChange={(e) => setDraft({ ...draft, triggerValue: e.target.value })}
+              />
+            </fieldset>
+            <Checkbox
+              label="Hidden from learners"
+              checked={draft.isHidden}
+              onChange={(e) => setDraft({ ...draft, isHidden: e.target.checked })}
+            />
           </div>
         </Drawer>
       ) : null}

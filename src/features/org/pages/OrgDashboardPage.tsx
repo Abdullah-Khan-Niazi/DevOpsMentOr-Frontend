@@ -6,6 +6,9 @@ import {
   EmptyState,
   ErrorState,
   OrgDashboardSkeleton,
+  ProgressBar,
+  SearchInput,
+  Select,
   Skeleton,
   PageHeader,
   Icon,
@@ -14,7 +17,7 @@ import {
   type TabSwitcherItem,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
-import { useUrlState } from '@/shared/hooks';
+import { useCountUp, useUrlState } from '@/shared/hooks';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { useMyOrg, useOrgClasses, useOrgUsers } from '../hooks';
 import type { ClassDto, OrgUserDto } from '../types';
@@ -26,8 +29,22 @@ type OrgDashboardTab = (typeof TAB_IDS)[number];
 
 const TABS: ReadonlyArray<TabSwitcherItem<OrgDashboardTab>> = [
   { id: 'cohorts', label: 'Cohorts', icon: 'classes' },
-  { id: 'members', label: 'Organization Members', icon: 'users' },
+  { id: 'members', label: 'Organization members', icon: 'users' },
 ];
+
+const ROLE_FILTER_OPTIONS = [
+  { value: 'all', label: 'All roles' },
+  { value: 'org_student', label: 'Students' },
+  { value: 'professor', label: 'Professors' },
+  { value: 'org_admin', label: 'Admins' },
+];
+
+const COHORTS_FROM_URL = '/org/dashboard?tab=cohorts';
+
+/** Row clicks skip presses on a nested link or button, which navigate on their own. */
+function isNestedControl(target: EventTarget) {
+  return target instanceof Element && target.closest('a, button') !== null;
+}
 
 /** F3 contract §09 SCR-F3-03: org workspace dashboard with NothingOS aesthetic. */
 export function OrgDashboardPage() {
@@ -143,7 +160,7 @@ export function OrgDashboardPage() {
   if (query.isError || !query.data) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Organization Dashboard" />
+        <PageHeader title="Organization dashboard" />
         <ErrorState
           message={query.error?.message ?? 'Unable to load organization information.'}
           onRetry={() => void query.refetch()}
@@ -157,17 +174,17 @@ export function OrgDashboardPage() {
   return (
     <div className="space-y-6 w-full min-w-0 max-w-full">
       <PageHeader
-        title="Organization Dashboard"
+        title="Organization dashboard"
         actions={
           <div className="flex items-center gap-2">
             {canCreateCohort ? (
               <Button variant="primary" size="sm" iconName="plus" onClick={openCohortDrawer}>
-                New Cohort
+                New cohort
               </Button>
             ) : null}
             {canInvite ? (
               <Button variant="secondary" size="sm" onClick={openInviteDrawer}>
-                Invite Users
+                Invite users
               </Button>
             ) : null}
           </div>
@@ -182,6 +199,10 @@ export function OrgDashboardPage() {
               <img
                 src={safeHttpUrl(org.logoUrl) ?? undefined}
                 alt={`${org.name} logo`}
+                width={48}
+                height={48}
+                loading="lazy"
+                decoding="async"
                 className="h-12 w-12 border border-border object-contain shrink-0"
               />
             ) : (
@@ -210,55 +231,55 @@ export function OrgDashboardPage() {
             </div>
           </div>
           {canViewSettings ? (
-            <Link to={ROUTES.ORG_SETTINGS} className="shrink-0">
-              <Button variant="ghost" size="sm" iconName="arrow-right" iconPosition="right">
-                Organization settings
-              </Button>
-            </Link>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconName="arrow-right"
+              iconPosition="right"
+              className="shrink-0"
+              href={ROUTES.ORG_SETTINGS}
+            >
+              Organization settings
+            </Button>
           ) : null}
         </div>
       </Card>
 
       {/* Organization vitals: DB-driven metrics */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div onClick={() => setActiveTab('cohorts')} className="cursor-pointer">
-          <OrgKpiTile label="Active Cohorts" value={org.stats.classCount} />
-        </div>
-        <div
-          onClick={() => {
-            if (!canManageOrg) return;
-            setActiveTab('members');
-            setMemberRoleFilter('org_student');
-          }}
-          className={canManageOrg ? 'cursor-pointer' : undefined}
-        >
-          <OrgKpiTile
-            label="Enrolled Students"
-            value={org.stats.studentCount}
-            interactive={canManageOrg}
-          />
-        </div>
-        <div
-          onClick={() => {
-            if (!canManageOrg) return;
-            setActiveTab('members');
-            setMemberRoleFilter('professor');
-          }}
-          className={canManageOrg ? 'cursor-pointer' : undefined}
-        >
-          <OrgKpiTile
-            label="Students & Professors"
-            value={org.stats.professorCount}
-            interactive={canManageOrg}
-          />
-        </div>
-        <div>
-          <OrgKpiTile
-            label="Seat Utilization"
-            value={totalCapacity > 0 ? `${utilizationRate}%` : 'Nominal'}
-            interactive={false}
-          />
-        </div>
+        <OrgKpiTile
+          label="Active cohorts"
+          value={org.stats.classCount}
+          onActivate={() => setActiveTab('cohorts')}
+        />
+        <OrgKpiTile
+          label="Enrolled students"
+          value={org.stats.studentCount}
+          onActivate={
+            canManageOrg
+              ? () => {
+                  setActiveTab('members');
+                  setMemberRoleFilter('org_student');
+                }
+              : undefined
+          }
+        />
+        <OrgKpiTile
+          label="Students & professors"
+          value={org.stats.professorCount}
+          onActivate={
+            canManageOrg
+              ? () => {
+                  setActiveTab('members');
+                  setMemberRoleFilter('professor');
+                }
+              : undefined
+          }
+        />
+        <OrgKpiTile
+          label="Seat utilization"
+          value={totalCapacity > 0 ? `${utilizationRate}%` : 'Nominal'}
+        />
       </div>
 
       <TabSwitcher
@@ -276,11 +297,15 @@ export function OrgDashboardPage() {
             <div>
               <h3 className="text-base font-semibold text-card-foreground">Cohorts</h3>
             </div>
-            <Link to={ROUTES.ORG_CLASSES}>
-              <Button variant="secondary" size="sm" iconName="arrow-right" iconPosition="right">
-                View All Cohorts
-              </Button>
-            </Link>
+            <Button
+              variant="secondary"
+              size="sm"
+              iconName="arrow-right"
+              iconPosition="right"
+              href={ROUTES.ORG_CLASSES}
+            >
+              View all cohorts
+            </Button>
           </div>
 
           {classesQuery.isLoading ? (
@@ -308,41 +333,42 @@ export function OrgDashboardPage() {
                 <thead>
                   <tr className="text-xs text-muted font-mono">
                     <th className="px-4 py-3 font-medium">Cohort</th>
-                    <th className="px-4 py-3 font-medium">Lead Professor</th>
-                    <th className="px-4 py-3 font-medium">Enrolled Capacity</th>
+                    <th className="px-4 py-3 font-medium">Lead professor</th>
+                    <th className="px-4 py-3 font-medium">Enrolled capacity</th>
                     <th className="px-4 py-3 font-medium text-right">Provisioned</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="enter-stagger">
                   {cohorts.map((c: ClassDto) => {
                     const percent =
                       c.maxStudents > 0
                         ? Math.min(100, Math.round((c.studentCount / c.maxStudents) * 100))
                         : 0;
+                    const detailPath = ROUTES.ORG_CLASS_DETAIL.replace(
+                      ':classId',
+                      String(c.classId),
+                    );
                     return (
                       <tr
                         key={c.classId}
-                        tabIndex={0}
-                        onClick={() =>
-                          navigate(ROUTES.ORG_CLASS_DETAIL.replace(':classId', String(c.classId)), {
-                            state: { fromUrl: '/org/dashboard?tab=cohorts' },
-                          })
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            navigate(
-                              ROUTES.ORG_CLASS_DETAIL.replace(':classId', String(c.classId)),
-                              { state: { fromUrl: '/org/dashboard?tab=cohorts' } },
-                            );
+                        onClick={(e) => {
+                          if (!isNestedControl(e.target)) {
+                            navigate(detailPath, { state: { fromUrl: COHORTS_FROM_URL } });
                           }
                         }}
-                        className="cursor-pointer hover:bg-surface/80 active:bg-surface transition-colors focus:outline-hidden focus:bg-surface/90"
+                        className="cursor-pointer [transition:background-color_var(--motion-color)] hover:bg-(--surface-hover) active:bg-(--surface-pressed) focus-within:bg-(--surface-focus)"
                       >
                         <td className="px-4 py-3.5">
-                          <span className="font-semibold text-card-foreground block">
-                            {c.className}
-                          </span>
-                          <span className="text-xs text-muted font-mono">{c.slug}</span>
+                          <Link
+                            to={detailPath}
+                            state={{ fromUrl: COHORTS_FROM_URL }}
+                            className="block"
+                          >
+                            <span className="font-semibold text-card-foreground block">
+                              {c.className}
+                            </span>
+                            <span className="text-xs text-muted font-mono">{c.slug}</span>
+                          </Link>
                         </td>
                         <td className="px-4 py-3.5 text-xs text-card-foreground">
                           {c.professorName ?? (
@@ -351,12 +377,12 @@ export function OrgDashboardPage() {
                         </td>
                         <td className="px-4 py-3.5">
                           <div className="flex items-center gap-3">
-                            <div className="h-2 w-28 border border-border bg-surface overflow-hidden">
-                              <div
-                                className="h-full bg-brand-600 transition-all duration-300"
-                                style={{ width: `${percent}%` }}
-                              />
-                            </div>
+                            <ProgressBar
+                              value={percent}
+                              label={`Enrolled capacity in ${c.className}`}
+                              size="sm"
+                              className="w-28"
+                            />
                             <span className="text-xs text-muted font-mono whitespace-nowrap">
                               {c.studentCount} / {c.maxStudents}
                             </span>
@@ -379,33 +405,27 @@ export function OrgDashboardPage() {
       <TabPanel idPrefix="org-dashboard" id="members" active={activeTab === 'members'}>
         <Card className="p-6 space-y-4">
           <div>
-            <h3 className="text-base font-semibold text-card-foreground">Organization Members</h3>
+            <h3 className="text-base font-semibold text-card-foreground">Organization members</h3>
           </div>
 
           {/* Member Search and Role Filter Bar */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="grow max-w-md">
-              <input
-                type="text"
-                className="input-field w-full text-xs font-mono"
+              <SearchInput
+                label="Search members"
                 placeholder="Search member name, email, or username…"
                 value={memberSearch}
-                onChange={(e) => setMemberSearch(e.target.value)}
+                onValueChange={setMemberSearch}
               />
             </div>
-            <div>
-              <select
-                aria-label="Filter by role"
-                className="input-field text-xs font-mono h-9 min-w-[8.125rem]"
-                value={memberRoleFilter}
-                onChange={(e) => setMemberRoleFilter(e.target.value as MemberRoleFilter)}
-              >
-                <option value="all">All Roles</option>
-                <option value="org_student">Students</option>
-                <option value="professor">Professors</option>
-                <option value="org_admin">Admins</option>
-              </select>
-            </div>
+            <Select
+              aria-label="Filter by role"
+              size="sm"
+              inline
+              options={ROLE_FILTER_OPTIONS}
+              value={memberRoleFilter}
+              onChange={(e) => setMemberRoleFilter(e.target.value as MemberRoleFilter)}
+            />
           </div>
 
           {orgUsersQuery.isLoading ? (
@@ -437,16 +457,16 @@ export function OrgDashboardPage() {
                   <tr className="text-xs text-muted font-mono">
                     <th className="px-4 py-3 font-medium">Member</th>
                     <th className="px-4 py-3 font-medium">Role</th>
-                    <th className="px-4 py-3 font-medium">Assigned Cohorts</th>
-                    <th className="px-4 py-3 font-medium text-center">Modules Done</th>
+                    <th className="px-4 py-3 font-medium">Assigned cohorts</th>
+                    <th className="px-4 py-3 font-medium text-center">Modules done</th>
                     <th className="px-4 py-3 font-medium text-right">Joined</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="enter-stagger">
                   {filteredMembers.map((m: OrgUserDto) => {
                     const roleLabel =
                       m.role === 'org_admin'
-                        ? 'Org Admin'
+                        ? 'Org admin'
                         : m.role === 'professor'
                           ? 'Professor'
                           : 'Student';
@@ -454,29 +474,30 @@ export function OrgDashboardPage() {
                     return (
                       <tr
                         key={m.userId}
-                        tabIndex={0}
-                        onClick={() => openMemberDetail(m.userId)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            openMemberDetail(m.userId);
-                          }
+                        data-selected={selectedUserId === m.userId ? 'true' : undefined}
+                        onClick={(e) => {
+                          if (!isNestedControl(e.target)) openMemberDetail(m.userId);
                         }}
-                        className="cursor-pointer hover:bg-surface/80 active:bg-surface transition-colors focus:outline-hidden focus:bg-surface/90"
+                        className="cursor-pointer [transition:background-color_var(--motion-color)] data-[selected=true]:bg-(--surface-selected) [&[data-selected=true]:hover]:bg-(--surface-selected-hover) [&[data-selected=true]:active]:bg-(--surface-selected-pressed) hover:bg-(--surface-hover) active:bg-(--surface-pressed) focus-within:bg-(--surface-focus)"
                       >
                         <td className="px-4 py-3">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-8 w-8 items-center justify-center border border-border bg-surface text-xs font-bold font-mono text-card-foreground shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openMemberDetail(m.userId)}
+                            className="state-layer -mx-1 flex items-center gap-3 rounded-sm px-1 py-0.5 text-left"
+                          >
+                            <span className="flex h-8 w-8 items-center justify-center border border-border bg-surface text-xs font-bold font-mono text-card-foreground shrink-0">
                               {(m.fullName || m.username || 'U').charAt(0).toUpperCase()}
-                            </div>
-                            <div className="min-w-0">
+                            </span>
+                            <span className="min-w-0">
                               <span className="font-semibold text-card-foreground block text-sm">
                                 {m.fullName || m.username}
                               </span>
                               <span className="text-xs text-muted font-mono truncate block">
                                 {m.email}
                               </span>
-                            </div>
-                          </div>
+                            </span>
+                          </button>
                         </td>
                         <td className="px-4 py-3 text-xs text-card-foreground font-mono">
                           {roleLabel}
@@ -538,27 +559,40 @@ export function OrgDashboardPage() {
   );
 }
 
+/** KPI tile. Pass `onActivate` to make it a button; omit it for a read-only tile. */
 function OrgKpiTile({
   label,
   value,
-  interactive = true,
+  onActivate,
 }: {
   label: string;
   value: string | number;
-  interactive?: boolean;
+  onActivate?: () => void;
 }) {
+  const counted = useCountUp(typeof value === 'number' ? value : null);
+  const shown = typeof value === 'number' ? (counted ?? value) : value;
   return (
     <Card
-      className={`group flex flex-col justify-between p-5 transition-all duration-160 ease-[var(--ease-standard)] ${
-        interactive ? 'hover:-translate-y-0.5 hover:border-ink cursor-pointer' : ''
-      }`}
+      interactive={onActivate !== undefined}
+      role={onActivate ? 'button' : undefined}
+      tabIndex={onActivate ? 0 : undefined}
+      onClick={onActivate}
+      onKeyDown={
+        onActivate
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onActivate();
+              }
+            }
+          : undefined
+      }
+      className="flex flex-col justify-between p-5"
     >
       <div>
-        <p className="text-xs font-medium text-muted transition-colors group-hover:text-card-foreground font-mono">
-          {label}
-        </p>
+        <p className="text-xs font-medium text-muted font-mono">{label}</p>
         <p className="mt-1.5 text-3xl font-bold tracking-tight text-card-foreground font-mono">
-          {typeof value === 'number' ? value.toLocaleString() : value}
+          {typeof shown === 'number' ? Math.round(shown).toLocaleString() : shown}
         </p>
       </div>
     </Card>

@@ -1,9 +1,18 @@
 import { useState } from 'react';
-import { Button, Card, ErrorState, Input, PageHeader, toast } from '@/shared/components';
+import {
+  Button,
+  Card,
+  ErrorState,
+  Input,
+  InlineAlert,
+  LoadingState,
+  PageHeader,
+  Textarea,
+  type ButtonStatus,
+} from '@/shared/components';
 import type { MyOrgDto } from '../types';
 import { useMyOrg } from '../hooks';
 import { ROUTES } from '@/shared/constants';
-import { OrgSettingsPageSkeleton } from './OrgSettingsPageSkeleton';
 
 interface FormHelpers {
   onSuccess: () => void;
@@ -40,12 +49,21 @@ function OrgSettingsForm({
   const [industry, setIndustry] = useState(org.industry ?? '');
   const [billingEmail, setBillingEmail] = useState(org.billingEmail ?? '');
   const [emailDomain, setEmailDomainLocal] = useState(org.emailDomain ?? '');
+  const [nameError, setNameError] = useState<string | undefined>();
+  const [detailsStatus, setDetailsStatus] = useState<ButtonStatus>('idle');
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+  const [domainError, setDomainError] = useState<string | undefined>();
+  const [domainStatus, setDomainStatus] = useState<ButtonStatus>('idle');
+  const [domainServerError, setDomainServerError] = useState<string | null>(null);
 
   const saveDetails = () => {
     if (!name.trim()) {
-      toast.error('Organization name is required.');
+      setNameError('Enter an organization name. It cannot be empty.');
       return;
     }
+    setNameError(undefined);
+    setDetailsError(null);
+    setDetailsStatus('loading');
     onSaveWithHelpers(
       {
         name: name.trim(),
@@ -55,8 +73,13 @@ function OrgSettingsForm({
         billingEmail: billingEmail.trim() || null,
       },
       {
-        onSuccess: () => toast.success('Organization details updated.'),
-        onError: (error) => toast.error(error.message ?? 'Update failed.'),
+        onSuccess: () => {
+          setDetailsStatus('success');
+        },
+        onError: (error) => {
+          setDetailsStatus('error');
+          setDetailsError(error.message ?? 'The details were not saved. Try again.');
+        },
       },
     );
   };
@@ -64,37 +87,51 @@ function OrgSettingsForm({
   const saveDomain = () => {
     const value = (emailDomain.trim() || '').replace(/^@/, '');
     if (value && !/^[a-zA-Z0-9.-]+$/.test(value)) {
-      toast.error('Enter a valid email domain (e.g. example.edu).');
+      setDomainError(
+        'The domain can only use letters, numbers, dots and hyphens, for example example.edu',
+      );
       return;
     }
+    setDomainError(undefined);
+    setDomainServerError(null);
+    setDomainStatus('loading');
     onSaveDomain(value || null, {
-      onSuccess: () => toast.success('Email domain updated.'),
-      onError: (error) => toast.error(error.message ?? 'Update failed.'),
+      onSuccess: () => {
+        setDomainStatus('success');
+      },
+      onError: (error) => {
+        setDomainStatus('error');
+        setDomainServerError(error.message ?? 'The domain was not saved. Try again.');
+      },
     });
   };
 
   return (
     <div className="w-full min-w-0">
-      <PageHeader title="Organization Settings" backTo={ROUTES.ORG_DASHBOARD} />
+      <PageHeader title="Organization settings" backTo={ROUTES.ORG_DASHBOARD} />
 
       <Card className="space-y-4 p-6">
         <h3 className="font-medium text-card-foreground">Organization details</h3>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+          <Input
+            label="Name"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (nameError) setNameError(undefined);
+            }}
+            error={nameError}
+            required
+          />
           <Input label="Industry" value={industry} onChange={(e) => setIndustry(e.target.value)} />
         </div>
-        <div>
-          <label htmlFor="org-desc" className="input-label">
-            Description
-          </label>
-          <textarea
-            id="org-desc"
-            rows={3}
-            className="input-field w-full"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-        </div>
+        <Textarea
+          id="org-desc"
+          label="Description"
+          rows={3}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Website" value={website} onChange={(e) => setWebsite(e.target.value)} />
           <Input
@@ -104,8 +141,14 @@ function OrgSettingsForm({
             onChange={(e) => setBillingEmail(e.target.value)}
           />
         </div>
+        {detailsError ? <InlineAlert tone="error">{detailsError}</InlineAlert> : null}
         <div className="flex justify-end">
-          <Button onClick={saveDetails} isLoading={savePending}>
+          <Button
+            onClick={saveDetails}
+            status={savePending ? 'loading' : detailsStatus}
+            statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
+            onStatusSettled={() => setDetailsStatus('idle')}
+          >
             Save details
           </Button>
         </div>
@@ -117,10 +160,22 @@ function OrgSettingsForm({
           label="Domain"
           placeholder="example.edu"
           value={emailDomain}
-          onChange={(e) => setEmailDomainLocal(e.target.value)}
+          onChange={(e) => {
+            setEmailDomainLocal(e.target.value);
+            if (domainError) setDomainError(undefined);
+          }}
+          error={domainError}
+          hint="When set, only students with an email at this domain can accept invitations. Leave empty to allow any email domain."
         />
+        {domainServerError ? <InlineAlert tone="error">{domainServerError}</InlineAlert> : null}
         <div className="flex justify-end">
-          <Button onClick={saveDomain} isLoading={domainPending} variant="secondary">
+          <Button
+            onClick={saveDomain}
+            variant="secondary"
+            status={domainPending ? 'loading' : domainStatus}
+            statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
+            onStatusSettled={() => setDomainStatus('idle')}
+          >
             Save domain
           </Button>
         </div>
@@ -134,7 +189,16 @@ export function OrgSettingsPage() {
   const { query, update, setEmailDomain } = useMyOrg();
 
   if (query.isLoading) {
-    return <OrgSettingsPageSkeleton />;
+    return (
+      <div className="w-full min-w-0" aria-busy="true">
+        <PageHeader title="Organization settings" backTo={ROUTES.ORG_DASHBOARD} />
+        <Card className="p-6">
+          <LoadingState
+            stages={['Loading organization settings', 'Fetching email domains', 'Almost ready']}
+          />
+        </Card>
+      </div>
+    );
   }
 
   if (query.isError || !query.data) {

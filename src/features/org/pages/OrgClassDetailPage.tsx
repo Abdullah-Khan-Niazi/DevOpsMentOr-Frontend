@@ -4,14 +4,18 @@ import {
   Button,
   Card,
   ConfirmDialog,
+  CopyButton,
   ErrorState,
   Input,
   LoadingState,
   PageHeader,
   Pagination,
+  SearchInput,
+  Select,
   TabPanel,
   TabSwitcher,
   type TabSwitcherItem,
+  Textarea,
   toast,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
@@ -132,7 +136,6 @@ function ClassSettingsCard({ klass, canManage, update }: ClassSettingsCardProps)
         maxStudents: editMax ? Number(editMax) : undefined,
       },
       {
-        onSuccess: () => toast.success('Cohort settings updated.'),
         onError: (error) => toast.error(error.message),
       },
     );
@@ -141,43 +144,34 @@ function ClassSettingsCard({ klass, canManage, update }: ClassSettingsCardProps)
   return (
     <Card className="p-6 space-y-5">
       <div>
-        <h3 className="text-base font-semibold text-card-foreground">Cohort Settings</h3>
+        <h3 className="text-base font-semibold text-card-foreground">Cohort settings</h3>
       </div>
 
       {canManage ? (
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
-              label="Cohort Name"
+              label="Cohort name"
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
               required
             />
-            <div>
-              <label className="input-label">Cohort Identifier / Slug</label>
-              <div className="input-field bg-surface text-muted cursor-not-allowed font-mono text-xs">
-                {klass.slug}
-              </div>
-            </div>
+            <Input label="Cohort identifier" value={klass.slug} readOnly />
           </div>
 
-          <div>
-            <label htmlFor="cohort-desc" className="input-label">
-              Description
-            </label>
-            <textarea
-              id="cohort-desc"
-              rows={3}
-              className="input-field w-full font-mono text-xs"
-              placeholder="Brief description of this cohort's learning schedule or curriculum goals…"
-              value={editDesc}
-              onChange={(e) => setEditDesc(e.target.value)}
-            />
-          </div>
+          <Textarea
+            id="cohort-desc"
+            label="Description"
+            rows={3}
+            mono
+            placeholder="Brief description of this cohort's learning schedule or curriculum goals…"
+            value={editDesc}
+            onChange={(e) => setEditDesc(e.target.value)}
+          />
 
           <div className="max-w-xs">
             <Input
-              label="Student Capacity Ceiling"
+              label="Student capacity ceiling"
               type="number"
               min={1}
               value={editMax}
@@ -189,10 +183,12 @@ function ClassSettingsCard({ klass, canManage, update }: ClassSettingsCardProps)
             <Button
               variant="primary"
               onClick={saveEdit}
-              isLoading={update.isPending}
+              status={update.isPending ? 'loading' : update.isSuccess ? 'success' : 'idle'}
+              statusLabels={{ loading: 'Saving…', success: 'Saved' }}
+              onStatusSettled={() => update.reset()}
               disabled={!editName.trim()}
             >
-              Save Changes
+              Save changes
             </Button>
             <Button variant="ghost" onClick={resetEdit}>
               Reset
@@ -312,7 +308,6 @@ export function OrgClassDetailPage() {
   const resendInvite = useResendInvitation(classId);
   const generateJoinCode = useGenerateJoinCode(classId);
   const [joinCode, setJoinCode] = useState<ClassJoinCodeDto | null>(null);
-  const [codeCopied, setCodeCopied] = useState(false);
 
   // Progress tab state & hooks
   const [progressSort, setProgressSort] = useState<SortKey>({
@@ -333,7 +328,9 @@ export function OrgClassDetailPage() {
     return (
       <div>
         <PageHeader title="Class" onBack={handleBack} />
-        <LoadingState label="Loading class…" />
+        <LoadingState
+          stages={['Loading cohort', 'Fetching roster and assignments', 'Almost ready']}
+        />
       </div>
     );
   }
@@ -382,21 +379,9 @@ export function OrgClassDetailPage() {
     generateJoinCode.mutate(undefined, {
       onSuccess: (data) => {
         setJoinCode(data);
-        setCodeCopied(false);
       },
       onError: (error) => toast.error(error.message),
     });
-  };
-
-  const handleCopyJoinCode = async () => {
-    if (!joinCode) return;
-    try {
-      await navigator.clipboard.writeText(joinCode.code);
-      setCodeCopied(true);
-      toast.success('Class join code copied.');
-    } catch {
-      toast.error('Unable to copy. Please copy the code manually.');
-    }
   };
 
   return (
@@ -474,19 +459,16 @@ export function OrgClassDetailPage() {
         <Card className="space-y-4 p-5">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div className="grow max-w-md">
-              <label htmlFor="roster-search" className="input-label">
-                Search students
-              </label>
               <div className="flex gap-2">
-                <input
-                  id="roster-search"
-                  className="input-field w-full"
+                <SearchInput
+                  label="Search students"
                   placeholder="Name or email…"
                   value={rosterDraft}
-                  onChange={(e) => setRosterDraft(e.target.value)}
+                  onValueChange={setRosterDraft}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') applyRosterSearch();
                   }}
+                  className="grow"
                 />
                 <Button variant="secondary" onClick={applyRosterSearch}>
                   Search
@@ -498,18 +480,18 @@ export function OrgClassDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 {eligibleOrgStudents.length > 0 && (
                   <div className="flex items-center gap-1.5">
-                    <select
-                      className="input-field text-xs font-mono h-9"
+                    <Select
+                      aria-label="Existing student to enroll"
+                      size="sm"
+                      inline
+                      placeholder="Enroll existing student…"
                       value={selectedStudentToEnroll}
                       onChange={(e) => setSelectedStudentToEnroll(e.target.value)}
-                    >
-                      <option value="">Enroll existing student…</option>
-                      {eligibleOrgStudents.map((s) => (
-                        <option key={s.userId} value={String(s.userId)}>
-                          {s.fullName ? `${s.fullName} (${s.email})` : s.email}
-                        </option>
-                      ))}
-                    </select>
+                      options={eligibleOrgStudents.map((s) => ({
+                        value: String(s.userId),
+                        label: s.fullName ? `${s.fullName} (${s.email})` : s.email,
+                      }))}
+                    />
                     <Button
                       size="sm"
                       variant="secondary"
@@ -530,8 +512,8 @@ export function OrgClassDetailPage() {
                     </Button>
                   </div>
                 )}
-                <Button variant="primary" size="sm" onClick={openInviteDrawer}>
-                  + Invite New
+                <Button variant="primary" size="sm" iconName="plus" onClick={openInviteDrawer}>
+                  Invite new
                 </Button>
               </div>
             )}
@@ -580,7 +562,9 @@ export function OrgClassDetailPage() {
       <TabPanel idPrefix="class-detail" id="progress" active={activeTab === 'progress'}>
         <div className="space-y-6">
           {classProgress.isLoading ? (
-            <LoadingState label="Loading cohort progress…" />
+            <LoadingState
+              stages={['Loading cohort progress', 'Totalling lesson completions', 'Almost ready']}
+            />
           ) : classProgress.isError ? (
             <ErrorState
               message={classProgress.error?.message ?? 'Unable to load cohort progress.'}
@@ -606,7 +590,13 @@ export function OrgClassDetailPage() {
               {selectedProgressUserId !== null ? (
                 <div id="cohort-student-progress-detail" className="mt-8">
                   {studentDetail.isLoading ? (
-                    <LoadingState label="Loading student detail…" />
+                    <LoadingState
+                      stages={[
+                        'Loading student detail',
+                        'Fetching module progress',
+                        'Almost ready',
+                      ]}
+                    />
                   ) : studentDetail.isError || !studentDetail.data ? (
                     <ErrorState
                       message={studentDetail.error?.message ?? 'Unable to load student detail.'}
@@ -662,12 +652,12 @@ export function OrgClassDetailPage() {
           <Card className="p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <h3 className="text-base font-semibold text-card-foreground">Cohort Invitations</h3>
+                <h3 className="text-base font-semibold text-card-foreground">Cohort invitations</h3>
               </div>
               <div className="flex items-center gap-2">
                 {canInvite && (
                   <Button variant="primary" size="sm" iconName="plus" onClick={openInviteDrawer}>
-                    Invite Students
+                    Invite students
                   </Button>
                 )}
               </div>
@@ -717,7 +707,7 @@ export function OrgClassDetailPage() {
           <Card className="p-6 space-y-4">
             <div>
               <h3 className="text-base font-semibold text-card-foreground">
-                Lead Professor Assignment
+                Lead professor assignment
               </h3>
             </div>
 
@@ -756,13 +746,12 @@ export function OrgClassDetailPage() {
                       {joinCode.code}
                     </code>
                     <div className="flex items-center gap-2">
-                      <Button
-                        variant="secondary"
+                      <CopyButton
+                        variant="text"
                         size="sm"
-                        onClick={() => void handleCopyJoinCode()}
-                      >
-                        {codeCopied ? 'Copied' : 'Copy code'}
-                      </Button>
+                        value={joinCode.code}
+                        label="Copy code"
+                      />
                       <Button
                         size="sm"
                         onClick={handleGenerateJoinCode}
@@ -778,10 +767,7 @@ export function OrgClassDetailPage() {
                 </div>
               ) : (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <p className="text-sm text-card-foreground">
-                    No active code shown. Generate one to let students join without an email
-                    invitation.
-                  </p>
+                  <p className="text-sm text-card-foreground">No active join code.</p>
                   <Button
                     size="sm"
                     onClick={handleGenerateJoinCode}
@@ -794,28 +780,28 @@ export function OrgClassDetailPage() {
             </Card>
           )}
 
-          {/* Danger Zone */}
-          <Card className="p-6 space-y-4 border-red-500/40 bg-red-500/5">
+          {/* Danger zone */}
+          <Card className="p-6 space-y-4 border-error/40 bg-error/5">
             <div>
-              <h3 className="text-base font-semibold text-red-500">Danger Zone</h3>
+              <h3 className="text-base font-semibold text-error">Danger zone</h3>
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
-              <p className="text-sm font-semibold text-card-foreground">Withdraw All Students</p>
+              <p className="text-sm font-semibold text-card-foreground">Withdraw all students</p>
               <Button
                 variant="danger"
                 size="sm"
                 disabled={klass.studentCount === 0}
                 onClick={() => setWithdrawAllOpen(true)}
               >
-                Withdraw All Students
+                Withdraw all students
               </Button>
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <p className="text-sm font-semibold text-card-foreground">Delete Class</p>
+              <p className="text-sm font-semibold text-card-foreground">Delete class</p>
               <Button variant="danger" size="sm" onClick={() => setDeleteClassOpen(true)}>
-                Delete Class
+                Delete class
               </Button>
             </div>
           </Card>
@@ -838,6 +824,7 @@ export function OrgClassDetailPage() {
       {withdrawAllOpen && (
         <ConfirmDialog
           open
+          tone="danger"
           title="Withdraw all students"
           onCancel={() => setWithdrawAllOpen(false)}
           onConfirm={async () => {
@@ -856,15 +843,17 @@ export function OrgClassDetailPage() {
               setWithdrawAllOpen(false);
             }
           }}
-          confirmLabel="Withdraw All"
+          confirmLabel="Withdraw all"
           isLoading={withdraw.isPending}
           message={`Are you sure you want to withdraw all ${klass.studentCount} students from this cohort? Their historical progress is kept safe.`}
+          consequence={`Withdraws all ${klass.studentCount} students from the roster in one pass. Their progress history is preserved, and they can be enrolled again later.`}
         />
       )}
 
       {deleteClassOpen && (
         <ConfirmDialog
           open
+          tone="danger"
           title="Delete class"
           onCancel={() => setDeleteClassOpen(false)}
           onConfirm={() =>
@@ -877,9 +866,13 @@ export function OrgClassDetailPage() {
               onError: (error) => toast.error(error.message),
             })
           }
-          confirmLabel="Delete Class"
+          confirmLabel="Delete class"
+          statusLabels={{ loading: 'Deleting…', success: 'Deleted', error: "Couldn't delete" }}
           isLoading={deleteClass.isPending}
           message={`Permanently delete "${klass.className}" and its ${klass.studentCount} enrollment(s)? Active join codes and invitations will be revoked. This cannot be undone.`}
+          consequence={`Deletes "${klass.className}", its roster of ${klass.studentCount} enrollment(s), its invitations and its active join codes. This can't be undone.`}
+          confirmText={klass.className}
+          confirmTextLabel={`Type "${klass.className}" to confirm deletion`}
         />
       )}
     </div>

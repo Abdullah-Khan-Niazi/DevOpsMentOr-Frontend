@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { Icon } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { AuthContextPanel } from './AuthContextPanel';
 
@@ -16,11 +17,8 @@ export function AuthLayout({ title, children }: AuthLayoutProps) {
       <main className="auth-panel">
         <div className="auth-panel__inner">
           <div className="mb-4">
-            <Link
-              to={ROUTES.HOME}
-              className="inline-flex items-center gap-1.5 text-xs font-mono text-muted hover:text-card-foreground transition-colors group select-none py-1"
-            >
-              <span className="group-hover:-translate-x-0.5 transition-transform">←</span>
+            <Link to={ROUTES.HOME} className="auth-back-link">
+              <Icon name="arrow-left" size={16} className="auth-back-link__icon" />
               <span>Back to Homepage</span>
             </Link>
           </div>

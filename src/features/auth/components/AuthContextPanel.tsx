@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { SiteLogo } from '@/shared/components';
+import { Icon, SiteLogo } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 
 const FACTS = [
@@ -14,7 +14,7 @@ export function AuthContextPanel() {
       <div className="auth-context__inner">
         <Link
           to={ROUTES.HOME}
-          className="auth-context__logo-link block hover:opacity-80 transition-opacity"
+          className="auth-context__logo-link"
           title="Return to DevOpsMentOr Homepage"
         >
           <SiteLogo />
@@ -31,9 +31,7 @@ export function AuthContextPanel() {
         <ul className="auth-facts">
           {FACTS.map((fact) => (
             <li key={fact} className="auth-facts__item">
-              <span className="auth-facts__tick" aria-hidden="true">
-                →
-              </span>
+              <Icon name="check" size={16} className="auth-facts__tick" />
               {fact}
             </li>
           ))}

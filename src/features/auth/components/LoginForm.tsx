@@ -3,9 +3,12 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
-import { Button, Input, PasswordInput, toast } from '@/shared/components';
+import { Button, Input, InlineAlert, PasswordInput } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
+import { precise } from '@/shared/validation';
 import { safeRedirectPath } from '@/shared/utils';
+import { describeAuthFailure } from '@/shared/utils';
+import { TWO_FACTOR_CODE } from '../utils/authErrors';
 import { useAuthStore } from '../stores/authStore';
 import { useLogin, useOAuthLogin, useVerifyEmail, useResendVerification } from '../hooks';
 import { getDefaultRouteForUser } from '../utils/rbac';
@@ -13,34 +16,11 @@ import { OAuthButton } from './OAuthButton';
 import { OtpInputGroup } from './OtpInputGroup';
 
 const loginSchema = z.object({
-  email: z.string().email('Enter a valid email address'),
-  password: z.string().min(1, 'Password is required'),
+  email: precise.email(),
+  password: precise.passwordRequired(),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
-
-// TWO_FACTOR_REQUIRED: backend returns 403 with this exact message when the
-// user has 2FA enabled but no TOTP code was supplied. The form switches to a
-// separate 6-digit step and re-submits credentials + code.
-const TWO_FACTOR_CODE = 'TWO_FACTOR_REQUIRED';
-
-/** Map backend error codes to user-facing messages. */
-function friendlyError(raw: string): string {
-  switch (raw) {
-    case 'INCORRECT_PASSWORD':
-      return 'Incorrect password. Please try again.';
-    case 'ACCOUNT_BANNED':
-      return 'Your account has been suspended. Contact support for help.';
-    case 'ACCOUNT_INACTIVE':
-      return 'Your account is inactive. Contact support to reactivate it.';
-    case 'ACCOUNT_NOT_VERIFIED':
-      return 'Please verify your email before signing in.';
-    case TWO_FACTOR_CODE:
-      return ''; // handled by the TOTP step — no inline error
-    default:
-      return raw;
-  }
-}
 
 export function LoginForm() {
   const navigate = useNavigate();
@@ -66,29 +46,13 @@ export function LoginForm() {
   const {
     register,
     handleSubmit,
-    setError,
     clearErrors,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
+    mode: 'onTouched',
     defaultValues: { email: '', password: '' },
   });
-
-  useEffect(() => {
-    if (!isError || !error) return;
-    const msg = error.message;
-    if (msg === 'INCORRECT_PASSWORD') {
-      setError('password', {
-        type: 'manual',
-        message: 'Incorrect password. Please verify and try again.',
-      });
-    } else if (msg === 'USER_NOT_FOUND' || msg === 'INVALID_CREDENTIALS') {
-      setError('email', {
-        type: 'manual',
-        message: 'No account found matching this email or username.',
-      });
-    }
-  }, [isError, error, setError]);
 
   const redirectTo = () => {
     const params = new URLSearchParams(location.search);
@@ -107,6 +71,12 @@ export function LoginForm() {
   // Use the user email from the response when available, fall back to the
   // submitted email so we can show the prompt even for the 403 case.
   const emailForVerify = data?.data.user.email || submittedEmail;
+
+  // The one inline reason shown above the submit button. Never a toast.
+  const signInFailure =
+    isError && !needsVerification && !twoFactorRequired
+      ? describeAuthFailure(error, 'sign in')
+      : null;
 
   const onSubmit = (values: LoginFormValues) => {
     clearErrors();
@@ -135,13 +105,13 @@ export function LoginForm() {
             void navigate(defaultRoute, { replace: true });
           }
         },
-        onError: (err) => toast.error(friendlyError(err.message)),
       },
     );
   };
 
   const backToCredentials = () => {
     setTotpCode('');
+    setVerifyCode('');
     reset();
   };
 
@@ -152,12 +122,13 @@ export function LoginForm() {
       {
         onSuccess: () => {
           setResendCooldown(60);
-          toast.success('A fresh verification code has been sent.');
         },
-        onError: (err) => toast.error(err.message),
       },
     );
   };
+
+  const verifyFailure = verify.isError ? describeAuthFailure(verify.error, 'verify') : null;
+  const resendFailure = resend.isError ? describeAuthFailure(resend.error, 'send a code') : null;
 
   // ── Unverified email step ────────────────────────────────────────────────
   if (needsVerification) {
@@ -176,16 +147,14 @@ export function LoginForm() {
             autoFocus
           />
 
-          {verify.isError ? (
-            <p className="auth-alert auth-alert--error" role="alert">
-              {friendlyError(verify.error.message)}
-            </p>
-          ) : null}
+          {verifyFailure ? <InlineAlert tone="error">{verifyFailure}</InlineAlert> : null}
+          {resendFailure ? <InlineAlert tone="error">{resendFailure}</InlineAlert> : null}
 
           <Button
             type="button"
             className="w-full"
-            isLoading={verify.isPending}
+            status={verify.isPending ? 'loading' : 'idle'}
+            statusLabels={{ loading: 'Verifying your email…' }}
             disabled={verifyCode.length < 6}
             onClick={submitVerification}
           >
@@ -198,16 +167,13 @@ export function LoginForm() {
             onClick={resendLoginCode}
             disabled={verify.isPending || resend.isPending || resendCooldown > 0}
           >
-            {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend code'}
+            {resendCooldown > 0 ? `Code sent. Resend in ${resendCooldown}s` : 'Resend code'}
           </button>
 
           <button
             type="button"
             className="auth-link auth-link--end"
-            onClick={() => {
-              setVerifyCode('');
-              reset();
-            }}
+            onClick={backToCredentials}
             disabled={verify.isPending}
           >
             Back to sign in
@@ -219,6 +185,8 @@ export function LoginForm() {
 
   // ── Two-factor step ──────────────────────────────────────────────────────
   if (twoFactorRequired && credentials) {
+    const totpFailure =
+      isError && error.message !== TWO_FACTOR_CODE ? describeAuthFailure(error, 'sign in') : null;
     return (
       <div className="flex flex-col gap-6">
         <p className="auth-sub">Enter the 6-digit code from your authenticator app.</p>
@@ -231,16 +199,13 @@ export function LoginForm() {
             autoFocus
           />
 
-          {isError && !twoFactorRequired ? (
-            <p className="auth-alert auth-alert--error" role="alert">
-              {friendlyError(error.message)}
-            </p>
-          ) : null}
+          {totpFailure ? <InlineAlert tone="error">{totpFailure}</InlineAlert> : null}
 
           <Button
             type="button"
             className="w-full"
-            isLoading={isPending}
+            status={isPending ? 'loading' : 'idle'}
+            statusLabels={{ loading: 'Checking your code…' }}
             disabled={totpCode.length < 6}
             onClick={submitTotp}
           >
@@ -264,6 +229,12 @@ export function LoginForm() {
   return (
     <div className="flex flex-col gap-6">
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+        {signInFailure ? (
+          <InlineAlert tone="error" title="Couldn't sign in">
+            {signInFailure}
+          </InlineAlert>
+        ) : null}
+
         <Input
           label="Email address"
           type="email"
@@ -286,18 +257,12 @@ export function LoginForm() {
           </Link>
         </div>
 
-        {isError &&
-        !twoFactorRequired &&
-        !needsVerification &&
-        error.message !== 'INCORRECT_PASSWORD' &&
-        error.message !== 'USER_NOT_FOUND' &&
-        error.message !== 'INVALID_CREDENTIALS' ? (
-          <p className="auth-alert auth-alert--error" role="alert">
-            {friendlyError(error.message)}
-          </p>
-        ) : null}
-
-        <Button type="submit" className="w-full" isLoading={isPending}>
+        <Button
+          type="submit"
+          className="w-full"
+          status={isPending ? 'loading' : 'idle'}
+          statusLabels={{ loading: 'Signing in…' }}
+        >
           Sign in
         </Button>
       </form>

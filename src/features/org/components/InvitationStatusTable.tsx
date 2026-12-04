@@ -1,20 +1,10 @@
 import { useState, useMemo } from 'react';
-import { Button, EmptyState, Icon } from '@/shared/components';
+import { Button, EmptyState, Icon, SortableHeader, type IconName } from '@/shared/components';
 import type { InvitationDto } from '../types';
 import { OrgTableSkeleton } from './OrgTableSkeleton';
 
 type SortColumn = 'inviteeEmail' | 'status' | 'createdAt' | 'expiresAt';
 type SortDirection = 'asc' | 'desc';
-
-function SortIcon({ active, direction }: { active: boolean; direction: SortDirection }) {
-  return (
-    <span
-      className={`inline-block ml-1 transition-opacity ${active ? 'opacity-100 font-bold' : 'opacity-30'}`}
-    >
-      <Icon name={active ? (direction === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort'} size={14} />
-    </span>
-  );
-}
 
 interface InvitationStatusTableProps {
   invitations: InvitationDto[];
@@ -29,6 +19,13 @@ const STATUS_LABEL: Record<InvitationDto['status'], string> = {
   accepted: 'Accepted',
   declined: 'Declined',
   expired: 'Expired',
+};
+
+const STATUS_META: Record<InvitationDto['status'], { icon: IconName; tone: string }> = {
+  pending: { icon: 'clock', tone: 'text-warning' },
+  accepted: { icon: 'check-circle', tone: 'text-success' },
+  declined: { icon: 'block', tone: 'text-error' },
+  expired: { icon: 'hourglass', tone: 'text-muted' },
 };
 
 /** F3 contract §10: invitation status table with column sorting and per-row resend action. */
@@ -95,86 +92,57 @@ export function InvitationStatusTable({
     <div className="w-full max-w-full overflow-x-auto">
       <table className="w-full text-left text-sm border-collapse">
         <thead>
-          <tr className="text-xs uppercase tracking-wide text-muted font-mono">
-            <th
+          <tr className="text-xs text-muted">
+            <SortableHeader
+              column="inviteeEmail"
+              activeColumn={sortCol}
+              direction={sortDir}
+              onSort={handleSort}
               className="px-4 py-3 font-medium"
-              aria-sort={
-                sortCol === 'inviteeEmail'
-                  ? sortDir === 'asc'
-                    ? 'ascending'
-                    : 'descending'
-                  : 'none'
-              }
             >
-              <button
-                type="button"
-                onClick={() => handleSort('inviteeEmail')}
-                className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-              >
-                Invitee Email <SortIcon active={sortCol === 'inviteeEmail'} direction={sortDir} />
-              </button>
-            </th>
-            <th
+              Invitee email
+            </SortableHeader>
+            <SortableHeader
+              column="status"
+              activeColumn={sortCol}
+              direction={sortDir}
+              onSort={handleSort}
               className="px-4 py-3 font-medium"
-              aria-sort={
-                sortCol === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-              }
             >
-              <button
-                type="button"
-                onClick={() => handleSort('status')}
-                className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-              >
-                Status <SortIcon active={sortCol === 'status'} direction={sortDir} />
-              </button>
-            </th>
-            <th
+              Status
+            </SortableHeader>
+            <SortableHeader
+              column="createdAt"
+              activeColumn={sortCol}
+              direction={sortDir}
+              onSort={handleSort}
               className="px-4 py-3 font-medium"
-              aria-sort={
-                sortCol === 'createdAt' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-              }
             >
-              <button
-                type="button"
-                onClick={() => handleSort('createdAt')}
-                className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-              >
-                Sent On <SortIcon active={sortCol === 'createdAt'} direction={sortDir} />
-              </button>
-            </th>
-            <th
+              Sent on
+            </SortableHeader>
+            <SortableHeader
+              column="expiresAt"
+              activeColumn={sortCol}
+              direction={sortDir}
+              onSort={handleSort}
               className="px-4 py-3 font-medium"
-              aria-sort={
-                sortCol === 'expiresAt' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-              }
             >
-              <button
-                type="button"
-                onClick={() => handleSort('expiresAt')}
-                className="inline-flex cursor-pointer select-none items-center rounded-sm hover:text-card-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-              >
-                Expires On <SortIcon active={sortCol === 'expiresAt'} direction={sortDir} />
-              </button>
-            </th>
-            {canResend ? <th className="px-4 py-3 font-medium text-right">Actions</th> : null}
+              Expires on
+            </SortableHeader>
+            {canResend ? <th className="px-4 py-3 text-right font-medium">Actions</th> : null}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="enter-stagger">
           {sortedInvitations.map((invite) => (
-            <tr key={invite.invitationId} className="hover:bg-surface/80 transition-colors">
+            <tr key={invite.invitationId} className="hover:bg-(--surface-hover)">
               <td className="px-4 py-3.5 font-mono text-xs font-semibold text-card-foreground">
                 {invite.inviteeEmail}
               </td>
               <td className="px-4 py-3.5">
                 <span
-                  className={
-                    invite.status === 'accepted'
-                      ? 'text-success'
-                      : invite.status === 'pending'
-                        ? 'text-warning'
-                        : 'text-muted'
-                  }
+                  className={`inline-flex items-center gap-1.5 text-xs font-medium ${STATUS_META[invite.status].tone}`}
                 >
+                  <Icon name={STATUS_META[invite.status].icon} size={16} />
                   {STATUS_LABEL[invite.status]}
                 </span>
               </td>

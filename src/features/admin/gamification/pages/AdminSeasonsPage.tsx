@@ -2,13 +2,19 @@ import '../styles/gamification-admin.css';
 import { useState } from 'react';
 import {
   Button,
+  type ButtonStatus,
   Card,
+  Checkbox,
   Drawer,
   EmptyState,
   ErrorState,
+  Input,
+  InlineAlert,
   PageHeader,
-  toast,
+  Textarea,
 } from '@/shared/components';
+import { getErrorMessage } from '@/shared/services/apiError';
+import { requiredMessage } from '@/shared/validation';
 import { AdminSeasonsSkeleton } from './AdminSeasonsSkeleton';
 import { useAdminSeasons } from '../hooks/useAdminGamification';
 import type { CreateSeasonPayload, SeasonContentPayload, UpdateSeasonPayload } from '../types';
@@ -67,6 +73,13 @@ export function AdminSeasonsPage() {
   const [draft, setDraft] = useState<SeasonDraft | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<ButtonStatus>('idle');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<string | null>(null);
+  const [rowResult, setRowResult] = useState<{
+    id: number;
+    status: ButtonStatus;
+  } | null>(null);
 
   const openCreate = (): void => {
     setEditingId(null);
@@ -89,6 +102,8 @@ export function AdminSeasonsPage() {
   };
 
   const close = (): void => {
+    setFormError(null);
+    setSaveStatus('idle');
     setDraft(null);
     setEditingId(null);
   };
@@ -96,22 +111,24 @@ export function AdminSeasonsPage() {
   const save = (): void => {
     if (!draft) return;
     if (!draft.seasonName.trim()) {
-      toast.error('Season name is required.');
+      setFormError(requiredMessage('Season name'));
       return;
     }
     if (!Number.isInteger(Number(draft.seasonNumber)) || Number(draft.seasonNumber) <= 0) {
-      toast.error('Season number must be a positive integer.');
+      setFormError('Season number must be a whole number of 1 or more, like 1');
       return;
     }
     if (!draft.startDate || !draft.endDate) {
-      toast.error('Start and end dates are required.');
+      setFormError('Choose both a start date and an end date');
       return;
     }
     if (draft.endDate <= draft.startDate) {
-      toast.error('End date must be after the start date.');
+      setFormError('End date must be after the start date. Move it later than the start date');
       return;
     }
+    setFormError(null);
     setSaving(true);
+    setSaveStatus('idle');
     const payload: CreateSeasonPayload = toPayload(draft);
     const updatePayload: UpdateSeasonPayload =
       editingId !== null
@@ -124,12 +141,10 @@ export function AdminSeasonsPage() {
         ? update.mutateAsync({ seasonId: editingId, payload: updatePayload })
         : create.mutateAsync(payload);
     request
-      .then(() => {
-        toast.success(editingId !== null ? 'Season updated.' : 'Season created.');
-        close();
-      })
+      .then(() => setSaveStatus('success'))
       .catch((err: unknown) => {
-        toast.error((err as { message?: string }).message ?? 'Could not save the season.');
+        setSaveStatus('error');
+        setFormError(getErrorMessage(err, 'The season was not saved. Try again.'));
       })
       .finally(() => setSaving(false));
   };
@@ -137,13 +152,14 @@ export function AdminSeasonsPage() {
   const toggleActive = (seasonId: number): void => {
     const season = (query.data ?? []).find((item) => item.seasonId === seasonId);
     if (!season) return;
+    setRowError(null);
+    setRowResult(null);
     update
       .mutateAsync({ seasonId, payload: { isActive: !season.isActive } })
-      .then(() => {
-        toast.success(season.isActive ? 'Season deactivated.' : 'Season activated.');
-      })
+      .then(() => setRowResult({ id: seasonId, status: 'success' }))
       .catch((err: unknown) => {
-        toast.error((err as { message?: string }).message ?? 'Could not update the season.');
+        setRowResult({ id: seasonId, status: 'error' });
+        setRowError(getErrorMessage(err, `${season.seasonName} was not updated. Try again.`));
       });
   };
 
@@ -193,56 +209,69 @@ export function AdminSeasonsPage() {
         <EmptyState icon="calendar" title="No seasons yet" />
       ) : (
         <Card>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Season</th>
-                <th>Number</th>
-                <th>Start</th>
-                <th>End</th>
-                <th>Status</th>
-                <th aria-label="actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {(query.data ?? []).map((season) => (
-                <tr key={season.seasonId}>
-                  <td>
-                    <strong>{season.seasonName}</strong>
-                  </td>
-                  <td>{season.seasonNumber}</td>
-                  <td>{season.startDate}</td>
-                  <td>{season.endDate}</td>
-                  <td>{season.isActive ? 'Active' : 'Inactive'}</td>
-                  <td>
-                    <div className="admin-table__actions">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => openEdit(season.seasonId)}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => toggleActive(season.seasonId)}
-                        isLoading={
-                          update.isPending && update.variables?.seasonId === season.seasonId
-                        }
-                        disabled={update.isPending}
-                      >
-                        {season.isActive ? 'Deactivate' : 'Activate'}
-                      </Button>
-                    </div>
-                  </td>
+          <div className="gamification-admin__scroll">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Season</th>
+                  <th>Number</th>
+                  <th>Start</th>
+                  <th>End</th>
+                  <th>Status</th>
+                  <th aria-label="actions" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {(query.data ?? []).map((season) => (
+                  <tr key={season.seasonId}>
+                    <td>
+                      <strong>{season.seasonName}</strong>
+                    </td>
+                    <td>{season.seasonNumber}</td>
+                    <td>{season.startDate}</td>
+                    <td>{season.endDate}</td>
+                    <td>{season.isActive ? 'Active' : 'Inactive'}</td>
+                    <td>
+                      <div className="admin-table__actions">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => openEdit(season.seasonId)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => toggleActive(season.seasonId)}
+                          status={
+                            update.isPending && update.variables?.seasonId === season.seasonId
+                              ? 'loading'
+                              : rowResult?.id === season.seasonId
+                                ? rowResult.status
+                                : 'idle'
+                          }
+                          statusLabels={{
+                            loading: 'Saving…',
+                            success: 'Saved',
+                            error: "Couldn't save",
+                          }}
+                          onStatusSettled={() => setRowResult(null)}
+                          disabled={update.isPending}
+                        >
+                          {season.isActive ? 'Deactivate' : 'Activate'}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
 
+      {rowError ? <InlineAlert tone="error">{rowError}</InlineAlert> : null}
       {draft ? (
         <Drawer
           open
@@ -254,61 +283,64 @@ export function AdminSeasonsPage() {
               <Button variant="ghost" onClick={requestClose}>
                 Cancel
               </Button>
-              <Button onClick={save} isLoading={saving}>
+              <Button
+                onClick={save}
+                status={saving ? 'loading' : saveStatus}
+                statusLabels={{
+                  loading: 'Saving…',
+                  success: 'Saved',
+                  error: "Couldn't save",
+                }}
+                onStatusSettled={(settled) => {
+                  setSaveStatus('idle');
+                  if (settled === 'success') close();
+                }}
+              >
                 {editingId !== null ? 'Save changes' : 'Create season'}
               </Button>
             </>
           )}
         >
+          {formError ? <InlineAlert tone="error">{formError}</InlineAlert> : null}
           <div className="gamification-admin__form">
             <div className="gamification-admin__grid">
-              <label className="input-label">
-                Season name
-                <input
-                  className="input-field"
-                  value={draft.seasonName}
-                  onChange={(e) => setDraft({ ...draft, seasonName: e.target.value })}
-                />
-              </label>
-              <label className="input-label">
-                Season number
-                <input
-                  className="input-field"
-                  type="number"
-                  min={1}
-                  value={draft.seasonNumber}
-                  onChange={(e) => setDraft({ ...draft, seasonNumber: e.target.value })}
-                />
-              </label>
-            </div>
-            <label className="input-label">
-              Description
-              <textarea
-                className="input-field"
-                rows={2}
-                value={draft.description}
-                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+              <Input
+                id="season-name"
+                label="Season name"
+                value={draft.seasonName}
+                onChange={(e) => setDraft({ ...draft, seasonName: e.target.value })}
               />
-            </label>
+              <Input
+                id="season-number"
+                label="Season number"
+                type="number"
+                min={1}
+                value={draft.seasonNumber}
+                onChange={(e) => setDraft({ ...draft, seasonNumber: e.target.value })}
+              />
+            </div>
+            <Textarea
+              id="season-description"
+              label="Description"
+              rows={2}
+              value={draft.description}
+              onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+            />
             <div className="gamification-admin__grid">
-              <label className="input-label">
-                Start date
-                <input
-                  className="input-field"
-                  type="date"
-                  value={draft.startDate}
-                  onChange={(e) => setDraft({ ...draft, startDate: e.target.value })}
-                />
-              </label>
-              <label className="input-label">
-                End date
-                <input
-                  className="input-field"
-                  type="date"
-                  value={draft.endDate}
-                  onChange={(e) => setDraft({ ...draft, endDate: e.target.value })}
-                />
-              </label>
+              <Input
+                id="season-start"
+                label="Start date"
+                type="date"
+                value={draft.startDate}
+                onChange={(e) => setDraft({ ...draft, startDate: e.target.value })}
+              />
+              <Input
+                id="season-end"
+                label="End date"
+                type="date"
+                value={draft.endDate}
+                onChange={(e) => setDraft({ ...draft, endDate: e.target.value })}
+              />
             </div>
 
             {editingId !== null ? (
@@ -316,34 +348,27 @@ export function AdminSeasonsPage() {
                 <legend>Season content (labs)</legend>
                 {draft.content.map((row, index) => (
                   <div key={index} className="gamification-admin__content-row">
-                    <label className="input-label">
-                      Lab ID
-                      <input
-                        className="input-field"
-                        type="number"
-                        min={1}
-                        value={row.contentId}
-                        onChange={(e) => updateContentRow(index, { contentId: e.target.value })}
-                      />
-                    </label>
-                    <label className="input-label">
-                      Release order
-                      <input
-                        className="input-field"
-                        type="number"
-                        min={0}
-                        value={row.releaseOrder}
-                        onChange={(e) => updateContentRow(index, { releaseOrder: e.target.value })}
-                      />
-                    </label>
-                    <label className="gamification-admin__check">
-                      <input
-                        type="checkbox"
-                        checked={row.isReleased}
-                        onChange={(e) => updateContentRow(index, { isReleased: e.target.checked })}
-                      />
-                      Released
-                    </label>
+                    <Input
+                      id={`season-content-${index}-lab`}
+                      label="Lab ID"
+                      type="number"
+                      min={1}
+                      value={row.contentId}
+                      onChange={(e) => updateContentRow(index, { contentId: e.target.value })}
+                    />
+                    <Input
+                      id={`season-content-${index}-order`}
+                      label="Release order"
+                      type="number"
+                      min={0}
+                      value={row.releaseOrder}
+                      onChange={(e) => updateContentRow(index, { releaseOrder: e.target.value })}
+                    />
+                    <Checkbox
+                      label="Released"
+                      checked={row.isReleased}
+                      onChange={(e) => updateContentRow(index, { isReleased: e.target.checked })}
+                    />
                     <Button variant="ghost" size="sm" onClick={() => removeContentRow(index)}>
                       Remove
                     </Button>
@@ -357,14 +382,11 @@ export function AdminSeasonsPage() {
               </fieldset>
             ) : null}
 
-            <label className="gamification-admin__check">
-              <input
-                type="checkbox"
-                checked={draft.isActive}
-                onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })}
-              />
-              Active
-            </label>
+            <Checkbox
+              label="Active"
+              checked={draft.isActive}
+              onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })}
+            />
           </div>
         </Drawer>
       ) : null}

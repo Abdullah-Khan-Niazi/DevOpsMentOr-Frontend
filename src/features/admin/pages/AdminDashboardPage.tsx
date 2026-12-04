@@ -1,7 +1,16 @@
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, EmptyState, ErrorState, PageHeader, TabSwitcher } from '@/shared/components';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  SearchInput,
+  TabSwitcher,
+} from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
+import { useCountUp } from '@/shared/hooks';
 import {
   ActivityLineChart,
   FluidFunnelChart,
@@ -126,8 +135,19 @@ export function AdminDashboardPage() {
       toSparklineLevels(data?.kpis?.peakActivity?.sevenDayDistribution?.map((p) => p.count)),
     [data],
   );
-  const podsLevels = useMemo(() => data?.kpis?.sparklines?.pods, [data]);
-  const computeLevels = useMemo(() => data?.kpis?.sparklines?.compute, [data]);
+  const hostTelemetry = data?.kpis?.hostTelemetry;
+  const podsLevels = useMemo(
+    () =>
+      data?.kpis?.sparklines?.pods ??
+      toSparklineLevels(hostTelemetry?.sevenDayHistory?.map((p) => p.allocatedContainers ?? 0)),
+    [data, hostTelemetry],
+  );
+  const computeLevels = useMemo(
+    () =>
+      data?.kpis?.sparklines?.compute ??
+      toSparklineLevels(hostTelemetry?.history?.map((p) => p.memoryPercent)),
+    [data, hostTelemetry],
+  );
   const learnersLevels = useMemo(
     () =>
       data?.kpis?.sparklines?.learners ??
@@ -140,34 +160,29 @@ export function AdminDashboardPage() {
   return (
     <div className="space-y-6 w-full min-w-0 max-w-full">
       <PageHeader
-        title="Platform Dashboard"
+        title="Platform dashboard"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Link to={`${ROUTES.ADMIN_ORGANIZATIONS}?create=true`}>
-              <Button variant="primary" size="sm">
-                + New Organization
-              </Button>
-            </Link>
-            <Link to={ROUTES.ADMIN_USERS}>
-              <Button variant="secondary" size="sm">
-                User Governance
-              </Button>
-            </Link>
-            <Link to={ROUTES.ADMIN_AUDIT_LOGS}>
-              <Button variant="secondary" size="sm">
-                Audit Logs
-              </Button>
-            </Link>
-            <Link to={ROUTES.ADMIN_ANALYTICS}>
-              <Button variant="secondary" size="sm">
-                Platform Analytics
-              </Button>
-            </Link>
-            <Link to={ROUTES.ADMIN_SETTINGS}>
-              <Button variant="ghost" size="sm">
-                System Settings
-              </Button>
-            </Link>
+            <Button
+              variant="primary"
+              size="sm"
+              iconName="plus"
+              href={`${ROUTES.ADMIN_ORGANIZATIONS}?create=true`}
+            >
+              New organization
+            </Button>
+            <Button variant="secondary" size="sm" href={ROUTES.ADMIN_USERS}>
+              User governance
+            </Button>
+            <Button variant="secondary" size="sm" href={ROUTES.ADMIN_AUDIT_LOGS}>
+              Audit logs
+            </Button>
+            <Button variant="secondary" size="sm" href={ROUTES.ADMIN_ANALYTICS}>
+              Platform analytics
+            </Button>
+            <Button variant="ghost" size="sm" href={ROUTES.ADMIN_SETTINGS}>
+              System settings
+            </Button>
           </div>
         }
       />
@@ -179,7 +194,7 @@ export function AdminDashboardPage() {
       {data ? (
         <>
           {/* Executive Vitals Strip with DB-Driven NothingOS Sparklines & Context Tooltips */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 items-stretch w-full min-w-0 max-w-full">
+          <div className="enter-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4 items-stretch w-full min-w-0 max-w-full">
             {/* Total Registered Userbase */}
             <NothingKpiCard
               label="Registered Userbase"
@@ -197,17 +212,17 @@ export function AdminDashboardPage() {
               subtext={`${data.kpis.pwnbox?.pendingPods ?? 0} queued, ${data.kpis.pwnbox?.errorPods ?? 0} errors`}
               href={ROUTES.ADMIN_ANALYTICS}
               sparklineLevels={podsLevels}
-              accentValue="ACTIVE"
+              accentValue="Active"
               tooltipContext="Live lab environments currently running in the container orchestrator."
             />
 
             {/* Live Compute Allocation & Actual Consumption */}
             <NothingKpiCard
-              label="Compute Allocated & Used"
+              label="Compute allocated and used"
               value={`${data.kpis.pwnbox?.totalActiveRamGb ?? 0} GB`}
-              accentValue={`${data.kpis.pwnbox?.totalActiveCpuCores ?? 0} CORES ALLOC`}
+              accentValue={`${data.kpis.pwnbox?.totalActiveCpuCores ?? 0} cores allocated`}
               secondaryMetric={{
-                label: 'Consumed Live',
+                label: 'Consumed live',
                 value:
                   (data.kpis.pwnbox?.consumedRamMb ?? 0) > 0 &&
                   (data.kpis.pwnbox?.consumedRamGb ?? 0) < 1
@@ -249,8 +264,8 @@ export function AdminDashboardPage() {
             {/* Left: Fluid Progression Funnel */}
             <Card className="flex flex-col justify-between p-5 min-w-0 max-w-full overflow-hidden">
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider font-mono text-card-foreground mb-4">
-                  Learner Progression Funnel
+                <h2 className="mb-4 text-sm font-semibold text-card-foreground">
+                  Learner progression funnel
                 </h2>
                 <FluidFunnelChart stages={data.kpis.funnel ?? []} />
               </div>
@@ -259,8 +274,8 @@ export function AdminDashboardPage() {
             {/* Right: Hatched User Segmentation Pie Chart */}
             <Card className="flex flex-col justify-between p-5 min-w-0 max-w-full overflow-hidden">
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider font-mono text-card-foreground mb-4">
-                  User Role Distribution
+                <h2 className="mb-4 text-sm font-semibold text-card-foreground">
+                  User role distribution
                 </h2>
                 <HatchedPieChart
                   data={(data.kpis.userSegmentation ?? []).map((u) => ({
@@ -291,10 +306,10 @@ export function AdminDashboardPage() {
               {/* Traffic Density Curve in PKT (Day / 7D / Month) */}
               <Card className="flex flex-col justify-between p-5 min-w-0 max-w-full overflow-hidden">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-[0.6875rem] font-semibold uppercase tracking-wider font-mono text-card-foreground whitespace-nowrap">
-                    {trafficWindow === 'day' && '24-Hour Traffic Curve (PKT)'}
-                    {trafficWindow === '7d' && '7-Day Traffic Trajectory (PKT)'}
-                    {trafficWindow === 'month' && '30-Day Traffic Trajectory (PKT)'}
+                  <h2 className="whitespace-nowrap text-sm font-semibold text-card-foreground">
+                    {trafficWindow === 'day' && '24-hour traffic curve (PKT)'}
+                    {trafficWindow === '7d' && '7-day traffic trajectory (PKT)'}
+                    {trafficWindow === 'month' && '30-day traffic trajectory (PKT)'}
                   </h2>
 
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -304,15 +319,15 @@ export function AdminDashboardPage() {
                       onChange={setTrafficWindow}
                       items={[
                         { id: 'day', label: 'Day', icon: 'clock' },
-                        { id: '7d', label: 'Last 7D', icon: 'calendar' },
+                        { id: '7d', label: 'Last 7 days', icon: 'calendar' },
                         { id: 'month', label: 'Month', icon: 'chart' },
                       ]}
                     />
 
                     {data.kpis.peakActivity?.peakHour && (
-                      <div className="flex items-center gap-1 text-muted text-[0.625rem] font-mono shrink-0 whitespace-nowrap">
-                        <span className="text-[0.5625rem] uppercase">Peak</span>
-                        <span className="font-bold text-card-foreground">
+                      <div className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted">
+                        <span>Peak</span>
+                        <span className="font-semibold text-card-foreground">
                           {data.kpis.peakActivity.peakHour}
                         </span>
                       </div>
@@ -336,13 +351,13 @@ export function AdminDashboardPage() {
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="text-xs font-semibold uppercase tracking-wider font-mono text-card-foreground">
-                      Administrative Audit Stream
+                    <h2 className="text-sm font-semibold text-card-foreground">
+                      Administrative audit stream
                     </h2>
                   </div>
                   <Link
                     to={ROUTES.ADMIN_AUDIT_LOGS}
-                    className="text-xs font-mono text-muted hover:text-card-foreground transition-colors"
+                    className="text-xs text-muted [transition:color_var(--motion-color)] hover:text-card-foreground"
                   >
                     View all &rarr;
                   </Link>
@@ -350,15 +365,14 @@ export function AdminDashboardPage() {
 
                 {/* Audit Search & Action Category Filters */}
                 <div className="flex flex-col gap-2 pt-1">
-                  <input
-                    type="text"
-                    placeholder="Search by admin, action, or target ID..."
+                  <SearchInput
+                    size="sm"
+                    label="Search by admin, action, or target ID"
                     value={auditSearch}
-                    onChange={(e) => {
-                      setAuditSearch(e.target.value);
+                    onValueChange={(next) => {
+                      setAuditSearch(next);
                       setAuditPage(1);
                     }}
-                    className="w-full border border-border bg-surface px-3 py-1.5 text-xs font-mono text-card-foreground placeholder:text-muted focus:outline-none focus:border-accent rounded-md"
                   />
 
                   <TabSwitcher<AuditFilterCategory>
@@ -369,11 +383,11 @@ export function AdminDashboardPage() {
                       setAuditPage(1);
                     }}
                     items={[
-                      { id: 'ALL', label: 'ALL', icon: 'list' },
-                      { id: 'USER', label: 'USER', icon: 'users' },
-                      { id: 'ORG', label: 'ORG', icon: 'organization' },
-                      { id: 'AUTH', label: 'AUTH', icon: 'key' },
-                      { id: 'SETTING', label: 'SETTING', icon: 'settings' },
+                      { id: 'ALL', label: 'All', icon: 'list' },
+                      { id: 'USER', label: 'Users', icon: 'users' },
+                      { id: 'ORG', label: 'Orgs', icon: 'organization' },
+                      { id: 'AUTH', label: 'Auth', icon: 'key' },
+                      { id: 'SETTING', label: 'Settings', icon: 'settings' },
                     ]}
                   />
                 </div>
@@ -386,21 +400,19 @@ export function AdminDashboardPage() {
                     paginatedLogs.map((log) => (
                       <div
                         key={log.logId}
-                        className="py-2.5 px-2 hover:bg-surface/50 transition-colors font-mono space-y-1"
+                        className="space-y-1 px-2 py-2.5 font-mono [transition:background-color_var(--motion-color)] hover:bg-surface-hover"
                       >
                         <div className="flex items-center justify-between gap-3 text-xs">
-                          <span className="font-bold text-accent uppercase tracking-wide truncate">
-                            {log.action}
-                          </span>
-                          <span className="text-[0.625rem] text-muted whitespace-nowrap shrink-0">
+                          <span className="truncate font-semibold text-accent">{log.action}</span>
+                          <span className="shrink-0 whitespace-nowrap text-xs text-muted">
                             {formatPktDate(log.createdAt)}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between gap-2 text-[0.6875rem] text-muted">
-                          <span className="text-card-foreground truncate">
+                        <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                          <span className="truncate text-card-foreground">
                             {log.adminFullName ?? log.adminEmail}
                           </span>
-                          <span className="text-[0.6875rem] text-muted/80 whitespace-nowrap shrink-0">
+                          <span className="shrink-0 whitespace-nowrap text-xs text-muted">
                             &rarr; {log.targetType ?? 'system'}
                             {log.targetId ? ` #${log.targetId}` : ''}
                           </span>
@@ -413,7 +425,7 @@ export function AdminDashboardPage() {
 
               {/* Single Column Pagination Controls */}
               {totalAuditPages > 1 && (
-                <div className="flex items-center justify-between pt-3 text-xs font-mono text-muted">
+                <div className="flex items-center justify-between pt-3 font-mono text-xs text-muted">
                   <span>
                     Page {auditPage} of {totalAuditPages}
                   </span>
@@ -469,80 +481,66 @@ function NothingKpiCard({
   label: string;
   value: string | number;
   subtext: string;
-  href?: string;
+  href: string;
   sparklineLevels?: number[];
   accentValue?: string;
   secondaryMetric?: { label: string; value: string; subtext: string };
   tooltipContext?: string;
 }) {
-  const cardContent = (
-    <Card
-      tabIndex={0}
-      className="group relative flex flex-col justify-between p-4 transition-all duration-150 ease-out border border-border bg-surface hover:-translate-y-1 hover:border-ink hover:shadow-md hover:bg-surface-hover active:translate-y-0 active:scale-[0.99] focus-visible:ring-1 focus-visible:ring-accent focus-visible:outline-none cursor-pointer h-full select-none"
+  const counted = useCountUp(typeof value === 'number' ? value : null);
+  const displayValue = typeof value === 'number' ? (counted ?? value).toLocaleString() : value;
+
+  return (
+    <Link
+      to={href}
+      className="group block h-full rounded-md focus-visible:[box-shadow:var(--focus-ring)]"
     >
-      <div className="flex items-start justify-between">
-        <p
-          className="text-[0.6875rem] font-mono uppercase tracking-wider text-muted group-hover:text-card-foreground transition-colors"
-          title={tooltipContext}
-        >
-          {label}
-        </p>
-        {sparklineLevels && <PixelatedMiniSparkline levels={sparklineLevels} />}
-      </div>
-
-      {secondaryMetric ? (
-        <div className="my-2 grid grid-cols-2 gap-3 items-baseline">
-          <div className="min-w-0">
-            <p className="text-2xl font-bold font-mono tracking-tight text-card-foreground group-hover:text-accent transition-colors leading-tight">
-              {typeof value === 'number' ? value.toLocaleString() : value}
-            </p>
-            {accentValue && (
-              <p className="mt-0.5 text-[0.625rem] font-mono font-semibold text-muted">
-                {accentValue}
-              </p>
-            )}
-          </div>
-          <div className="min-w-0 pl-3">
-            <p className="text-[0.625rem] font-mono uppercase tracking-wider text-muted">
-              {secondaryMetric.label}
-            </p>
-            <p className="text-sm font-bold font-mono tracking-tight text-card-foreground leading-snug">
-              {secondaryMetric.value}
-            </p>
-            <p className="text-[0.625rem] font-mono text-muted leading-snug">
-              {secondaryMetric.subtext}
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="my-2">
-          <p className="text-2xl font-bold font-mono tracking-tight text-card-foreground group-hover:text-accent transition-colors">
-            {typeof value === 'number' ? value.toLocaleString() : value}
-            {accentValue && (
-              <span className="ml-2 text-xs font-mono text-accent">{accentValue}</span>
-            )}
+      <Card interactive className="flex h-full flex-col justify-between p-4">
+        <div className="flex items-start justify-between">
+          <p
+            className="text-xs text-muted [transition:color_var(--motion-color)] group-hover:text-card-foreground"
+            title={tooltipContext}
+          >
+            {label}
           </p>
+          {sparklineLevels && <PixelatedMiniSparkline levels={sparklineLevels} />}
         </div>
-      )}
 
-      <p className="text-xs text-muted group-hover:text-card-foreground/80 transition-colors pt-1.5 leading-snug">
-        {subtext}
-      </p>
-    </Card>
+        {secondaryMetric ? (
+          <div className="my-2 grid grid-cols-2 items-baseline gap-3">
+            <div className="min-w-0">
+              <p className="font-mono text-2xl font-bold leading-tight tracking-tight text-card-foreground [transition:color_var(--motion-color)] group-hover:text-accent">
+                {displayValue}
+              </p>
+              {accentValue && (
+                <p className="mt-0.5 font-mono text-xs font-semibold text-muted">{accentValue}</p>
+              )}
+            </div>
+            <div className="min-w-0 pl-3">
+              <p className="text-xs text-muted">{secondaryMetric.label}</p>
+              <p className="font-mono text-sm font-bold leading-snug tracking-tight text-card-foreground">
+                {secondaryMetric.value}
+              </p>
+              <p className="font-mono text-xs leading-snug text-muted">{secondaryMetric.subtext}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="my-2">
+            <p className="font-mono text-2xl font-bold tracking-tight text-card-foreground [transition:color_var(--motion-color)] group-hover:text-accent">
+              {displayValue}
+              {accentValue && (
+                <span className="ml-2 font-mono text-xs text-accent">{accentValue}</span>
+              )}
+            </p>
+          </div>
+        )}
+
+        <p className="pt-1.5 text-xs leading-snug text-muted [transition:color_var(--motion-color)] group-hover:text-card-foreground">
+          {subtext}
+        </p>
+      </Card>
+    </Link>
   );
-
-  if (href) {
-    return (
-      <Link
-        to={href}
-        className="block h-full outline-none focus-visible:ring-1 focus-visible:ring-accent"
-      >
-        {cardContent}
-      </Link>
-    );
-  }
-
-  return cardContent;
 }
 
 export default AdminDashboardPage;

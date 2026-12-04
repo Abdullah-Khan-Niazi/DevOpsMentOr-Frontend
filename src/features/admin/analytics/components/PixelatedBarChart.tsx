@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { EmptyState } from '@/shared/components';
+import '../styles/analytics-admin.css';
 
 export interface PixelatedBarPoint {
   label: string;
@@ -51,13 +52,13 @@ export function PixelatedBarChart({
           return (
             <div
               key={`${point.label}-${idx}`}
-              className="relative flex flex-col items-center flex-1 min-w-0 h-full justify-end cursor-pointer group"
+              className="relative flex flex-col items-center flex-1 min-w-0 h-full justify-end"
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx(null)}
             >
               {/* Floating Tooltip */}
               {isHovered && (
-                <div className="absolute bottom-full mb-2 z-50 pointer-events-none px-2 py-1 text-[0.6875rem] font-mono border border-border bg-surface text-card-foreground shadow-md whitespace-nowrap">
+                <div className="motion-fade-in absolute bottom-full mb-2 z-50 pointer-events-none px-2 py-1 text-caption font-mono border border-border bg-surface text-card-foreground shadow-md whitespace-nowrap">
                   <p className="font-semibold">{point.label}</p>
                   <p style={{ color }}>Value: {point.value.toLocaleString()}</p>
                   {point.secondaryValue !== undefined && (
@@ -69,7 +70,7 @@ export function PixelatedBarChart({
               )}
 
               {/* Stacked Vertical Segment Blocks */}
-              <div className="flex flex-col-reverse gap-[0.125rem] w-full max-w-[1.25rem] transition-opacity duration-150">
+              <div className="analytics-pixel-stack flex flex-col-reverse gap-[0.125rem] w-full max-w-[1.25rem]">
                 {Array.from({ length: segments }).map((_, segIdx) => {
                   const isPrimaryFilled = segIdx < filledPrimarySegments;
                   const isTotalFilled = segIdx < filledTotalSegments;
@@ -84,7 +85,7 @@ export function PixelatedBarChart({
                   return (
                     <div
                       key={segIdx}
-                      className="w-full h-[0.375rem] transition-colors duration-100"
+                      className="analytics-pixel-segment w-full h-[0.375rem]"
                       style={{
                         backgroundColor: bg,
                         opacity: isTotalFilled ? (isHovered ? 1 : 0.9) : 0.35,
@@ -99,7 +100,7 @@ export function PixelatedBarChart({
       </div>
 
       {/* Monospace X-Axis Labels */}
-      <div className="flex items-center justify-between pt-2 text-[0.625rem] font-mono text-muted uppercase tracking-wider w-full min-w-0 overflow-hidden">
+      <div className="flex items-center justify-between pt-2 text-micro font-mono text-muted w-full min-w-0 overflow-hidden">
         {data.map((point, idx) => {
           const showOnMobile =
             data.length <= 10 || idx === 0 || idx === data.length - 1 || idx % 4 === 0;

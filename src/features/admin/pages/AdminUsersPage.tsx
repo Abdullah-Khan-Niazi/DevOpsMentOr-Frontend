@@ -5,12 +5,16 @@ import {
   Card,
   Drawer,
   ErrorState,
+  Icon,
+  InlineAlert,
   PageHeader,
   Pagination,
+  RadioGroup,
+  SearchInput,
+  Select,
+  Textarea,
   toast,
-  Icon,
 } from '@/shared/components';
-import { cn } from '@/shared/utils';
 import { apiClient } from '@/shared/services';
 import { useAdminUsers } from '../hooks';
 import { useAdminOrganizations } from '../organizations/hooks';
@@ -60,6 +64,7 @@ export function AdminUsersPage() {
   const [inviteEmails, setInviteEmails] = useState('');
   const [isDraggingCsv, setIsDraggingCsv] = useState(false);
   const [csvParsedCount, setCsvParsedCount] = useState<number | null>(null);
+  const [csvError, setCsvError] = useState<string | null>(null);
   const [inviteEmailError, setInviteEmailError] = useState<string | null>(null);
   const [inviteOrgError, setInviteOrgError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -110,9 +115,13 @@ export function AdminUsersPage() {
 
       const extracted = Array.from(new Set(parsedEmails));
       if (extracted.length === 0) {
-        toast.error('No valid email addresses detected in CSV file.');
+        setCsvParsedCount(null);
+        setCsvError(
+          `${file.name} has no email addresses. Put one email per line, or the email in the first column.`,
+        );
         return;
       }
+      setCsvError(null);
       setInviteEmails((prev) => {
         const existing = prev
           .split(/[\n,]+/)
@@ -122,9 +131,11 @@ export function AdminUsersPage() {
         return combined.join('\n');
       });
       setCsvParsedCount(extracted.length);
-      toast.success(`Loaded ${extracted.length} recipient email(s) from ${file.name}`);
     } catch {
-      toast.error('Unable to parse CSV file.');
+      setCsvParsedCount(null);
+      setCsvError(
+        `${file.name} could not be read. Save it as a plain CSV or text file and try again.`,
+      );
     }
   };
 
@@ -274,39 +285,47 @@ export function AdminUsersPage() {
       <PageHeader
         title="Users"
         actions={
-          <Button variant="primary" size="sm" onClick={() => setIsInviteOpen(true)}>
-            + Invite User(s)
+          <Button
+            variant="primary"
+            size="sm"
+            iconName="group-add"
+            onClick={() => setIsInviteOpen(true)}
+          >
+            Invite users
           </Button>
         }
       />
 
       <Card>
-        <div className="mb-4 flex items-center gap-1.5 w-full">
-          <input
+        <div className="mb-4 flex w-full flex-wrap items-end gap-3">
+          <SearchInput
             id="admin-search"
-            className="filter-input flex-1 min-w-0 transition-colors focus:border-accent"
-            placeholder="Search name, username, email…"
+            className="min-w-0 flex-1 basis-64"
+            label="Search name, username, email"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onValueChange={setDraft}
           />
 
-          <select
+          <Select
             id="admin-role"
-            className="filter-input flex-initial min-w-0 transition-colors focus:border-accent"
+            label="Role"
+            inline
             value={filters.role}
             onChange={(e) => applyFilters({ role: e.target.value, page: 1 })}
-          >
-            <option value="">All roles</option>
-            <option value="individual_learner">Learner</option>
-            <option value="org_admin">Org Admin</option>
-            <option value="professor">Professor</option>
-            <option value="org_student">Student</option>
-            <option value="platform_admin">Platform Admin</option>
-          </select>
+            options={[
+              { value: '', label: 'All roles' },
+              { value: 'individual_learner', label: 'Learner' },
+              { value: 'org_admin', label: 'Org admin' },
+              { value: 'professor', label: 'Professor' },
+              { value: 'org_student', label: 'Student' },
+              { value: 'platform_admin', label: 'Platform admin' },
+            ]}
+          />
 
-          <select
+          <Select
             id="admin-org"
-            className="filter-input flex-initial min-w-0 transition-colors focus:border-accent"
+            label="Organization"
+            inline
             value={filters.organizationId ?? ''}
             onChange={(e) =>
               applyFilters({
@@ -314,18 +333,19 @@ export function AdminUsersPage() {
                 page: 1,
               })
             }
-          >
-            <option value="">All Orgs</option>
-            {orgsData?.data.map((org) => (
-              <option key={org.organizationId} value={org.organizationId}>
-                {org.name}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: '', label: 'All organizations' },
+              ...(orgsData?.data ?? []).map((org) => ({
+                value: String(org.organizationId),
+                label: org.name,
+              })),
+            ]}
+          />
 
-          <select
+          <Select
             id="admin-country"
-            className="filter-input flex-initial min-w-0 transition-colors focus:border-accent"
+            label="Country"
+            inline
             value={filters.country ?? ''}
             onChange={(e) =>
               applyFilters({
@@ -333,39 +353,33 @@ export function AdminUsersPage() {
                 page: 1,
               })
             }
-          >
-            <option value="">All Countries</option>
-            {countries.map((c) => (
-              <option key={c.countryId} value={c.countryCode}>
-                {c.countryName}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: '', label: 'All countries' },
+              ...countries.map((c) => ({ value: c.countryCode, label: c.countryName })),
+            ]}
+          />
 
-          <select
+          <Select
             id="admin-status"
-            className="filter-input flex-initial min-w-0 transition-colors focus:border-accent"
+            label="Status"
+            inline
             value={filters.status}
             onChange={(e) => applyFilters({ status: e.target.value as StatusFilter, page: 1 })}
-          >
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-            <option value="deleted">Soft-deleted</option>
-            <option value="banned">Banned</option>
-            <option value="all">All statuses</option>
-          </select>
+            options={[
+              { value: 'active', label: 'Active' },
+              { value: 'inactive', label: 'Inactive' },
+              { value: 'deleted', label: 'Soft-deleted' },
+              { value: 'banned', label: 'Banned' },
+              { value: 'all', label: 'All statuses' },
+            ]}
+          />
 
           {(filters.search ||
             filters.role ||
             filters.organizationId ||
             filters.country ||
             filters.status !== 'active') && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={resetFilters}
-              className="h-7 text-[0.6875rem] px-2 shrink-0 transition-transform active:scale-[0.98]"
-            >
+            <Button variant="ghost" size="sm" onClick={resetFilters}>
               Reset
             </Button>
           )}
@@ -392,7 +406,7 @@ export function AdminUsersPage() {
       <Drawer
         open={isInviteOpen}
         onClose={closeInvite}
-        title="Invite User(s)"
+        title="Invite users"
         size="md"
         dirty={inviteEmails.trim().length > 0}
         busy={inviteMutation.isPending}
@@ -406,110 +420,80 @@ export function AdminUsersPage() {
               isLoading={inviteMutation.isPending}
               disabled={inviteMutation.isPending}
             >
-              Send Invitations
+              Send invitations
             </Button>
           </>
         )}
       >
         <div className="space-y-4">
-          <div>
-            <label className="input-label">Learner Type</label>
-            <div className="grid grid-cols-2 gap-2 mt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setInviteType('individual_learner');
-                  setInviteRole('individual_learner');
-                  setInviteOrgError(null);
-                }}
-                className={`border p-3 text-left transition-colors rounded-md cursor-pointer ${
-                  inviteType === 'individual_learner'
-                    ? 'border-brand-600 bg-brand-50/10 text-brand-600 font-semibold shadow-xs'
-                    : 'border-border bg-surface text-card-foreground hover:bg-surface-hover/60'
-                }`}
-              >
-                <div className="text-sm font-medium">Individual Learner</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setInviteType('organization');
-                  setInviteRole('org_student');
-                }}
-                className={`border p-3 text-left transition-colors rounded-md cursor-pointer ${
-                  inviteType === 'organization'
-                    ? 'border-brand-600 bg-brand-50/10 text-brand-600 font-semibold shadow-xs'
-                    : 'border-border bg-surface text-card-foreground hover:bg-surface-hover/60'
-                }`}
-              >
-                <div className="text-sm font-medium">Organization Member</div>
-              </button>
-            </div>
-          </div>
+          <RadioGroup<'individual_learner' | 'organization'>
+            label="Learner type"
+            direction="row"
+            value={inviteType}
+            onChange={(next) => {
+              if (next === 'individual_learner') {
+                setInviteType('individual_learner');
+                setInviteRole('individual_learner');
+                setInviteOrgError(null);
+              } else {
+                setInviteType('organization');
+                setInviteRole('org_student');
+              }
+            }}
+            options={[
+              { value: 'individual_learner', label: 'Individual learner' },
+              { value: 'organization', label: 'Organization member' },
+            ]}
+          />
 
           {inviteType === 'organization' && (
             <>
-              <div>
-                <label htmlFor="invite-org-select" className="input-label">
-                  Organization
-                </label>
-                <select
-                  id="invite-org-select"
-                  className={cn(
-                    'input-field w-full mt-1 rounded-md transition-colors',
-                    inviteOrgError &&
-                      'border-signal outline-signal focus:border-signal focus:ring-1 focus:ring-signal bg-signal/5',
-                  )}
-                  value={inviteOrgId ?? ''}
-                  onChange={(e) => {
-                    setInviteOrgId(e.target.value ? Number(e.target.value) : undefined);
-                    if (inviteOrgError) setInviteOrgError(null);
-                  }}
-                >
-                  <option value="">Select Organization…</option>
-                  {orgsData?.data.map((org) => (
-                    <option key={org.organizationId} value={org.organizationId}>
-                      {org.name}
-                    </option>
-                  ))}
-                </select>
-                {inviteOrgError ? (
-                  <p className="mt-1.5 text-xs text-signal font-medium flex items-center gap-1">
-                    <Icon name="warning" size={14} className="shrink-0" />
-                    {inviteOrgError}
-                  </p>
-                ) : null}
-              </div>
+              <Select
+                id="invite-org-select"
+                label="Organization"
+                placeholder="Select an organization"
+                error={inviteOrgError ?? undefined}
+                value={inviteOrgId ?? ''}
+                onChange={(e) => {
+                  setInviteOrgId(e.target.value ? Number(e.target.value) : undefined);
+                  if (inviteOrgError) setInviteOrgError(null);
+                }}
+                options={(orgsData?.data ?? []).map((org) => ({
+                  value: String(org.organizationId),
+                  label: org.name,
+                }))}
+              />
 
-              <div>
-                <label htmlFor="invite-role-select" className="input-label">
-                  Assigned Role
-                </label>
-                <select
-                  id="invite-role-select"
-                  className="input-field w-full mt-1 rounded-md"
-                  value={inviteRole}
-                  onChange={(e) =>
-                    setInviteRole(e.target.value as 'org_student' | 'org_admin' | 'professor')
-                  }
-                >
-                  <option value="org_student">Student (org_student)</option>
-                  <option value="professor">Professor (professor)</option>
-                  <option value="org_admin">Organization Admin (org_admin)</option>
-                </select>
-              </div>
+              <Select
+                id="invite-role-select"
+                label="Assigned role"
+                value={inviteRole}
+                onChange={(e) =>
+                  setInviteRole(e.target.value as 'org_student' | 'org_admin' | 'professor')
+                }
+                options={[
+                  { value: 'org_student', label: 'Student (org_student)' },
+                  { value: 'professor', label: 'Professor (professor)' },
+                  { value: 'org_admin', label: 'Organization admin (org_admin)' },
+                ]}
+              />
             </>
           )}
 
-          <div>
-            <div className="flex items-center justify-between">
-              <label className="input-label mb-0">Import from CSV File</label>
-              <Button type="button" variant="ghost" size="sm" onClick={handleDownloadSampleCsv}>
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between gap-3">
+              <span className="input-label">Import from CSV file</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                iconName="download"
+                onClick={handleDownloadSampleCsv}
+              >
                 Download sample CSV
               </Button>
             </div>
-            <div
+            <label
               onDragOver={(e) => {
                 e.preventDefault();
                 setIsDraggingCsv(true);
@@ -523,58 +507,47 @@ export function AdminUsersPage() {
                 setIsDraggingCsv(false);
                 void handleCsvFile(e.dataTransfer.files);
               }}
-              onClick={() => fileInputRef.current?.click()}
-              className={`mt-1 border border-dashed p-3 text-center cursor-pointer transition-colors rounded-md ${
-                isDraggingCsv
-                  ? 'border-brand-600 bg-brand-50/20'
-                  : 'border-border bg-surface/50 hover:bg-surface'
-              }`}
+              data-dragging={isDraggingCsv || undefined}
+              className="state-layer flex cursor-pointer flex-col items-center gap-1 rounded-md bg-surface/50 p-3 text-center [transition:background-color_var(--motion-color),border-color_var(--motion-color)] focus-within:[box-shadow:var(--focus-ring)] data-[dragging]:bg-brand-50/20"
             >
               <input
                 ref={fileInputRef}
                 type="file"
                 accept=".csv,text/csv"
-                className="hidden"
+                className="sr-only"
                 onChange={(e) => void handleCsvFile(e.target.files)}
               />
-              <div className="text-xs font-medium text-card-foreground">
-                Drag & drop a CSV file here, or{' '}
+              <span className="flex items-center gap-1.5 text-xs font-medium text-card-foreground">
+                <Icon name="upload" size={16} />
+                Drag and drop a CSV file here, or{' '}
                 <span className="text-brand-600 underline">browse</span>
-              </div>
+              </span>
+              <span className="text-xs text-muted">
+                Accepts one email per line, or a CSV with the email in the first column. Other
+                columns are ignored.
+              </span>
+              {csvError ? <InlineAlert tone="error">{csvError}</InlineAlert> : null}
               {csvParsedCount !== null && (
-                <div className="mt-1.5 text-xs text-card-foreground font-semibold">
+                <span className="text-xs font-semibold text-card-foreground">
                   Imported {csvParsedCount} email(s) from CSV
-                </div>
+                </span>
               )}
-            </div>
+            </label>
           </div>
 
-          <div>
-            <label htmlFor="invite-emails-area" className="input-label">
-              Email Address(es)
-            </label>
-            <textarea
-              id="invite-emails-area"
-              rows={4}
-              className={cn(
-                'input-field w-full mt-1 font-mono text-xs rounded-lg transition-colors',
-                inviteEmailError &&
-                  'border-signal outline-signal focus:border-signal focus:ring-1 focus:ring-signal bg-signal/5',
-              )}
-              placeholder="student1@example.com&#10;student2@example.com, student3@example.com"
-              value={inviteEmails}
-              onChange={(e) => {
-                setInviteEmails(e.target.value);
-                if (inviteEmailError) setInviteEmailError(null);
-              }}
-            />
-            {inviteEmailError ? (
-              <p className="mt-1.5 text-xs text-signal font-medium flex items-center gap-1">
-                <Icon name="warning" size={14} className="shrink-0" />
-                {inviteEmailError}
-              </p>
-            ) : null}
-          </div>
+          <Textarea
+            id="invite-emails-area"
+            label="Email addresses"
+            mono
+            rows={4}
+            placeholder={'student1@example.com\nstudent2@example.com, student3@example.com'}
+            error={inviteEmailError ?? undefined}
+            value={inviteEmails}
+            onChange={(e) => {
+              setInviteEmails(e.target.value);
+              if (inviteEmailError) setInviteEmailError(null);
+            }}
+          />
         </div>
       </Drawer>
     </div>

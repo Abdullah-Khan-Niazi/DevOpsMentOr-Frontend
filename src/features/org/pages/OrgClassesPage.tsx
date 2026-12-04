@@ -1,6 +1,15 @@
 import { useState, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, Card, EmptyState, ErrorState, PageHeader, Pagination } from '@/shared/components';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  Pagination,
+  ProgressBar,
+  SearchInput,
+} from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { useOrgClasses } from '../hooks';
@@ -9,6 +18,11 @@ import { NewCohortDrawer, OrgInviteDrawer } from '../components';
 import { OrgClassesPageSkeleton } from './OrgClassesPageSkeleton';
 
 const PAGE_SIZE = 15;
+
+/** Row clicks skip presses on a nested link or button, which navigate on their own. */
+function isNestedControl(target: EventTarget) {
+  return target instanceof Element && target.closest('a, button') !== null;
+}
 
 /** F3 contract §09 SCR-F3-05: Cohort workspace list and governance. */
 export function OrgClassesPage() {
@@ -76,13 +90,13 @@ export function OrgClassesPage() {
         actions={
           <div className="flex items-center gap-2">
             {canManage ? (
-              <Button variant="primary" size="sm" onClick={openCohortDrawer}>
-                + New Cohort
+              <Button variant="primary" size="sm" iconName="plus" onClick={openCohortDrawer}>
+                New cohort
               </Button>
             ) : null}
             {canInvite ? (
               <Button variant="secondary" size="sm" onClick={() => openInviteDrawer()}>
-                Invite Users
+                Invite users
               </Button>
             ) : null}
           </div>
@@ -92,16 +106,12 @@ export function OrgClassesPage() {
       <Card className="p-6 space-y-4">
         {/* Search bar */}
         <div className="max-w-md">
-          <label htmlFor="cohort-search" className="input-label">
-            Search Cohorts
-          </label>
-          <input
-            id="cohort-search"
-            className="input-field w-full text-xs font-mono mt-1"
+          <SearchInput
+            label="Search cohorts"
             placeholder="Search by cohort name or slug…"
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
+            onValueChange={(next) => {
+              setSearch(next);
               setPage(1);
             }}
           />
@@ -119,45 +129,46 @@ export function OrgClassesPage() {
           <div className="w-full max-w-full overflow-x-auto">
             <table className="w-full text-left text-sm border-collapse">
               <thead>
-                <tr className="text-xs uppercase tracking-wide text-muted font-mono">
+                <tr className="text-xs text-muted font-mono">
                   <th className="px-4 py-3 font-medium">Cohort</th>
-                  <th className="px-4 py-3 font-medium">Lead Professor</th>
-                  <th className="px-4 py-3 font-medium">Enrolled Students</th>
-                  <th className="px-4 py-3 font-medium text-right">Creation Date</th>
+                  <th className="px-4 py-3 font-medium">Lead professor</th>
+                  <th className="px-4 py-3 font-medium">Enrolled students</th>
+                  <th className="px-4 py-3 font-medium text-right">Creation date</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="enter-stagger">
                 {cohorts.map((cohort) => {
                   const percent =
                     cohort.maxStudents > 0
                       ? Math.min(100, Math.round((cohort.studentCount / cohort.maxStudents) * 100))
                       : 0;
 
+                  const detailPath = ROUTES.ORG_CLASS_DETAIL.replace(
+                    ':classId',
+                    String(cohort.classId),
+                  );
+
                   return (
                     <tr
                       key={cohort.classId}
-                      tabIndex={0}
-                      onClick={() =>
-                        navigate(
-                          ROUTES.ORG_CLASS_DETAIL.replace(':classId', String(cohort.classId)),
-                          { state: { fromUrl: ROUTES.ORG_CLASSES } },
-                        )
-                      }
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          navigate(
-                            ROUTES.ORG_CLASS_DETAIL.replace(':classId', String(cohort.classId)),
-                            { state: { fromUrl: ROUTES.ORG_CLASSES } },
-                          );
+                      onClick={(e) => {
+                        if (!isNestedControl(e.target)) {
+                          navigate(detailPath, { state: { fromUrl: ROUTES.ORG_CLASSES } });
                         }
                       }}
-                      className="cursor-pointer hover:bg-surface/80 active:bg-surface transition-colors focus:outline-hidden focus:bg-surface/90"
+                      className="cursor-pointer [transition:background-color_var(--motion-color)] hover:bg-(--surface-hover) active:bg-(--surface-pressed) focus-within:bg-(--surface-focus)"
                     >
                       <td className="px-4 py-3.5">
-                        <span className="font-semibold text-card-foreground block">
-                          {cohort.className}
-                        </span>
-                        <span className="text-xs text-muted font-mono">{cohort.slug}</span>
+                        <Link
+                          to={detailPath}
+                          state={{ fromUrl: ROUTES.ORG_CLASSES }}
+                          className="block"
+                        >
+                          <span className="font-semibold text-card-foreground block">
+                            {cohort.className}
+                          </span>
+                          <span className="text-xs text-muted font-mono">{cohort.slug}</span>
+                        </Link>
                       </td>
 
                       <td className="px-4 py-3.5 text-xs text-card-foreground">
@@ -170,12 +181,12 @@ export function OrgClassesPage() {
 
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
-                          <div className="h-2 w-28 border border-border bg-surface overflow-hidden">
-                            <div
-                              className="h-full bg-brand-600 transition-all duration-300"
-                              style={{ width: `${percent}%` }}
-                            />
-                          </div>
+                          <ProgressBar
+                            value={percent}
+                            label={`Enrolled students in ${cohort.className}`}
+                            size="sm"
+                            className="w-28"
+                          />
                           <span className="text-xs text-muted font-mono whitespace-nowrap">
                             {cohort.studentCount} / {cohort.maxStudents}
                           </span>

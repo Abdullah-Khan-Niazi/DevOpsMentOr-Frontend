@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, type ReactNode } from 'react';
 import {
   LineChart,
   Line,
@@ -420,8 +420,8 @@ export function SystemTelemetryMonitor({
       {/* Top Header & Multilevel Tab Switcher - Single Horizontal Level */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-card-foreground font-mono whitespace-nowrap">
-            Host & System Telemetry
+          <h2 className="whitespace-nowrap text-sm font-semibold text-card-foreground">
+            Host & system telemetry
           </h2>
         </div>
 
@@ -432,11 +432,11 @@ export function SystemTelemetryMonitor({
             value={activeTab}
             onChange={setActiveTab}
             items={[
-              { id: 'overview', label: 'Telemetry Overview', icon: 'chart' },
-              { id: 'compute', label: 'Compute & Containers', icon: 'container' },
-              { id: 'hardware', label: 'Host Hardware', icon: 'server' },
+              { id: 'overview', label: 'Telemetry overview', icon: 'chart' },
+              { id: 'compute', label: 'Compute & containers', icon: 'container' },
+              { id: 'hardware', label: 'Host hardware', icon: 'server' },
               { id: 'infrastructure', label: 'Cache / DB / AI', icon: 'sparkles' },
-              { id: 'traffic', label: 'Web Traffic', icon: 'trending' },
+              { id: 'traffic', label: 'Web traffic', icon: 'trending' },
             ]}
           />
 
@@ -446,9 +446,9 @@ export function SystemTelemetryMonitor({
             onChange={setTimeRange}
             className="shrink-0"
             items={[
-              { id: '1h', label: '1H LIVE', icon: 'timer' },
-              { id: '24h', label: '24 HOURS', icon: 'clock' },
-              { id: '7d', label: '7 DAYS', icon: 'calendar' },
+              { id: '1h', label: '1 hour live', icon: 'timer' },
+              { id: '24h', label: '24 hours', icon: 'clock' },
+              { id: '7d', label: '7 days', icon: 'calendar' },
             ]}
           />
         </div>
@@ -456,7 +456,7 @@ export function SystemTelemetryMonitor({
 
       <div className="flex flex-col gap-3 w-full min-w-0">
         {/* Tab-Specific Contextual Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 bg-surface/60 border border-border rounded-md text-[0.625rem] sm:text-[0.6875rem] w-full min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 bg-surface/60 border border-border rounded-md text-xs w-full min-w-0">
           {activeTab === 'overview' && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 w-full min-w-0">
               <div className="flex items-center gap-1.5">
@@ -464,16 +464,16 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.activePods }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Active Pods:</span>
+                <span className="text-xs text-muted">Active pods:</span>
                 <span className="font-bold text-card-foreground">{activeContainers} Running</span>
-                <span className="text-[0.625rem] text-muted">({pendingPods} queued)</span>
+                <span className="text-xs text-muted">({pendingPods} queued)</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.usedRam }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Pod RAM:</span>
+                <span className="text-xs text-muted">Pod RAM:</span>
                 <span className="font-bold text-card-foreground">
                   {allocatedRamGb} GB alloc /{' '}
                   {consumedRamMb > 0 && consumedRamGb < 1
@@ -487,7 +487,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.consumedCores }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Pod CPU:</span>
+                <span className="text-xs text-muted">Pod CPU:</span>
                 <span className="font-bold text-card-foreground">
                   {allocatedCpuCores} Cores alloc / {consumedCpuCores.toFixed(2)} Cores (
                   {consumedCpuPercent}%) used
@@ -498,7 +498,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.queuedPods }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">CPU Cores:</span>
+                <span className="text-xs text-muted">CPU cores:</span>
                 <span className="font-bold text-card-foreground">{host?.cpuCores ?? 8} Cores</span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -506,7 +506,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.queuedPods }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">1m/5m/15m Load:</span>
+                <span className="text-xs text-muted">1m/5m/15m load:</span>
                 <span className="font-bold text-card-foreground">
                   {host?.loadAvg1m ?? '0.49'} / {host?.loadAvg5m ?? '0.93'} /{' '}
                   {host?.loadAvg15m ?? '1.07'}
@@ -517,7 +517,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.hostCpu }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Host CPU:</span>
+                <span className="text-xs text-muted">Host CPU:</span>
                 <span className="font-bold text-card-foreground">{cpuPercent}%</span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -525,7 +525,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.hostRam }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Host RAM:</span>
+                <span className="text-xs text-muted">Host RAM:</span>
                 <span className="font-bold text-card-foreground">
                   {memoryPercent}% (
                   {host?.totalMemoryMb
@@ -544,16 +544,16 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.activePods }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Active Pods:</span>
+                <span className="text-xs text-muted">Active pods:</span>
                 <span className="font-bold text-card-foreground">{activeContainers} Running</span>
-                <span className="text-[0.625rem] text-muted">({pendingPods} queued)</span>
+                <span className="text-xs text-muted">({pendingPods} queued)</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.usedRam }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Allocated RAM:</span>
+                <span className="text-xs text-muted">Allocated RAM:</span>
                 <span className="font-bold text-card-foreground">{allocatedRamGb} GB</span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -561,7 +561,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.consumedRam }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Consumed RAM:</span>
+                <span className="text-xs text-muted">Consumed RAM:</span>
                 <span className="font-bold text-card-foreground">
                   {consumedRamMb.toFixed(1)} MB ({consumedRamGb.toFixed(2)} GB)
                 </span>
@@ -571,7 +571,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.allocatedCores }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Allocated Cores:</span>
+                <span className="text-xs text-muted">Allocated cores:</span>
                 <span className="font-bold text-card-foreground">{allocatedCpuCores} Cores</span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -579,7 +579,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.consumedCores }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Consumed CPU:</span>
+                <span className="text-xs text-muted">Consumed CPU:</span>
                 <span className="font-bold text-card-foreground">
                   {consumedCpuCores.toFixed(2)} Cores ({consumedCpuPercent.toFixed(1)}%)
                 </span>
@@ -589,15 +589,15 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: 'var(--color-primary)' }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Cluster Health:</span>
+                <span className="text-xs text-muted">Cluster health:</span>
                 <span className="font-bold text-card-foreground">{k8sStatus}</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="text-muted uppercase text-[0.625rem]">Max Capacity:</span>
+                <span className="text-xs text-muted">Max capacity:</span>
                 <span className="font-bold text-card-foreground">10 Pods</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="text-muted uppercase text-[0.625rem]">Eviction Events:</span>
+                <span className="text-xs text-muted">Eviction events:</span>
                 <span className="font-bold text-card-foreground">0</span>
               </div>
             </div>
@@ -610,7 +610,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.hostCpu }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">CPU Cores:</span>
+                <span className="text-xs text-muted">CPU cores:</span>
                 <span className="font-bold text-card-foreground">{host?.cpuCores ?? 8} Cores</span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -618,7 +618,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.queuedPods }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">1m/5m/15m Load:</span>
+                <span className="text-xs text-muted">1m/5m/15m load:</span>
                 <span className="font-bold text-card-foreground">
                   {host?.loadAvg1m ?? '0.49'} / {host?.loadAvg5m ?? '0.93'} /{' '}
                   {host?.loadAvg15m ?? '1.07'}
@@ -629,7 +629,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.hostRam }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Total RAM:</span>
+                <span className="text-xs text-muted">Total RAM:</span>
                 <span className="font-bold text-card-foreground">
                   {host?.totalMemoryMb ? host.totalMemoryMb.toLocaleString() : '7,814'} MB
                 </span>
@@ -639,7 +639,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.allocatedCores }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Free RAM:</span>
+                <span className="text-xs text-muted">Free RAM:</span>
                 <span className="font-bold text-card-foreground">
                   {host?.freeMemoryMb ? host.freeMemoryMb.toLocaleString() : '2,620'} MB
                 </span>
@@ -649,7 +649,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.processHeap }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Process Heap:</span>
+                <span className="text-xs text-muted">Process heap:</span>
                 <span className="font-bold text-card-foreground">{host?.heapUsedMb ?? 54} MB</span>
               </div>
             </div>
@@ -662,7 +662,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.redisMemory }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Redis Used:</span>
+                <span className="text-xs text-muted">Redis used:</span>
                 <span className="font-bold text-card-foreground">
                   {cache?.usedMemoryHuman ?? '1.36 MB'} / {cache?.maxMemoryHuman ?? '25 MB'}
                 </span>
@@ -672,7 +672,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.cacheHitRatio }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Cache Hit Ratio:</span>
+                <span className="text-xs text-muted">Cache hit ratio:</span>
                 <span className="font-bold text-card-foreground">
                   {cache?.hitRatioPercent ?? 31}%
                 </span>
@@ -682,7 +682,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.mysqlQueries }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">DB Queries:</span>
+                <span className="text-xs text-muted">DB queries:</span>
                 <span className="font-bold text-card-foreground">
                   {db?.totalQueries ? db.totalQueries.toLocaleString() : '60,745'} queries
                 </span>
@@ -692,7 +692,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.allocatedCores }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Active DB Pools:</span>
+                <span className="text-xs text-muted">Active DB pools:</span>
                 <span className="font-bold text-card-foreground">
                   {db?.activeConnections ?? 10}
                 </span>
@@ -702,7 +702,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.aiTokens }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Active AI Chats:</span>
+                <span className="text-xs text-muted">Active AI chats:</span>
                 <span className="font-bold text-card-foreground">
                   {ai?.activeConversations ?? 0}
                 </span>
@@ -717,7 +717,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.webRequests }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Throughput:</span>
+                <span className="text-xs text-muted">Throughput:</span>
                 <span className="font-bold text-card-foreground">
                   {request?.avgRequestsPerMinute ?? 3.4} req/min
                 </span>
@@ -727,7 +727,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.queuedPods }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Daily Volume:</span>
+                <span className="text-xs text-muted">Daily volume:</span>
                 <span className="font-bold text-card-foreground">
                   {request?.dailyRequests ? request.dailyRequests.toLocaleString() : '203'} reqs
                 </span>
@@ -737,7 +737,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.activeLearners }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Online Learners:</span>
+                <span className="text-xs text-muted">Online learners:</span>
                 <span className="font-bold text-card-foreground">
                   {session?.currentlyActiveUsers ?? 1} Active
                 </span>
@@ -747,7 +747,7 @@ export function SystemTelemetryMonitor({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: TELEMETRY_TOKENS.activeSessions }}
                 />
-                <span className="text-muted uppercase text-[0.625rem]">Average Stay:</span>
+                <span className="text-xs text-muted">Average stay:</span>
                 <span className="font-bold text-card-foreground">
                   {session?.avgStayDurationMinutes ?? 284}m
                 </span>
@@ -762,105 +762,37 @@ export function SystemTelemetryMonitor({
         {activeTab === 'overview' && (
           <>
             <div className="flex flex-wrap items-center gap-3 text-xs pt-0.5">
-              <button
-                type="button"
-                onClick={() => toggleSeries('overview_cpu')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.overview_cpu
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.overview_cpu
-                    ? `${TELEMETRY_TOKENS.hostCpu}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.overview_cpu
-                    ? `${TELEMETRY_TOKENS.hostCpu}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.overview_cpu}
+                color={TELEMETRY_TOKENS.hostCpu}
+                onToggle={() => toggleSeries('overview_cpu')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.hostCpu }}
-                />
-                <span>Host CPU (%)</span>
-              </button>
+                Host CPU (%)
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('overview_memory')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.overview_memory
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.overview_memory
-                    ? `${TELEMETRY_TOKENS.hostRam}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.overview_memory
-                    ? `${TELEMETRY_TOKENS.hostRam}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.overview_memory}
+                color={TELEMETRY_TOKENS.hostRam}
+                onToggle={() => toggleSeries('overview_memory')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.hostRam }}
-                />
-                <span>Host RAM (%)</span>
-              </button>
+                Host RAM (%)
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('overview_containers')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.overview_containers
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.overview_containers
-                    ? `${TELEMETRY_TOKENS.activePods}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.overview_containers
-                    ? `${TELEMETRY_TOKENS.activePods}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.overview_containers}
+                color={TELEMETRY_TOKENS.activePods}
+                onToggle={() => toggleSeries('overview_containers')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.activePods }}
-                />
-                <span>Lab Pods</span>
-              </button>
+                Lab Pods
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('overview_requests')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.overview_requests
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.overview_requests
-                    ? `${TELEMETRY_TOKENS.webRequests}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.overview_requests
-                    ? `${TELEMETRY_TOKENS.webRequests}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.overview_requests}
+                color={TELEMETRY_TOKENS.webRequests}
+                onToggle={() => toggleSeries('overview_requests')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.webRequests }}
-                />
-                <span>Web Traffic (req/m)</span>
-              </button>
+                Web Traffic (req/m)
+              </SeriesToggle>
             </div>
 
             <div className="w-full h-80 min-w-0 max-w-full overflow-hidden">
@@ -933,7 +865,7 @@ export function SystemTelemetryMonitor({
                         >
                           <div className="font-bold text-card-foreground mb-2 flex justify-between gap-4">
                             <span>{item?.fullLabel ?? label}</span>
-                            <span className="text-accent uppercase text-[0.625rem]">
+                            <span className="text-accent text-xs">
                               {timeRange === '7d'
                                 ? '7D Hourly'
                                 : timeRange === '24h'
@@ -943,10 +875,7 @@ export function SystemTelemetryMonitor({
                           </div>
                           <div className="space-y-1">
                             {payload.map((e) => (
-                              <div
-                                key={e.name}
-                                className="flex justify-between gap-4 text-[0.6875rem]"
-                              >
+                              <div key={e.name} className="flex justify-between gap-4 text-xs">
                                 <span style={{ color: e.color }}>{e.name}:</span>
                                 <span className="font-bold text-card-foreground">
                                   {Number(e.value).toLocaleString()}
@@ -1039,155 +968,53 @@ export function SystemTelemetryMonitor({
         {activeTab === 'compute' && (
           <>
             <div className="flex flex-wrap items-center gap-3 text-xs pt-0.5">
-              <button
-                type="button"
-                onClick={() => toggleSeries('compute_containers')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.compute_containers
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.compute_containers
-                    ? `${TELEMETRY_TOKENS.activePods}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.compute_containers
-                    ? `${TELEMETRY_TOKENS.activePods}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.compute_containers}
+                color={TELEMETRY_TOKENS.activePods}
+                onToggle={() => toggleSeries('compute_containers')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.activePods }}
-                />
-                <span>Running Lab Pods</span>
-              </button>
+                Running Lab Pods
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('compute_pending')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.compute_pending
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.compute_pending
-                    ? `${TELEMETRY_TOKENS.queuedPods}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.compute_pending
-                    ? `${TELEMETRY_TOKENS.queuedPods}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.compute_pending}
+                color={TELEMETRY_TOKENS.queuedPods}
+                onToggle={() => toggleSeries('compute_pending')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.queuedPods }}
-                />
-                <span>Queued / Pending Pods</span>
-              </button>
+                Queued / Pending Pods
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('compute_ramGb')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.compute_ramGb
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.compute_ramGb
-                    ? `${TELEMETRY_TOKENS.usedRam}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.compute_ramGb
-                    ? `${TELEMETRY_TOKENS.usedRam}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.compute_ramGb}
+                color={TELEMETRY_TOKENS.usedRam}
+                onToggle={() => toggleSeries('compute_ramGb')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.usedRam }}
-                />
-                <span>Allocated RAM (GB)</span>
-              </button>
+                Allocated RAM (GB)
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('compute_consumedRamGb')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.compute_consumedRamGb
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.compute_consumedRamGb
-                    ? `${TELEMETRY_TOKENS.consumedRam}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.compute_consumedRamGb
-                    ? `${TELEMETRY_TOKENS.consumedRam}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.compute_consumedRamGb}
+                color={TELEMETRY_TOKENS.consumedRam}
+                onToggle={() => toggleSeries('compute_consumedRamGb')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.consumedRam }}
-                />
-                <span>Consumed RAM (MB)</span>
-              </button>
+                Consumed RAM (MB)
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('compute_cores')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.compute_cores
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.compute_cores
-                    ? `${TELEMETRY_TOKENS.allocatedCores}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.compute_cores
-                    ? `${TELEMETRY_TOKENS.allocatedCores}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.compute_cores}
+                color={TELEMETRY_TOKENS.allocatedCores}
+                onToggle={() => toggleSeries('compute_cores')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.allocatedCores }}
-                />
-                <span>Allocated Cores</span>
-              </button>
+                Allocated Cores
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('compute_consumedCores')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.compute_consumedCores
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.compute_consumedCores
-                    ? `${TELEMETRY_TOKENS.consumedCores}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.compute_consumedCores
-                    ? `${TELEMETRY_TOKENS.consumedCores}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.compute_consumedCores}
+                color={TELEMETRY_TOKENS.consumedCores}
+                onToggle={() => toggleSeries('compute_consumedCores')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.consumedCores }}
-                />
-                <span>Consumed CPU (%)</span>
-              </button>
+                Consumed CPU (%)
+              </SeriesToggle>
             </div>
 
             <div className="w-full h-80 min-w-0 max-w-full overflow-hidden">
@@ -1259,7 +1086,7 @@ export function SystemTelemetryMonitor({
                         >
                           <div className="font-bold text-card-foreground mb-2 flex justify-between gap-4">
                             <span>{item?.fullLabel ?? label}</span>
-                            <span className="text-card-foreground font-bold uppercase text-[0.625rem]">
+                            <span className="text-xs font-semibold text-card-foreground">
                               Lab environments
                             </span>
                           </div>
@@ -1280,10 +1107,7 @@ export function SystemTelemetryMonitor({
                                 formattedVal = `${numericVal.toLocaleString()} Pods`;
                               }
                               return (
-                                <div
-                                  key={e.name}
-                                  className="flex justify-between gap-4 text-[0.6875rem]"
-                                >
+                                <div key={e.name} className="flex justify-between gap-4 text-xs">
                                   <span style={{ color: e.color }}>{e.name}:</span>
                                   <span className="font-bold text-card-foreground">
                                     {formattedVal}
@@ -1292,7 +1116,7 @@ export function SystemTelemetryMonitor({
                               );
                             })}
                           </div>
-                          <div className="pt-1 mt-2 text-[0.625rem] text-muted flex justify-between gap-3">
+                          <div className="pt-1 mt-2 text-xs text-muted flex justify-between gap-3">
                             <span>Cluster: {item?.kubernetesStatus ?? k8sStatus}</span>
                             <span>
                               CPU Util:{' '}
@@ -1412,130 +1236,45 @@ export function SystemTelemetryMonitor({
         {activeTab === 'hardware' && (
           <>
             <div className="flex flex-wrap items-center gap-3 text-xs pt-0.5">
-              <button
-                type="button"
-                onClick={() => toggleSeries('hardware_cpu')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.hardware_cpu
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.hardware_cpu
-                    ? `${TELEMETRY_TOKENS.hostCpu}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.hardware_cpu
-                    ? `${TELEMETRY_TOKENS.hostCpu}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.hardware_cpu}
+                color={TELEMETRY_TOKENS.hostCpu}
+                onToggle={() => toggleSeries('hardware_cpu')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.hostCpu }}
-                />
-                <span>CPU Load (%)</span>
-              </button>
+                CPU Load (%)
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('hardware_cpuMax')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.hardware_cpuMax
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.hardware_cpuMax
-                    ? `${TELEMETRY_TOKENS.cpuMaxSpike}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.hardware_cpuMax
-                    ? `${TELEMETRY_TOKENS.cpuMaxSpike}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.hardware_cpuMax}
+                color={TELEMETRY_TOKENS.cpuMaxSpike}
+                onToggle={() => toggleSeries('hardware_cpuMax')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.cpuMaxSpike }}
-                />
-                <span>CPU Peak Max (%)</span>
-              </button>
+                CPU Peak Max (%)
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('hardware_memory')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.hardware_memory
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.hardware_memory
-                    ? `${TELEMETRY_TOKENS.hostRam}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.hardware_memory
-                    ? `${TELEMETRY_TOKENS.hostRam}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.hardware_memory}
+                color={TELEMETRY_TOKENS.hostRam}
+                onToggle={() => toggleSeries('hardware_memory')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.hostRam }}
-                />
-                <span>Host RAM (%)</span>
-              </button>
+                Host RAM (%)
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('hardware_memMb')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.hardware_memMb
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.hardware_memMb
-                    ? `${TELEMETRY_TOKENS.usedRam}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.hardware_memMb
-                    ? `${TELEMETRY_TOKENS.usedRam}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.hardware_memMb}
+                color={TELEMETRY_TOKENS.usedRam}
+                onToggle={() => toggleSeries('hardware_memMb')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.usedRam }}
-                />
-                <span>Used RAM (MB)</span>
-              </button>
+                Used RAM (MB)
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('hardware_heapMb')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.hardware_heapMb
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.hardware_heapMb
-                    ? `${TELEMETRY_TOKENS.processHeap}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.hardware_heapMb
-                    ? `${TELEMETRY_TOKENS.processHeap}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.hardware_heapMb}
+                color={TELEMETRY_TOKENS.processHeap}
+                onToggle={() => toggleSeries('hardware_heapMb')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.processHeap }}
-                />
-                <span>Process Heap (MB)</span>
-              </button>
+                Process Heap (MB)
+              </SeriesToggle>
             </div>
 
             <div className="w-full h-80 min-w-0 max-w-full overflow-hidden">
@@ -1608,16 +1347,11 @@ export function SystemTelemetryMonitor({
                         >
                           <div className="font-bold text-card-foreground mb-2 flex justify-between gap-4">
                             <span>{item?.fullLabel ?? label}</span>
-                            <span className="text-accent uppercase text-[0.625rem]">
-                              Host Hardware
-                            </span>
+                            <span className="text-accent text-xs">Host Hardware</span>
                           </div>
                           <div className="space-y-1">
                             {payload.map((e) => (
-                              <div
-                                key={e.name}
-                                className="flex justify-between gap-4 text-[0.6875rem]"
-                              >
+                              <div key={e.name} className="flex justify-between gap-4 text-xs">
                                 <span style={{ color: e.color }}>{e.name}:</span>
                                 <span className="font-bold text-card-foreground">
                                   {Number(e.value).toLocaleString()}
@@ -1627,7 +1361,7 @@ export function SystemTelemetryMonitor({
                             ))}
                           </div>
                           {item && (
-                            <div className="pt-1 mt-2 text-[0.625rem] text-muted flex justify-between">
+                            <div className="pt-1 mt-2 text-xs text-muted flex justify-between">
                               <span>
                                 CPU Min/Max: {item.cpuMin ?? 0}% / {item.cpuMax ?? 0}%
                               </span>
@@ -1732,105 +1466,37 @@ export function SystemTelemetryMonitor({
         {activeTab === 'infrastructure' && (
           <>
             <div className="flex flex-wrap items-center gap-3 text-xs pt-0.5">
-              <button
-                type="button"
-                onClick={() => toggleSeries('infra_cacheMem')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.infra_cacheMem
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.infra_cacheMem
-                    ? `${TELEMETRY_TOKENS.redisMemory}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.infra_cacheMem
-                    ? `${TELEMETRY_TOKENS.redisMemory}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.infra_cacheMem}
+                color={TELEMETRY_TOKENS.redisMemory}
+                onToggle={() => toggleSeries('infra_cacheMem')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.redisMemory }}
-                />
-                <span>Redis Memory (%)</span>
-              </button>
+                Redis Memory (%)
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('infra_hitRatio')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.infra_hitRatio
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.infra_hitRatio
-                    ? `${TELEMETRY_TOKENS.cacheHitRatio}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.infra_hitRatio
-                    ? `${TELEMETRY_TOKENS.cacheHitRatio}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.infra_hitRatio}
+                color={TELEMETRY_TOKENS.cacheHitRatio}
+                onToggle={() => toggleSeries('infra_hitRatio')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.cacheHitRatio }}
-                />
-                <span>Cache Hit Ratio (%)</span>
-              </button>
+                Cache Hit Ratio (%)
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('infra_dbQueries')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.infra_dbQueries
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.infra_dbQueries
-                    ? `${TELEMETRY_TOKENS.mysqlQueries}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.infra_dbQueries
-                    ? `${TELEMETRY_TOKENS.mysqlQueries}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.infra_dbQueries}
+                color={TELEMETRY_TOKENS.mysqlQueries}
+                onToggle={() => toggleSeries('infra_dbQueries')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.mysqlQueries }}
-                />
-                <span>MySQL Queries / min</span>
-              </button>
+                MySQL Queries / min
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('infra_aiTokens')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.infra_aiTokens
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.infra_aiTokens
-                    ? `${TELEMETRY_TOKENS.aiTokens}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.infra_aiTokens
-                    ? `${TELEMETRY_TOKENS.aiTokens}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.infra_aiTokens}
+                color={TELEMETRY_TOKENS.aiTokens}
+                onToggle={() => toggleSeries('infra_aiTokens')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.aiTokens }}
-                />
-                <span>AI Tokens / min</span>
-              </button>
+                AI Tokens / min
+              </SeriesToggle>
             </div>
 
             <div className="w-full h-80 min-w-0 max-w-full overflow-hidden">
@@ -1903,16 +1569,11 @@ export function SystemTelemetryMonitor({
                         >
                           <div className="font-bold text-card-foreground mb-2 flex justify-between gap-4">
                             <span>{item?.fullLabel ?? label}</span>
-                            <span className="text-accent uppercase text-[0.625rem]">
-                              Infrastructure
-                            </span>
+                            <span className="text-accent text-xs">Infrastructure</span>
                           </div>
                           <div className="space-y-1">
                             {payload.map((e) => (
-                              <div
-                                key={e.name}
-                                className="flex justify-between gap-4 text-[0.6875rem]"
-                              >
+                              <div key={e.name} className="flex justify-between gap-4 text-xs">
                                 <span style={{ color: e.color }}>{e.name}:</span>
                                 <span className="font-bold text-card-foreground">
                                   {Number(e.value).toLocaleString()}
@@ -1921,7 +1582,7 @@ export function SystemTelemetryMonitor({
                               </div>
                             ))}
                           </div>
-                          <div className="pt-1 mt-2 text-[0.625rem] text-muted flex justify-between">
+                          <div className="pt-1 mt-2 text-xs text-muted flex justify-between">
                             <span>Redis: {cache?.status ?? 'CONNECTED'}</span>
                             <span>Quota Safe (&lt; 25MB)</span>
                           </div>
@@ -2005,105 +1666,37 @@ export function SystemTelemetryMonitor({
         {activeTab === 'traffic' && (
           <>
             <div className="flex flex-wrap items-center gap-3 text-xs pt-0.5">
-              <button
-                type="button"
-                onClick={() => toggleSeries('traffic_reqAvg')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.traffic_reqAvg
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.traffic_reqAvg
-                    ? `${TELEMETRY_TOKENS.webRequests}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.traffic_reqAvg
-                    ? `${TELEMETRY_TOKENS.webRequests}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.traffic_reqAvg}
+                color={TELEMETRY_TOKENS.webRequests}
+                onToggle={() => toggleSeries('traffic_reqAvg')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.webRequests }}
-                />
-                <span>Avg Requests (req/m)</span>
-              </button>
+                Avg Requests (req/m)
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('traffic_reqMax')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.traffic_reqMax
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.traffic_reqMax
-                    ? `${TELEMETRY_TOKENS.queuedPods}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.traffic_reqMax
-                    ? `${TELEMETRY_TOKENS.queuedPods}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.traffic_reqMax}
+                color={TELEMETRY_TOKENS.queuedPods}
+                onToggle={() => toggleSeries('traffic_reqMax')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.queuedPods }}
-                />
-                <span>Spike Peak Max (req/m)</span>
-              </button>
+                Spike Peak Max (req/m)
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('traffic_learners')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.traffic_learners
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.traffic_learners
-                    ? `${TELEMETRY_TOKENS.activeLearners}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.traffic_learners
-                    ? `${TELEMETRY_TOKENS.activeLearners}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.traffic_learners}
+                color={TELEMETRY_TOKENS.activeLearners}
+                onToggle={() => toggleSeries('traffic_learners')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.activeLearners }}
-                />
-                <span>Active Learners Online</span>
-              </button>
+                Active Learners Online
+              </SeriesToggle>
 
-              <button
-                type="button"
-                onClick={() => toggleSeries('traffic_sessions')}
-                className={`flex items-center gap-1.5 cursor-pointer px-2 py-0.5 border transition-all active:scale-[0.97] ${
-                  seriesToggles.traffic_sessions
-                    ? 'text-card-foreground font-semibold'
-                    : 'border-border/40 text-muted opacity-40 line-through'
-                }`}
-                style={{
-                  borderRadius: '4px',
-                  borderColor: seriesToggles.traffic_sessions
-                    ? `${TELEMETRY_TOKENS.activeSessions}cc`
-                    : undefined,
-                  backgroundColor: seriesToggles.traffic_sessions
-                    ? `${TELEMETRY_TOKENS.activeSessions}1a`
-                    : undefined,
-                }}
+              <SeriesToggle
+                active={seriesToggles.traffic_sessions}
+                color={TELEMETRY_TOKENS.activeSessions}
+                onToggle={() => toggleSeries('traffic_sessions')}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: TELEMETRY_TOKENS.activeSessions }}
-                />
-                <span>Active Sessions</span>
-              </button>
+                Active Sessions
+              </SeriesToggle>
             </div>
 
             <div className="w-full h-80 min-w-0 max-w-full overflow-hidden">
@@ -2175,14 +1768,11 @@ export function SystemTelemetryMonitor({
                         >
                           <div className="font-bold text-card-foreground mb-2 flex justify-between gap-4">
                             <span>{item?.fullLabel ?? label}</span>
-                            <span className="text-info uppercase text-[0.625rem]">Web Traffic</span>
+                            <span className="text-xs text-info">Web traffic</span>
                           </div>
                           <div className="space-y-1">
                             {payload.map((e) => (
-                              <div
-                                key={e.name}
-                                className="flex justify-between gap-4 text-[0.6875rem]"
-                              >
+                              <div key={e.name} className="flex justify-between gap-4 text-xs">
                                 <span style={{ color: e.color }}>{e.name}:</span>
                                 <span className="font-bold text-card-foreground">
                                   {Number(e.value).toLocaleString()}
@@ -2192,7 +1782,7 @@ export function SystemTelemetryMonitor({
                             ))}
                           </div>
                           {item && (
-                            <div className="pt-1 mt-2 text-[0.625rem] text-muted flex justify-between">
+                            <div className="pt-1 mt-2 text-xs text-muted flex justify-between">
                               <span>
                                 Req Min/Max: {item.requestsMin ?? 0} / {item.requestsMax ?? 0}
                               </span>
@@ -2277,6 +1867,34 @@ export function SystemTelemetryMonitor({
         )}
       </div>
     </Card>
+  );
+}
+
+interface SeriesToggleProps {
+  active: boolean;
+  color: string;
+  onToggle: () => void;
+  children: ReactNode;
+}
+
+/** Legend toggle for one telemetry series: state layer, `aria-pressed`, colour swatch. */
+function SeriesToggle({ active, color, onToggle, children }: SeriesToggleProps) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onToggle}
+      className={`state-layer inline-flex items-center gap-1.5 rounded-xs border px-2 py-0.5 text-xs [transition:color_var(--motion-color),background-color_var(--motion-color),border-color_var(--motion-color)] ${
+        active ? 'font-semibold text-card-foreground' : 'border-border/40 text-muted'
+      }`}
+      style={{
+        borderColor: active ? `${color}cc` : undefined,
+        backgroundColor: active ? `${color}1a` : undefined,
+      }}
+    >
+      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+      {children}
+    </button>
   );
 }
 

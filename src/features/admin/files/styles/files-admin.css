@@ -14,21 +14,6 @@
   flex-wrap: wrap;
 }
 
-.files-admin-page__check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-text-secondary);
-  font-size: var(--text-body-s);
-  cursor: pointer;
-}
-
-.files-admin-page__check input {
-  accent-color: var(--color-accent-600);
-  width: 1rem;
-  height: 1rem;
-}
-
 .files-admin-page__file-input {
   flex: 1;
   min-width: 12.5rem;
@@ -75,5 +60,5 @@
   gap: var(--space-1) var(--space-4);
   margin-top: var(--space-2);
   color: var(--color-text-tertiary);
-  font-size: 0.8125rem;
+  font-size: var(--text-caption);
 }

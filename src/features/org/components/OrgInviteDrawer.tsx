@@ -1,5 +1,17 @@
 import { useState, useRef } from 'react';
-import { Button, Drawer, toast, Icon } from '@/shared/components';
+import {
+  Button,
+  Checkbox,
+  Drawer,
+  Icon,
+  InlineAlert,
+  Select,
+  TabSwitcher,
+  Textarea,
+  toast,
+  type TabSwitcherItem,
+} from '@/shared/components';
+import { emailIssue } from '@/shared/validation';
 import { cn } from '@/shared/utils';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { useOrgClasses, useOrgProfessors } from '../hooks';
@@ -12,6 +24,13 @@ interface OrgInviteDrawerProps {
   defaultRole?: 'student' | 'professor';
   defaultClassId?: number;
 }
+
+type InviteRole = 'student' | 'professor';
+
+const ROLE_ITEMS: ReadonlyArray<TabSwitcherItem<InviteRole>> = [
+  { id: 'student', label: 'Student learner', icon: 'users' },
+  { id: 'professor', label: 'Faculty or professor', icon: 'professors' },
+];
 
 /**
  * Drawer wrapper: the form is mounted only while the drawer is open, so the
@@ -49,11 +68,11 @@ function OrgInviteDrawerForm({
   onSuccess,
   defaultRole,
   defaultClassId,
-}: Omit<OrgInviteDrawerProps, 'isOpen'> & { open: boolean; defaultRole: 'student' | 'professor' }) {
+}: Omit<OrgInviteDrawerProps, 'isOpen'> & { open: boolean; defaultRole: InviteRole }) {
   const permissions = useAuthStore((state) => state.user?.permissions ?? []);
   const canInviteProfessors = permissions.includes('org:professors:invite');
 
-  const [role, setRole] = useState<'student' | 'professor'>(
+  const [role, setRole] = useState<InviteRole>(
     defaultRole === 'professor' && !canInviteProfessors ? 'student' : defaultRole,
   );
   const [selectedCohortId, setSelectedCohortId] = useState<string>(
@@ -67,6 +86,8 @@ function OrgInviteDrawerForm({
   const [cohortError, setCohortError] = useState<string | null>(null);
   const [isDraggingCsv, setIsDraggingCsv] = useState(false);
   const [csvParsedCount, setCsvParsedCount] = useState<number | null>(null);
+  const [csvError, setCsvError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -81,6 +102,10 @@ function OrgInviteDrawerForm({
   const resolvedCohortId = selectedCohortId || (cohorts[0] ? String(cohorts[0].classId) : '');
 
   const dirty = emailsInput.trim() !== '' || csvParsedCount !== null;
+  const enteredEmailCount = emailsInput
+    .split(/[\n,]+/)
+    .map((e) => e.trim())
+    .filter(Boolean).length;
 
   const handleDownloadSampleCsv = () => {
     const content =
@@ -102,6 +127,7 @@ function OrgInviteDrawerForm({
   const handleCsvFile = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     const file = files[0];
+    setCsvError(null);
     try {
       const text = await file.text();
       const lines = text
@@ -127,7 +153,9 @@ function OrgInviteDrawerForm({
 
       const extracted = Array.from(new Set(parsedEmails));
       if (extracted.length === 0) {
-        toast.error('No valid email addresses detected in CSV file.');
+        setCsvError(
+          `No email addresses found in ${file.name}. Each row needs an address like name@example.com in its first column.`,
+        );
         return;
       }
 
@@ -141,9 +169,9 @@ function OrgInviteDrawerForm({
       });
 
       setCsvParsedCount(extracted.length);
-      toast.success(`Loaded ${extracted.length} valid email address(es) from CSV.`);
+      setEmailError(null);
     } catch {
-      toast.error('Failed to parse CSV file. Ensure it is standard UTF-8 text.');
+      setCsvError(`${file.name} could not be read. Save it as a plain UTF-8 CSV and try again.`);
     }
   };
 
@@ -157,25 +185,40 @@ function OrgInviteDrawerForm({
     e.preventDefault();
     setEmailError(null);
     setCohortError(null);
+    setFormError(null);
 
-    const emails = emailsInput
+    const tokens = emailsInput
       .split(/[\n,]+/)
-      .map((e) => e.trim().toLowerCase())
-      .filter((e) => /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(e));
+      .map((e) => e.trim())
+      .filter(Boolean);
+    const issues = tokens
+      .map((token) => ({ token, issue: emailIssue(token) }))
+      .filter((entry): entry is { token: string; issue: string } => entry.issue !== null);
+    const emails = tokens
+      .filter((token) => emailIssue(token) === null)
+      .map((token) => token.toLowerCase());
 
     let hasError = false;
-    if (emails.length === 0) {
-      setEmailError('Please enter or upload at least one valid email address.');
+    if (tokens.length === 0) {
+      setEmailError('Enter at least one email address, or upload a CSV file.');
+      hasError = true;
+    } else if (issues.length > 0) {
+      const shown = issues
+        .slice(0, 3)
+        .map((entry) => `"${entry.token}": ${entry.issue}`)
+        .join('. ');
+      const more = issues.length > 3 ? ` and ${issues.length - 3} more` : '';
+      setEmailError(`${shown}${more}. Fix ${issues.length === 1 ? 'it' : 'them'} to send.`);
       hasError = true;
     }
 
     if (role === 'professor' && !canInviteProfessors) {
-      toast.error('You do not have permission to invite faculty members.');
+      setFormError('Your account cannot invite faculty members. Switch to Student learner.');
       hasError = true;
     }
 
     if (role === 'student' && !resolvedCohortId) {
-      setCohortError('Please select a target cohort for student enrollment.');
+      setCohortError('Choose the cohort these students join.');
       hasError = true;
     }
 
@@ -244,8 +287,10 @@ function OrgInviteDrawerForm({
       onSuccess?.();
       onClose();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to dispatch invitations.';
-      toast.error(message);
+      const message = err instanceof Error ? err.message : '';
+      setFormError(
+        `Nothing was sent. ${message || 'The server did not accept the invitations.'} Check the list and send again.`,
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -255,7 +300,7 @@ function OrgInviteDrawerForm({
     <Drawer
       open={open}
       onClose={onClose}
-      title={role === 'professor' ? 'Invite a Professor' : 'Invite Students'}
+      title={role === 'professor' ? 'Invite a professor' : 'Invite students'}
       dirty={dirty}
       busy={isSubmitting}
       footer={(requestClose) => (
@@ -275,167 +320,117 @@ function OrgInviteDrawerForm({
       )}
     >
       <form id="org-invite-form" onSubmit={handleSubmit} className="space-y-4">
-        {/* Role Selection (strictly student or professor - no admin) */}
-        <div>
-          <label className="input-label">Member Role</label>
-          <div
-            className={cn('grid gap-2 mt-1', canInviteProfessors ? 'grid-cols-2' : 'grid-cols-1')}
-          >
-            <button
-              type="button"
-              onClick={() => setRole('student')}
-              className={`border p-3 text-left transition-colors rounded-md cursor-pointer ${
-                role === 'student'
-                  ? 'border-brand-600 bg-brand-50/10 text-brand-600 font-semibold'
-                  : 'border-border bg-surface text-card-foreground hover:bg-surface/80'
-              }`}
-            >
-              <div className="text-sm font-medium">Student Learner</div>
-            </button>
+        {formError ? <InlineAlert tone="error">{formError}</InlineAlert> : null}
+        {/* Role selection (strictly student or professor, never admin) */}
+        {canInviteProfessors ? (
+          <TabSwitcher
+            ariaLabel="Member role"
+            items={ROLE_ITEMS}
+            value={role}
+            onChange={setRole}
+            className="w-full"
+          />
+        ) : null}
 
-            {canInviteProfessors && (
-              <button
-                type="button"
-                onClick={() => setRole('professor')}
-                className={`border p-3 text-left transition-colors rounded-md cursor-pointer ${
-                  role === 'professor'
-                    ? 'border-brand-600 bg-brand-50/10 text-brand-600 font-semibold'
-                    : 'border-border bg-surface text-card-foreground hover:bg-surface/80'
-                }`}
-              >
-                <div className="text-sm font-medium">Faculty / Professor</div>
-              </button>
-            )}
-          </div>
-        </div>
+        {/* Cohort picker for students */}
+        {role === 'student' &&
+          (cohorts.length === 0 ? (
+            <p className="rounded-md border border-border p-3 text-xs text-muted">
+              No cohorts provisioned yet. Create a cohort first.
+            </p>
+          ) : (
+            <Select
+              id="target-cohort-select"
+              label="Target cohort"
+              required
+              placeholder="Select a cohort…"
+              value={resolvedCohortId}
+              error={cohortError ?? undefined}
+              options={cohorts.map((c) => ({
+                value: String(c.classId),
+                label: `${c.className} (${c.studentCount} / ${c.maxStudents} enrolled)`,
+              }))}
+              onChange={(e) => {
+                setSelectedCohortId(e.target.value);
+                if (cohortError) setCohortError(null);
+              }}
+            />
+          ))}
 
-        {/* Cohort Picker for Students */}
-        {role === 'student' && (
-          <div>
-            <label htmlFor="target-cohort-select" className="input-label">
-              Target Cohort <span className="text-signal ml-0.5">*</span>
-            </label>
-            {cohorts.length === 0 ? (
-              <div className="border border-border p-3 text-xs text-muted font-mono rounded-md">
-                No cohorts provisioned yet. Please create a cohort first.
-              </div>
-            ) : (
-              <>
-                <select
-                  id="target-cohort-select"
-                  className={cn(
-                    'input-field w-full mt-1',
-                    cohortError && 'border-signal outline-signal focus:border-signal bg-signal/5',
-                  )}
-                  value={resolvedCohortId}
-                  onChange={(e) => {
-                    setSelectedCohortId(e.target.value);
-                    if (cohortError) setCohortError(null);
-                  }}
-                  required
-                >
-                  <option value="">Select a cohort…</option>
-                  {cohorts.map((c) => (
-                    <option key={c.classId} value={String(c.classId)}>
-                      {c.className} ({c.studentCount} / {c.maxStudents} enrolled)
-                    </option>
-                  ))}
-                </select>
-                {cohortError ? (
-                  <p className="mt-1.5 text-xs text-signal font-medium flex items-center gap-1">
-                    <Icon name="warning" size={14} className="shrink-0" />
-                    {cohortError}
-                  </p>
-                ) : null}
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Multi-Cohort Assignment for Professors */}
+        {/* Multi-cohort assignment for professors */}
         {role === 'professor' && (
-          <div>
-            <div className="flex items-center justify-between">
-              <label className="input-label">Assign to Cohort(s)</label>
-              <span className="text-xs text-muted font-mono">
-                {assignedCohortIds.length} selected
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <span id="assign-cohorts-label" className="input-label">
+                Assign to cohorts
               </span>
+              <span className="text-xs text-muted">{assignedCohortIds.length} selected</span>
             </div>
             {cohorts.length === 0 ? (
-              <div className="border border-border p-3 text-xs text-muted font-mono rounded-md">
+              <p className="rounded-md border border-border p-3 text-xs text-muted">
                 No cohorts provisioned yet.
-              </div>
+              </p>
             ) : (
-              <div className="border border-border/80 max-h-36 overflow-y-auto bg-surface/30 rounded-md">
+              <div
+                role="group"
+                aria-labelledby="assign-cohorts-label"
+                className="max-h-36 overflow-y-auto rounded-md border border-border/80 bg-surface/30 p-1"
+              >
                 {cohorts.map((c) => (
-                  <label
+                  <Checkbox
                     key={c.classId}
-                    className="flex items-center gap-2.5 p-2.5 hover:bg-surface/60 cursor-pointer text-xs"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={assignedCohortIds.includes(c.classId)}
-                      onChange={() => toggleCohortAssignment(c.classId)}
-                      className="rounded-xs border-border"
-                    />
-                    <span className="font-medium text-card-foreground">{c.className}</span>
-                    <span className="text-muted font-mono text-xs">
-                      ({c.studentCount}/{c.maxStudents} enrolled)
-                    </span>
-                  </label>
+                    className="w-full p-1.5"
+                    checked={assignedCohortIds.includes(c.classId)}
+                    onChange={() => toggleCohortAssignment(c.classId)}
+                    label={
+                      <>
+                        <span className="font-medium text-card-foreground">{c.className}</span>{' '}
+                        <span className="text-xs text-muted">
+                          ({c.studentCount}/{c.maxStudents} enrolled)
+                        </span>
+                      </>
+                    }
+                  />
                 ))}
               </div>
             )}
           </div>
         )}
 
-        {/* Email Addresses Input */}
-        <div>
-          <div className="flex items-center justify-between">
-            <label htmlFor="invite-emails-area" className="input-label">
-              Email Address(es) <span className="text-signal ml-0.5">*</span>
-            </label>
-            <span className="text-xs text-muted font-mono">
-              {
-                emailsInput
-                  .split(/[\n,]+/)
-                  .map((e) => e.trim())
-                  .filter(Boolean).length
-              }{' '}
-              entered
-            </span>
-          </div>
-          <textarea
+        {/* Email addresses */}
+        <div className="space-y-1">
+          <Textarea
             id="invite-emails-area"
+            label="Email addresses"
+            required
+            mono
             rows={role === 'professor' ? 3 : 4}
-            className={cn(
-              'input-field w-full font-mono text-xs mt-1',
-              emailError && 'border-signal outline-signal focus:border-signal bg-signal/5',
-            )}
             placeholder={
               role === 'professor'
                 ? 'professor@example.com'
                 : 'alice@university.edu\nbob@university.edu'
             }
             value={emailsInput}
+            error={emailError ?? undefined}
             onChange={(e) => {
               setEmailsInput(e.target.value);
               if (emailError) setEmailError(null);
             }}
-            required
           />
-          {emailError ? (
-            <p className="mt-1.5 text-xs text-signal font-medium flex items-center gap-1">
-              <Icon name="warning" size={14} className="shrink-0" />
-              {emailError}
-            </p>
-          ) : null}
+          <p className="text-xs text-muted">{enteredEmailCount} entered</p>
         </div>
 
-        {/* Drag & Drop CSV Upload Area */}
-        <div>
-          <label className="input-label">Or Batch Import via CSV</label>
+        {/* CSV drop zone */}
+        <div className="space-y-2">
+          <span className="input-label">Or batch import via CSV</span>
           <div
+            role="button"
+            tabIndex={0}
+            data-dragging={isDraggingCsv || undefined}
+            className={cn(
+              'state-layer cursor-pointer rounded-md border-2 border-dashed p-3.5 text-center',
+              isDraggingCsv ? 'border-brand-600 bg-brand-50/10' : 'border-border/80 bg-surface/40',
+            )}
             onDragOver={(e) => {
               e.preventDefault();
               setIsDraggingCsv(true);
@@ -446,12 +441,13 @@ function OrgInviteDrawerForm({
               setIsDraggingCsv(false);
               void handleCsvFile(e.dataTransfer.files);
             }}
-            className={`mt-1 border-2 border-dashed p-3.5 text-center transition-colors rounded-md cursor-pointer ${
-              isDraggingCsv
-                ? 'border-brand-600 bg-brand-50/10'
-                : 'border-border/80 bg-surface/40 hover:bg-surface/70'
-            }`}
             onClick={() => fileInputRef.current?.click()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
           >
             <input
               type="file"
@@ -462,20 +458,26 @@ function OrgInviteDrawerForm({
             />
             <div className="space-y-1">
               <p className="text-xs font-medium text-card-foreground">
-                Click to upload or drag &amp; drop CSV file
+                Click to upload or drag &amp; drop a CSV file
               </p>
-              <p className="text-xs text-muted font-mono">Format: email, role, fullName</p>
+              <p className="font-mono text-xs text-muted">Format: email, role, fullName</p>
+              {csvError ? (
+                <p role="alert" className="text-xs font-medium text-error">
+                  {csvError}
+                </p>
+              ) : null}
               {csvParsedCount !== null && (
-                <p className="text-xs font-mono text-brand-600 font-semibold mt-1">
-                  &check; {csvParsedCount} email(s) loaded from CSV
+                <p className="mt-1 flex items-center justify-center gap-1 text-xs font-semibold text-brand-600">
+                  <Icon name="check" size={14} className="shrink-0" />
+                  {csvParsedCount} email(s) loaded from CSV
                 </p>
               )}
             </div>
           </div>
 
-          <div className="mt-2 flex justify-end">
+          <div className="flex justify-end">
             <Button variant="ghost" size="sm" onClick={handleDownloadSampleCsv}>
-              Download Sample CSV
+              Download sample CSV
             </Button>
           </div>
         </div>

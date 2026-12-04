@@ -13,7 +13,7 @@ import {
   Tree,
   TreeItem,
   TreeSkeleton,
-  toast,
+  InlineAlert,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { formatDuration, pluralize } from '@/shared/utils';
@@ -232,11 +232,9 @@ export function OrgCurriculumPage() {
         isMandatory: draft.isRequired,
       },
       {
-        onSuccess: (assignment) => {
-          toast.success(`${assignment.courseTitle} assigned to the class.`);
+        onSuccess: () => {
           setDraft((current) => (current ? { ...current, dueDate: '' } : current));
         },
-        onError: (error) => toast.error(error.message),
       },
     );
   }
@@ -289,8 +287,22 @@ export function OrgCurriculumPage() {
             <Button
               type="submit"
               form={FORM_ID}
-              isLoading={createAssignment.isPending}
               disabled={!draft?.classId}
+              status={
+                createAssignment.isPending
+                  ? 'loading'
+                  : createAssignment.isSuccess
+                    ? 'success'
+                    : createAssignment.isError
+                      ? 'error'
+                      : 'idle'
+              }
+              statusLabels={{
+                loading: 'Assigning…',
+                success: 'Assigned',
+                error: "Couldn't assign",
+              }}
+              onStatusSettled={() => createAssignment.reset()}
             >
               Assign course
             </Button>
@@ -299,6 +311,11 @@ export function OrgCurriculumPage() {
       >
         {draft ? (
           <form id={FORM_ID} onSubmit={handleAssign} className="flex flex-col gap-6">
+            {createAssignment.isError ? (
+              <InlineAlert tone="error">
+                {`The course was not assigned. ${createAssignment.error.message || 'The server did not accept the assignment.'} Check the class and due date, then assign again.`}
+              </InlineAlert>
+            ) : null}
             <Select
               label="Class"
               placeholder={
@@ -362,7 +379,7 @@ export function OrgCurriculumPage() {
                         <span className="min-w-0 truncate text-card-foreground">
                           {assignment.courseTitle}
                         </span>
-                        <span className="shrink-0 tabular-nums text-muted-foreground">
+                        <span className="shrink-0 tabular-nums text-muted">
                           {assignment.isMandatory ? 'Required' : 'Optional'}
                         </span>
                       </li>

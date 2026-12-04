@@ -1,21 +1,26 @@
 import { useState, useRef } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Button,
+  type ButtonStatus,
   Card,
   ConfirmDialog,
   DetailFormSkeleton,
+  Drawer,
   EmptyState,
   ErrorState,
   Icon,
-  IconButton,
   Input,
+  InlineAlert,
   PageHeader,
   Pagination,
+  ProgressBar,
+  Select,
   TabPanel,
   TabSwitcher,
   type TabSwitcherItem,
+  Textarea,
   toast,
 } from '@/shared/components';
 import { useUrlState } from '@/shared/hooks';
@@ -27,6 +32,8 @@ import { adminService } from '../../services';
 import { useAdminUsers } from '../../hooks';
 import type { AdminUserListItem } from '../../types';
 import { ROUTES } from '@/shared/constants';
+import { getErrorMessage } from '@/shared/services/apiError';
+import './admin-organizations.css';
 
 interface FormHelpers {
   onSuccess: () => void;
@@ -47,17 +54,17 @@ const TAB_IDS = ['details', 'leadership', 'cohorts', 'analytics'] as const;
 type OrgDetailTab = (typeof TAB_IDS)[number];
 
 const TABS: ReadonlyArray<TabSwitcherItem<OrgDetailTab>> = [
-  { id: 'details', label: 'Organization Details', icon: 'organization' },
-  { id: 'leadership', label: 'Leadership & Admins', icon: 'shield' },
-  { id: 'cohorts', label: 'Workspaces & Classes', icon: 'classes' },
-  { id: 'analytics', label: 'Organization Analytics', icon: 'chart' },
+  { id: 'details', label: 'Organization details', icon: 'organization' },
+  { id: 'leadership', label: 'Leadership and admins', icon: 'shield' },
+  { id: 'cohorts', label: 'Workspaces and classes', icon: 'classes' },
+  { id: 'analytics', label: 'Organization analytics', icon: 'chart' },
 ];
 
 type AdminMode = 'search' | 'email';
 
 const ADMIN_MODE_TABS: ReadonlyArray<TabSwitcherItem<AdminMode>> = [
-  { id: 'search', label: 'Select Registered User', icon: 'search' },
-  { id: 'email', label: 'Invite via Email Directly', icon: 'email' },
+  { id: 'search', label: 'Select registered user', icon: 'search' },
+  { id: 'email', label: 'Invite via email', icon: 'email' },
 ];
 
 /** F3 contract §09 SCR-F3-02: editable org detail + admin assignment (ORG-03/04/05). */
@@ -89,6 +96,10 @@ export function OrgDetailForm({
   const [activeTab, setActiveTab] = useUrlState<OrgDetailTab>('tab', TAB_IDS, fallbackTab);
   const [selectedClassId, setSelectedClassIdState] = useState<number | null>(initialClassId);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<ButtonStatus>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | undefined>(undefined);
+  const [inviteEmailError, setInviteEmailError] = useState<string | undefined>(undefined);
 
   const setSelectedClassId = (clsId: number | null) => {
     setSelectedClassIdState(clsId);
@@ -121,6 +132,12 @@ export function OrgDetailForm({
   const [selectedUser, setSelectedUser] = useState<AdminUserListItem | null>(null);
   const [inviteEmailInput, setInviteEmailInput] = useState('');
   const [pendingInviteSentTo, setPendingInviteSentTo] = useState<string | null>(null);
+  const [adminActionError, setAdminActionError] = useState<string | null>(null);
+  const [inviteStatus, setInviteStatus] = useState<ButtonStatus>('idle');
+  const [assignStatus, setAssignStatus] = useState<ButtonStatus>('idle');
+  const [drawerEmailsError, setDrawerEmailsError] = useState<string | undefined>();
+  const [drawerCsvError, setDrawerCsvError] = useState<string | null>(null);
+  const [drawerInviteError, setDrawerInviteError] = useState<string | null>(null);
 
   // Org user invite drawer state
   const [isInviteDrawerOpen, setIsInviteDrawerOpen] = useState(false);
@@ -153,6 +170,7 @@ export function OrgDetailForm({
   const handleDrawerCsvFile = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     const file = files[0];
+    setDrawerCsvError(null);
     try {
       const text = await file.text();
       const lines = text
@@ -178,7 +196,10 @@ export function OrgDetailForm({
 
       const extracted = Array.from(new Set(parsedEmails));
       if (extracted.length === 0) {
-        toast.error('No valid email addresses detected in CSV file.');
+        setDrawerCsvParsedCount(null);
+        setDrawerCsvError(
+          `No valid email addresses were found in ${file.name}. Check that the first column holds emails.`,
+        );
         return;
       }
       setDrawerEmails((prev) => {
@@ -189,10 +210,12 @@ export function OrgDetailForm({
         const combined = Array.from(new Set([...existing, ...extracted]));
         return combined.join('\n');
       });
+      setDrawerCsvError(null);
+      setDrawerEmailsError(undefined);
       setDrawerCsvParsedCount(extracted.length);
-      toast.success(`Loaded ${extracted.length} recipient email(s) from ${file.name}`);
     } catch {
-      toast.error('Unable to parse CSV file.');
+      setDrawerCsvParsedCount(null);
+      setDrawerCsvError(`${file.name} could not be read. Choose a valid CSV file.`);
     }
   };
 
@@ -232,9 +255,8 @@ export function OrgDetailForm({
     mutationFn: (target: string | number) =>
       adminOrgService.inviteOrgAdmin(org.organizationId, target),
     onSuccess: (data) => {
-      toast.success(
-        `Admin invitation dispatched to ${data.email}. The user will become Organization Admin once they click the link.`,
-      );
+      setInviteStatus('success');
+      setAdminActionError(null);
       setPendingInviteSentTo(data.email);
       setSelectedUser(null);
       setInviteEmailInput('');
@@ -243,7 +265,8 @@ export function OrgDetailForm({
       });
     },
     onError: (err: { message?: string }) => {
-      toast.error(err.message ?? 'Failed to send admin invitation.');
+      setInviteStatus('error');
+      setAdminActionError(err.message ?? 'The admin invitation was not sent. Try again.');
     },
   });
 
@@ -257,7 +280,8 @@ export function OrgDetailForm({
         role: payload.role,
       }),
     onSuccess: (res) => {
-      toast.success(`Successfully dispatched ${res.sent} member invitation(s).`);
+      toast.success(`${res.sent} member invitation(s) sent.`);
+      setDrawerInviteError(null);
       setIsInviteDrawerOpen(false);
       setDrawerEmails('');
       void queryClient.invalidateQueries({
@@ -265,7 +289,7 @@ export function OrgDetailForm({
       });
     },
     onError: (err: { message?: string }) => {
-      toast.error(err.message ?? 'Failed to invite members.');
+      setDrawerInviteError(err.message ?? 'The invitations were not sent. Try again.');
     },
   });
 
@@ -276,18 +300,22 @@ export function OrgDetailForm({
       .filter((e) => e.length > 0 && e.includes('@'));
 
     if (list.length === 0) {
-      toast.error('Please enter at least one valid email address.');
+      setDrawerEmailsError('Enter at least one email address with an "@", like student@acme.edu');
       return;
     }
+    setDrawerEmailsError(undefined);
+    setDrawerInviteError(null);
 
     inviteMembersMutation.mutate({ emails: list, role: drawerRole });
   };
 
   const saveDetails = () => {
     if (!name.trim()) {
-      toast.error('Organization name is required.');
+      setNameError('Enter an organization name, like Acme University');
       return;
     }
+    setNameError(undefined);
+    setSaveError(null);
     onSave(
       {
         name: name.trim(),
@@ -297,8 +325,11 @@ export function OrgDetailForm({
         billingEmail: billingEmail.trim() || null,
       },
       {
-        onSuccess: () => toast.success('Organization updated.'),
-        onError: (error) => toast.error(error.message ?? 'Update failed.'),
+        onSuccess: () => setSaveStatus('success'),
+        onError: (error) => {
+          setSaveStatus('error');
+          setSaveError(getErrorMessage(error, 'The organization was not saved. Try again.'));
+        },
       },
     );
   };
@@ -306,35 +337,49 @@ export function OrgDetailForm({
   const handleSendAdminInvite = () => {
     if (adminMode === 'search') {
       if (!selectedUser) {
-        toast.error('Select a user from the menu to send an invitation.');
+        setAdminActionError('Select a user from the list to send an invitation.');
         return;
       }
+      setAdminActionError(null);
+      setInviteStatus('loading');
       inviteAdminMutation.mutate(selectedUser.userId);
     } else {
       const email = inviteEmailInput.trim().toLowerCase();
       if (!email || !email.includes('@')) {
-        toast.error('Please enter a valid email address.');
+        setInviteEmailError('Enter an email address with an "@", like admin@organization.edu');
         return;
       }
+      setInviteEmailError(undefined);
+      setAdminActionError(null);
+      setInviteStatus('loading');
       inviteAdminMutation.mutate(email);
     }
   };
 
   const assignDirect = () => {
     if (!selectedUser) {
-      toast.error('Select a user to assign as Organization Admin.');
+      setAdminActionError('Select a user from the list to assign as organization admin.');
       return;
     }
+    setAdminActionError(null);
+    setAssignStatus('loading');
     onAssign(selectedUser.userId, {
       onSuccess: () => {
-        toast.success(
-          `Assigned ${selectedUser.fullName ?? selectedUser.email} as Organization Admin directly.`,
-        );
+        setAssignStatus('success');
         setSelectedUser(null);
         setUserSearch('');
       },
-      onError: (error) => toast.error(error.message ?? 'Assignment failed.'),
+      onError: (error) => {
+        setAssignStatus('error');
+        setAdminActionError(error.message ?? 'The admin was not assigned. Try again.');
+      },
     });
+  };
+
+  const studentRouteState = {
+    fromOrgId: org.organizationId,
+    fromTab: 'cohorts',
+    fromClassId: selectedClassId,
   };
 
   return (
@@ -343,11 +388,14 @@ export function OrgDetailForm({
         title={org.name}
         backTo={ROUTES.ADMIN_ORGANIZATIONS}
         actions={
-          <div className="flex items-center gap-2">
-            <Button variant="primary" size="sm" onClick={() => setIsInviteDrawerOpen(true)}>
-              + Invite Member(s)
-            </Button>
-          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            iconName="plus"
+            onClick={() => setIsInviteDrawerOpen(true)}
+          >
+            Invite members
+          </Button>
         }
       />
 
@@ -359,18 +407,22 @@ export function OrgDetailForm({
         idPrefix="org-detail"
       />
 
-      {/* Tab 1: Organization Details */}
+      {/* Tab 1: Organization details */}
       <TabPanel idPrefix="org-detail" id="details" active={activeTab === 'details'}>
         <div className="space-y-6">
           <Card className="space-y-4 p-6">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-              <div>
-                <label className="input-label">URL slug</label>
-                <div className="input-field bg-surface text-muted cursor-not-allowed select-all">
-                  {org.slug}
-                </div>
-              </div>
+              <Input
+                label="Name"
+                value={name}
+                error={nameError}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setNameError(undefined);
+                }}
+                required
+              />
+              <Input label="URL slug" value={org.slug} readOnly />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
@@ -386,79 +438,77 @@ export function OrgDetailForm({
               value={billingEmail}
               onChange={(e) => setBillingEmail(e.target.value)}
             />
-            <div>
-              <label htmlFor="org-admin-desc" className="input-label">
-                Description
-              </label>
-              <textarea
-                id="org-admin-desc"
-                rows={3}
-                className="input-field w-full"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
+            <Textarea
+              id="org-admin-desc"
+              label="Description"
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
             <div className="flex justify-end pt-4">
-              <Button onClick={saveDetails} isLoading={savePending}>
+              {saveError ? <InlineAlert tone="error">{saveError}</InlineAlert> : null}
+              <Button
+                onClick={saveDetails}
+                status={savePending ? 'loading' : saveStatus}
+                statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
+                onStatusSettled={() => setSaveStatus('idle')}
+              >
                 Save details
               </Button>
             </div>
           </Card>
 
           <Card className="space-y-4 border-signal/40 bg-signal/5 p-6">
-            <h3 className="text-base font-semibold text-signal">Danger Zone</h3>
+            <h3 className="text-base font-semibold text-signal">Danger zone</h3>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm font-semibold text-card-foreground">Delete Organization</p>
+              <p className="text-sm font-semibold text-card-foreground">Delete organization</p>
               <Button variant="danger" size="sm" onClick={() => setIsDeleteOpen(true)}>
-                Delete Organization
+                Delete organization
               </Button>
             </div>
           </Card>
         </div>
       </TabPanel>
 
-      {/* Tab 2: Leadership & Admins */}
+      {/* Tab 2: Leadership and admins */}
       <TabPanel idPrefix="org-detail" id="leadership" active={activeTab === 'leadership'}>
         <div className="space-y-6">
           <Card className="p-6">
             <h3 className="text-base font-semibold text-card-foreground">
-              Current Organization Admin
+              Current organization admin
             </h3>
-            <div className="mt-3 border border-border p-4 bg-surface rounded-md">
+            <div className="mt-3 rounded-md bg-surface p-4">
               {org.adminUserId && org.adminEmail ? (
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
                     <p className="font-medium text-card-foreground">{org.adminEmail}</p>
-                    <p className="text-xs text-muted">Platform User #{org.adminUserId}</p>
+                    <p className="text-xs text-muted">Platform user #{org.adminUserId}</p>
                   </div>
-                  <span className="text-xs font-medium text-card-foreground">Active Org Admin</span>
+                  <span className="text-xs font-medium text-card-foreground">
+                    Active organization admin
+                  </span>
                 </div>
               ) : (
-                <p className="text-sm text-muted">
-                  No organization admin assigned yet. Dispatch an email invitation below to grant
-                  administrative access.
-                </p>
+                <p className="text-sm text-muted">No organization admin assigned.</p>
               )}
             </div>
 
             {pendingInviteSentTo && (
-              <div className="mt-3 border border-border bg-surface p-3 text-xs text-card-foreground rounded-md">
-                <p className="font-semibold">Pending Invitation Sent</p>
+              <div className="mt-3 rounded-md bg-surface p-3 text-xs text-card-foreground">
+                <p className="font-semibold">Invitation sent</p>
                 <p className="mt-0.5">
-                  An email invitation link was dispatched to{' '}
-                  <span className="font-mono font-bold">{pendingInviteSentTo}</span>. The user will
-                  be automatically assigned as Organization Admin upon clicking the link.
+                  An invitation link was sent to{' '}
+                  <span className="font-mono font-bold">{pendingInviteSentTo}</span>. The user
+                  becomes organization admin after opening the link.
                 </p>
               </div>
             )}
           </Card>
 
           <Card className="p-6 space-y-4">
-            <div>
-              <h3 className="text-base font-semibold text-card-foreground">
-                {org.adminUserId ? 'Reassign / Transfer Admin' : 'Assign Organization Admin'}
-              </h3>
-            </div>
+            <h3 className="text-base font-semibold text-card-foreground">
+              {org.adminUserId ? 'Reassign or transfer admin' : 'Assign organization admin'}
+            </h3>
 
             <TabSwitcher
               items={ADMIN_MODE_TABS}
@@ -474,26 +524,38 @@ export function OrgDetailForm({
             <TabPanel idPrefix="org-admin-mode" id="email" active={adminMode === 'email'}>
               <div className="space-y-4 max-w-xl">
                 <Input
-                  label="Recipient Email Address"
+                  label="Recipient email address"
                   type="email"
                   placeholder="admin@organization.edu"
                   value={inviteEmailInput}
-                  onChange={(e) => setInviteEmailInput(e.target.value)}
+                  error={inviteEmailError}
+                  onChange={(e) => {
+                    setInviteEmailInput(e.target.value);
+                    setInviteEmailError(undefined);
+                  }}
                 />
                 <Button
                   variant="primary"
                   onClick={handleSendAdminInvite}
-                  isLoading={inviteAdminMutation.isPending}
+                  status={inviteStatus}
+                  statusLabels={{ loading: 'Sending…', success: 'Sent', error: "Couldn't send" }}
+                  onStatusSettled={() => setInviteStatus('idle')}
                 >
-                  Send Admin Invitation Link
+                  Send admin invitation link
                 </Button>
+                {adminActionError ? (
+                  <InlineAlert tone="error">{adminActionError}</InlineAlert>
+                ) : null}
               </div>
             </TabPanel>
 
             <TabPanel idPrefix="org-admin-mode" id="search" active={adminMode === 'search'}>
               <div className="space-y-4 max-w-xl">
+                {adminActionError ? (
+                  <InlineAlert tone="error">{adminActionError}</InlineAlert>
+                ) : null}
                 {selectedUser && (
-                  <div className="border border-border bg-surface p-4 rounded-md space-y-3">
+                  <div className="rounded-md bg-surface p-4 space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <div>
                         <p className="font-medium text-card-foreground">
@@ -513,41 +575,48 @@ export function OrgDetailForm({
                           variant="primary"
                           size="sm"
                           onClick={handleSendAdminInvite}
-                          isLoading={inviteAdminMutation.isPending}
+                          status={inviteStatus}
+                          statusLabels={{
+                            loading: 'Sending…',
+                            success: 'Sent',
+                            error: "Couldn't send",
+                          }}
+                          onStatusSettled={() => setInviteStatus('idle')}
                         >
-                          Send Invitation Link
+                          Send invitation link
                         </Button>
                         <Button
                           variant="secondary"
                           size="sm"
                           onClick={assignDirect}
-                          isLoading={assignPending}
+                          status={assignPending ? 'loading' : assignStatus}
+                          statusLabels={{
+                            loading: 'Assigning…',
+                            success: 'Assigned',
+                            error: "Couldn't assign",
+                          }}
+                          onStatusSettled={() => setAssignStatus('idle')}
                           title="Direct bypass without email confirmation"
                         >
-                          Direct Assign
+                          Direct assign
                         </Button>
                       </div>
                     </div>
                   </div>
                 )}
 
-                <div>
-                  <label htmlFor="admin-filter-input" className="input-label">
-                    Filter Registered Users
-                  </label>
-                  <input
-                    id="admin-filter-input"
-                    className="input-field w-full mt-1"
-                    placeholder="Type name, username or email to filter list…"
-                    value={userSearch}
-                    onChange={(e) => {
-                      setUserSearch(e.target.value);
-                      setAdminUserPage(1);
-                    }}
-                  />
-                </div>
+                <Input
+                  id="admin-filter-input"
+                  label="Filter registered users"
+                  placeholder="Type name, username or email to filter list…"
+                  value={userSearch}
+                  onChange={(e) => {
+                    setUserSearch(e.target.value);
+                    setAdminUserPage(1);
+                  }}
+                />
 
-                <div className="max-h-56 overflow-y-auto border border-border bg-card rounded-md">
+                <div className="max-h-56 overflow-y-auto rounded-md bg-surface">
                   {usersQuery.isLoading ? (
                     <div className="p-3 text-center text-xs text-muted">
                       Loading registered platform users…
@@ -563,40 +632,23 @@ export function OrgDetailForm({
                         <button
                           key={u.userId}
                           type="button"
+                          aria-pressed={isSelected}
                           onClick={() => setSelectedUser(u)}
-                          className={`w-full text-left px-3.5 py-3 transition-all duration-150 flex items-center justify-between gap-3 cursor-pointer group rounded-none border-l-2 ${
-                            isSelected
-                              ? 'bg-accent/10 border-l-accent'
-                              : 'border-l-transparent hover:bg-surface-hover hover:border-l-border-strong active:bg-surface-active'
-                          }`}
+                          className="admin-org-user-row state-layer"
                         >
-                          <div className="min-w-0 flex-1">
-                            <p
-                              className={`text-xs font-mono font-medium truncate ${
-                                isSelected
-                                  ? 'text-accent font-bold'
-                                  : 'text-card-foreground group-hover:text-accent transition-colors'
-                              }`}
-                            >
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-xs font-mono font-medium text-card-foreground">
                               {u.fullName ?? u.username}
-                            </p>
-                            <p className="flex min-w-0 items-center gap-3 text-xs font-mono text-muted">
+                            </span>
+                            <span className="flex min-w-0 items-center gap-3 text-xs font-mono text-muted">
                               <span className="truncate">@{u.username}</span>
                               <span className="truncate">{u.email}</span>
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-2.5 shrink-0 text-xs font-mono">
-                            <span className="text-xs text-muted">#{u.userId}</span>
-                            {isSelected ? (
-                              <Icon name="check" size={16} className="text-accent" />
-                            ) : (
-                              <Icon
-                                name="arrow-right"
-                                size={16}
-                                className="text-muted/40 transition-colors group-hover:text-muted"
-                              />
-                            )}
-                          </div>
+                            </span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-2.5 text-xs font-mono text-muted">
+                            <span>#{u.userId}</span>
+                            <Icon name={isSelected ? 'check' : 'arrow-right'} size={16} />
+                          </span>
                         </button>
                       );
                     })
@@ -620,19 +672,19 @@ export function OrgDetailForm({
         </div>
       </TabPanel>
 
-      {/* Tab 3: Workspaces & Classes */}
+      {/* Tab 3: Workspaces and classes */}
       <TabPanel idPrefix="org-detail" id="cohorts" active={activeTab === 'cohorts'}>
         {selectedClassId !== null ? (
           <div className="space-y-6">
-            {/* Back to Classes Header */}
-            <div className="flex items-center justify-between">
+            {/* Back to classes header */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <Button
                 variant="secondary"
                 size="sm"
                 iconName="arrow-left"
                 onClick={() => setSelectedClassId(null)}
               >
-                Back to Classes
+                Back to classes
               </Button>
               {classDetailQuery.data?.detail && (
                 <span className="flex flex-wrap items-center gap-3 font-mono text-xs text-muted">
@@ -643,9 +695,7 @@ export function OrgDetailForm({
             </div>
 
             {classDetailQuery.isLoading ? (
-              <p className="py-6 text-sm text-muted">
-                Loading class cohort details, students & telemetry…
-              </p>
+              <p className="py-6 text-sm text-muted">Loading class cohort details and roster…</p>
             ) : classDetailQuery.isError ? (
               <ErrorState
                 message={classDetailQuery.error?.message ?? 'Failed to load class details.'}
@@ -653,14 +703,14 @@ export function OrgDetailForm({
               />
             ) : classDetailQuery.data ? (
               <>
-                {/* Class Header Card */}
+                {/* Class header card */}
                 <Card className="p-5 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                     <div>
                       <h4 className="text-lg font-bold text-card-foreground">
                         {classDetailQuery.data.detail.className}
                       </h4>
-                      <div className="flex items-center gap-2 mt-1">
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
                         <span className="font-mono text-xs text-muted">
                           /{classDetailQuery.data.detail.slug}
                         </span>
@@ -676,7 +726,7 @@ export function OrgDetailForm({
                       )}
                     </div>
                     <div className="text-left sm:text-right shrink-0">
-                      <span className="text-xs text-muted block">Roster Capacity</span>
+                      <span className="text-xs text-muted block">Roster capacity</span>
                       <span className="text-lg font-mono font-bold text-card-foreground">
                         {classDetailQuery.data.detail.studentCount} /{' '}
                         {classDetailQuery.data.detail.maxStudents}
@@ -685,11 +735,11 @@ export function OrgDetailForm({
                   </div>
                 </Card>
 
-                {/* Assigned Professor Card */}
+                {/* Assigned professor card */}
                 <Card className="p-5">
-                  <div className="text-xs text-muted font-medium mb-2">Assigned Professor</div>
+                  <div className="text-xs text-muted font-medium mb-2">Assigned professor</div>
                   {classDetailQuery.data.professor ? (
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border border-border p-3 bg-surface rounded-md">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-md bg-surface p-3">
                       <div>
                         <p className="font-medium text-card-foreground">
                           {classDetailQuery.data.professor.fullName ??
@@ -711,135 +761,113 @@ export function OrgDetailForm({
                               ':userId',
                               String(classDetailQuery.data?.professor?.userId),
                             ),
-                            {
-                              state: {
-                                fromOrgId: org.organizationId,
-                                fromTab: 'cohorts',
-                                fromClassId: selectedClassId,
-                              },
-                            },
+                            { state: studentRouteState },
                           )
                         }
                         className="text-xs"
                       >
-                        View Professor Profile
+                        View professor profile
                       </Button>
                     </div>
                   ) : (
-                    <div className="border border-border/80 p-3 bg-surface/50 text-xs text-muted rounded-md">
+                    <div className="rounded-md bg-surface/50 p-3 text-xs text-muted">
                       No instructor assigned to this class.
                     </div>
                   )}
                 </Card>
 
-                {/* Class Telemetry & Compute Resources */}
+                {/* Class telemetry and compute resources */}
                 <div>
                   <h5 className="text-xs font-medium text-muted mb-2">
-                    Cohort Telemetry & Compute Resources
+                    Cohort telemetry and compute resources
                   </h5>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <Card className="p-4">
-                      <span className="text-xs text-muted">Module Progression</span>
+                      <span className="text-xs text-muted">Module progression</span>
                       <p className="mt-1 text-2xl font-bold text-card-foreground">
                         {classDetailQuery.data.analytics.avgProgress}%
                       </p>
-                      <div className="w-full bg-secondary h-1.5 mt-2 rounded-full">
-                        <div
-                          className="bg-brand-600 h-1.5 transition-all"
-                          style={{
-                            width: `${Math.min(100, classDetailQuery.data.analytics.avgProgress)}%`,
-                          }}
+                      <div className="mt-2">
+                        <ProgressBar
+                          label="Module progression"
+                          size="sm"
+                          value={Math.min(100, classDetailQuery.data.analytics.avgProgress)}
                         />
                       </div>
                     </Card>
 
                     <Card className="p-4">
-                      <span className="text-xs text-muted">Active Compute Pods</span>
+                      <span className="text-xs text-muted">Active compute pods</span>
                       <p className="mt-1 text-2xl font-bold text-card-foreground">
                         {classDetailQuery.data.analytics.activePods}
                       </p>
                     </Card>
 
                     <Card className="p-4">
-                      <span className="text-xs text-muted">RAM Consumption</span>
+                      <span className="text-xs text-muted">RAM consumption</span>
                       <p className="mt-1 text-2xl font-bold text-card-foreground">
                         {classDetailQuery.data.analytics.avgRam} GB
                       </p>
                     </Card>
 
                     <Card className="p-4">
-                      <span className="text-xs text-muted">CPU Compute Load</span>
+                      <span className="text-xs text-muted">CPU compute load</span>
                       <p className="mt-1 text-2xl font-bold text-card-foreground">
-                        {classDetailQuery.data.analytics.avgCpu} Cores
+                        {classDetailQuery.data.analytics.avgCpu} cores
                       </p>
                     </Card>
                   </div>
                 </div>
 
-                {/* Top Performing Student Leaderboard */}
+                {/* Top performing student leaderboard */}
                 <Card className="p-5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <div>
-                      <h5 className="text-sm font-semibold text-card-foreground">
-                        Top Performing Student Leaderboard
-                      </h5>
-                    </div>
+                    <h5 className="text-sm font-semibold text-card-foreground">
+                      Top performing students
+                    </h5>
                     <span className="text-xs font-mono text-muted">
-                      {classDetailQuery.data.leaderboard.length} Ranked
+                      {classDetailQuery.data.leaderboard.length} ranked
                     </span>
                   </div>
 
                   {classDetailQuery.data.leaderboard.length === 0 ? (
                     <p className="text-xs text-muted py-3">No student activities recorded yet.</p>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-sm">
+                    <div className="admin-org-table-wrap">
+                      <table className="admin-org-table">
                         <thead>
-                          <tr className="text-xs text-muted">
-                            <th className="px-3 py-2 font-medium">Rank</th>
-                            <th className="px-3 py-2 font-medium">Learner</th>
-                            <th className="px-3 py-2 font-medium text-center">Modules</th>
-                            <th className="px-3 py-2 font-medium text-center">Labs</th>
-                            <th className="px-3 py-2 font-medium text-right">Score</th>
+                          <tr>
+                            <th className="text-left">Rank</th>
+                            <th className="text-left">Learner</th>
+                            <th className="text-center">Modules</th>
+                            <th className="text-center">Labs</th>
+                            <th className="text-right">Score</th>
                           </tr>
                         </thead>
                         <tbody>
                           {classDetailQuery.data.leaderboard.map((student, idx) => (
-                            <tr
-                              key={student.userId}
-                              onClick={() =>
-                                navigate(
-                                  ROUTES.ADMIN_USER_DETAIL.replace(
+                            <tr key={student.userId}>
+                              <td className="font-mono text-xs font-bold text-muted">#{idx + 1}</td>
+                              <td>
+                                <Link
+                                  to={ROUTES.ADMIN_USER_DETAIL.replace(
                                     ':userId',
                                     String(student.userId),
-                                  ),
-                                  {
-                                    state: {
-                                      fromOrgId: org.organizationId,
-                                      fromTab: 'cohorts',
-                                      fromClassId: selectedClassId,
-                                    },
-                                  },
-                                )
-                              }
-                              className="hover:bg-surface/80 cursor-pointer transition-colors group"
-                            >
-                              <td className="px-3 py-3 font-mono text-xs font-bold text-muted-foreground">
-                                #{idx + 1}
-                              </td>
-                              <td className="px-3 py-3">
-                                <div className="font-medium text-card-foreground group-hover:text-brand-600 transition-colors">
+                                  )}
+                                  state={studentRouteState}
+                                  className="admin-org-row-link"
+                                >
                                   {student.fullName ?? student.email}
-                                </div>
+                                </Link>
                                 <div className="text-xs text-muted font-mono">{student.email}</div>
                               </td>
-                              <td className="px-3 py-3 text-center text-xs font-mono">
+                              <td className="text-center text-xs font-mono">
                                 {student.completedModules}
                               </td>
-                              <td className="px-3 py-3 text-center text-xs font-mono">
+                              <td className="text-center text-xs font-mono">
                                 {student.completedLabs}
                               </td>
-                              <td className="px-3 py-3 text-right text-xs font-bold font-mono text-brand-600">
+                              <td className="text-right text-xs font-bold font-mono text-brand-600">
                                 {student.totalScore} pts
                               </td>
                             </tr>
@@ -850,56 +878,46 @@ export function OrgDetailForm({
                   )}
                 </Card>
 
-                {/* Enrolled Students Roster */}
+                {/* Enrolled students roster */}
                 <Card className="p-5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <div>
-                      <h5 className="text-sm font-semibold text-card-foreground">
-                        Enrolled Students Roster
-                      </h5>
-                    </div>
+                    <h5 className="text-sm font-semibold text-card-foreground">
+                      Enrolled students
+                    </h5>
                     <span className="text-xs font-mono text-muted">
-                      {classDetailQuery.data.roster.length} Enrolled
+                      {classDetailQuery.data.roster.length} enrolled
                     </span>
                   </div>
 
                   {classDetailQuery.data.roster.length === 0 ? (
                     <p className="text-xs text-muted py-3">No students enrolled yet.</p>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-sm">
+                    <div className="admin-org-table-wrap">
+                      <table className="admin-org-table">
                         <thead>
-                          <tr className="text-xs text-muted">
-                            <th className="px-3 py-2 font-medium">Student Name</th>
-                            <th className="px-3 py-2 font-medium">Email</th>
-                            <th className="px-3 py-2 font-medium text-right">Enrolled Date</th>
+                          <tr>
+                            <th className="text-left">Student name</th>
+                            <th className="text-left">Email</th>
+                            <th className="text-right">Enrolled date</th>
                           </tr>
                         </thead>
                         <tbody>
                           {classDetailQuery.data.roster.map((st) => (
-                            <tr
-                              key={st.userId}
-                              onClick={() =>
-                                navigate(
-                                  ROUTES.ADMIN_USER_DETAIL.replace(':userId', String(st.userId)),
-                                  {
-                                    state: {
-                                      fromOrgId: org.organizationId,
-                                      fromTab: 'cohorts',
-                                      fromClassId: selectedClassId,
-                                    },
-                                  },
-                                )
-                              }
-                              className="hover:bg-surface/80 cursor-pointer transition-colors group"
-                            >
-                              <td className="px-3 py-3">
-                                <div className="font-medium text-card-foreground group-hover:text-brand-600 transition-colors">
+                            <tr key={st.userId}>
+                              <td>
+                                <Link
+                                  to={ROUTES.ADMIN_USER_DETAIL.replace(
+                                    ':userId',
+                                    String(st.userId),
+                                  )}
+                                  state={studentRouteState}
+                                  className="admin-org-row-link"
+                                >
                                   {st.fullName ?? st.email}
-                                </div>
+                                </Link>
                               </td>
-                              <td className="px-3 py-3 text-xs font-mono text-muted">{st.email}</td>
-                              <td className="px-3 py-3 text-xs text-muted tabular-nums text-right">
+                              <td className="text-xs font-mono text-muted">{st.email}</td>
+                              <td className="text-xs text-muted tabular-nums text-right">
                                 {new Date(st.enrolledAt).toLocaleDateString()}
                               </td>
                             </tr>
@@ -914,13 +932,9 @@ export function OrgDetailForm({
           </div>
         ) : (
           <Card className="p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <h3 className="text-base font-semibold text-card-foreground">
-                  Workspaces & Class Rosters
-                </h3>
-              </div>
-            </div>
+            <h3 className="text-base font-semibold text-card-foreground">
+              Workspaces and class rosters
+            </h3>
 
             {classesQuery.isLoading ? (
               <p className="py-6 text-sm text-muted">Loading classes and rosters…</p>
@@ -932,44 +946,40 @@ export function OrgDetailForm({
             ) : (classesQuery.data?.data.length ?? 0) === 0 ? (
               <EmptyState title="No classes provisioned yet" />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+              <div className="admin-org-table-wrap">
+                <table className="admin-org-table">
                   <thead>
-                    <tr className="text-xs text-muted">
-                      <th className="px-3 py-2 font-medium">Class Name</th>
-                      <th className="px-3 py-2 font-medium">Slug</th>
-                      <th className="px-3 py-2 font-medium">Professor</th>
-                      <th className="px-3 py-2 font-medium">Roster Capacity</th>
-                      <th className="px-3 py-2 font-medium text-right">Created</th>
+                    <tr>
+                      <th className="text-left">Class name</th>
+                      <th className="text-left">Slug</th>
+                      <th className="text-left">Professor</th>
+                      <th className="text-left">Roster capacity</th>
+                      <th className="text-right">Created</th>
                     </tr>
                   </thead>
                   <tbody>
                     {classesQuery.data?.data.map((cls) => (
-                      <tr
-                        key={cls.classId}
-                        onClick={() => setSelectedClassId(cls.classId)}
-                        className="hover:bg-surface/80 cursor-pointer transition-colors group"
-                      >
-                        <td className="px-3 py-3">
-                          <div className="font-medium text-card-foreground group-hover:text-brand-600 transition-colors">
+                      <tr key={cls.classId}>
+                        <td>
+                          <button
+                            type="button"
+                            className="admin-org-row-link"
+                            onClick={() => setSelectedClassId(cls.classId)}
+                          >
                             {cls.className}
-                          </div>
+                          </button>
                           {cls.description && (
                             <div className="text-xs text-muted">{cls.description}</div>
                           )}
                         </td>
-                        <td className="px-3 py-3 font-mono text-xs text-muted-foreground">
-                          {cls.slug}
-                        </td>
-                        <td className="px-3 py-3 text-muted-foreground">
-                          {cls.professorName ?? 'Unassigned'}
-                        </td>
-                        <td className="px-3 py-3">
+                        <td className="font-mono text-xs text-muted">{cls.slug}</td>
+                        <td className="text-muted">{cls.professorName ?? 'Unassigned'}</td>
+                        <td>
                           <span className="tabular-nums font-mono text-xs">
                             {cls.studentCount} / {cls.maxStudents}
                           </span>
                         </td>
-                        <td className="px-3 py-3 text-muted-foreground text-right text-xs tabular-nums">
+                        <td className="text-muted text-right text-xs tabular-nums">
                           {new Date(cls.createdAt).toLocaleDateString()}
                         </td>
                       </tr>
@@ -982,13 +992,11 @@ export function OrgDetailForm({
         )}
       </TabPanel>
 
-      {/* Tab 4: Organization Analytics */}
+      {/* Tab 4: Organization analytics */}
       <TabPanel idPrefix="org-detail" id="analytics" active={activeTab === 'analytics'}>
         <div className="space-y-6">
           {analyticsQuery.isLoading ? (
-            <p className="py-6 text-sm text-muted">
-              Calculating organization analytics & telemetry…
-            </p>
+            <p className="py-6 text-sm text-muted">Calculating organization analytics…</p>
           ) : analyticsQuery.isError ? (
             <ErrorState
               message={analyticsQuery.error?.message ?? 'Unable to load analytics.'}
@@ -996,33 +1004,33 @@ export function OrgDetailForm({
             />
           ) : (
             <>
-              {/* Top Row KPI Cards */}
+              {/* Top row KPI cards */}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Card className="p-4">
-                  <span className="text-xs text-muted">Revenue & Payments</span>
+                  <span className="text-xs text-muted">Revenue and payments</span>
                   <p className="mt-1 text-2xl font-bold text-card-foreground">
                     ${analyticsQuery.data?.revenue.totalRevenue.toLocaleString() ?? 0}
                   </p>
                   <p className="flex flex-wrap items-center gap-3 text-xs text-muted mt-1">
                     <span>{analyticsQuery.data?.revenue.paidOrdersCount ?? 0} paid order(s)</span>
-                    <span>{analyticsQuery.data?.revenue.subscriptionPlan} Plan</span>
+                    <span>{analyticsQuery.data?.revenue.subscriptionPlan} plan</span>
                   </p>
                 </Card>
 
                 <Card className="p-4">
-                  <span className="text-xs text-muted">Total Learners & Staff</span>
+                  <span className="text-xs text-muted">Total learners and staff</span>
                   <p className="mt-1 text-2xl font-bold text-card-foreground">
                     {analyticsQuery.data?.members.totalMembers ?? 0}
                   </p>
                   <p className="flex flex-wrap items-center gap-3 text-xs text-muted mt-1">
-                    <span>{analyticsQuery.data?.members.studentsCount ?? 0} Students</span>
-                    <span>{analyticsQuery.data?.members.professorsCount ?? 0} Professors</span>
-                    <span>{analyticsQuery.data?.members.adminsCount ?? 0} Admins</span>
+                    <span>{analyticsQuery.data?.members.studentsCount ?? 0} students</span>
+                    <span>{analyticsQuery.data?.members.professorsCount ?? 0} professors</span>
+                    <span>{analyticsQuery.data?.members.adminsCount ?? 0} admins</span>
                   </p>
                 </Card>
 
                 <Card className="p-4">
-                  <span className="text-xs text-muted">Daily Active Learners</span>
+                  <span className="text-xs text-muted">Daily active learners</span>
                   <p className="mt-1 text-2xl font-bold text-card-foreground">
                     {analyticsQuery.data?.dau.avgDau ?? 0}
                   </p>
@@ -1033,7 +1041,7 @@ export function OrgDetailForm({
                 </Card>
 
                 <Card className="p-4">
-                  <span className="text-xs text-muted">Active Lab Containers</span>
+                  <span className="text-xs text-muted">Active lab containers</span>
                   <p className="mt-1 text-2xl font-bold text-card-foreground">
                     {analyticsQuery.data?.compute.activePods ?? 0}
                   </p>
@@ -1044,56 +1052,50 @@ export function OrgDetailForm({
                 </Card>
               </div>
 
-              {/* Curriculum Progress & Resource Consumption Grid */}
+              {/* Curriculum progress and resource consumption */}
               <div className="grid gap-6 lg:grid-cols-2">
                 <Card className="p-6 space-y-4">
                   <h3 className="text-sm font-semibold text-card-foreground">
-                    Curriculum & Lab Progress
+                    Curriculum and lab progress
                   </h3>
                   <div className="space-y-4">
                     <div>
                       <div className="flex justify-between text-xs font-medium mb-1">
-                        <span className="text-muted">Module Completion Rate</span>
+                        <span className="text-muted">Module completion rate</span>
                         <span className="text-card-foreground font-bold">
                           {analyticsQuery.data?.progress.avgModuleCompletionRate ?? 0}%
                         </span>
                       </div>
-                      <div className="h-2 w-full bg-secondary overflow-hidden rounded-full">
-                        <div
-                          className="h-full bg-brand-600 transition-all duration-300 rounded-full"
-                          style={{
-                            width: `${analyticsQuery.data?.progress.avgModuleCompletionRate ?? 0}%`,
-                          }}
-                        />
-                      </div>
+                      <ProgressBar
+                        label="Module completion rate"
+                        size="sm"
+                        value={analyticsQuery.data?.progress.avgModuleCompletionRate ?? 0}
+                      />
                     </div>
 
                     <div>
                       <div className="flex justify-between text-xs font-medium mb-1">
-                        <span className="text-muted">Lab Progression Rate</span>
+                        <span className="text-muted">Lab progression rate</span>
                         <span className="text-card-foreground font-bold">
                           {analyticsQuery.data?.progress.avgLabCompletionRate ?? 0}%
                         </span>
                       </div>
-                      <div className="h-2 w-full bg-secondary overflow-hidden rounded-full">
-                        <div
-                          className="h-full bg-cyan-600 transition-all duration-300 rounded-full"
-                          style={{
-                            width: `${analyticsQuery.data?.progress.avgLabCompletionRate ?? 0}%`,
-                          }}
-                        />
-                      </div>
+                      <ProgressBar
+                        label="Lab progression rate"
+                        size="sm"
+                        value={analyticsQuery.data?.progress.avgLabCompletionRate ?? 0}
+                      />
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 pt-2">
-                      <div className="border border-border p-3 bg-surface rounded-md">
-                        <span className="text-xs text-muted">Completed Modules</span>
+                      <div className="rounded-md bg-surface p-3">
+                        <span className="text-xs text-muted">Completed modules</span>
                         <p className="mt-1 text-lg font-bold text-card-foreground">
                           {analyticsQuery.data?.progress.totalModuleCompletions ?? 0}
                         </p>
                       </div>
-                      <div className="border border-border p-3 bg-surface rounded-md">
-                        <span className="text-xs text-muted">Completed Labs</span>
+                      <div className="rounded-md bg-surface p-3">
+                        <span className="text-xs text-muted">Completed labs</span>
                         <p className="mt-1 text-lg font-bold text-card-foreground">
                           {analyticsQuery.data?.progress.totalLabCompletions ?? 0}
                         </p>
@@ -1104,11 +1106,11 @@ export function OrgDetailForm({
 
                 <Card className="p-6 space-y-4">
                   <h3 className="text-sm font-semibold text-card-foreground">
-                    Compute Resource Consumption
+                    Compute resource consumption
                   </h3>
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="border border-border p-4 bg-surface rounded-md">
-                      <span className="text-xs font-medium text-muted">RAM Consumption</span>
+                    <div className="rounded-md bg-surface p-4">
+                      <span className="text-xs font-medium text-muted">RAM consumption</span>
                       <p className="mt-2 text-xl font-bold text-card-foreground">
                         {analyticsQuery.data?.compute.avgRam ?? 0} GB{' '}
                         <span className="text-xs font-normal text-muted">avg</span>
@@ -1119,8 +1121,8 @@ export function OrgDetailForm({
                       </p>
                     </div>
 
-                    <div className="border border-border p-4 bg-surface rounded-md">
-                      <span className="text-xs font-medium text-muted">CPU Allocation</span>
+                    <div className="rounded-md bg-surface p-4">
+                      <span className="text-xs font-medium text-muted">CPU allocation</span>
                       <p className="mt-2 text-xl font-bold text-card-foreground">
                         {analyticsQuery.data?.compute.avgCpu ?? 0}{' '}
                         <span className="text-xs font-normal text-muted">cores avg</span>
@@ -1134,30 +1136,28 @@ export function OrgDetailForm({
                 </Card>
               </div>
 
-              {/* 14-Day Activity Trend */}
+              {/* 14-day activity trend */}
               <Card className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-card-foreground">
-                      14-Day Daily Active Learners
-                    </h3>
-                  </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <h3 className="text-sm font-semibold text-card-foreground">
+                    14-day daily active learners
+                  </h3>
                   <Button
                     variant="secondary"
                     size="sm"
                     iconName="plus"
                     onClick={() => setIsInviteDrawerOpen(true)}
                   >
-                    Invite More Learners
+                    Invite more learners
                   </Button>
                 </div>
 
-                <div className="grid grid-cols-7 sm:grid-cols-14 gap-1.5 pt-2">
+                <div className="admin-org-trend">
                   {analyticsQuery.data?.dau.dailyTrend.map((pt) => (
                     <div key={pt.date} className="flex flex-col items-center">
                       <div className="h-24 w-full flex items-end justify-center bg-secondary/30 p-1 rounded-full">
                         <div
-                          className="w-full bg-brand-600 rounded-full transition-all duration-300"
+                          className="admin-org-trend__bar bg-brand-600"
                           style={{
                             height: `${Math.max(8, Math.min(100, (pt.activeUsers / Math.max(1, analyticsQuery.data?.dau.maxDau ?? 1)) * 100))}%`,
                           }}
@@ -1177,151 +1177,140 @@ export function OrgDetailForm({
         </div>
       </TabPanel>
 
-      {/* Right Slide Drawer for Inviting Members to This Organization */}
-      {isInviteDrawerOpen && (
-        <div className="fixed inset-0 z-50 overflow-hidden">
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
-            onClick={() => setIsInviteDrawerOpen(false)}
+      <Drawer
+        open={isInviteDrawerOpen}
+        onClose={() => setIsInviteDrawerOpen(false)}
+        title={`Invite to ${org.name}`}
+        size="lg"
+        busy={inviteMembersMutation.isPending}
+        footer={(requestClose) => (
+          <>
+            <Button variant="secondary" onClick={requestClose}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSendDrawerInvites}
+              isLoading={inviteMembersMutation.isPending}
+              statusLabels={{ loading: 'Sending invitations…' }}
+            >
+              Send invitations
+            </Button>
+          </>
+        )}
+      >
+        <div className="space-y-6">
+          <Select
+            id="drawer-org-role"
+            label="Role in organization"
+            value={drawerRole}
+            onChange={(e) =>
+              setDrawerRole(e.target.value as 'org_student' | 'professor' | 'org_admin')
+            }
+            options={[
+              { value: 'org_student', label: 'Student (org_student)' },
+              { value: 'professor', label: 'Professor (professor)' },
+              { value: 'org_admin', label: 'Organization admin (org_admin)' },
+            ]}
           />
 
-          <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
-            <div className="w-screen max-w-lg bg-card border-l border-border p-6 shadow-2xl flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-200 rounded-l-lg">
-              <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-lg font-bold text-card-foreground">Invite to {org.name}</h2>
-                  </div>
-                  <IconButton
-                    icon="x"
-                    label="Close drawer"
-                    onClick={() => setIsInviteDrawerOpen(false)}
-                  />
-                </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <label htmlFor="drawer-org-role" className="input-label">
-                      Role in Organization
-                    </label>
-                    <select
-                      id="drawer-org-role"
-                      className="input-field w-full mt-1"
-                      value={drawerRole}
-                      onChange={(e) =>
-                        setDrawerRole(e.target.value as 'org_student' | 'professor' | 'org_admin')
-                      }
-                    >
-                      <option value="org_student">Student (org_student)</option>
-                      <option value="professor">Professor (professor)</option>
-                      <option value="org_admin">Organization Admin (org_admin)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <label className="input-label mb-0">Import from CSV File</label>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        iconName="download"
-                        onClick={handleDownloadSampleCsv}
-                      >
-                        Download Sample CSV Template
-                      </Button>
-                    </div>
-                    <div
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setIsDrawerDraggingCsv(true);
-                      }}
-                      onDragLeave={(e) => {
-                        e.preventDefault();
-                        setIsDrawerDraggingCsv(false);
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        setIsDrawerDraggingCsv(false);
-                        void handleDrawerCsvFile(e.dataTransfer.files);
-                      }}
-                      onClick={() => drawerFileInputRef.current?.click()}
-                      className={`mt-1 border border-dashed p-3 text-center cursor-pointer transition-colors rounded-md ${
-                        isDrawerDraggingCsv
-                          ? 'border-brand-600 bg-brand-50/20'
-                          : 'border-border bg-surface/50 hover:bg-surface'
-                      }`}
-                    >
-                      <input
-                        ref={drawerFileInputRef}
-                        type="file"
-                        accept=".csv,text/csv"
-                        className="hidden"
-                        onChange={(e) => void handleDrawerCsvFile(e.target.files)}
-                      />
-                      <div className="text-xs font-medium text-card-foreground">
-                        Drag & drop a CSV file here, or{' '}
-                        <span className="text-brand-600 underline">browse</span>
-                      </div>
-                      {drawerCsvParsedCount !== null && (
-                        <div className="mt-1.5 flex items-center justify-center gap-1.5 text-xs text-card-foreground font-mono font-medium">
-                          <Icon name="check" size={14} />
-                          Imported {drawerCsvParsedCount} email(s) from CSV
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor="drawer-org-emails" className="input-label">
-                      Email Address(es)
-                    </label>
-                    <textarea
-                      id="drawer-org-emails"
-                      rows={5}
-                      className="input-field w-full mt-1 font-mono text-xs"
-                      placeholder={'student1@acme.edu\nstudent2@acme.edu, professor@acme.edu'}
-                      value={drawerEmails}
-                      onChange={(e) => setDrawerEmails(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-6 mt-6">
-                <Button variant="secondary" onClick={() => setIsInviteDrawerOpen(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleSendDrawerInvites}
-                  isLoading={inviteMembersMutation.isPending}
-                >
-                  Send Invitations
-                </Button>
-              </div>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="input-label">Import from CSV file</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                iconName="download"
+                onClick={handleDownloadSampleCsv}
+              >
+                Download sample CSV template
+              </Button>
             </div>
+            <input
+              ref={drawerFileInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              hidden
+              onChange={(e) => void handleDrawerCsvFile(e.target.files)}
+            />
+            <button
+              type="button"
+              className="admin-org-dropzone state-layer"
+              data-dragging={isDrawerDraggingCsv || undefined}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDrawerDraggingCsv(true);
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                setIsDrawerDraggingCsv(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDrawerDraggingCsv(false);
+                void handleDrawerCsvFile(e.dataTransfer.files);
+              }}
+              onClick={() => drawerFileInputRef.current?.click()}
+            >
+              <span className="text-xs font-medium text-card-foreground">
+                Drag and drop a CSV file here, or{' '}
+                <span className="text-brand-600 underline">browse</span>
+              </span>
+              {drawerCsvParsedCount !== null && (
+                <span className="flex items-center justify-center gap-1.5 text-xs font-medium text-card-foreground">
+                  <Icon name="check" size={14} />
+                  Imported {drawerCsvParsedCount} email(s) from CSV
+                </span>
+              )}
+            </button>
           </div>
-        </div>
-      )}
 
-      {isDeleteOpen && (
-        <ConfirmDialog
-          open
-          title="Delete organization"
-          onCancel={() => setIsDeleteOpen(false)}
-          onConfirm={() =>
+          {drawerCsvError ? <InlineAlert tone="error">{drawerCsvError}</InlineAlert> : null}
+
+          <Textarea
+            id="drawer-org-emails"
+            label="Email addresses"
+            error={drawerEmailsError}
+            rows={5}
+            mono
+            placeholder={'student1@acme.edu\nstudent2@acme.edu, professor@acme.edu'}
+            value={drawerEmails}
+            onChange={(e) => {
+              setDrawerEmails(e.target.value);
+              setDrawerEmailsError(undefined);
+            }}
+          />
+          {drawerInviteError ? <InlineAlert tone="error">{drawerInviteError}</InlineAlert> : null}
+        </div>
+      </Drawer>
+
+      <ConfirmDialog
+        open={isDeleteOpen}
+        tone="danger"
+        title="Delete organization?"
+        message={`Permanently delete "${org.name}".`}
+        consequence="This permanently deletes the organization, all of its classes, rosters, invitations and active join codes. Organization role assignments and scopes are cleaned up. This cannot be undone."
+        confirmText={org.name}
+        confirmTextLabel={`Type "${org.name}" to confirm`}
+        confirmLabel="Delete organization"
+        isLoading={deletePending}
+        statusLabels={{ loading: 'Deleting…', success: 'Deleted', error: "Couldn't delete" }}
+        onCancel={() => setIsDeleteOpen(false)}
+        onConfirm={() =>
+          new Promise<void>((resolve, reject) =>
             onDelete({
               onSuccess: () => {
+                resolve();
                 setIsDeleteOpen(false);
                 navigate(ROUTES.ADMIN_ORGANIZATIONS);
               },
-              onError: (error) => toast.error(error.message ?? 'Failed to delete organization.'),
-            })
-          }
-          confirmLabel="Delete Organization"
-          isLoading={deletePending}
-          message={`Permanently delete "${org.name}"? All classes, rosters, invitations, active join codes and organization scopes will be removed. This cannot be undone.`}
-        />
-      )}
+              onError: (error) => reject(new Error(error.message ?? '')),
+            }),
+          )
+        }
+        onError={(error) =>
+          toast.error(getErrorMessage(error, 'Could not delete the organization. Try again.'))
+        }
+      />
     </div>
   );
 }

@@ -63,6 +63,9 @@ interface OnboardingData {
 interface OnboardingState extends OnboardingData {
   flow: OnboardingFlow | null;
   step: OnboardingStep;
+  /** Why the flow returned to an earlier step. Not persisted. */
+  stepNotice: string | null;
+  setStepNotice: (notice: string | null) => void;
   startEmail: (data?: Partial<OnboardingData>) => void;
   startOAuth: (oauth: OAuthPending, data?: Partial<OnboardingData>) => void;
   setAccountType: (accountType: AccountType) => void;
@@ -90,6 +93,8 @@ export const useOnboardingStore = create<OnboardingState>()(
       ...EMPTY,
       flow: null,
       step: 'credentials',
+      stepNotice: null,
+      setStepNotice: (stepNotice) => set({ stepNotice }),
       startEmail: (data) =>
         set({
           ...EMPTY,
@@ -116,7 +121,7 @@ export const useOnboardingStore = create<OnboardingState>()(
       setCredentials: (email, username, fullName) => set({ email, username, fullName }),
       setEmail: (email) => set({ email }),
       setStep: (step) => set({ step }),
-      reset: () => set({ ...EMPTY, flow: null, step: 'credentials' }),
+      reset: () => set({ ...EMPTY, flow: null, step: 'credentials', stepNotice: null }),
     }),
     {
       name: 'auth-onboarding',

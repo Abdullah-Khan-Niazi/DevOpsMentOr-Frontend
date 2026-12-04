@@ -8,7 +8,8 @@ export function LogoutButton() {
     <Button
       variant="ghost"
       size="sm"
-      isLoading={logout.isPending}
+      status={logout.isPending ? 'loading' : 'idle'}
+      statusLabels={{ loading: 'Signing out…' }}
       disabled={logout.isPending}
       onClick={() => logout.mutate()}
       aria-label="Log out"

@@ -5,25 +5,25 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { Button, Input, PasswordInput } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
+import { precise } from '@/shared/validation';
 import { authService } from '@/features/auth/services';
 import { AuthLayout } from '@/features/auth/components/AuthLayout';
 import '@/features/auth/styles/auth.css';
 
-const acceptSchema = z
-  .object({
+const acceptSchema = precise.matchFields(
+  z.object({
     username: z
       .string()
       .min(3, 'Username must be at least 3 characters')
       .max(50)
       .regex(/^[a-zA-Z0-9_]+$/, 'Username can only contain letters, numbers and underscores'),
-    email: z.string().email('Enter a valid email address'),
-    password: z.string().min(8, 'Password must be at least 8 characters').max(72),
-    confirmPassword: z.string().min(1, 'Please confirm your password'),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: 'Passwords do not match',
-    path: ['confirmPassword'],
-  });
+    email: precise.email(),
+    password: precise.password(),
+    confirmPassword: z.string(),
+  }),
+  'password',
+  'confirmPassword',
+);
 
 type AcceptFormValues = z.infer<typeof acceptSchema>;
 

@@ -1,4 +1,5 @@
-import { EmptyState } from '@/shared/components';
+import { EmptyState, ProgressBar } from '@/shared/components';
+import '../styles/analytics-admin.css';
 import type { FunnelStageDto } from '../types';
 
 interface ConversionFunnelProps {
@@ -17,12 +18,10 @@ export function ConversionFunnel({ stages }: ConversionFunnelProps) {
           return (
             <div
               key={stage.stage}
-              className="relative flex flex-col justify-between p-3.5 border border-border bg-surface/50 rounded-lg hover:border-paper-line-strong hover:shadow-xs transition-all duration-150 cursor-default select-none"
+              className="analytics-funnel-stage relative flex flex-col justify-between p-3.5 border border-border bg-surface/50 rounded-lg hover:border-paper-line-strong hover:shadow-xs select-none"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[0.625rem] font-mono uppercase tracking-wider text-muted">
-                  Step 0{idx + 1}
-                </span>
+                <span className="text-micro font-mono text-muted">Step 0{idx + 1}</span>
                 <span className="text-xs font-mono font-bold text-accent">{stage.percentage}%</span>
               </div>
 
@@ -34,12 +33,13 @@ export function ConversionFunnel({ stages }: ConversionFunnelProps) {
               </div>
 
               {/* Segmented Progress Indicator Bar */}
-              <div className="w-full h-1.5 bg-border-subtle mt-1 overflow-hidden rounded-sm">
-                <div
-                  className="h-full bg-accent transition-all duration-300 rounded-sm"
-                  style={{ width: `${stage.percentage}%` }}
-                />
-              </div>
+              <ProgressBar
+                size="sm"
+                className="mt-1"
+                value={stage.percentage}
+                max={100}
+                label={`${stage.stage} conversion`}
+              />
             </div>
           );
         })}

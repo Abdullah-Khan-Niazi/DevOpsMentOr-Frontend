@@ -2,7 +2,9 @@ import '../styles/files-admin.css';
 import { useRef, useState } from 'react';
 import {
   Button,
+  type ButtonStatus,
   Card,
+  Checkbox,
   EmptyState,
   ErrorState,
   Icon,
@@ -10,6 +12,7 @@ import {
   Pagination,
   toast,
 } from '@/shared/components';
+import { getErrorMessage } from '@/shared/services/apiError';
 import { AdminFilesSkeleton } from './AdminFilesSkeleton';
 import { useAdminFiles } from '../hooks/useAdminFiles';
 import { useFileDownload } from '@/features/operations';
@@ -33,6 +36,13 @@ export function AdminFilesPage() {
   const [isPublic, setIsPublic] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { query, upload } = useAdminFiles(page);
+  const uploadStatus: ButtonStatus = upload.isPending
+    ? 'loading'
+    : upload.isSuccess
+      ? 'success'
+      : upload.isError
+        ? 'error'
+        : 'idle';
   const download = useFileDownload();
 
   const handleDownload = (fileId: number) => {
@@ -40,9 +50,10 @@ export function AdminFilesPage() {
       onSuccess: (result) => {
         const url = safeHttpUrl(result.downloadUrl);
         if (url) window.open(url, '_blank', 'noopener,noreferrer');
-        else toast.error('The download link is not valid.');
+        else toast.error('The download link is not valid. Ask for the file to be uploaded again.');
       },
-      onError: () => toast.error('Could not resolve the download link.'),
+      onError: (error) =>
+        toast.error(getErrorMessage(error, 'Could not get a download link. Try again.')),
     });
   };
 
@@ -52,12 +63,12 @@ export function AdminFilesPage() {
       { file, isPublic },
       {
         onSuccess: () => {
-          toast.success(`Uploaded ${file.name}.`);
           if (fileInputRef.current) {
             fileInputRef.current.value = '';
           }
         },
-        onError: () => toast.error('Could not upload the file.'),
+        onError: (error) =>
+          toast.error(getErrorMessage(error, `${file.name} was not uploaded. Try again.`)),
       },
     );
   };
@@ -67,14 +78,11 @@ export function AdminFilesPage() {
       <PageHeader title="File library" />
 
       <Card className="files-admin-page__upload">
-        <label className="files-admin-page__check">
-          <input
-            type="checkbox"
-            checked={isPublic}
-            onChange={(event) => setIsPublic(event.target.checked)}
-          />
-          <span>Public (no entitlement required)</span>
-        </label>
+        <Checkbox
+          label="Public (no entitlement required)"
+          checked={isPublic}
+          onChange={(event) => setIsPublic(event.target.checked)}
+        />
         <input
           ref={fileInputRef}
           type="file"
@@ -83,7 +91,9 @@ export function AdminFilesPage() {
         />
         <Button
           onClick={() => fileInputRef.current?.click()}
-          isLoading={upload.isPending}
+          status={uploadStatus}
+          statusLabels={{ loading: 'Uploading…', success: 'Uploaded', error: "Couldn't upload" }}
+          onStatusSettled={() => upload.reset()}
           disabled={upload.isPending}
         >
           Upload file
@@ -101,7 +111,7 @@ export function AdminFilesPage() {
         <AdminFilesSkeleton />
       ) : query.data && query.data.data.length > 0 ? (
         <>
-          <div className="files-admin-page__list">
+          <div className="files-admin-page__list enter-stagger">
             {query.data.data.map((file) => (
               <Card key={file.fileId} className="files-admin-page__item">
                 <div className="files-admin-page__item-head">
@@ -121,7 +131,10 @@ export function AdminFilesPage() {
                   variant="secondary"
                   size="sm"
                   onClick={() => handleDownload(file.fileId)}
-                  isLoading={download.isPending && download.variables === file.fileId}
+                  status={
+                    download.isPending && download.variables === file.fileId ? 'loading' : 'idle'
+                  }
+                  statusLabels={{ loading: 'Getting link…' }}
                   disabled={download.isPending}
                 >
                   Download

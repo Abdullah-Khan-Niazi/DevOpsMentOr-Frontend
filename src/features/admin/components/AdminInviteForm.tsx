@@ -1,21 +1,23 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Button, Input } from '@/shared/components';
+import { Button, Input, type ButtonStatus } from '@/shared/components';
+import { precise } from '@/shared/validation';
 
 const inviteSchema = z.object({
-  email: z.string().email('Enter a valid email address'),
-  fullName: z.string().min(1, 'Full name is required').max(100),
+  email: precise.email(),
+  fullName: precise.requiredText('Full name', { max: 100 }),
 });
 
 type InviteFormValues = z.infer<typeof inviteSchema>;
 
 interface AdminInviteFormProps {
-  isPending: boolean;
+  status: ButtonStatus;
+  onStatusSettled: () => void;
   onSubmit: (values: InviteFormValues) => void;
 }
 
-export function AdminInviteForm({ isPending, onSubmit }: AdminInviteFormProps) {
+export function AdminInviteForm({ status, onStatusSettled, onSubmit }: AdminInviteFormProps) {
   const {
     register,
     handleSubmit,
@@ -52,7 +54,12 @@ export function AdminInviteForm({ isPending, onSubmit }: AdminInviteFormProps) {
         />
       </div>
       <div>
-        <Button type="submit" isLoading={isPending} disabled={isPending}>
+        <Button
+          type="submit"
+          status={status}
+          statusLabels={{ loading: 'Sending…', success: 'Invitation sent', error: "Couldn't send" }}
+          onStatusSettled={onStatusSettled}
+        >
           Send invitation
         </Button>
       </div>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, ErrorState, PageHeader, Skeleton, toast } from '@/shared/components';
+import { Button, Card, ErrorState, LoadingState, PageHeader, toast } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { apiClient, getErrorCode, getErrorMessage, getStatusCode } from '@/shared/services';
 import { useAuthStore } from '@/features/auth/stores/authStore';
@@ -10,24 +10,6 @@ import { refreshAuthSession } from '@/features/auth/utils/refreshAuthSession';
 /** Accepts an org-admin invitation. The token travels in the body only (C§ B6). */
 async function acceptOrgAdminInvite(token: string): Promise<void> {
   await apiClient.post('/admin/organizations/accept-admin', { token });
-}
-
-function AcceptSkeleton() {
-  return (
-    <div
-      className="space-y-6"
-      role="status"
-      aria-label="Accepting organization invitation"
-      aria-busy="true"
-    >
-      <Skeleton className="h-8 w-72 rounded-md" />
-      <Card className="space-y-4 p-6">
-        <Skeleton className="h-4 w-3/4 rounded-xs" />
-        <Skeleton className="h-4 w-1/2 rounded-xs" />
-        <Skeleton className="h-10 w-40 rounded-md" />
-      </Card>
-    </div>
-  );
 }
 
 /**
@@ -130,7 +112,11 @@ export default function OrgAdminAcceptPage() {
     return (
       <div className="space-y-6">
         {header}
-        <AcceptSkeleton />
+        <Card className="p-6" aria-busy="true">
+          <LoadingState
+            stages={['Checking your invitation', 'Making you an administrator', 'Almost ready']}
+          />
+        </Card>
       </div>
     );
   }

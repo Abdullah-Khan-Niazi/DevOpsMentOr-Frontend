@@ -6,7 +6,7 @@ interface RolesListProps {
 
 export function RolesList({ roles }: RolesListProps) {
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-3 enter-stagger">
       {roles.map((role) => (
         <li key={role.id} className="rounded-lg border border-border bg-card p-4">
           <h3 className="font-medium text-card-foreground">{role.name}</h3>

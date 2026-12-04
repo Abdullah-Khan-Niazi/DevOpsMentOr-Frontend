@@ -28,17 +28,27 @@
   margin-top: var(--space-1);
 }
 
-.gamification-admin__check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-body-s);
-  color: var(--color-text-secondary);
-  cursor: pointer;
+.gamification-admin__scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+/* Catalog tables: sentence-case header labels (overrides the uppercase .admin-table th in labs.css). */
+.gamification-admin__scroll .admin-table th {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+}
+
+.gamification-admin__scroll .admin-table tbody tr {
+  transition: background-color var(--motion-color);
 }
 
 .gamification-admin__section {
-  border: 0.0625rem solid var(--color-border-subtle);
+  margin: 0;
+  min-width: 0;
+  background: var(--color-bg-sunken);
+  border: 0;
   border-radius: var(--radius-md);
   padding: var(--space-3);
   display: flex;
@@ -48,7 +58,7 @@
 
 .gamification-admin__section legend {
   color: var(--color-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--text-body-s);
   font-weight: 600;
   padding: 0 var(--space-1);
 }

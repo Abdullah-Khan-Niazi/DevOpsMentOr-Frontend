@@ -101,7 +101,7 @@ export function useOrgUserDetail(userId: number | string | null, enabled = true)
 
 export function useMyOrgAnalytics(enabled = true) {
   return useQuery({
-    queryKey: ['org', 'analytics'],
+    queryKey: QUERY_KEYS.org.analytics,
     queryFn: () => orgService.getMyOrgAnalytics(),
     enabled,
   });

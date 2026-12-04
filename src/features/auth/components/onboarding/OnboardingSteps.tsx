@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Input, PasswordInput, toast } from '@/shared/components';
+import {
+  Button,
+  Icon,
+  Input,
+  InlineAlert,
+  PasswordInput,
+  PasswordRules,
+} from '@/shared/components';
+import { precise, passwordIssues } from '@/shared/validation';
 import type { ApiError } from '@/shared/types';
 import { useOnboardingStore } from '../../stores/onboardingStore';
 import { useOAuthLogin } from '../../hooks/useOAuth';
@@ -9,6 +17,7 @@ import { authService } from '../../services';
 import { OAuthButton } from '../OAuthButton';
 import { OtpInputGroup } from '../OtpInputGroup';
 import { extractInvitationToken } from '../../utils/invitation';
+import { describeAuthFailure } from '@/shared/utils';
 import type {
   AccountType,
   LoginResponse,
@@ -20,14 +29,41 @@ import type {
 // Must match backend env.OTP_TTL_MINUTES (default 15 minutes).
 const OTP_TTL_SECONDS = 15 * 60;
 
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
 function slugify(value: string): string {
   return value
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80);
+}
+
+// Precise field checks shared by the live field validation and the submit pass.
+const emailCheck = precise.validator(precise.email());
+const fullNameCheck = precise.validator(precise.requiredText('Full name', { max: 120 }));
+const websiteCheck = precise.validator(precise.url());
+const billingEmailCheck = precise.validator(precise.email());
+const orgNameCheck = precise.validator(precise.requiredText('Organization name', { max: 120 }));
+const slugCheck = precise.validator(precise.slug({ required: true }));
+
+function usernameIssue(raw: string): string | null {
+  const value = raw.trim();
+  if (value === '') return 'Enter a username';
+  const bad = value.match(/[^a-zA-Z0-9_.-]/);
+  if (bad) {
+    return `"${bad[0]}" isn't allowed in a username. Use letters, numbers, underscores, periods and hyphens`;
+  }
+  if (value.length < 3) {
+    const more = 3 - value.length;
+    return `Add ${more} more ${more === 1 ? 'character' : 'characters'} (3 minimum)`;
+  }
+  return null;
+}
+
+/** Drops one key from a field-error map (used when the user edits that field). */
+function clearField(errors: Record<string, string>, key: string): Record<string, string> {
+  const next = { ...errors };
+  delete next[key];
+  return next;
 }
 
 export interface StepProps {
@@ -101,27 +137,41 @@ export function AccountTypeStep({ onNext }: StepProps) {
             onClick={() => setOpen((state) => !state)}
           >
             <span className="auth-select-trigger__value">{selected.label}</span>
-            <span
-              className={`auth-select-trigger__chevron${open ? ' is-open' : ''}`}
-              aria-hidden="true"
-            />
+            <Icon name="chevron-down" disclosure size={18} />
           </button>
-          {open ? (
-            <ul className="auth-select-menu" role="listbox" aria-label="What defines you best">
-              {options.map((option) => (
-                <li key={option.value} role="option" aria-selected={option.value === value}>
-                  <button
-                    type="button"
-                    className={`auth-select-option${option.value === value ? ' is-selected' : ''}`}
-                    onClick={() => choose(option.value)}
-                  >
-                    <span className="auth-select-option__label">{option.label}</span>
-                    <span className="auth-select-option__desc">{option.desc}</span>
-                  </button>
+          <ul
+            className="auth-select-menu"
+            role="listbox"
+            aria-label="What defines you best"
+            data-open={open}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return;
+              setOpen(false);
+              document.getElementById('account-type')?.focus();
+            }}
+          >
+            {options.map((option) => {
+              const isSelected = option.value === value;
+              return (
+                <li
+                  key={option.value}
+                  role="option"
+                  aria-selected={isSelected}
+                  tabIndex={open ? 0 : -1}
+                  className={`auth-select-option state-layer${isSelected ? ' is-selected' : ''}`}
+                  onClick={() => choose(option.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault();
+                    choose(option.value);
+                  }}
+                >
+                  <span className="auth-select-option__label">{option.label}</span>
+                  <span className="auth-select-option__desc">{option.desc}</span>
                 </li>
-              ))}
-            </ul>
-          ) : null}
+              );
+            })}
+          </ul>
         </div>
         <p className="auth-select__hint">{selected.desc}</p>
       </div>
@@ -147,18 +197,17 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const submit = () => {
+    const issues: Record<string, string | null | undefined> = {
+      username: usernameIssue(username),
+      fullName: fullNameCheck(fullName),
+      email: emailCheck(email.trim()),
+      password: passwordIssues(password)[0] ?? null,
+      confirm: precise.issue.match(confirm, password),
+    };
     const next: Record<string, string> = {};
-    if (username.trim().length < 3) {
-      next.username = 'Username must be at least 3 characters.';
-    } else if (!/^[a-zA-Z0-9_.-]+$/.test(username.trim())) {
-      next.username =
-        'Username can only contain letters, numbers, underscores, periods, and hyphens.';
+    for (const [key, issue] of Object.entries(issues)) {
+      if (issue) next[key] = issue;
     }
-    if (fullName.trim().length < 2) next.fullName = 'Full name is required.';
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
-      next.email = 'Enter a valid email address.';
-    if (password.length < 8) next.password = 'Password must be at least 8 characters.';
-    if (confirm !== password) next.confirm = 'Passwords do not match.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -174,14 +223,22 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
           placeholder="johndoe"
           value={username}
           error={errors.username}
-          onChange={(event: ChangeEvent<HTMLInputElement>) => setUsername(event.target.value)}
+          validate={usernameIssue}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+            setUsername(event.target.value);
+            setErrors((prev) => clearField(prev, 'username'));
+          }}
         />
         <Input
           label="Full name"
           placeholder="John Doe"
           value={fullName}
           error={errors.fullName}
-          onChange={(event: ChangeEvent<HTMLInputElement>) => setFullName(event.target.value)}
+          validate={fullNameCheck}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+            setFullName(event.target.value);
+            setErrors((prev) => clearField(prev, 'fullName'));
+          }}
         />
       </div>
       <Input
@@ -190,43 +247,57 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
         placeholder="you@example.com"
         value={email}
         error={errors.email}
-        onChange={(event: ChangeEvent<HTMLInputElement>) => setEmail(event.target.value)}
+        validate={emailCheck}
+        onChange={(event: ChangeEvent<HTMLInputElement>) => {
+          setEmail(event.target.value);
+          setErrors((prev) => clearField(prev, 'email'));
+        }}
       />
       <div className="grid grid-cols-2 gap-3">
         <PasswordInput
           label="Password"
-          placeholder="Min. 8 characters"
+          placeholder="At least 8 characters"
           value={password}
           error={errors.password}
-          onChange={(event: ChangeEvent<HTMLInputElement>) =>
-            onPasswordChange?.(event.target.value)
-          }
+          validate={(value) => passwordIssues(value)[0] ?? null}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+            onPasswordChange?.(event.target.value);
+            setErrors((prev) => clearField(prev, 'password'));
+          }}
         />
         <PasswordInput
           label="Confirm password"
           placeholder="Re-enter password"
           value={confirm}
           error={errors.confirm}
-          onChange={(event: ChangeEvent<HTMLInputElement>) => setConfirm(event.target.value)}
+          validate={(value) => precise.issue.match(value, password)}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+            setConfirm(event.target.value);
+            setErrors((prev) => clearField(prev, 'confirm'));
+          }}
         />
       </div>
+      <PasswordRules value={password} />
 
       <Button type="button" className="w-full" onClick={submit}>
         Continue
       </Button>
 
-      <div className="text-center -mt-2">
-        <button
+      <div className="flex flex-col items-center gap-1 -mt-2">
+        <p className="text-sm text-muted">Setting up for an organization or school?</p>
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
+          iconName="arrow-right"
+          iconPosition="right"
           onClick={() => {
             useOnboardingStore.getState().setAccountType('organization');
             useOnboardingStore.getState().setStep('account-type');
           }}
-          className="text-xs text-muted hover:text-card-foreground transition-colors cursor-pointer"
         >
-          Setting up for an organization or school?{' '}
-          <span className="underline font-medium text-card-foreground">Customize workspace →</span>
-        </button>
+          Customize workspace
+        </Button>
       </div>
 
       {flow === 'email' ? (
@@ -261,13 +332,16 @@ export function OrganizationStep({ onNext }: StepProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const submit = () => {
+    const issues: Record<string, string | null | undefined> = {
+      name: orgNameCheck(name),
+      slug: slugCheck(slug.trim()),
+      website: websiteCheck(website.trim()),
+      billing: billing.trim() ? billingEmailCheck(billing.trim()) : null,
+    };
     const next: Record<string, string> = {};
-    if (name.trim().length < 2) next.name = 'Organization name is required.';
-    if (!SLUG_PATTERN.test(slug.trim())) next.slug = 'Use lowercase letters, numbers and hyphens.';
-    if (website.trim() && !/^https?:\/\/.+/.test(website.trim()))
-      next.website = 'Enter a valid URL.';
-    if (billing.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(billing.trim()))
-      next.billing = 'Enter a valid email.';
+    for (const [key, issue] of Object.entries(issues)) {
+      if (issue) next[key] = issue;
+    }
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -289,8 +363,10 @@ export function OrganizationStep({ onNext }: StepProps) {
         placeholder="Acme University"
         value={name}
         error={errors.name}
+        validate={orgNameCheck}
         onChange={(event: ChangeEvent<HTMLInputElement>) => {
           setName(event.target.value);
+          setErrors((prev) => clearField(prev, 'name'));
           if (!slugTouched) setSlug(slugify(event.target.value));
         }}
       />
@@ -299,9 +375,11 @@ export function OrganizationStep({ onNext }: StepProps) {
         placeholder="acme-university"
         value={slug}
         error={errors.slug}
+        validate={slugCheck}
         onChange={(event: ChangeEvent<HTMLInputElement>) => {
           setSlugTouched(true);
           setSlug(event.target.value);
+          setErrors((prev) => clearField(prev, 'slug'));
         }}
       />
       <p className="auth-account-slug-preview">
@@ -312,7 +390,11 @@ export function OrganizationStep({ onNext }: StepProps) {
         placeholder="https://acme.edu"
         value={website}
         error={errors.website}
-        onChange={(event: ChangeEvent<HTMLInputElement>) => setWebsite(event.target.value)}
+        validate={websiteCheck}
+        onChange={(event: ChangeEvent<HTMLInputElement>) => {
+          setWebsite(event.target.value);
+          setErrors((prev) => clearField(prev, 'website'));
+        }}
       />
       <Input
         label="Industry"
@@ -325,7 +407,11 @@ export function OrganizationStep({ onNext }: StepProps) {
         placeholder="billing@acme.edu"
         value={billing}
         error={errors.billing}
-        onChange={(event: ChangeEvent<HTMLInputElement>) => setBilling(event.target.value)}
+        validate={(value) => (value.trim() ? billingEmailCheck(value.trim()) : null)}
+        onChange={(event: ChangeEvent<HTMLInputElement>) => {
+          setBilling(event.target.value);
+          setErrors((prev) => clearField(prev, 'billing'));
+        }}
       />
 
       <Button type="button" className="w-full" onClick={submit}>
@@ -344,7 +430,7 @@ export function InvitationStep({ onNext }: StepProps) {
   const submit = () => {
     const extracted = extractInvitationToken(code);
     if (!extracted) {
-      setError('Invitation code or link is required.');
+      setError('Enter the invitation code, or paste the invite link from your email.');
       return;
     }
     setInvitationCode(extracted);
@@ -403,7 +489,7 @@ export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: 
       // Do NOT auto-resend: the error could be 409 (email taken), meaning
       // the user should go back and correct their details instead of receiving
       // OTP codes for an unregistered address.
-      setInfo(err.message);
+      setInfo(describeAuthFailure(err, 'create your account'));
     },
   });
 
@@ -503,7 +589,7 @@ export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: 
       { email, code },
       {
         onSuccess: (data) => onVerified?.(data),
-        onError: (err) => setInfo(err.message),
+        onError: (err) => setInfo(describeAuthFailure(err, 'verify')),
       },
     );
   };
@@ -518,9 +604,8 @@ export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: 
           setExpiresAt(Date.now() + OTP_TTL_SECONDS * 1000);
           setRemaining(OTP_TTL_SECONDS);
           setInfo(null);
-          toast.success('A fresh verification code has been sent.');
         },
-        onError: (err) => toast.error(err.message),
+        onError: (err) => setInfo(describeAuthFailure(err, 'send a new code')),
       },
     );
   };
@@ -535,11 +620,7 @@ export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: 
   return (
     <div className="flex flex-col gap-4">
       {signup.isPending ? <p className="auth-status">Creating your account...</p> : null}
-      {info ? (
-        <p className="auth-alert auth-alert--error" role="alert">
-          {info}
-        </p>
-      ) : null}
+      {info ? <InlineAlert tone="error">{info}</InlineAlert> : null}
       {!signup.isPending && !signup.isError ? (
         <p className="auth-account-slug-preview">
           We sent a 6-digit code to {email || 'your email'}.
@@ -564,7 +645,8 @@ export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: 
       <Button
         type="button"
         className="w-full"
-        isLoading={verify.isPending}
+        status={verify.isPending ? 'loading' : 'idle'}
+        statusLabels={{ loading: 'Verifying your email…' }}
         disabled={code.length < 6 || isExpired}
         onClick={submitCode}
       >
@@ -576,9 +658,8 @@ export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: 
         onClick={resendCode}
         disabled={cooldown > 0 || resend.isPending}
       >
-        {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
+        {cooldown > 0 ? `Code sent. Resend in ${cooldown}s` : 'Resend code'}
       </button>
-      {null}
     </div>
   );
 }

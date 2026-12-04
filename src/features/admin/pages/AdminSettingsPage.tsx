@@ -1,16 +1,20 @@
 import { useState, useMemo } from 'react';
 import {
   Button,
+  type ButtonStatus,
   Card,
   EmptyState,
   ErrorState,
+  InlineAlert,
+  Input,
   Modal,
   PageHeader,
-  toast,
+  SearchInput,
+  Select,
+  LoadingState,
 } from '@/shared/components';
 import { useAdminSystemSettings } from '../hooks';
 import type { SystemSetting } from '../types';
-import { AdminSettingsSkeleton } from './AdminSettingsSkeleton';
 
 function displayValue(value: unknown): string {
   if (typeof value === 'string') return value;
@@ -24,26 +28,37 @@ export function AdminSettingsPage() {
   const [editValue, setEditValue] = useState('');
   const [search, setSearch] = useState('');
   const [selectedGroup, setSelectedGroup] = useState('all');
+  const [saveStatus, setSaveStatus] = useState<ButtonStatus>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const openEditor = (setting: SystemSetting) => {
     setEditing(setting);
     setEditValue(displayValue(setting.settingValue));
+    setSaveError(null);
   };
 
   const saveEdit = () => {
     if (!editing) return;
+    setSaveError(null);
+    setSaveStatus('loading');
     update.mutate(
       { key: editing.settingKey, value: normalize(editValue) },
       {
-        onSuccess: () => {
-          toast.success('Setting saved');
-          setEditing(null);
-        },
+        onSuccess: () => setSaveStatus('success'),
         onError: (error) => {
-          toast.error(error.message);
+          setSaveStatus('error');
+          setSaveError(
+            `${editing.settingKey} was not saved: ${error.message}. Check the value and try again.`,
+          );
         },
       },
     );
+  };
+
+  // Success shows "Saved" on the button, then the editor closes itself.
+  const settleSave = () => {
+    if (saveStatus === 'success') setEditing(null);
+    setSaveStatus('idle');
   };
 
   const normalize = (raw: string): unknown => {
@@ -79,13 +94,9 @@ export function AdminSettingsPage() {
     });
   }, [query.data, selectedGroup, search]);
 
-  if (query.isLoading) {
-    return <AdminSettingsSkeleton />;
-  }
-
   return (
     <div className="space-y-6 w-full min-w-0 max-w-full">
-      <PageHeader title="System Settings" />
+      <PageHeader title="System settings" />
 
       {query.isError ? (
         <ErrorState
@@ -95,31 +106,32 @@ export function AdminSettingsPage() {
         />
       ) : null}
 
-      {query.data ? (
+      {query.isLoading ? (
+        <Card aria-busy="true">
+          <LoadingState label="Loading platform settings" />
+        </Card>
+      ) : query.data ? (
         <Card>
-          {/* Single Responsive Filter Toolbar */}
-          <div className="mb-4 flex items-center gap-1.5 w-full">
-            <input
+          <div className="mb-4 flex w-full flex-wrap items-end gap-3">
+            <SearchInput
               id="settings-search"
-              className="filter-input flex-1 min-w-0 transition-colors focus:border-accent"
-              placeholder="Search setting key or description…"
+              className="min-w-0 flex-1 basis-64"
+              label="Search setting key or description"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onValueChange={setSearch}
             />
 
-            <select
+            <Select
               id="settings-group"
-              className="filter-input flex-initial min-w-0 transition-colors focus:border-accent"
+              label="Group"
+              inline
               value={selectedGroup}
               onChange={(e) => setSelectedGroup(e.target.value)}
-            >
-              <option value="all">All Groups</option>
-              {availableGroups.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: 'all', label: 'All groups' },
+                ...availableGroups.map((g) => ({ value: g, label: g })),
+              ]}
+            />
 
             {(search || selectedGroup !== 'all') && (
               <Button
@@ -129,7 +141,6 @@ export function AdminSettingsPage() {
                   setSearch('');
                   setSelectedGroup('all');
                 }}
-                className="h-7 text-[0.6875rem] rounded-none px-2 shrink-0 transition-transform active:scale-[0.98]"
               >
                 Reset
               </Button>
@@ -139,8 +150,8 @@ export function AdminSettingsPage() {
           <div className="w-full max-w-full overflow-x-auto">
             <table className="w-full text-left text-xs font-mono">
               <thead>
-                <tr className="text-[0.6875rem] uppercase tracking-wide text-muted">
-                  <th className="px-3 py-2 font-medium">Setting Key</th>
+                <tr className="text-xs text-muted">
+                  <th className="px-3 py-2 font-medium">Setting key</th>
                   <th className="px-3 py-2 font-medium">Value</th>
                   <th className="px-3 py-2 font-medium w-28">Group</th>
                   <th className="px-3 py-2 font-medium w-28">Updated</th>
@@ -149,14 +160,17 @@ export function AdminSettingsPage() {
               </thead>
               <tbody>
                 {filteredSettings.map((setting) => (
-                  <tr key={setting.settingId} className="hover:bg-surface/50 transition-colors">
+                  <tr
+                    key={setting.settingId}
+                    className="[transition:background-color_var(--motion-color)] hover:bg-surface-hover"
+                  >
                     <td className="px-3 py-2 font-semibold text-card-foreground">
                       {setting.settingKey}
                     </td>
                     <td className="px-3 py-2 font-mono text-xs text-card-foreground">
                       <span>{displayValue(setting.settingValue)}</span>
                     </td>
-                    <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">
+                    <td className="px-3 py-2 whitespace-nowrap text-muted">
                       {setting.groupName ?? '-'}
                     </td>
                     <td className="px-3 py-2 text-muted whitespace-nowrap">
@@ -173,7 +187,7 @@ export function AdminSettingsPage() {
                           Edit
                         </Button>
                       ) : (
-                        <span className="text-[0.6875rem] text-muted">Read-only</span>
+                        <span className="text-xs text-muted">Read-only</span>
                       )}
                     </td>
                   </tr>
@@ -193,19 +207,17 @@ export function AdminSettingsPage() {
         title={`Edit ${editing?.settingKey ?? ''}`}
       >
         <div className="space-y-4 font-mono text-xs">
-          <div>
-            <label htmlFor="setting-value" className="input-label block mb-1">
-              Configuration Value
-            </label>
-            {editing ? (
-              <input
-                id="setting-value"
-                className="input-field w-full font-mono text-xs"
-                value={editValue}
-                onChange={(e) => setEditValue(e.target.value)}
-              />
-            ) : null}
-          </div>
+          {editing ? (
+            <Input
+              id="setting-value"
+              label="Configuration value"
+              className="font-mono text-xs"
+              value={editValue}
+              onChange={(e) => setEditValue(e.target.value)}
+            />
+          ) : null}
+
+          {saveError ? <InlineAlert tone="error">{saveError}</InlineAlert> : null}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button
@@ -220,7 +232,9 @@ export function AdminSettingsPage() {
               type="button"
               variant="primary"
               onClick={saveEdit}
-              isLoading={update.isPending}
+              status={saveStatus}
+              statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
+              onStatusSettled={settleSave}
               disabled={!editing || editValue.trim() === ''}
             >
               Save

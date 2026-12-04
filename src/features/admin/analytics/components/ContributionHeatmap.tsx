@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TabSwitcher } from '@/shared/components';
+import '../styles/analytics-admin.css';
 import type { ActivityHeatmapDayDto, MultiMetricHeatmapsDto } from '../types';
 
 export type HeatmapMetricKey = 'activity' | 'logins' | 'labs' | 'signups' | 'orgs';
@@ -167,6 +168,7 @@ export function ContributionHeatmap({
           items={METRIC_TABS.map((tab) => ({
             id: tab.key,
             label: tab.label,
+            title: tab.description,
             icon:
               tab.key === 'activity'
                 ? 'trending'
@@ -180,7 +182,7 @@ export function ContributionHeatmap({
           }))}
         />
 
-        <div className="flex items-center gap-3 text-[0.6875rem] font-mono text-muted">
+        <div className="flex items-center gap-3 text-caption font-mono text-muted">
           <span>
             Window Total:{' '}
             <strong className="text-card-foreground">{totalEventsInWindow.toLocaleString()}</strong>
@@ -200,7 +202,7 @@ export function ContributionHeatmap({
       <div className="w-full max-w-full overflow-x-auto pb-1">
         <div className="min-w-[38.75rem]">
           {/* Month Headers */}
-          <div className="flex items-center text-[0.6875rem] font-mono text-muted pl-8 gap-2 mb-1">
+          <div className="flex items-center text-caption font-mono text-muted pl-8 gap-2 mb-1">
             {monthLabels.map((m, idx) => (
               <span key={idx} className="flex-1 truncate" style={{ minWidth: '2rem' }}>
                 {m.label}
@@ -211,7 +213,7 @@ export function ContributionHeatmap({
           {/* Grid Canvas with Day of Week Axis */}
           <div className="flex items-start gap-2">
             {/* Day of Week Labels (Mon, Wed, Fri) */}
-            <div className="flex flex-col justify-between h-[6.625rem] text-[0.625rem] font-mono text-muted py-0.5 select-none shrink-0">
+            <div className="flex flex-col justify-between h-[6.625rem] text-micro font-mono text-muted py-0.5 select-none shrink-0">
               <span className="leading-none">Mon</span>
               <span className="leading-none">Wed</span>
               <span className="leading-none">Fri</span>
@@ -223,17 +225,22 @@ export function ContributionHeatmap({
                 <div key={wIdx} className="flex flex-col gap-[0.1875rem]">
                   {week.map((cell) => {
                     const isHovered = hoveredDay?.date === cell.date;
+                    const countLabel =
+                      cell.count === 1 ? currentTab.nounSingle : currentTab.nounPlural;
                     return (
-                      <div
+                      <button
+                        type="button"
                         key={cell.date}
-                        className={`relative w-[0.75rem] h-[0.75rem] transition-transform duration-75 cursor-pointer hover:scale-125 hover:z-20 ${
-                          isHovered ? 'scale-125 z-20 ring-1 ring-accent' : ''
-                        }`}
+                        aria-label={`${formatReadableDate(cell.date)}: ${cell.count.toLocaleString()} ${countLabel}`}
+                        data-selected={isHovered ? 'true' : undefined}
+                        className="analytics-heat-cell"
                         style={{
                           backgroundColor: getCellColor(cell.level),
                         }}
                         onMouseEnter={() => setHoveredDay({ date: cell.date, count: cell.count })}
                         onMouseLeave={() => setHoveredDay(null)}
+                        onFocus={() => setHoveredDay({ date: cell.date, count: cell.count })}
+                        onBlur={() => setHoveredDay(null)}
                       />
                     );
                   })}
@@ -242,12 +249,12 @@ export function ContributionHeatmap({
 
               {/* Floating High-Precision Tooltip */}
               {hoveredDay && (
-                <div className="absolute top-0 right-0 z-50 pointer-events-none px-3 py-2 text-[0.6875rem] font-mono border border-accent bg-surface text-card-foreground shadow-2xl">
+                <div className="motion-fade-in absolute top-0 right-0 z-50 pointer-events-none px-3 py-2 text-caption font-mono border border-accent bg-surface text-card-foreground shadow-2xl">
                   <div className="font-bold text-card-foreground">
                     {hoveredDay.count.toLocaleString()}{' '}
                     {hoveredDay.count === 1 ? currentTab.nounSingle : currentTab.nounPlural}
                   </div>
-                  <div className="text-[0.625rem] text-muted mt-0.5">
+                  <div className="text-micro text-muted mt-0.5">
                     {formatReadableDate(hoveredDay.date)}
                   </div>
                 </div>
@@ -258,7 +265,7 @@ export function ContributionHeatmap({
       </div>
 
       {/* Bottom Footer & Legend */}
-      <div className="flex flex-wrap items-center justify-end text-[0.6875rem] font-mono text-muted pt-2">
+      <div className="flex flex-wrap items-center justify-end text-caption font-mono text-muted pt-2">
         <div className="flex items-center gap-1.5">
           <span>Less</span>
           {[0, 1, 2, 3, 4].map((lvl) => (

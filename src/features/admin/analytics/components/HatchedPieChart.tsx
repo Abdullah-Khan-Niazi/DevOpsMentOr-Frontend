@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { EmptyState } from '@/shared/components';
+import '../styles/analytics-admin.css';
 
 export interface HatchedPieItem {
   label: string;
@@ -126,7 +127,8 @@ export function HatchedPieChart({
           <svg
             viewBox="0 0 200 200"
             className="w-full h-full overflow-hidden"
-            aria-label="Hatched Segmentation Pie Chart"
+            role="img"
+            aria-label="Subscription tier distribution"
           >
             <defs>
               {/* Pattern 0: 45 degree diagonal stripes */}
@@ -207,7 +209,7 @@ export function HatchedPieChart({
                     fill={`url(#${slice.patternId})`}
                     stroke="var(--color-bg-raised)"
                     strokeWidth="2"
-                    className="text-card-foreground transition-all duration-150"
+                    className="text-card-foreground"
                   />
                 );
               }
@@ -219,7 +221,7 @@ export function HatchedPieChart({
                   fill={`url(#${slice.patternId})`}
                   stroke="var(--color-bg-raised)"
                   strokeWidth="2.5"
-                  className={`text-card-foreground transition-all duration-150 cursor-pointer ${
+                  className={`analytics-pie-slice text-card-foreground ${
                     isHovered ? 'filter brightness-125 stroke-accent' : ''
                   }`}
                   onMouseEnter={() => setHoveredIdx(idx)}
@@ -242,20 +244,21 @@ export function HatchedPieChart({
         </div>
 
         {/* Legend Stack (matching Image 2) */}
-        <div className="flex flex-col gap-2.5 w-full flex-1">
+        <ul className="flex flex-col gap-2.5 w-full flex-1">
           {slices.map((slice, idx) => {
             const isHovered = hoveredIdx === idx;
             return (
-              <div
+              <li
                 key={slice.item.label}
-                className={`flex items-center justify-between gap-3 text-xs font-mono py-1 px-1.5 transition-colors cursor-pointer border ${
-                  isHovered
-                    ? 'border-accent bg-accent/10 text-card-foreground'
-                    : 'border-transparent hover:bg-surface/60 text-muted'
+                tabIndex={0}
+                data-selected={isHovered ? 'true' : undefined}
+                className={`state-layer analytics-pie-legend__item flex items-center justify-between gap-3 text-xs font-mono py-1 px-1.5 rounded-sm border ${
+                  isHovered ? 'border-accent text-card-foreground' : 'border-transparent text-muted'
                 }`}
-
                 onMouseEnter={() => setHoveredIdx(idx)}
                 onMouseLeave={() => setHoveredIdx(null)}
+                onFocus={() => setHoveredIdx(idx)}
+                onBlur={() => setHoveredIdx(null)}
               >
                 {/* Pattern Swatch Box */}
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -273,15 +276,15 @@ export function HatchedPieChart({
 
                 {/* Percentage & Count Numbers */}
                 <div className="flex items-center gap-3 shrink-0 ml-auto">
-                  <span className="text-muted text-[0.6875rem]">{slice.percentage}%</span>
+                  <span className="text-muted text-caption">{slice.percentage}%</span>
                   <span className="font-bold text-card-foreground text-xs min-w-[2.25rem] text-right">
                     {slice.item.value.toLocaleString()}
                   </span>
                 </div>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </div>
     </div>
   );
