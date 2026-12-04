@@ -4,7 +4,8 @@ import {
   Button,
   EmptyState,
   ErrorState,
-  PageHeader,
+  NotionPage,
+  NotionTitle,
   ProgressBar,
   TabSwitcher,
   type TabSwitcherItem,
@@ -31,11 +32,8 @@ import {
   DashboardContinueSkeleton,
   DashboardCoursesSkeleton,
   DashboardMetricsSkeleton,
-  DashboardStatsSkeleton,
   DashboardStreakSkeleton,
 } from './DashboardPageSkeleton';
-import { StatsGrid } from '../components';
-import { useDashboardStats } from '../hooks';
 import '../styles/dashboard.css';
 
 const SECTION_TITLE_CLASS = 'text-base font-bold tracking-tight text-card-foreground';
@@ -744,29 +742,6 @@ function LearnerDashboard() {
   );
 }
 
-/** Existing platform stats dashboard (users without progress.self.read). */
-function AdminStatsDashboard() {
-  const { data, isLoading, isError, error, refetch } = useDashboardStats();
-
-  return (
-    <div>
-      <PageHeader title="Platform dashboard" />
-
-      {isLoading ? <DashboardStatsSkeleton /> : null}
-
-      {isError ? <ErrorState message={error.message} onRetry={() => void refetch()} /> : null}
-
-      {!isLoading && !isError && !data ? (
-        <div className="rounded-xs border border-border bg-card p-8 text-center font-mono text-xs text-muted">
-          No dashboard data available.
-        </div>
-      ) : null}
-
-      {!isLoading && !isError && data ? <StatsGrid stats={data} /> : null}
-    </div>
-  );
-}
-
 export default function DashboardPage() {
   const user = useAuthStore((state) => state.user);
 
@@ -781,5 +756,25 @@ export default function DashboardPage() {
 
   const hasProgressRead = (user?.permissions ?? []).includes('progress.self.read');
 
-  return hasProgressRead ? <LearnerDashboard /> : <AdminStatsDashboard />;
+  if (hasProgressRead) return <LearnerDashboard />;
+
+  return (
+    <NotionPage>
+      <NotionTitle
+        icon="dashboard"
+        title="Dashboard"
+        description="Your learning overview appears here once you have access."
+      />
+      <EmptyState
+        icon="lock"
+        title="Nothing to show yet"
+        message="Sign in with a learner account to see your progress."
+        action={
+          <Button variant="secondary" href={user ? ROUTES.LEARN : ROUTES.LOGIN}>
+            {user ? 'Browse courses' : 'Sign in'}
+          </Button>
+        }
+      />
+    </NotionPage>
+  );
 }

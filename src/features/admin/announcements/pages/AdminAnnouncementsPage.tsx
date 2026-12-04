@@ -197,7 +197,11 @@ export function AdminAnnouncementsPage() {
         {saveError ? <InlineAlert tone="error">{saveError}</InlineAlert> : null}
         <div className="announcements-admin-page__form-actions">
           {editingId !== null ? (
-            <Button variant="secondary" onClick={resetForm}>
+            <Button
+              variant="secondary"
+              onClick={resetForm}
+              disabled={create.isPending || update.isPending}
+            >
               Cancel edit
             </Button>
           ) : null}

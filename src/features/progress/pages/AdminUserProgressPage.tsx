@@ -110,7 +110,7 @@ export function AdminUserProgressPage() {
                 >
                   <span className="text-card-foreground">Attempt #{attempt.attemptNumber}</span>
                   <span className="shrink-0 tabular-nums text-muted-foreground">
-                    {attempt.score}% · {attempt.isPassed ? 'Passed' : 'Failed'}
+                    {attempt.score}%, {attempt.isPassed ? 'Passed' : 'Failed'}
                   </span>
                 </li>
               ))}

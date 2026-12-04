@@ -178,7 +178,7 @@ function CouponCreateForm({ onClose }: { onClose: () => void }) {
         min={new Date().toISOString().slice(0, 10)}
       />
       <div className="admin-billing__form-actions">
-        <Button variant="ghost" size="sm" onClick={onClose}>
+        <Button variant="ghost" size="sm" onClick={onClose} disabled={create.isPending}>
           Cancel
         </Button>
         <Button
@@ -449,7 +449,12 @@ export function AdminBillingPage() {
               ]}
             />
             <div className="admin-billing__form-actions">
-              <Button variant="ghost" size="sm" onClick={() => setAdjusting(null)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setAdjusting(null)}
+                disabled={adjust.isPending}
+              >
                 Cancel
               </Button>
               <Button

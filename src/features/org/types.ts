@@ -251,3 +251,10 @@ export interface OrgAnalyticsDto {
     dailyTrend: Array<{ date: string; activeUsers: number; labCompletions: number }>;
   };
 }
+
+/** GET /student/my-class/assignments row (student view, with own progress). */
+export interface StudentAssignmentDto extends ClassAssignmentDto {
+  className: string;
+  state: AssignmentDeadlineState;
+  progressPercent: number;
+}

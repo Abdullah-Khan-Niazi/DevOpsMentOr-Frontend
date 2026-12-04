@@ -445,7 +445,7 @@ export function LeaderboardPage({ defaultTab = 'global', initialSeasonId }: Lead
               value={seasonId !== null ? String(seasonId) : ''}
               options={list.map((item) => ({
                 value: String(item.seasonId),
-                label: `Season ${item.seasonNumber} · ${item.seasonName}`,
+                label: `Season ${item.seasonNumber}: ${item.seasonName}`,
               }))}
               onChange={(event) => {
                 setSelectedSeasonId(Number(event.target.value));

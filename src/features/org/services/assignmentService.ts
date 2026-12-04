@@ -1,5 +1,9 @@
 import { apiClient } from '@/shared/services';
-import type { ClassAssignmentWithStatsDto, CourseCatalogItemDto } from '../types';
+import type {
+  ClassAssignmentWithStatsDto,
+  CourseCatalogItemDto,
+  StudentAssignmentDto,
+} from '../types';
 
 function unwrap<T>(envelope: { data: T }): T {
   return envelope.data;
@@ -18,6 +22,15 @@ export interface UpdateAssignmentPayload {
 
 /** chaos sprint: cohort course assignments + published course catalog. */
 export const assignmentService = {
+  /** Student: assignments of own classes (optionally one class). */
+  async listMine(classId?: number): Promise<StudentAssignmentDto[]> {
+    const { data } = await apiClient.get<{ data: StudentAssignmentDto[] }>(
+      '/student/my-class/assignments',
+      { params: classId === undefined ? undefined : { classId } },
+    );
+    return unwrap(data);
+  },
+
   async listForClass(classId: string | number): Promise<ClassAssignmentWithStatsDto[]> {
     const { data } = await apiClient.get<{ data: ClassAssignmentWithStatsDto[] }>(
       `/org/classes/${classId}/assignments`,
