@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { SiteHeader } from './SiteHeader';
 import { SiteFooter } from './SiteFooter';
+import { SiteShellContext } from './siteShellContext';
 import '../styles/site.css';
 
 interface SiteLayoutProps {
@@ -13,13 +14,22 @@ interface SiteLayoutProps {
 // forces --color-bg-void as the page canvas, and renders SiteHeader + SiteFooter around the page content.
 
 export function SiteLayout({ children, showFooter = true }: SiteLayoutProps) {
+  const inShell = useContext(SiteShellContext);
+  if (inShell) {
+    return (
+      <>
+        <main className="site-main">{children}</main>
+        {showFooter && <SiteFooter />}
+      </>
+    );
+  }
   return (
     // .site-root: overrides #root overflow:hidden, sets bg-void, sets font-body
     <div className="site-root">
       <SiteHeader />
 
-      {/* Main content — padded below the 64px fixed header */}
-      <main style={{ paddingTop: '64px', position: 'relative', zIndex: 1 }}>{children}</main>
+      {/* Main content, padded below the fixed header */}
+      <main className="site-main">{children}</main>
 
       {showFooter && <SiteFooter />}
     </div>

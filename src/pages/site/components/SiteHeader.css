@@ -38,6 +38,14 @@
   transform: translateY(-100%);
 }
 
+/* While the mobile panel is open, the header must not be a containing block for it
+   (backdrop-filter and transform both make `position: fixed` children relative to the
+   header), otherwise the panel collapses to the header's 4rem height. */
+.site-header:has(.site-mobile-menu--open) {
+  transform: none;
+  backdrop-filter: none;
+}
+
 /* ─── Inner layout ────────────────────────────────────────────────────────── */
 .site-header__inner {
   display: flex;
@@ -68,6 +76,7 @@
 
 /* ─── Desktop nav ─────────────────────────────────────────────────────────── */
 .site-header__nav {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-6);
@@ -139,22 +148,25 @@
   background-color: color-mix(in srgb, var(--pearl-300) 80%, transparent);
 }
 
-.site-header__nav-item--active,
-.site-header__nav-item[aria-current='page'] {
+/* `--active` follows the click (optimistic), aria-current follows the route. The weight stays at
+   500 so item widths never shift while the indicator slides. */
+.site-header__nav-item--active {
   color: var(--ink);
-  font-weight: 600;
 }
 
-.site-header__nav-item--active:hover:not(:disabled):not([aria-disabled='true']),
-.site-header__nav-item[aria-current='page']:hover:not(:disabled):not([aria-disabled='true']) {
+.site-header__nav-item--active:hover:not(:disabled):not([aria-disabled='true']) {
   transform: translateY(0);
   background-color: color-mix(in srgb, var(--pearl-200) 55%, transparent);
 }
 
-.site-header__nav-item--active::after,
-.site-header__nav-item[aria-current='page']::after {
-  transform: scaleX(1);
-  opacity: 1;
+/* The active underline is the shared sliding indicator (TabRow.css `.tab-row__indicator`), which
+   travels between items on the compositor instead of each item fading its own bar in and out. */
+.site-header__nav-item--active::after {
+  opacity: 0;
+}
+
+.site-header__nav-indicator {
+  inset-inline-start: 0;
 }
 
 .site-header__nav-item:disabled,
@@ -292,13 +304,20 @@
   z-index: var(--z-overlay);
   background: var(--color-bg-base);
   transform: translateX(100%);
-  transition: transform var(--duration-base) var(--ease-standard);
+  transition:
+    transform var(--motion-drawer),
+    visibility 0s linear var(--motion-spatial-slow-duration);
+  visibility: hidden;
   display: flex;
   flex-direction: column;
 }
 
 .site-mobile-menu--open {
   transform: translateX(0);
+  visibility: visible;
+  transition:
+    transform var(--motion-drawer),
+    visibility 0s;
 }
 
 .site-mobile-menu__inner {
@@ -322,13 +341,25 @@
   background: none;
   border: none;
   color: var(--color-text-secondary);
-  font-size: var(--text-heading-l);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   border-radius: var(--radius-sm);
+  transition:
+    color var(--motion-color),
+    background-color var(--motion-color),
+    scale var(--motion-press);
 }
 
 .site-mobile-menu__close:hover {
   color: var(--color-text-primary);
+  background-color: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+}
+
+.site-mobile-menu__close:active {
+  scale: var(--press-scale, 0.96);
+  background-color: color-mix(in srgb, var(--color-text-primary) 12%, transparent);
 }
 
 .site-mobile-menu__close:focus-visible {
@@ -352,7 +383,6 @@
 .site-mobile-menu__group-label {
   font-family: var(--font-mono);
   font-size: var(--text-caption);
-  text-transform: uppercase;
   letter-spacing: var(--tracking-wide);
   color: var(--color-text-tertiary);
   margin: 0 0 var(--space-2);
@@ -370,11 +400,17 @@
   font-weight: 500;
   color: var(--color-text-primary);
   text-decoration: none;
-  transition: color var(--duration-fast) var(--ease-standard);
+  transition:
+    color var(--motion-color),
+    translate var(--motion-press);
 }
 
 .site-mobile-menu__link:hover {
   color: var(--color-accent-500);
+}
+
+.site-mobile-menu__link:active {
+  translate: 0.25rem 0;
 }
 
 .site-mobile-menu__link--active {
@@ -404,7 +440,6 @@
   flex-direction: column;
   gap: var(--space-3);
   padding-top: var(--space-8);
-  border-top: 0.0625rem solid var(--color-border-subtle);
 }
 
 .site-mobile-menu__login {

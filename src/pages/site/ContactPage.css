@@ -16,32 +16,6 @@
   margin: 0;
 }
 
-/* §8 cross-link — every page links to at least one other page */
-.contact-subhead {
-  font-family: var(--font-body);
-  font-size: var(--text-body-l);
-  color: var(--color-text-secondary);
-  margin: var(--space-3) 0 0;
-}
-
-.contact-subhead-link {
-  color: var(--color-text-link);
-  font-weight: 500;
-  text-decoration: none;
-  transition: color var(--duration-fast) var(--ease-standard);
-}
-
-.contact-subhead-link:hover {
-  color: var(--color-accent-400);
-  text-decoration: underline;
-}
-
-.contact-subhead-link:focus-visible {
-  outline: 0.125rem solid var(--color-accent-500);
-  outline-offset: 0.125rem;
-  border-radius: var(--radius-xs);
-}
-
 /* ─── §5.6.2 Main Section & Layout ───────────────────────────────────────── */
 .contact-main-section {
   padding-top: var(--space-16);
@@ -78,14 +52,20 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--space-8);
   opacity: 1;
-  transition: opacity var(--duration-base) var(--ease-standard);
+  transition:
+    opacity var(--motion-fade),
+    visibility 0s;
 }
 
 .contact-forms-grid--hidden {
   position: absolute;
   inset: 0;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
+  transition:
+    opacity var(--motion-fade),
+    visibility 0s linear var(--motion-effects-default-duration);
 }
 
 /* Individual Form Card */
@@ -99,15 +79,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-
-.contact-card__eyebrow {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  color: var(--color-accent-500);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-  margin: 0;
 }
 
 .contact-card__title {
@@ -125,59 +96,6 @@
   gap: var(--space-4);
 }
 
-.contact-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-/* Compliance Addition #4: Labels render in --text-body-s, --color-text-secondary */
-.contact-label {
-  font-family: var(--font-body);
-  font-size: var(--text-body-s);
-  font-weight: 500;
-  color: var(--color-text-secondary);
-}
-
-/* Compliance: Dark token inputs (--color-bg-sunken bg, --color-text-primary text, --color-border-default border, --radius-xs) */
-.contact-input,
-.contact-textarea {
-  width: 100%;
-  background-color: var(--color-bg-sunken);
-  color: var(--color-text-primary);
-  border: 0.0625rem solid var(--color-border-default);
-  border-radius: var(--radius-xs);
-  padding: var(--space-3) var(--space-4);
-  font-family: var(--font-body);
-  font-size: var(--text-body-m);
-  line-height: var(--leading-normal);
-  transition: border-color var(--duration-fast) var(--ease-standard);
-
-  /* Compliance Addition #4: Focus state — NO glow on inputs, border → --color-accent-500 */
-  outline: none;
-}
-
-.contact-input:focus,
-.contact-textarea:focus {
-  border-color: var(--color-accent-500);
-}
-
-.contact-input--error {
-  border-color: var(--color-error);
-}
-
-.contact-textarea {
-  resize: vertical;
-  min-height: 6.875rem;
-}
-
-.contact-error {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  color: var(--color-error);
-  margin: var(--space-1) 0 0;
-}
-
 .contact-submit-btn {
   margin-top: var(--space-3);
   width: 100%;
@@ -186,7 +104,9 @@
 /* ─── §5.6.3 Success State Cross-Fade ────────────────────────────────────── */
 .contact-success-container {
   opacity: 1;
-  transition: opacity var(--duration-base) var(--ease-standard);
+  transition:
+    opacity var(--motion-fade),
+    visibility 0s;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -197,7 +117,11 @@
   position: absolute;
   inset: 0;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
+  transition:
+    opacity var(--motion-fade),
+    visibility 0s linear var(--motion-effects-default-duration);
 }
 
 .contact-success-card {
@@ -214,13 +138,13 @@
   gap: var(--space-4);
 }
 
-.contact-success-eyebrow {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
+.contact-success-icon {
+  display: inline-flex;
   color: var(--color-accent-500);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-  margin: 0;
+}
+
+.contact-success-container:not(.contact-success-container--hidden) .contact-success-icon {
+  animation: pop-in var(--motion-toggle) backwards;
 }
 
 .contact-success-title {
@@ -232,35 +156,16 @@
   margin: 0;
 }
 
+.contact-success-title:focus-visible {
+  outline: none;
+}
+
 .contact-success-body {
   font-family: var(--font-body);
   font-size: var(--text-body-m);
   color: var(--color-text-secondary);
   margin: 0 0 var(--space-4);
   max-width: 44ch;
-}
-
-/* Soft reset link (acknowledged addition) */
-.contact-reset-btn {
-  background: none;
-  border: none;
-  font-family: var(--font-mono);
-  font-size: var(--text-body-s);
-  color: var(--color-text-link);
-  cursor: pointer;
-  padding: var(--space-2) var(--space-4);
-  text-decoration: underline;
-  transition: color var(--duration-fast) var(--ease-standard);
-}
-
-.contact-reset-btn:hover {
-  color: var(--color-accent-400);
-}
-
-.contact-reset-btn:focus-visible {
-  outline: 0.125rem solid var(--color-accent-500);
-  outline-offset: 0.125rem;
-  border-radius: var(--radius-xs);
 }
 
 /* ─── Responsive ──────────────────────────────────────────────────────────── */
@@ -283,10 +188,11 @@
 /* ─── Reduced Motion ──────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .contact-forms-grid,
-  .contact-success-container,
-  .contact-input,
-  .contact-textarea,
-  .contact-reset-btn {
+  .contact-success-container {
     transition: none;
+  }
+
+  .contact-success-icon {
+    animation: none !important;
   }
 }

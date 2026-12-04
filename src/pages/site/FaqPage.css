@@ -17,40 +17,6 @@
   color: var(--color-text-primary);
 }
 
-.faq-subhead {
-  margin: 0;
-  max-width: 60ch;
-  font-family: var(--font-body);
-  font-size: var(--text-body-l);
-  line-height: var(--leading-normal);
-  color: var(--color-text-secondary);
-}
-
-/* Body-text link per §6.5 — underline draws in from left on hover */
-.faq-crosslink {
-  color: var(--color-text-link);
-  text-decoration: none;
-  font-weight: 500;
-  background-image: linear-gradient(var(--color-text-link), var(--color-text-link));
-  background-position: 0 100%;
-  background-size: 0% 0.0625rem;
-  background-repeat: no-repeat;
-  transition:
-    color var(--duration-fast) var(--ease-standard),
-    background-size var(--duration-fast) var(--ease-standard);
-}
-
-.faq-crosslink:hover {
-  color: var(--color-accent-400);
-  background-size: 100% 0.0625rem;
-}
-
-.faq-crosslink:focus-visible {
-  outline: 0.125rem solid var(--color-accent-500);
-  outline-offset: 0.125rem;
-  border-radius: var(--radius-xs);
-}
-
 /* ─── Accordion ────────────────────────────────────────────────────────────── */
 .faq-main-section {
   padding-top: var(--space-16);
@@ -73,14 +39,13 @@
   gap: var(--space-4);
 }
 
-/* §2.5 eyebrow format — mono caption, quiet tertiary */
+/* Category heading: mono caption, quiet tertiary, sentence case */
 .faq-category-label {
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--text-caption);
   font-weight: 400;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  letter-spacing: var(--tracking-normal);
   color: var(--color-text-tertiary);
 }
 
@@ -88,7 +53,6 @@
 .faq-footer {
   margin-top: var(--space-12);
   padding-top: var(--space-6);
-  border-top: 0.0625rem solid var(--color-border-subtle);
 }
 
 .faq-footer-text {
@@ -107,13 +71,17 @@
   background-size: 0% 0.0625rem;
   background-repeat: no-repeat;
   transition:
-    color var(--duration-fast) var(--ease-standard),
-    background-size var(--duration-fast) var(--ease-standard);
+    color var(--motion-color),
+    background-size var(--motion-lift);
 }
 
 .faq-contact-link:hover {
   color: var(--color-accent-400);
   background-size: 100% 0.0625rem;
+}
+
+.faq-contact-link:active {
+  background-size: 100% 0.125rem;
 }
 
 .faq-contact-link:focus-visible {

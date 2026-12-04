@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/shared/components/Button';
+import { Icon } from '@/shared/components/Icon';
 import { ROUTES } from '@/shared/constants';
 import { SiteLogo } from '@/shared/components/Logo';
+import {
+  UnderlineIndicator,
+  usePendingNavTarget,
+  useSlidingIndicator,
+} from '@/shared/components/TabRow';
 import './SiteHeader.css';
 
 // §3.1 — Floating, Compact, Shrinking Header
@@ -10,7 +16,7 @@ import './SiteHeader.css';
 // On scroll >80px: frosted glass (token bg + backdrop-filter), 64px height,
 //                  bottom border --color-border-subtle. The ONE sanctioned glassmorphism use.
 // Scroll direction: hides past 600px scrolled-down, reappears instantly on scroll-up.
-// Nav: three-zone layout — logo left / nav true-center / actions right.
+// Nav: three-zone layout: logo left / nav true-center / actions right.
 // Mobile (<768px): logo left, 3-line icon button right, slide-in panel (solid --color-bg-base,
 //                  no blur, 48px min tap targets).
 
@@ -28,11 +34,21 @@ export function SiteHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const lastScrollY = useRef(0);
   const ticking = useRef(false);
+  const navRef = useRef<HTMLElement>(null);
+  const [pending, setPending] = usePendingNavTarget();
 
-  const isActiveItem = (href: string) =>
+  const isRouteItem = (href: string) =>
     href === ROUTES.HOME
       ? location.pathname === ROUTES.HOME
       : location.pathname === href || location.pathname.startsWith(`${href}/`);
+  // Selection follows the click right away; the route may still be loading its chunk.
+  const isActiveItem = (href: string) => (pending ? pending === href : isRouteItem(href));
+  const activeHref = navItems.find((item) => isActiveItem(item.href))?.href ?? null;
+  const indicator = useSlidingIndicator(
+    navRef,
+    activeHref ? `a[data-nav-to="${CSS.escape(activeHref)}"]` : null,
+    location.pathname,
+  );
 
   useEffect(() => {
     function handleScroll() {
@@ -66,6 +82,16 @@ export function SiteHeader() {
     };
   }, [mobileOpen]);
 
+  // Escape closes the mobile panel
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
+
   const closeMobile = () => setMobileOpen(false);
 
   return (
@@ -86,41 +112,42 @@ export function SiteHeader() {
         </Link>
 
         {/* Desktop nav — true horizontal center */}
-        <nav className="site-header__nav" aria-label="Main navigation">
+        <nav ref={navRef} className="site-header__nav" aria-label="Main navigation">
           {navItems.map((item) => {
             const active = isActiveItem(item.href);
             return (
               <Link
                 key={item.label}
                 to={item.href}
+                data-nav-to={item.href}
                 className={`site-header__nav-item ${active ? 'site-header__nav-item--active' : ''}`}
-                aria-current={active ? 'page' : undefined}
+                aria-current={isRouteItem(item.href) ? 'page' : undefined}
+                onClick={(event) => {
+                  if (!event.metaKey && !event.ctrlKey && !event.shiftKey) setPending(item.href);
+                }}
               >
                 {item.label}
               </Link>
             );
           })}
+          <UnderlineIndicator indicator={indicator} className="site-header__nav-indicator" />
         </nav>
 
         {/* Auth CTAs */}
         <div className="site-header__actions">
-          <Link to={ROUTES.LOGIN} tabIndex={-1}>
-            <Button variant="ghost" size="sm">
-              Log in
-            </Button>
-          </Link>
-          <Link to={ROUTES.SIGNUP} tabIndex={-1}>
-            <Button variant="primary" size="sm">
-              Start free
-            </Button>
-          </Link>
+          <Button href={ROUTES.LOGIN} variant="ghost" size="sm">
+            Log in
+          </Button>
+          <Button href={ROUTES.SIGNUP} variant="primary" size="sm">
+            Start free
+          </Button>
         </div>
 
         {/* Mobile menu toggle */}
         <button
           type="button"
           className="site-header__menu-toggle"
-          aria-label="Open menu"
+          aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={mobileOpen}
           aria-controls="site-mobile-menu"
           onClick={() => setMobileOpen((v) => !v)}
@@ -135,7 +162,7 @@ export function SiteHeader() {
       <div
         id="site-mobile-menu"
         className={`site-mobile-menu ${mobileOpen ? 'site-mobile-menu--open' : ''}`}
-        aria-hidden={!mobileOpen}
+        inert={!mobileOpen}
       >
         <div className="site-mobile-menu__inner">
           <div className="site-mobile-menu__header">
@@ -146,7 +173,7 @@ export function SiteHeader() {
               aria-label="Close menu"
               onClick={closeMobile}
             >
-              ✕
+              <Icon name="x" size={24} />
             </button>
           </div>
           <nav className="site-mobile-menu__nav" aria-label="Mobile navigation">
@@ -168,16 +195,24 @@ export function SiteHeader() {
             </div>
           </nav>
           <div className="site-mobile-menu__footer flex flex-col gap-2">
-            <Link to={ROUTES.LOGIN} onClick={closeMobile} tabIndex={-1} className="w-full">
-              <Button variant="ghost" className="w-full justify-center" size="md">
-                Log in
-              </Button>
-            </Link>
-            <Link to={ROUTES.SIGNUP} onClick={closeMobile} tabIndex={-1} className="w-full">
-              <Button variant="primary" className="w-full justify-center" size="md">
-                Start free
-              </Button>
-            </Link>
+            <Button
+              href={ROUTES.LOGIN}
+              variant="ghost"
+              className="w-full justify-center"
+              size="md"
+              onClick={closeMobile}
+            >
+              Log in
+            </Button>
+            <Button
+              href={ROUTES.SIGNUP}
+              variant="primary"
+              className="w-full justify-center"
+              size="md"
+              onClick={closeMobile}
+            >
+              Start free
+            </Button>
           </div>
         </div>
       </div>

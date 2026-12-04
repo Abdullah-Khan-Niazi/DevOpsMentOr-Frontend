@@ -1,26 +1,13 @@
 /* Shared primitives for the secondary site pages (Careers, Documentation,
    Module Catalog, Learning Path, Instructor Tools, Privacy, Terms).
    Header follows the §5.x page-header pattern, links follow §6.5 (underline
-   draw-in), cards follow §3.4, section rhythm follows §3.7, and lists are
-   whitespace-separated with no dividers (§2.3). Design tokens exclusively. */
+   draw-in), cards follow §3.4 (hover lift and pointer spotlight), section rhythm
+   follows §3.7, and lists are whitespace-separated with no dividers (§2.3). Design tokens exclusively. */
 
 /* ─── Page header ─────────────────────────────────────────────────────────── */
 .ssp-header {
   padding-top: var(--space-24);
   padding-bottom: var(--space-16);
-}
-
-/* §2.5 eyebrow — ONLY where it adds info the headline lacks (legal pages).
-   Plain mono text, no container (badge ban §2.2). */
-.ssp-eyebrow {
-  display: block;
-  margin: 0 0 var(--space-3) 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  font-weight: 400;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-  color: var(--color-text-tertiary);
 }
 
 .ssp-headline {
@@ -52,13 +39,18 @@
   background-size: 0% 0.0625rem;
   background-repeat: no-repeat;
   transition:
-    color var(--duration-fast) var(--ease-standard),
-    background-size var(--duration-fast) var(--ease-standard);
+    color var(--motion-color),
+    background-size var(--motion-lift);
 }
 
 .ssp-text-link:hover {
   color: var(--color-accent-400);
   background-size: 100% 0.0625rem;
+}
+
+.ssp-text-link:active {
+  color: var(--color-accent-600, var(--color-accent-500));
+  background-size: 100% 0.125rem;
 }
 
 .ssp-text-link:focus-visible {
@@ -98,13 +90,16 @@
   border: 0.0625rem solid var(--color-border-default);
   border-radius: var(--radius-md);
   transition:
-    border-color var(--duration-base) var(--ease-decelerate),
-    transform var(--duration-base) var(--ease-decelerate);
+    border-color var(--motion-color),
+    box-shadow var(--motion-color),
+    transform var(--motion-lift);
 }
 
-.ssp-card:hover {
+.ssp-card:hover,
+.ssp-card:focus-within {
   border-color: var(--color-border-strong);
   transform: translateY(-0.125rem);
+  box-shadow: var(--shadow-sm);
 }
 
 .ssp-card__title {
@@ -132,7 +127,6 @@
 /* ─── Closing CTA ────────────────────────────────────────────────────────── */
 .ssp-cta-section {
   padding: var(--space-24) 0 var(--space-32);
-  border-top: 0.0625rem solid var(--color-border-subtle);
 }
 
 .ssp-cta-inner {
@@ -184,5 +178,10 @@
 
   .ssp-card {
     transition: none;
+  }
+
+  .ssp-card:hover,
+  .ssp-card:focus-within {
+    transform: none;
   }
 }

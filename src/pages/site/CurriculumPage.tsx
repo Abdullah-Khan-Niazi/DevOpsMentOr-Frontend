@@ -1,8 +1,16 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants';
 import { SiteLayout } from './components/SiteLayout';
-import { Button } from '@/shared/components';
+import { Button, Icon } from '@/shared/components';
+import { TabSwitcher, TabPanel, type TabSwitcherItem } from '@/shared/components/TabSwitcher';
 import { LEARNING_PATH_MODULES } from './learningPathData';
 import './CurriculumPage.css';
 
@@ -468,14 +476,201 @@ export const CURRICULUM_ICONS = [
 ] as const;
 
 const TOTAL_SLIDES = 17; // 1 overview + 15 module slides + 1 closing CTA
+// Slides need room and a mouse or trackpad. Everything else gets a natural scrolling document.
+const WIDE_QUERY = '(min-width: 1024px) and (pointer: fine)';
+const REDUCED_QUERY = '(prefers-reduced-motion: reduce)';
+const WHEEL_COOLDOWN_MS = 450; // minimum gap between wheel-driven slide changes
+const WHEEL_LOCK_MS = 400; // wheel input is ignored while a slide change settles
+
+type ModuleTab = 'overview' | 'labs';
+
+const TAB_ITEMS: ReadonlyArray<TabSwitcherItem<ModuleTab>> = [
+  { id: 'overview', label: 'Overview', icon: 'info' },
+  { id: 'labs', label: 'Labs', icon: 'terminal' },
+];
+
+function subscribeWide(callback: () => void) {
+  const query = window.matchMedia(WIDE_QUERY);
+  query.addEventListener('change', callback);
+  return () => query.removeEventListener('change', callback);
+}
+
+function useWideLayout() {
+  return useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(WIDE_QUERY).matches,
+    () => true,
+  );
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia(REDUCED_QUERY).matches;
+}
+
+function slideLabel(idx: number) {
+  if (idx === 0) return 'Curriculum overview';
+  if (idx === TOTAL_SLIDES - 1) return 'Start building';
+  const mod = CATALOG_MODULES[idx - 1];
+  return `Module ${mod.num}: ${mod.title}`;
+}
+
+function moduleAnchor(num: string) {
+  return `cur-module-${num}`;
+}
+
+// ─── Shared module pieces (used by the slide deck and the scrolling document) ──
+function ModuleSwitcher({
+  mod,
+  tab,
+  onChange,
+}: {
+  mod: CatalogModule;
+  tab: ModuleTab;
+  onChange: (next: ModuleTab) => void;
+}) {
+  return (
+    <TabSwitcher
+      items={TAB_ITEMS}
+      value={tab}
+      onChange={onChange}
+      ariaLabel={`Module ${mod.num} sections`}
+      idPrefix={`cur-${mod.num}`}
+      size="md"
+      className="cur-switcher"
+    />
+  );
+}
+
+function ModulePanels({ mod, tab }: { mod: CatalogModule; tab: ModuleTab }) {
+  const labs = LEARNING_PATH_MODULES.find((m) => m.num === mod.num)?.labs ?? [];
+  const mid = Math.ceil(labs.length / 2);
+  const columns = [labs.slice(0, mid), labs.slice(mid)];
+
+  return (
+    <>
+      <TabPanel
+        idPrefix={`cur-${mod.num}`}
+        id="overview"
+        active={tab === 'overview'}
+        className="cur-tab-pane cur-tab-pane--overview"
+      >
+        <p className="cur-slide__desc">{mod.desc}</p>
+        <div className="cur-slide__coverage">
+          <h3 className="cur-slide__coverage-heading">Coverage &amp; outcomes</h3>
+          <ul className="cur-slide__coverage-list">
+            {mod.coverageOutcomes.map((item) => (
+              <li key={item.label} className="cur-slide__coverage-item">
+                <span className="cur-slide__coverage-bullet" aria-hidden="true">
+                  <Icon name="chevron-right" size={14} />
+                </span>
+                <span className="cur-slide__coverage-text">
+                  <strong className="cur-slide__coverage-label">{item.label}:</strong> {item.text}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </TabPanel>
+      <TabPanel
+        idPrefix={`cur-${mod.num}`}
+        id="labs"
+        active={tab === 'labs'}
+        className="cur-tab-pane cur-tab-pane--labs"
+      >
+        <div className="cur-labs-grid" role="list" aria-label={`Labs for module ${mod.num}`}>
+          {columns.map((col, colIdx) => (
+            <div key={colIdx} className="cur-labs-col">
+              {col.map((lab, idx) => (
+                <div
+                  key={lab.id}
+                  role="listitem"
+                  className="cur-lab-row"
+                  title={lab.tools ? `Commands: ${lab.tools}` : undefined}
+                >
+                  <span className="cur-lab-row__num">
+                    {String(colIdx * mid + idx + 1).padStart(2, '0')}
+                  </span>
+                  <div className="cur-lab-row__main">
+                    <span className="cur-lab-row__title">{lab.title}</span>
+                    {lab.scenario && <span className="cur-lab-row__desc">{lab.scenario}</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </TabPanel>
+    </>
+  );
+}
+
+function ModuleVisual({ mod }: { mod: CatalogModule }) {
+  const totalLabs =
+    LEARNING_PATH_MODULES.find((m) => m.num === mod.num)?.labs.length || mod.labsCount;
+  return (
+    <div className="cur-solo-stage">
+      <div className="cur-solo-icon-wrap">
+        <img
+          src={mod.icon}
+          alt={`${mod.techName} icon`}
+          width={168}
+          height={168}
+          decoding="async"
+          className="cur-solo-icon"
+        />
+      </div>
+      <div className="cur-solo-caption">
+        <span className="cur-solo-caption__name">{mod.techName}</span>
+        <span className="cur-solo-caption__sub">
+          {mod.difficulty} · {totalLabs} labs
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function TechTile({
+  tech,
+  index,
+  onSelect,
+}: {
+  tech: (typeof CURRICULUM_ICONS)[number];
+  index: number;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="cur-floating-tile"
+      style={{ '--i': index } as CSSProperties}
+      onClick={onSelect}
+      title={`Jump to module: ${tech.name}`}
+    >
+      <img
+        src={tech.icon}
+        alt=""
+        width={72}
+        height={72}
+        decoding="async"
+        className="cur-floating-tile__img"
+      />
+      <span className="cur-floating-tile__name">{tech.name}</span>
+    </button>
+  );
+}
 
 export default function CurriculumPage() {
+  const wide = useWideLayout();
   const [searchParams] = useSearchParams();
   const [activeSlide, setActiveSlide] = useState(0);
-  const [activeTab, setActiveTab] = useState<'overview' | 'labs'>('overview');
-  const lastScrollTime = useRef<number>(0);
-  const isNavigating = useRef<boolean>(false);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [tabs, setTabs] = useState<Record<string, ModuleTab>>({});
+  const [currentModule, setCurrentModule] = useState(CATALOG_MODULES[0].num);
+  const lastScrollTime = useRef(0);
+  const isNavigating = useRef(false);
+  const indexRef = useRef<HTMLElement | null>(null);
+
+  const tabFor = (num: string): ModuleTab => tabs[num] ?? 'overview';
+  const setTabFor = (num: string, next: ModuleTab) => setTabs((prev) => ({ ...prev, [num]: next }));
 
   // Sync with search parameter (?slide=N or ?module=N), adjusting state during render.
   const slideParam = searchParams.get('slide') || searchParams.get('module');
@@ -490,47 +685,46 @@ export default function CurriculumPage() {
     }
   }
 
-  // Suppress document-level scrollbar while on the slide deck
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, []);
-
-  // Slide navigation handlers with URL state synchronization
+  // ── Slide deck navigation ─────────────────────────────────────────────────
   const goToSlide = useCallback((index: number) => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    const clamped = Math.max(0, Math.min(index, TOTAL_SLIDES - 1));
-    setActiveSlide(clamped);
-    const newUrl = clamped === 0 ? window.location.pathname : `${window.location.pathname}?slide=${clamped}`;
-    window.history.replaceState(null, '', newUrl);
+    setActiveSlide(Math.max(0, Math.min(index, TOTAL_SLIDES - 1)));
   }, []);
+  const nextSlide = useCallback(() => setActiveSlide((p) => Math.min(p + 1, TOTAL_SLIDES - 1)), []);
+  const prevSlide = useCallback(() => setActiveSlide((p) => Math.max(p - 1, 0)), []);
 
-  const nextSlide = useCallback(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    setActiveSlide((prev) => {
-      const next = Math.min(prev + 1, TOTAL_SLIDES - 1);
-      const newUrl = next === 0 ? window.location.pathname : `${window.location.pathname}?slide=${next}`;
-      window.history.replaceState(null, '', newUrl);
-      return next;
-    });
-  }, []);
-
-  const prevSlide = useCallback(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    setActiveSlide((prev) => {
-      const p = Math.max(prev - 1, 0);
-      const newUrl = p === 0 ? window.location.pathname : `${window.location.pathname}?slide=${p}`;
-      window.history.replaceState(null, '', newUrl);
-      return p;
-    });
-  }, []);
-
-  // Keyboard navigation
+  // Keep ?slide=N in the address bar (slide deck only). Skips the first run so a ?module=N link
+  // is not rewritten before the visitor navigates.
+  const urlSynced = useRef(false);
   useEffect(() => {
+    if (!wide) return;
+    if (!urlSynced.current) {
+      urlSynced.current = true;
+      return;
+    }
+    const url =
+      activeSlide === 0
+        ? window.location.pathname
+        : `${window.location.pathname}?slide=${activeSlide}`;
+    window.history.replaceState(window.history.state, '', url);
+  }, [activeSlide, wide]);
+
+  useEffect(() => {
+    if (!wide) return undefined;
+
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target instanceof Element ? e.target : null;
+      // Focused controls keep their own keys: Space activates a button or link, and the
+      // tab list uses the arrow keys, Home and End.
+      if (e.key === ' ' && target?.closest('button, a, input, textarea, select, [role="tab"]')) {
+        return;
+      }
+      if (
+        ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) &&
+        target?.closest('[role="tablist"]')
+      ) {
+        return;
+      }
       if (['ArrowDown', 'ArrowRight', 'PageDown', ' '].includes(e.key)) {
         e.preventDefault();
         nextSlide();
@@ -546,132 +740,255 @@ export default function CurriculumPage() {
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [nextSlide, prevSlide, goToSlide]);
-
-  // Wheel scroll handler: scroll down -> next slide, scroll up -> previous slide
-  useEffect(() => {
+    // Wheel: down -> next slide, up -> previous. A slide taller than the window scrolls itself first.
     const handleWheel = (e: WheelEvent) => {
-      if (e.cancelable) {
-        e.preventDefault();
+      const slide =
+        e.target instanceof Element ? e.target.closest<HTMLElement>('.cur-slide') : null;
+      if (slide && slide.scrollHeight > slide.clientHeight + 1) {
+        const canDown = slide.scrollTop + slide.clientHeight < slide.scrollHeight - 1;
+        const canUp = slide.scrollTop > 0;
+        if ((e.deltaY > 0 && canDown) || (e.deltaY < 0 && canUp)) return;
       }
+      if (e.cancelable) e.preventDefault();
 
       const now = Date.now();
-      if (now - lastScrollTime.current < 450 || isNavigating.current) return;
-
+      if (now - lastScrollTime.current < WHEEL_COOLDOWN_MS || isNavigating.current) return;
       if (Math.abs(e.deltaY) > 18) {
         lastScrollTime.current = now;
         isNavigating.current = true;
-        setTimeout(() => {
+        window.setTimeout(() => {
           isNavigating.current = false;
-        }, 400);
-
-        if (e.deltaY > 0) {
-          nextSlide();
-        } else {
-          prevSlide();
-        }
-      }
-    };
-
-    window.addEventListener('wheel', handleWheel, { passive: false });
-    return () => window.removeEventListener('wheel', handleWheel);
-  }, [nextSlide, prevSlide]);
-
-  // Touch navigation
-  useEffect(() => {
-    let touchStartY = 0;
-    const handleTouchStart = (e: TouchEvent) => {
-      touchStartY = e.touches[0].clientY;
-    };
-    const handleTouchEnd = (e: TouchEvent) => {
-      const diffY = touchStartY - e.changedTouches[0].clientY;
-      if (Math.abs(diffY) > 40) {
-        if (diffY > 0) nextSlide();
+        }, WHEEL_LOCK_MS);
+        if (e.deltaY > 0) nextSlide();
         else prevSlide();
       }
     };
 
-    window.addEventListener('touchstart', handleTouchStart, { passive: true });
-    window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('wheel', handleWheel, { passive: false });
     return () => {
-      window.removeEventListener('touchstart', handleTouchStart);
-      window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('wheel', handleWheel);
+      isNavigating.current = false;
     };
-  }, [nextSlide, prevSlide]);
+  }, [wide, nextSlide, prevSlide, goToSlide]);
+
+  // ── Scrolling document navigation ─────────────────────────────────────────
+  const scrollToModule = useCallback((num: string) => {
+    const el = document.getElementById(moduleAnchor(num));
+    el?.scrollIntoView({
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  }, []);
+
+  // Honour ?module=N / ?slide=N once when the scrolling layout mounts.
+  const deepLinked = useRef(false);
+  useEffect(() => {
+    if (wide || deepLinked.current) return;
+    deepLinked.current = true;
+    if (slideParam === null) return;
+    const parsed = parseInt(slideParam, 10);
+    if (parsed >= 1 && parsed <= CATALOG_MODULES.length) {
+      const frame = window.requestAnimationFrame(() =>
+        document
+          .getElementById(moduleAnchor(CATALOG_MODULES[parsed - 1].num))
+          ?.scrollIntoView({ block: 'start' }),
+      );
+      return () => window.cancelAnimationFrame(frame);
+    }
+    return undefined;
+  }, [wide, slideParam]);
+
+  // Track the module in view to mark the sticky index.
+  useEffect(() => {
+    if (wide) return undefined;
+    const sections = CATALOG_MODULES.map((m) => document.getElementById(moduleAnchor(m.num)));
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setCurrentModule(entry.target.getAttribute('data-module') ?? CATALOG_MODULES[0].num);
+          }
+        });
+      },
+      { rootMargin: '-30% 0px -60% 0px' },
+    );
+    sections.forEach((s) => s && observer.observe(s));
+    return () => observer.disconnect();
+  }, [wide]);
+
+  // Keep the current index item visible inside the horizontally scrolling index.
+  useEffect(() => {
+    const nav = indexRef.current;
+    const item = nav?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!nav || !item) return;
+    const target = item.offsetLeft - (nav.clientWidth - item.offsetWidth) / 2;
+    nav.scrollTo({ left: target, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }, [currentModule, wide]);
+
+  // ───────────────────────── Scrolling document (mobile, tablet, touch) ─────
+  if (!wide) {
+    return (
+      <SiteLayout showFooter>
+        <div className="cur-doc">
+          <header className="cur-doc__hero site-container">
+            <h1 className="cur-doc__title">End-to-end DevOps mastery</h1>
+            <div className="cur-floating-grid" role="group" aria-label="Technologies taught">
+              {CURRICULUM_ICONS.map((tech, i) => (
+                <TechTile
+                  key={tech.name}
+                  tech={tech}
+                  index={i}
+                  onSelect={() => scrollToModule(CATALOG_MODULES[tech.targetSlide - 1].num)}
+                />
+              ))}
+            </div>
+            <Button
+              variant="primary"
+              size="lg"
+              withArrow
+              onClick={() => scrollToModule(CATALOG_MODULES[0].num)}
+            >
+              Start with module 01
+            </Button>
+          </header>
+
+          <nav className="cur-index" ref={indexRef} aria-label="Modules">
+            <ul className="cur-index__list">
+              {CATALOG_MODULES.map((mod) => {
+                const current = currentModule === mod.num;
+                return (
+                  <li key={mod.num}>
+                    <button
+                      type="button"
+                      className="cur-index__item"
+                      aria-current={current ? 'true' : undefined}
+                      onClick={() => scrollToModule(mod.num)}
+                    >
+                      <span className="cur-index__num">{mod.num}</span>
+                      <span>{mod.techName}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          {CATALOG_MODULES.map((mod) => (
+            <section
+              key={mod.num}
+              id={moduleAnchor(mod.num)}
+              data-module={mod.num}
+              className="cur-doc__module site-container"
+              aria-labelledby={`${moduleAnchor(mod.num)}-title`}
+            >
+              <div className="cur-doc__module-head">
+                <img
+                  src={mod.icon}
+                  alt=""
+                  width={96}
+                  height={96}
+                  loading="lazy"
+                  decoding="async"
+                  className="cur-doc__icon"
+                />
+                <div className="cur-doc__module-name">
+                  <h2 className="cur-doc__module-title" id={`${moduleAnchor(mod.num)}-title`}>
+                    {mod.title}
+                  </h2>
+                  <span className="cur-solo-caption__sub">
+                    {mod.techName} · {mod.difficulty} ·{' '}
+                    {LEARNING_PATH_MODULES.find((m) => m.num === mod.num)?.labs.length ||
+                      mod.labsCount}{' '}
+                    labs
+                  </span>
+                </div>
+              </div>
+              <ModuleSwitcher
+                mod={mod}
+                tab={tabFor(mod.num)}
+                onChange={(next) => setTabFor(mod.num, next)}
+              />
+              <div className="cur-doc__panels">
+                <ModulePanels mod={mod} tab={tabFor(mod.num)} />
+              </div>
+            </section>
+          ))}
+
+          <section className="cur-doc__closing site-container" aria-labelledby="cur-closing-title">
+            <h2 className="cur-closing-box__title" id="cur-closing-title">
+              Fifteen modules. Your browser is your lab.
+            </h2>
+            <p className="cur-closing-box__desc">
+              No local Docker configurations. No port collisions. Every lab boots an isolated
+              container workspace verified by automated assertions.
+            </p>
+            <div className="cur-closing-box__ctas">
+              <Button href={ROUTES.SIGNUP} variant="primary" size="lg" withArrow>
+                Start module 01
+              </Button>
+              <Button href={ROUTES.PRICING} variant="secondary" size="lg">
+                See pricing
+              </Button>
+            </div>
+          </section>
+        </div>
+      </SiteLayout>
+    );
+  }
+
+  // ───────────────────────── Slide deck (large screens, fine pointer) ───────
+  const slideState = (idx: number) =>
+    idx === activeSlide ? 'current' : idx < activeSlide ? 'before' : 'after';
 
   return (
     <SiteLayout showFooter={false}>
-      <main
+      <div
         className="cur-slideshow"
-        ref={containerRef}
         role="region"
-        aria-label="Module Catalog Slideshow"
+        aria-label="Module catalog slideshow"
         aria-roledescription="carousel"
       >
-        {/* Vertical Dot Navigation in the middle at right side */}
         <nav className="cur-dots-nav" aria-label="Slide navigation">
-          {Array.from({ length: TOTAL_SLIDES }).map((_, idx) => {
-            const label =
-              idx === 0
-                ? 'Curriculum Overview'
-                : idx === TOTAL_SLIDES - 1
-                ? 'Start Building'
-                : `Module ${CATALOG_MODULES[idx - 1]?.num}: ${CATALOG_MODULES[idx - 1]?.title}`;
-
-            return (
-              <button
-                key={idx}
-                type="button"
-                className={`cur-dot ${activeSlide === idx ? 'cur-dot--active' : ''}`}
-                onClick={() => goToSlide(idx)}
-                aria-label={label}
-                title={label}
-              />
-            );
-          })}
+          {Array.from({ length: TOTAL_SLIDES }).map((_, idx) => (
+            <button
+              key={idx}
+              type="button"
+              className={`cur-dot ${activeSlide === idx ? 'cur-dot--active' : ''}`}
+              onClick={() => goToSlide(idx)}
+              aria-label={slideLabel(idx)}
+              aria-current={activeSlide === idx ? 'true' : undefined}
+              title={slideLabel(idx)}
+            />
+          ))}
         </nav>
 
-        {/* ── Slide 1: Curriculum Overview ────────────────────────────────────── */}
         <article
-          className={`cur-slide cur-slide--overview ${
-            activeSlide === 0 ? 'cur-slide--active' : ''
-          }`}
+          className="cur-slide cur-slide--overview"
+          data-state={slideState(0)}
           aria-hidden={activeSlide !== 0}
+          inert={activeSlide !== 0}
         >
           <div className="cur-slide__inner site-container">
             <div className="cur-slide__grid cur-slide__grid--overview">
-              {/* Left Column */}
               <div className="cur-slide__text">
-                <h1 className="cur-slide__title">
-                  End-to-End DevOps Mastery
-                </h1>
-                <p className="cur-slide__body">
-                  A verified sequential path of 131 hands-on labs engineering end-to-end DevOps mastery from Linux fundamentals through multi-cluster orchestration, evaluated live in isolated browser sandboxes.
-                </p>
+                <h1 className="cur-slide__title">End-to-end DevOps mastery</h1>
                 <div className="cur-slide__action">
-                  <Button variant="primary" size="md" onClick={() => goToSlide(1)}>
-                    Start Exploring (Module 01) →
+                  <Button variant="primary" size="lg" withArrow onClick={() => goToSlide(1)}>
+                    Start with module 01
                   </Button>
                 </div>
               </div>
-
-              {/* Right Column: 15 Floating Icons in 4x4 Grid directly on dotted canvas */}
               <div className="cur-slide__visual">
-                <div className="cur-floating-grid" aria-label="Technologies taught across curriculum">
+                <div className="cur-floating-grid" role="group" aria-label="Technologies taught">
                   {CURRICULUM_ICONS.map((tech, i) => (
-                    <button
+                    <TechTile
                       key={tech.name}
-                      type="button"
-                      className="cur-floating-tile"
-                      style={{ '--i': i } as React.CSSProperties}
-                      onClick={() => goToSlide(tech.targetSlide)}
-                      title={`Jump to Module: ${tech.name}`}
-                    >
-                      <img src={tech.icon} alt={tech.name} className="cur-floating-tile__img" />
-                      <span className="cur-floating-tile__name">{tech.name}</span>
-                    </button>
+                      tech={tech}
+                      index={i}
+                      onSelect={() => goToSlide(tech.targetSlide)}
+                    />
                   ))}
                 </div>
               </div>
@@ -679,134 +996,32 @@ export default function CurriculumPage() {
           </div>
         </article>
 
-        {/* ── Slides 2–16: 15 Individual Module Slides with Segmented Tabs ────────────────────────── */}
         {CATALOG_MODULES.map((mod, index) => {
           const slideIndex = index + 1;
           const isActive = activeSlide === slideIndex;
-          const pathMod = LEARNING_PATH_MODULES.find((m) => m.num === mod.num);
-          const totalLabs = pathMod?.labs.length || mod.labsCount;
-
           return (
             <article
               key={mod.num}
-              className={`cur-slide cur-slide--module ${isActive ? 'cur-slide--active' : ''}`}
+              className="cur-slide cur-slide--module"
+              data-state={slideState(slideIndex)}
               aria-hidden={!isActive}
+              inert={!isActive}
             >
               <div className="cur-slide__inner site-container">
-                {/* Header Row: Title on Left, Tab Switcher on Right (Same Horizontal Level) */}
                 <div className="cur-slide__head-row">
                   <h2 className="cur-slide__title">{mod.title}</h2>
-
-                  {/* Interactive Tab Navigation — Exactly 2 Tabs: Overview and Labs */}
-                  <div className="cur-slide__tabs" role="tablist" aria-label={`Module ${mod.num} sections`}>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === 'overview'}
-                      className={`cur-slide__tab ${activeTab === 'overview' ? 'cur-slide__tab--active' : ''}`}
-                      onClick={() => setActiveTab('overview')}
-                    >
-                      Overview
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === 'labs'}
-                      className={`cur-slide__tab ${activeTab === 'labs' ? 'cur-slide__tab--active' : ''}`}
-                      onClick={() => setActiveTab('labs')}
-                    >
-                      Labs
-                    </button>
-                  </div>
+                  <ModuleSwitcher
+                    mod={mod}
+                    tab={tabFor(mod.num)}
+                    onChange={(next) => setTabFor(mod.num, next)}
+                  />
                 </div>
-
                 <div className="cur-slide__grid cur-slide__grid--module">
-                  {/* Left Column: Tab Panel Content */}
                   <div className="cur-slide__text">
-                    {/* Tab 1: Overview */}
-                    {activeTab === 'overview' && (
-                      <div className="cur-tab-pane cur-tab-pane--overview" role="tabpanel">
-                        <p className="cur-slide__desc">{mod.desc}</p>
-
-                        <div className="cur-slide__coverage">
-                          <span className="cur-slide__coverage-heading">Coverage & Outcomes</span>
-                          <ul className="cur-slide__coverage-list">
-                            {mod.coverageOutcomes.map((item, tidx) => (
-                              <li key={tidx} className="cur-slide__coverage-item">
-                                <span className="cur-slide__coverage-bullet">›</span>
-                                <span className="cur-slide__coverage-text">
-                                  <strong className="cur-slide__coverage-label">{item.label}:</strong> {item.text}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Tab 2: Hands-On Labs (Whitespace-separated, no cards, no badges, all visible) */}
-                    {activeTab === 'labs' && (
-                      <div className="cur-tab-pane cur-tab-pane--labs" role="tabpanel">
-                        <div className="cur-labs-grid" aria-label={`Labs for Module ${mod.num}`}>
-                          {(() => {
-                            const labs = pathMod?.labs || [];
-                            const mid = Math.ceil(labs.length / 2);
-                            const col1 = labs.slice(0, mid);
-                            const col2 = labs.slice(mid);
-
-                            const renderLabRow = (lab: (typeof labs)[0], globalIdx: number) => {
-                              return (
-                                <div
-                                  key={lab.id}
-                                  className="cur-lab-row"
-                                  title={lab.tools ? `Commands: ${lab.tools}` : undefined}
-                                >
-                                  <span className="cur-lab-row__num">
-                                    {String(globalIdx + 1).padStart(2, '0')}
-                                  </span>
-                                  <div className="cur-lab-row__main">
-                                    <span className="cur-lab-row__title">{lab.title}</span>
-                                    {lab.scenario && (
-                                      <span className="cur-lab-row__desc">{lab.scenario}</span>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            };
-
-                            return (
-                              <>
-                                <div className="cur-labs-col">
-                                  {col1.map((lab, idx) => renderLabRow(lab, idx))}
-                                </div>
-                                <div className="cur-labs-col">
-                                  {col2.map((lab, idx) => renderLabRow(lab, mid + idx))}
-                                </div>
-                              </>
-                            );
-                          })()}
-                        </div>
-                      </div>
-                    )}
+                    <ModulePanels mod={mod} tab={tabFor(mod.num)} />
                   </div>
-
-                  {/* Right Column: Floating 3D Showcase */}
                   <div className="cur-slide__visual">
-                    <div className="cur-solo-stage">
-                      <div className="cur-solo-icon-wrap">
-                        <img
-                          src={mod.icon}
-                          alt={`${mod.techName} icon`}
-                          className="cur-solo-icon"
-                        />
-                      </div>
-                      <div className="cur-solo-caption">
-                        <span className="cur-solo-caption__name">{mod.techName}</span>
-                        <span className="cur-solo-caption__sub">
-                          {mod.difficulty} · {totalLabs} Labs
-                        </span>
-                      </div>
-                    </div>
+                    <ModuleVisual mod={mod} />
                   </div>
                 </div>
               </div>
@@ -814,36 +1029,37 @@ export default function CurriculumPage() {
           );
         })}
 
-        {/* ── Slide 17: Closing CTA-Only Slide ─────────────────────────────────── */}
         <article
-          className={`cur-slide cur-slide--closing ${
-            activeSlide === 16 ? 'cur-slide--active' : ''
-          }`}
-          aria-hidden={activeSlide !== 16}
+          className="cur-slide cur-slide--closing"
+          data-state={slideState(TOTAL_SLIDES - 1)}
+          aria-hidden={activeSlide !== TOTAL_SLIDES - 1}
+          inert={activeSlide !== TOTAL_SLIDES - 1}
         >
           <div className="cur-slide__inner site-container">
             <div className="cur-closing-box">
-              <h2 className="cur-closing-box__title">
-                Fifteen modules. Your browser is your sandbox.
-              </h2>
+              <h2 className="cur-closing-box__title">Fifteen modules. Your browser is your lab.</h2>
               <p className="cur-closing-box__desc">
                 No local Docker configurations. No port collisions. Every lab boots an isolated
                 container workspace verified by automated assertions.
               </p>
               <div className="cur-closing-box__ctas">
-                <Link to={ROUTES.SIGNUP}>
-                  <Button variant="primary" size="lg">
-                    Start Module 01 →
-                  </Button>
-                </Link>
-                <Button variant="secondary" size="lg" onClick={() => goToSlide(0)}>
-                  Explore Modules Overview ↑
+                <Button href={ROUTES.SIGNUP} variant="primary" size="lg" withArrow>
+                  Start module 01
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  iconName="arrow-up"
+                  iconPosition="right"
+                  onClick={() => goToSlide(0)}
+                >
+                  Back to overview
                 </Button>
               </div>
             </div>
           </div>
         </article>
-      </main>
+      </div>
     </SiteLayout>
   );
 }

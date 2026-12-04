@@ -3,7 +3,7 @@ import './SiteSpineList.css';
 // §5.7.3 & §5.8.2 — Definition List with a Visual Spine
 // Reusable component shared between For Institutions (§5.7) and Security & Trust (§5.8).
 // Features a continuous 2px vertical accent rule (--color-accent-500 at 30% opacity),
-// tick markers on each row, mono label left, description right, and hairline row separators.
+// tick markers on each row, mono label left, description right, rows separated by spacing.
 
 export interface SiteSpineItem {
   label: string;

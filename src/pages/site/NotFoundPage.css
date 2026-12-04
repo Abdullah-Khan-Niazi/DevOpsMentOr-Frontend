@@ -82,8 +82,8 @@
   opacity: 0;
   transform: translateY(0.375rem);
   transition:
-    opacity var(--duration-base) var(--ease-standard),
-    transform var(--duration-base) var(--ease-standard);
+    opacity var(--motion-fade),
+    transform var(--motion-lift);
 }
 
 .notfound-cta-wrap--visible {

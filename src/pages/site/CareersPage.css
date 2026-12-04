@@ -42,13 +42,16 @@
   border: 0.0625rem solid var(--color-border-default);
   border-radius: var(--radius-md);
   transition:
-    border-color var(--duration-base) var(--ease-decelerate),
-    transform var(--duration-base) var(--ease-decelerate);
+    border-color var(--motion-color),
+    box-shadow var(--motion-color),
+    transform var(--motion-lift);
 }
 
-.cr-role:hover {
+.cr-role:hover,
+.cr-role:focus-within {
   border-color: var(--color-border-strong);
   transform: translateY(-0.125rem);
+  box-shadow: var(--shadow-sm);
 }
 
 .cr-role__meta {
@@ -104,5 +107,10 @@
 @media (prefers-reduced-motion: reduce) {
   .cr-role {
     transition: none;
+  }
+
+  .cr-role:hover,
+  .cr-role:focus-within {
+    transform: none;
   }
 }

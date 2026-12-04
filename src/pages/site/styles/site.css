@@ -4,6 +4,9 @@
 
 .site-root {
   min-height: 100vh;
+  min-height: 100dvh;
+  /* Fixed header height; <main> pads by this so content never hides under it. */
+  --site-header-height: 4rem;
   /* overflow-x: clip — prevents horizontal overflow without creating a
      scroll container (overflow-x: hidden computes overflow-y to auto and
      silently breaks position: sticky on pages like How It Works). */
@@ -48,12 +51,68 @@
 
 .site-reveal-stagger.is-visible .site-reveal-item {
   animation: site-reveal var(--duration-base) var(--ease-decelerate) forwards;
-  animation-delay: calc(var(--stagger-index) * 60ms);
+  animation-delay: calc(var(--stagger-index, 0) * var(--stagger-step, 60ms));
+}
+
+/* ─── Scroll-driven stagger (progressive) ─────────────────────────────────── */
+/* Put .site-stagger on a grid or list parent. Where animation-timeline: view() exists,
+   each child rises as it enters the viewport, offset a little per sibling so a row
+   cascades. Elsewhere the children are simply visible. */
+@supports (animation-timeline: view()) {
+  .site-stagger > * {
+    animation: reveal-rise linear both;
+    animation-timeline: view();
+    animation-range: entry calc(var(--i, 0) * 6%) entry calc(55% + var(--i, 0) * 6%);
+  }
+}
+
+.site-stagger > :nth-child(1) {
+  --i: 0;
+}
+.site-stagger > :nth-child(2) {
+  --i: 1;
+}
+.site-stagger > :nth-child(3) {
+  --i: 2;
+}
+.site-stagger > :nth-child(4) {
+  --i: 3;
+}
+.site-stagger > :nth-child(5) {
+  --i: 4;
+}
+.site-stagger > :nth-child(n + 6) {
+  --i: 5;
+}
+
+/* ─── Main content offset ─────────────────────────────────────────────────── */
+.site-main {
+  position: relative;
+  z-index: 1;
+  padding-top: var(--site-header-height);
+}
+
+/* ─── Keyboard focus ring (zero specificity: component rings win) ─────────── */
+:where(.site-root) :where(a, button, summary, [role='button'], [tabindex]):focus-visible {
+  outline: 0.125rem solid var(--color-accent-500);
+  outline-offset: 0.125rem;
 }
 
 /* ─── Reduced Motion ──────────────────────────────────────────────────────── */
-/* §6.4: prefers-reduced-motion fallback — disable ALL site animations.       */
+/* §6.4: prefers-reduced-motion fallback. globals.css excludes .site-root from its
+   own reset, so this block disables every site animation and transition. */
 @media (prefers-reduced-motion: reduce) {
+  .site-root *,
+  .site-root *::before,
+  .site-root *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
   .site-reveal,
   .site-reveal.is-visible,
   .site-reveal-stagger .site-reveal-item,
@@ -61,6 +120,10 @@
     opacity: 1;
     animation: none;
     transform: none;
+  }
+
+  .site-stagger > * {
+    animation: none !important;
   }
 
   /* Freeze dashed-stroke pulse animations (steps 1-2 node diagrams) */

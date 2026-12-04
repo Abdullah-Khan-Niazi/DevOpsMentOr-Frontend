@@ -22,10 +22,20 @@
   margin-top: var(--space-3);
 }
 
-.pr-line--rule {
-  margin-top: var(--space-6);
+.pr-rules {
+  list-style: none;
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
-.pr-line--rule + .pr-line--rule {
-  margin-top: var(--space-2);
+/* Terminal-style dash marker; list semantics stay in the markup */
+.pr-line--rule::before {
+  content: '- ';
+}
+
+.pr-rules .pr-line + .pr-line {
+  margin-top: 0;
 }

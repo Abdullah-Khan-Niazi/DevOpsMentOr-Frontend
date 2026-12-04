@@ -20,13 +20,6 @@ export default function FaqPage() {
               <h1 id="faq-headline" className="faq-headline">
                 Frequently Asked Questions
               </h1>
-              <p className="faq-subhead">
-                Access, lab sessions, and institutional deployment —{' '}
-                <Link to={ROUTES.PRICING} className="faq-crosslink">
-                  pricing details
-                </Link>{' '}
-                live on the Pricing page.
-              </p>
             </div>
           </div>
         </section>
@@ -35,7 +28,7 @@ export default function FaqPage() {
         <section className="faq-main-section site-section--base" aria-label="FAQ categories">
           <div className="site-container faq-container">
             <div className="site-reveal" ref={faqRevealRef}>
-              <div className="faq-categories">
+              <div className="faq-categories site-stagger">
                 {FAQ_CATEGORIES.map((cat) => (
                   <div key={cat.id} className="faq-category-block">
                     <h2 className="faq-category-label">{cat.label}</h2>

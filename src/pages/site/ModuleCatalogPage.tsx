@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants';
 import { useScrollReveal } from './hooks';
 import { SiteLayout } from './components/SiteLayout';
@@ -26,18 +25,6 @@ export default function ModuleCatalogPage() {
               <h1 id="mc-headline" className="ssp-headline">
                 Fifteen modules, indexed.
               </h1>
-              <p className="ssp-subhead">
-                Every module, its phase, and its focus. The same data powers the homepage teasers
-                and the curriculum page —{' '}
-                <Link to={ROUTES.LEARNING_PATH} className="ssp-text-link">
-                  see the path
-                </Link>{' '}
-                or{' '}
-                <Link to={ROUTES.CURRICULUM} className="ssp-text-link">
-                  the full curriculum
-                </Link>
-                .
-              </p>
             </div>
           </div>
         </section>
@@ -49,15 +36,15 @@ export default function ModuleCatalogPage() {
               {CURRICULUM_PHASES.map((phase) => (
                 <div key={phase.id} className="mc-phase">
                   <div className="mc-phase__head">
-                    <span className="mc-phase__range">{phase.range}</span>
                     <h2 className="mc-phase__label">{phase.label}</h2>
+                    <span className="mc-phase__range">Modules {phase.range}</span>
                     <p className="mc-phase__desc">{phase.description}</p>
                   </div>
-                  <div className="mc-phase__grid">
+                  <div className="mc-phase__grid site-stagger">
                     {modulesForPhase(phase.moduleNums).map((module) => (
                       <article
                         key={module.num}
-                        className="mc-module-card"
+                        className="mc-module-card spot"
                         aria-label={`Module ${module.num}: ${module.title}`}
                       >
                         <span className="mc-module-card__num">{module.num}</span>
@@ -78,13 +65,17 @@ export default function ModuleCatalogPage() {
             <div className="site-reveal ssp-cta-inner" ref={ctaRevealRef}>
               <h2 className="ssp-cta-headline">Start with Module 01.</h2>
               <p className="ssp-cta-body">
-                Free during the initial release — your first lab provisions in under 90 seconds.
+                Free during the initial release. Your first lab provisions in under 90 seconds.
               </p>
-              <Link to={ROUTES.SIGNUP} aria-label="Start with Module 01 — create a free account">
-                <Button variant="primary" withArrow size="md">
-                  Start with Module 01
-                </Button>
-              </Link>
+              <Button
+                href={ROUTES.SIGNUP}
+                variant="primary"
+                withArrow
+                size="md"
+                aria-label="Start with Module 01, create a free account"
+              >
+                Start with Module 01
+              </Button>
             </div>
           </div>
         </section>

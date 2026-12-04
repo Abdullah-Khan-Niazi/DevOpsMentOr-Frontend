@@ -1,5 +1,5 @@
 /* Shared styles for the legal pages (Privacy Policy, Terms of Service).
-   Prose sections follow the site rhythm (§3.7) with §2.5 eyebrows. */
+   Prose sections follow the site rhythm (§3.7). */
 
 .lg-header {
   padding-top: var(--space-24);
@@ -11,8 +11,7 @@
   margin: var(--space-3) 0 0;
   font-family: var(--font-mono);
   font-size: var(--text-caption);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  letter-spacing: var(--tracking-normal);
   color: var(--color-text-tertiary);
 }
 
@@ -57,7 +56,6 @@
 
 .lg-cta {
   padding: var(--space-16) 0 var(--space-32);
-  border-top: 0.0625rem solid var(--color-border-subtle);
 }
 
 .lg-cta__text {

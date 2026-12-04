@@ -24,13 +24,12 @@
   margin-bottom: var(--space-8);
 }
 
-/* §2.5 format — mono caption, plain text, no container */
+/* Mono caption under the phase title, plain text, no container */
 .mc-phase__range {
   font-family: var(--font-mono);
   font-size: var(--text-caption);
   font-weight: 400;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  letter-spacing: var(--tracking-normal);
   color: var(--color-text-tertiary);
 }
 
@@ -70,13 +69,15 @@
   border-radius: var(--radius-md);
   cursor: crosshair; /* §6.5 — curriculum cards' crosshair exception */
   transition:
-    border-color var(--duration-base) var(--ease-decelerate),
-    transform var(--duration-base) var(--ease-decelerate);
+    border-color var(--motion-color),
+    box-shadow var(--motion-color),
+    transform var(--motion-lift);
 }
 
 .mc-module-card:hover {
   border-color: var(--color-border-strong);
   transform: translateY(-0.125rem);
+  box-shadow: var(--shadow-sm);
 }
 
 .mc-module-card__num {
@@ -127,5 +128,9 @@
 @media (prefers-reduced-motion: reduce) {
   .mc-module-card {
     transition: none;
+  }
+
+  .mc-module-card:hover {
+    transform: none;
   }
 }

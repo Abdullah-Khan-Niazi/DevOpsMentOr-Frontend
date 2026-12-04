@@ -13,6 +13,7 @@ export default function PricingPage() {
   const headerRevealRef = useScrollReveal();
   const comparisonRevealRef = useScrollReveal();
   const faqRevealRef = useScrollReveal();
+  const checkoutRevealRef = useScrollReveal();
 
   return (
     <SiteLayout>
@@ -40,11 +41,10 @@ export default function PricingPage() {
         >
           <div className="site-container">
             <div className="site-reveal" ref={comparisonRevealRef}>
-              <div className="prc-comparison-grid">
+              <div className="prc-comparison-grid site-stagger">
                 {/* Tier 1: Individual (Free) */}
-                <Card className="prc-tier-card">
+                <Card className="prc-tier-card spot">
                   <div className="prc-tier-header">
-                    <p className="prc-tier-eyebrow">INDIVIDUAL</p>
                     <h2 className="prc-tier-price">Free</h2>
                     <p className="prc-tier-audience">For self-directed learners</p>
                   </div>
@@ -62,18 +62,20 @@ export default function PricingPage() {
                   </ul>
 
                   <div className="prc-tier-cta">
-                    <Link to={ROUTES.SIGNUP} className="prc-btn-link">
-                      <Button variant="primary" size="md">
-                        Start free
-                      </Button>
-                    </Link>
+                    <Button
+                      href={ROUTES.SIGNUP}
+                      variant="primary"
+                      size="md"
+                      className="prc-btn-full"
+                    >
+                      Start free
+                    </Button>
                   </div>
                 </Card>
 
                 {/* Tier 2: Institution (Contact) */}
-                <Card className="prc-tier-card">
+                <Card className="prc-tier-card spot">
                   <div className="prc-tier-header">
-                    <p className="prc-tier-eyebrow">INSTITUTION</p>
                     <h2 className="prc-tier-price">Contact</h2>
                     <p className="prc-tier-audience">For university DevOps programs</p>
                   </div>
@@ -94,11 +96,14 @@ export default function PricingPage() {
                   </ul>
 
                   <div className="prc-tier-cta">
-                    <Link to={`${ROUTES.CONTACT}?inquiry=institution`} className="prc-btn-link">
-                      <Button variant="secondary" size="md">
-                        Contact us
-                      </Button>
-                    </Link>
+                    <Button
+                      href={`${ROUTES.CONTACT}?inquiry=institution`}
+                      variant="secondary"
+                      size="md"
+                      className="prc-btn-full"
+                    >
+                      Contact us
+                    </Button>
                   </div>
                 </Card>
               </div>
@@ -110,7 +115,7 @@ export default function PricingPage() {
              requires authentication, returns here after login) ─────── */}
         <section className="prc-checkout-section site-section--base" aria-label="Subscribe">
           <div className="site-container">
-            <div className="site-reveal">
+            <div className="site-reveal" ref={checkoutRevealRef}>
               <h2 className="prc-checkout-headline">Subscribe</h2>
               <PricingCheckoutSection />
             </div>
@@ -125,7 +130,7 @@ export default function PricingPage() {
                 Frequently Asked Questions
               </h2>
 
-              <div className="prc-faq-categories">
+              <div className="prc-faq-categories site-stagger">
                 {FAQ_CATEGORIES.map((cat) => (
                   <div key={cat.id} className="prc-faq-category-block">
                     <h3 className="prc-faq-category-label">{cat.label}</h3>
@@ -138,11 +143,7 @@ export default function PricingPage() {
               <div className="prc-faq-footer">
                 <p className="prc-faq-footer-text">
                   Still have questions?{' '}
-                  <Link
-                    to={ROUTES.CONTACT}
-                    className="prc-faq-contact-link"
-                    aria-label="Contact us for further questions"
-                  >
+                  <Link to={ROUTES.CONTACT} className="prc-faq-contact-link">
                     Contact us
                   </Link>
                 </p>

@@ -74,15 +74,11 @@ export default function TermsPage() {
         <section className="lg-header site-section--void" aria-labelledby="tm-headline">
           <div className="site-container">
             <div className="site-reveal" ref={headerRevealRef}>
-              <span className="ssp-eyebrow">Terms of Service</span>
               <h1 id="tm-headline" className="ssp-headline">
+                <span className="sr-only">Terms of Service: </span>
                 The rules of the lab.
               </h1>
-              <p className="ssp-subhead">
-                Short enough to read before your first lab. The short version: be honest, break
-                things in your own sandbox, and do not harm the shared cluster.
-              </p>
-              <p className="lg-updated">Last updated · August 2026</p>
+              <p className="lg-updated">Last updated August 2026</p>
             </div>
           </div>
         </section>
@@ -91,7 +87,7 @@ export default function TermsPage() {
         <section className="lg-main site-section--base" aria-label="Terms sections">
           <div className="site-container">
             <div className="site-reveal" ref={mainRevealRef}>
-              <div className="lg-sections">
+              <div className="lg-sections site-stagger">
                 {SECTIONS.map((section) => (
                   <div key={section.title} className="lg-section">
                     <h2 className="lg-section__title">{section.title}</h2>

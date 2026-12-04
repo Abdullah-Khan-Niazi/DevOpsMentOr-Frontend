@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Icon } from '@/shared/components/Icon';
 import { ROUTES } from '@/shared/constants';
 import { useScrollReveal } from './hooks';
 import { SiteLayout } from './components/SiteLayout';
@@ -8,7 +9,7 @@ import './styles/SiteSubPage.css';
 import './DocumentationPage.css';
 
 // Documentation — §3.6 browser-frame grading report (fully realized mock, §2.6),
-// §3.4 guide cards, and a hairline reference index (§2.3 flat list rows).
+// §3.4 guide cards, and a reference index (§2.3 flat list rows, no dividers).
 
 const GUIDES = [
   {
@@ -32,12 +33,6 @@ const REFERENCE = [
     to: ROUTES.CURRICULUM,
     label: 'Browse',
   },
-  {
-    title: 'Learning path',
-    meta: 'The recommended order',
-    to: ROUTES.LEARNING_PATH,
-    label: 'View path',
-  },
   { title: 'Pricing', meta: 'Tiers and limits', to: ROUTES.PRICING, label: 'See pricing' },
   { title: 'FAQ', meta: 'Access, sessions, institutions', to: ROUTES.FAQ, label: 'Open FAQ' },
 ];
@@ -53,14 +48,14 @@ const ASSERTIONS = [
 function GradingReportMock() {
   return (
     <div className="dc-report">
-      <p className="dc-report__title">POD AFFINITY RULES · MODULE 07 · RUN 2</p>
+      <p className="dc-report__title">Pod affinity rules · Module 07 · Run 2</p>
       {ASSERTIONS.map((assertion) => (
         <div key={assertion.text} className="dc-report__row">
           <span
             className={`dc-report__mark ${assertion.pass ? 'dc-report__mark--pass' : 'dc-report__mark--fail'}`}
             aria-hidden="true"
           >
-            {assertion.pass ? '✓' : '✗'}
+            <Icon name={assertion.pass ? 'check' : 'x'} size={16} />
           </span>
           <span className="dc-report__text">{assertion.text}</span>
           <span className={`dc-report__status ${assertion.pass ? '' : 'dc-report__status--fail'}`}>
@@ -91,8 +86,8 @@ export default function DocumentationPage() {
                 Run DevOpsMentOr in an afternoon.
               </h1>
               <p className="ssp-subhead">
-                The platform is small on purpose — one curriculum, one grading pipeline, one
-                console. These guides cover everything there is to know.
+                The platform is small on purpose: one curriculum, one grading pipeline, one console.
+                These guides cover everything there is to know.
               </p>
             </div>
           </div>
@@ -116,9 +111,9 @@ export default function DocumentationPage() {
               <h2 id="dc-guides-title" className="ssp-title">
                 Guides
               </h2>
-              <div className="ssp-card-grid">
+              <div className="ssp-card-grid site-stagger">
                 {GUIDES.map((guide) => (
-                  <article key={guide.title} className="ssp-card">
+                  <article key={guide.title} className="ssp-card spot">
                     <h3 className="ssp-card__title">{guide.title}</h3>
                     <p className="ssp-card__body">{guide.body}</p>
                     <div className="ssp-card__link">
@@ -133,16 +128,16 @@ export default function DocumentationPage() {
           </div>
         </section>
 
-        {/* ── Reference — hairline index rows ────────────────────────────── */}
+        {/* ── Reference: index rows ────────────────────────────── */}
         <section className="dc-ref site-section--void" aria-labelledby="dc-ref-title">
           <div className="site-container">
             <div className="site-reveal" ref={refRevealRef}>
               <h2 id="dc-ref-title" className="ssp-title">
                 Reference index
               </h2>
-              <div className="dc-ref-list">
+              <div className="dc-ref-list site-stagger">
                 {REFERENCE.map((item) => (
-                  <div key={item.title} className="dc-ref-row">
+                  <div key={item.title} className="dc-ref-row spot">
                     <h3 className="dc-ref-row__title">{item.title}</h3>
                     <div className="dc-ref-row__actions">
                       <p className="dc-ref-row__meta">{item.meta}</p>
@@ -163,13 +158,17 @@ export default function DocumentationPage() {
             <div className="site-reveal ssp-cta-inner" ref={ctaRevealRef}>
               <h2 className="ssp-cta-headline">Start with Module 01.</h2>
               <p className="ssp-cta-body">
-                Free during the initial release — your first lab provisions in under 90 seconds.
+                Free during the initial release. Your first lab provisions in under 90 seconds.
               </p>
-              <Link to={ROUTES.SIGNUP} aria-label="Start with Module 01 — create a free account">
-                <Button variant="primary" withArrow size="md">
-                  Start with Module 01
-                </Button>
-              </Link>
+              <Button
+                href={ROUTES.SIGNUP}
+                variant="primary"
+                withArrow
+                size="md"
+                aria-label="Start with Module 01, create a free account"
+              >
+                Start with Module 01
+              </Button>
             </div>
           </div>
         </section>

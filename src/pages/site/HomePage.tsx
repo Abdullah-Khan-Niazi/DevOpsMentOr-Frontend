@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants';
 import { SiteLayout } from './components/SiteLayout';
 import { MentorOrb } from '@/features/labs/components/MentorOrb';
 import { ProductFrame } from './components/ProductFrame';
+import { ParallaxShot } from './components/ParallaxShot';
 import { Button } from '@/shared/components/Button';
 import { Icon } from '@/shared/components/Icon';
 import { SiteLogo } from '@/shared/components/Logo';
@@ -13,6 +14,10 @@ import { OAuthButton } from '@/features/auth/components/OAuthButton';
 import { useInView, useReducedMotion, useScrollReveal } from './hooks';
 import './HomePage.css';
 import '../../features/labs/styles/labs.css';
+import audienceSelfTaught from '@/assets/home/audience-self-taught.webp';
+import audienceUniversity from '@/assets/home/audience-university.webp';
+import audienceTeam from '@/assets/home/audience-team.webp';
+import educatorClassProgress from '@/assets/home/educator-class-progress.webp';
 import loopSvg from '@/assets/hero/loop.svg';
 import serverSvg from '@/assets/hero/server.svg';
 import terminalSvg from '@/assets/hero/terminal.svg';
@@ -207,16 +212,62 @@ const LINUX_SUDO_AUTH = '[sudo] password for mentor: [authorized: uid=0(root) gi
 const OB1_MENTOR_HINT =
   'You have taken your first step into a larger world. But remember: with root privilege, the line between configuring a cluster and vaporizing it is remarkably thin. Think before you type.';
 
+const CTA_IDLE_MS = 4000; // quiet time before the primary CTAs show their attention cue
+
+// Adds `hp-idle` to <html> after a few seconds without scroll, pointer or key input, and removes it
+// on any interaction. CSS only runs the CTA cue while the class is present.
+function useIdleCue() {
+  useEffect(() => {
+    const root = document.documentElement;
+    let timer = 0;
+    const arm = () => {
+      root.classList.remove('hp-idle');
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => root.classList.add('hp-idle'), CTA_IDLE_MS);
+    };
+    const events = ['scroll', 'pointermove', 'pointerdown', 'keydown', 'touchstart'] as const;
+    events.forEach((name) => window.addEventListener(name, arm, { passive: true }));
+    arm();
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((name) => window.removeEventListener(name, arm));
+      root.classList.remove('hp-idle');
+    };
+  }, []);
+}
+
+const HERO_PRESS_MS = 350; // how long a clicked hero asset stays in its pressed state
+
 // ─── Section 1: Hero: Isometric Illustrated Canvas ──────────────────────────
 function HeroSection() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [hoveredAsset, setHoveredAsset] = useState<string | null>(null);
   const [clickedAsset, setClickedAsset] = useState<string | null>(null);
 
-  const triggerClick = (id: string) => {
-    setClickedAsset(id);
-    setTimeout(() => setClickedAsset(null), 350);
-  };
+  // The pressed state lasts a moment, then clears (and is cleared if the hero unmounts first).
+  useEffect(() => {
+    if (clickedAsset === null) return;
+    const timer = window.setTimeout(() => setClickedAsset(null), HERO_PRESS_MS);
+    return () => window.clearTimeout(timer);
+  }, [clickedAsset]);
+
+  const triggerClick = (id: string) => setClickedAsset(id);
+
+  // Pointer, keyboard and focus all drive the same hover / press state, so keyboard users get the
+  // shadow pairing and the press feedback too (Enter or Space presses the asset).
+  const assetHandlers = (id: string) => ({
+    onMouseEnter: () => setHoveredAsset(id),
+    onMouseLeave: () => setHoveredAsset(null),
+    onFocus: () => setHoveredAsset(id),
+    onBlur: () => setHoveredAsset(null),
+    onClick: () => triggerClick(id),
+    onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        triggerClick(id);
+      }
+    },
+  });
 
   return (
     <section className="hp-hero" aria-labelledby="hp-hero-title">
@@ -227,28 +278,24 @@ function HeroSection() {
             <span className="hp-hero__title-line">Master DevOps</span>
             <span className="hp-hero__title-line">Interactively.</span>
           </h1>
-          <p className="hp-hero__sub">
-            Hands-on labs. Real environments. Build your DevOps skills, step by step.
-          </p>
           <div className="hp-hero__ctas">
             {isAuthenticated ? (
-              <Link to={ROUTES.DASHBOARD} className="hp-hero__cta-link">
-                <Button variant="primary" size="lg">
-                  Go to Dashboard
-                </Button>
-              </Link>
-            ) : (
-              <Link to={ROUTES.SIGNUP} className="hp-hero__cta-link">
-                <Button variant="primary" size="lg">
-                  Start Learning
-                </Button>
-              </Link>
-            )}
-            <Link to={ROUTES.CURRICULUM} className="hp-hero__cta-link">
-              <Button variant="secondary" size="lg">
-                Explore Labs
+              <Button href={ROUTES.DASHBOARD} variant="primary" size="lg" className="hp-cta">
+                Go to Dashboard
               </Button>
-            </Link>
+            ) : (
+              <Button href={ROUTES.SIGNUP} variant="primary" size="lg" className="hp-cta">
+                Start Learning
+              </Button>
+            )}
+            <Button
+              href={ROUTES.CURRICULUM}
+              variant="secondary"
+              size="lg"
+              className="hp-cta-secondary"
+            >
+              Explore the curriculum
+            </Button>
           </div>
         </div>
 
@@ -309,14 +356,19 @@ function HeroSection() {
               className={`hp-hero__asset hp-hero__asset--cloud-3 ${
                 hoveredAsset === 'cloud-3' ? 'hp-hero__asset--hovered' : ''
               } ${clickedAsset === 'cloud-3' ? 'hp-hero__asset--active' : ''}`}
-              onMouseEnter={() => setHoveredAsset('cloud-3')}
-              onMouseLeave={() => setHoveredAsset(null)}
-              onClick={() => triggerClick('cloud-3')}
+              {...assetHandlers('cloud-3')}
               role="button"
               tabIndex={0}
               aria-label="Multi-Cloud Infrastructure"
             >
-              <img src={cloud3Svg} alt="" className="hp-hero__drift hp-hero__drift--cloud-3" />
+              <img
+                src={cloud3Svg}
+                alt=""
+                width={212}
+                height={152}
+                decoding="async"
+                className="hp-hero__drift hp-hero__drift--cloud-3"
+              />
             </div>
 
             {/* Cloud 1: Top Right (Above Server) */}
@@ -324,14 +376,19 @@ function HeroSection() {
               className={`hp-hero__asset hp-hero__asset--cloud-1 ${
                 hoveredAsset === 'cloud-1' ? 'hp-hero__asset--hovered' : ''
               } ${clickedAsset === 'cloud-1' ? 'hp-hero__asset--active' : ''}`}
-              onMouseEnter={() => setHoveredAsset('cloud-1')}
-              onMouseLeave={() => setHoveredAsset(null)}
-              onClick={() => triggerClick('cloud-1')}
+              {...assetHandlers('cloud-1')}
               role="button"
               tabIndex={0}
               aria-label="Edge Mesh Infrastructure"
             >
-              <img src={cloud1Svg} alt="" className="hp-hero__drift hp-hero__drift--cloud-1" />
+              <img
+                src={cloud1Svg}
+                alt=""
+                width={130}
+                height={103}
+                decoding="async"
+                className="hp-hero__drift hp-hero__drift--cloud-1"
+              />
             </div>
 
             {/* Cloud 2: Mid Right */}
@@ -339,14 +396,19 @@ function HeroSection() {
               className={`hp-hero__asset hp-hero__asset--cloud-2 ${
                 hoveredAsset === 'cloud-2' ? 'hp-hero__asset--hovered' : ''
               } ${clickedAsset === 'cloud-2' ? 'hp-hero__asset--active' : ''}`}
-              onMouseEnter={() => setHoveredAsset('cloud-2')}
-              onMouseLeave={() => setHoveredAsset(null)}
-              onClick={() => triggerClick('cloud-2')}
+              {...assetHandlers('cloud-2')}
               role="button"
               tabIndex={0}
               aria-label="Serverless Cloud"
             >
-              <img src={cloud2Svg} alt="" className="hp-hero__drift hp-hero__drift--cloud-2" />
+              <img
+                src={cloud2Svg}
+                alt=""
+                width={178}
+                height={132}
+                decoding="async"
+                className="hp-hero__drift hp-hero__drift--cloud-2"
+              />
             </div>
 
             {/* Server Rack: Upper Right behind Loop */}
@@ -354,14 +416,19 @@ function HeroSection() {
               className={`hp-hero__asset hp-hero__asset--server ${
                 hoveredAsset === 'server' ? 'hp-hero__asset--hovered' : ''
               } ${clickedAsset === 'server' ? 'hp-hero__asset--active' : ''}`}
-              onMouseEnter={() => setHoveredAsset('server')}
-              onMouseLeave={() => setHoveredAsset(null)}
-              onClick={() => triggerClick('server')}
+              {...assetHandlers('server')}
               role="button"
               tabIndex={0}
               aria-label="Production Bare-Metal Server Cluster"
             >
-              <img src={serverSvg} alt="" className="hp-hero__drift hp-hero__drift--server" />
+              <img
+                src={serverSvg}
+                alt=""
+                width={291}
+                height={336}
+                decoding="async"
+                className="hp-hero__drift hp-hero__drift--server"
+              />
             </div>
 
             {/* DEV/OPS Infinity Loop: Center Anchor */}
@@ -369,14 +436,19 @@ function HeroSection() {
               className={`hp-hero__asset hp-hero__asset--loop ${
                 hoveredAsset === 'loop' ? 'hp-hero__asset--hovered' : ''
               } ${clickedAsset === 'loop' ? 'hp-hero__asset--active' : ''}`}
-              onMouseEnter={() => setHoveredAsset('loop')}
-              onMouseLeave={() => setHoveredAsset(null)}
-              onClick={() => triggerClick('loop')}
+              {...assetHandlers('loop')}
               role="button"
               tabIndex={0}
               aria-label="Continuous DevOps Delivery Loop"
             >
-              <img src={loopSvg} alt="" className="hp-hero__drift hp-hero__drift--loop" />
+              <img
+                src={loopSvg}
+                alt=""
+                width={553}
+                height={246}
+                decoding="async"
+                className="hp-hero__drift hp-hero__drift--loop"
+              />
             </div>
 
             {/* Terminal Panel: Lower Left in front of Loop */}
@@ -384,14 +456,19 @@ function HeroSection() {
               className={`hp-hero__asset hp-hero__asset--terminal ${
                 hoveredAsset === 'terminal' ? 'hp-hero__asset--hovered' : ''
               } ${clickedAsset === 'terminal' ? 'hp-hero__asset--active' : ''}`}
-              onMouseEnter={() => setHoveredAsset('terminal')}
-              onMouseLeave={() => setHoveredAsset(null)}
-              onClick={() => triggerClick('terminal')}
+              {...assetHandlers('terminal')}
               role="button"
               tabIndex={0}
               aria-label="Interactive Kubernetes Terminal Lab"
             >
-              <img src={terminalSvg} alt="" className="hp-hero__drift hp-hero__drift--terminal" />
+              <img
+                src={terminalSvg}
+                alt=""
+                width={313}
+                height={265}
+                decoding="async"
+                className="hp-hero__drift hp-hero__drift--terminal"
+              />
             </div>
 
             {/* Containers Plinth: Lower Right */}
@@ -399,9 +476,7 @@ function HeroSection() {
               className={`hp-hero__asset hp-hero__asset--containers ${
                 hoveredAsset === 'containers' ? 'hp-hero__asset--hovered' : ''
               } ${clickedAsset === 'containers' ? 'hp-hero__asset--active' : ''}`}
-              onMouseEnter={() => setHoveredAsset('containers')}
-              onMouseLeave={() => setHoveredAsset(null)}
-              onClick={() => triggerClick('containers')}
+              {...assetHandlers('containers')}
               role="button"
               tabIndex={0}
               aria-label="Docker Containerized Microservices"
@@ -409,6 +484,9 @@ function HeroSection() {
               <img
                 src={containersSvg}
                 alt=""
+                width={319}
+                height={228}
+                decoding="async"
                 className="hp-hero__drift hp-hero__drift--containers"
               />
             </div>
@@ -418,14 +496,19 @@ function HeroSection() {
               className={`hp-hero__asset hp-hero__asset--k8 ${
                 hoveredAsset === 'k8' ? 'hp-hero__asset--hovered' : ''
               } ${clickedAsset === 'k8' ? 'hp-hero__asset--active' : ''}`}
-              onMouseEnter={() => setHoveredAsset('k8')}
-              onMouseLeave={() => setHoveredAsset(null)}
-              onClick={() => triggerClick('k8')}
+              {...assetHandlers('k8')}
               role="button"
               tabIndex={0}
               aria-label="Kubernetes Cluster Control Plane"
             >
-              <img src={k8Svg} alt="" className="hp-hero__drift hp-hero__drift--k8" />
+              <img
+                src={k8Svg}
+                alt=""
+                width={282}
+                height={248}
+                decoding="async"
+                className="hp-hero__drift hp-hero__drift--k8"
+              />
             </div>
           </div>
         </div>
@@ -511,13 +594,13 @@ function LearningDashboardSection() {
             {/* Workspace root */}
             <div className="hp-ld__ws-root">
               {/* Top header bar (matches real workspace) */}
-              <header className="relative flex h-12 shrink-0 items-center justify-between border-b border-border bg-pearl-100 px-4">
+              <header className="relative flex h-12 shrink-0 items-center justify-between bg-pearl-100 px-4">
                 <div className="z-10 flex max-w-[34%] min-w-0 items-center gap-2">
                   <span
                     className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted"
                     aria-hidden="true"
                   >
-                    ←
+                    <Icon name="arrow-left" size={16} />
                   </span>
                   <span className="m-0 min-w-0 truncate text-xs font-semibold tracking-tight text-card-foreground sm:text-sm">
                     Lab 00: Hello There!
@@ -525,32 +608,35 @@ function LearningDashboardSection() {
                 </div>
                 <div className="absolute left-1/2 z-20 hidden -translate-x-1/2 items-center sm:flex">
                   <nav
-                    className="lab-nav-pill"
+                    className="hp-ld__mock-nav"
                     aria-label="Course item navigation"
                     aria-hidden="true"
                   >
                     <button
                       type="button"
-                      className="lab-nav-pill__btn"
+                      className="hp-ld__mock-nav-btn"
                       disabled
                       aria-label="Previous item"
                     >
-                      ←
+                      <Icon name="arrow-left" size={14} />
                     </button>
                     <button
                       type="button"
-                      className="lab-nav-pill__btn lab-nav-pill__btn--outline"
+                      className="hp-ld__mock-nav-btn hp-ld__mock-nav-btn--outline"
                       aria-label="Open course outline"
                     >
-                      ≡ Outline
+                      <span className="inline-flex items-center gap-1">
+                        <Icon name="list" size={14} />
+                        Outline
+                      </span>
                     </button>
                     <button
                       type="button"
-                      className="lab-nav-pill__btn"
+                      className="hp-ld__mock-nav-btn"
                       disabled
                       aria-label="Next item"
                     >
-                      →
+                      <Icon name="arrow-right" size={14} />
                     </button>
                   </nav>
                 </div>
@@ -562,13 +648,13 @@ function LearningDashboardSection() {
                     className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted"
                     aria-hidden="true"
                   >
-                    ⟳
+                    <Icon name="refresh" size={16} />
                   </span>
                   <span
                     className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted"
                     aria-hidden="true"
                   >
-                    ⏱
+                    <Icon name="timer" size={16} />
                   </span>
                   <span className="hidden font-mono text-caption font-semibold text-card-foreground tabular-nums sm:inline">
                     120 XP
@@ -583,8 +669,8 @@ function LearningDashboardSection() {
                   <header className="flex h-11 shrink-0 items-center justify-between gap-2 bg-paper/70 px-4">
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="text-muted" aria-hidden="true"></span>
-                      <h2 className="m-0 truncate font-mono text-xs font-semibold uppercase tracking-wider text-card-foreground">
-                        Lab Scenario &amp; Steps
+                      <h2 className="m-0 truncate font-mono text-xs font-semibold text-card-foreground">
+                        Lab scenario &amp; steps
                       </h2>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
@@ -592,7 +678,7 @@ function LearningDashboardSection() {
                         120 XP
                       </span>
                       <span className="text-muted" aria-hidden="true">
-                        ⇥
+                        <Icon name="panel-close" size={16} />
                       </span>
                     </div>
                   </header>
@@ -605,7 +691,7 @@ function LearningDashboardSection() {
                         >
                           Scenario
                           <span className="inline-flex shrink-0 text-muted">
-                            <span aria-hidden="true">▾</span>
+                            <Icon name="chevron-down" size={16} />
                           </span>
                         </button>
                       </h2>
@@ -618,7 +704,7 @@ function LearningDashboardSection() {
                     </section>
 
                     <div className="flex flex-col gap-2">
-                      <span className="font-mono text-xs font-bold uppercase text-card-foreground">
+                      <span className="font-mono text-xs font-bold text-card-foreground">
                         Steps
                       </span>
 
@@ -634,7 +720,7 @@ function LearningDashboardSection() {
                                 aria-hidden="true"
                                 className="flex size-5 shrink-0 items-center justify-center rounded-full bg-check-success font-mono text-caption font-bold text-pearl-100"
                               >
-                                ✓
+                                <Icon name="check" size={12} />
                               </span>
                               <span className="pt-0.5 text-xs font-medium text-card-foreground">
                                 Inspect Session
@@ -658,7 +744,7 @@ function LearningDashboardSection() {
                                   aria-hidden="true"
                                   className="flex size-5 shrink-0 items-center justify-center rounded-full bg-check-success font-mono text-caption font-bold text-pearl-100"
                                 >
-                                  ✓
+                                  <Icon name="check" size={12} />
                                 </span>
                                 <span className="pt-0.5 text-xs font-medium text-card-foreground">
                                   Request Elevation
@@ -687,8 +773,9 @@ function LearningDashboardSection() {
                                 </span>
                               </button>
                               <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
-                                <span className="inline-flex items-center gap-1 rounded-md border border-paper-line px-1.5 py-0.5 font-mono text-micro text-muted">
-                                  💡 Hint
+                                <span className="lab-hint-trigger">
+                                  <Icon name="hint" size={13} />
+                                  <span>Hint</span>
                                 </span>
                                 <span className="font-mono text-micro text-muted tabular-nums">
                                   10 XP
@@ -723,8 +810,9 @@ function LearningDashboardSection() {
                                 </span>
                               </button>
                               <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
-                                <span className="inline-flex items-center gap-1 rounded-md border border-paper-line px-1.5 py-0.5 font-mono text-micro text-muted">
-                                  💡 Hint
+                                <span className="lab-hint-trigger">
+                                  <Icon name="hint" size={13} />
+                                  <span>Hint</span>
                                 </span>
                                 <span className="font-mono text-micro text-muted tabular-nums">
                                   10 XP
@@ -766,8 +854,6 @@ function LearningDashboardSection() {
                     </div>
                   </div>
                 </aside>
-
-                <div className="hp-ld__ws-divider" aria-hidden="true" />
 
                 {/* Right: Environment pane */}
                 <div className="hp-ld__ws-env">
@@ -845,7 +931,12 @@ function LearningDashboardSection() {
                           </div>
                           <p className="hp-ld__term-auth">{LINUX_SUDO_AUTH}</p>
                           <p className="hp-ld__term-pass">
-                            ✓ assertion 2/2 passed: superuser security boundary verified
+                            <Icon
+                              name="check"
+                              size={12}
+                              className="inline-block align-[-0.125em]"
+                            />{' '}
+                            assertion 2/2 passed: superuser security boundary verified
                           </p>
                         </div>
                       )}
@@ -857,10 +948,9 @@ function LearningDashboardSection() {
               {/* Floating mentor orb */}
               <button
                 type="button"
-                className="lab-mentor-fab"
-                style={{ position: 'absolute', right: '1rem', bottom: '1rem' }}
+                className="lab-mentor-fab hp-ld__mentor-fab"
+                tabIndex={-1}
                 aria-hidden="true"
-                aria-label="AI Mentor"
               >
                 <MentorOrb state="rest" size="md" hovered={false} />
               </button>
@@ -885,16 +975,16 @@ function ModuleCatalogTeaserSection() {
             <h2 id="hp-cat-title" className="hp-catalog-teaser__title">
               One path from Linux basics to Observability.
             </h2>
-            <p className="hp-catalog-teaser__sub">
-              Fifteen modules, in order, from your first shell command all the way to production
-              observability. No detours, no dead ends.
-            </p>
             <div className="hp-catalog-teaser__cta">
-              <Link to={ROUTES.CURRICULUM}>
-                <Button variant="primary" size="md">
-                  Explore the Curriculum →
-                </Button>
-              </Link>
+              <Button
+                href={ROUTES.CURRICULUM}
+                variant="primary"
+                size="md"
+                withArrow
+                className="hp-cta"
+              >
+                Explore the Curriculum
+              </Button>
             </div>
           </div>
 
@@ -953,7 +1043,10 @@ function ModuleCatalogTeaserSection() {
                         src={mod.icon}
                         alt={mod.condensedName}
                         className="hp-road-node__img"
+                        width={72}
+                        height={72}
                         loading="lazy"
+                        decoding="async"
                       />
                     </div>
 
@@ -990,11 +1083,14 @@ function ModuleCatalogTeaserSection() {
                       src={mod.icon}
                       alt={mod.condensedName}
                       className="hp-road-mobile__img"
+                      width={48}
+                      height={48}
                       loading="lazy"
+                      decoding="async"
                     />
                   </div>
                   <div className="hp-road-mobile__info">
-                    <span className="hp-road-mobile__badge">MODULE {mod.num}</span>
+                    <span className="hp-road-mobile__badge">Module {mod.num}</span>
                     <span className="hp-road-mobile__name">{mod.condensedName}</span>
                   </div>
                 </Link>
@@ -1106,7 +1202,7 @@ function TutorialsLabsSection() {
                   <div className="hp-tut__pane-head">
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="hp-tut__pane-back" aria-hidden="true">
-                        ←
+                        <Icon name="arrow-left" size={16} />
                       </span>
                       <span className="truncate text-sm font-semibold text-card-foreground">
                         Provisioning &amp; Exploring the Linux Filesystem
@@ -1119,8 +1215,8 @@ function TutorialsLabsSection() {
                     <section>
                       <div className="flex items-center justify-between text-sm font-semibold text-card-foreground">
                         Scenario
-                        <span aria-hidden="true" className="text-muted">
-                          ▾
+                        <span aria-hidden="true" className="inline-flex text-muted">
+                          <Icon name="chevron-down" size={16} />
                         </span>
                       </div>
                       <p className="m-0 pt-2 text-[0.8rem] leading-relaxed text-card-foreground">
@@ -1131,7 +1227,7 @@ function TutorialsLabsSection() {
                     </section>
 
                     <div className="flex flex-col gap-2">
-                      <span className="font-mono text-[0.7rem] font-bold uppercase text-card-foreground">
+                      <span className="font-mono text-micro font-bold text-card-foreground">
                         Steps
                       </span>
 
@@ -1142,7 +1238,7 @@ function TutorialsLabsSection() {
                               aria-hidden="true"
                               className="flex size-5 shrink-0 items-center justify-center rounded-full bg-check-success font-mono text-caption font-bold text-pearl-100"
                             >
-                              ✓
+                              <Icon name="check" size={12} />
                             </span>
                             <span className="pt-0.5 text-xs font-medium text-card-foreground">
                               OS &amp; Kernel Identity Baseline
@@ -1178,10 +1274,20 @@ function TutorialsLabsSection() {
                         </p>
                         <div className="flex flex-col gap-1 pt-2 pl-7">
                           <p className="m-0 font-mono text-micro text-check-success">
-                            ✓ uname -a output captured
+                            <Icon
+                              name="check"
+                              size={12}
+                              className="inline-block align-[-0.125em]"
+                            />{' '}
+                            uname -a output captured
                           </p>
                           <p className="m-0 font-mono text-micro text-check-success">
-                            ✓ lsb_release -a output saved
+                            <Icon
+                              name="check"
+                              size={12}
+                              className="inline-block align-[-0.125em]"
+                            />{' '}
+                            lsb_release -a output saved
                           </p>
                         </div>
                       </div>
@@ -1226,25 +1332,27 @@ function TutorialsLabsSection() {
                     </div>
 
                     <div className="flex flex-col gap-2">
-                      <span className="font-mono text-[0.7rem] font-bold uppercase text-card-foreground">
+                      <span className="font-mono text-micro font-bold text-card-foreground">
                         Assertions
                       </span>
                       <div className="flex items-start gap-2 text-xs text-card-foreground">
-                        <span aria-hidden="true" className="text-check-success">
-                          ✓
+                        <span aria-hidden="true" className="inline-flex text-check-success">
+                          <Icon name="check" size={14} />
                         </span>
                         <span>
                           Kernel release saved to <code className="font-mono">os_identity.txt</code>
                         </span>
                       </div>
                       <div className="flex items-start gap-2 text-xs text-card-foreground">
-                        <span aria-hidden="true" className="text-check-success">
-                          ✓
+                        <span aria-hidden="true" className="inline-flex text-check-success">
+                          <Icon name="check" size={14} />
                         </span>
                         <span>Distribution release saved</span>
                       </div>
                       <div className="flex items-start gap-2 text-xs text-muted">
-                        <span aria-hidden="true">○</span>
+                        <span aria-hidden="true" className="inline-flex">
+                          <Icon name="circle" size={14} />
+                        </span>
                         <span>Disk layout not verified yet</span>
                       </div>
                     </div>
@@ -1417,11 +1525,9 @@ function TutorialsLabsSection() {
         </div>
 
         <div className="hp-tut__cta">
-          <Link to={ROUTES.SIGNUP} className="hp-tut__cta-link">
-            <Button variant="primary" size="md">
-              Begin your first lab →
-            </Button>
-          </Link>
+          <Button href={ROUTES.SIGNUP} variant="primary" size="md" withArrow className="hp-cta">
+            Begin your first lab
+          </Button>
         </div>
       </div>
     </section>
@@ -1435,6 +1541,10 @@ interface AudienceItem {
   body: string;
   linkTo?: string;
   linkLabel?: string;
+  image: string;
+  alt: string;
+  /** Detail card crop in source pixels (1280x800 screenshots). */
+  detail: { x: number; y: number; w: number; h: number };
 }
 
 const TARGET_AUDIENCES: AudienceItem[] = [
@@ -1443,21 +1553,30 @@ const TARGET_AUDIENCES: AudienceItem[] = [
     title: 'Teaching yourself',
     body: 'Learn Linux, Docker and Kubernetes at your own pace, with a lab for every idea and a mentor when you hit a wall.',
     linkTo: ROUTES.SIGNUP,
-    linkLabel: 'Start free \u2192',
+    linkLabel: 'Start free',
+    image: audienceSelfTaught,
+    alt: 'A learner course page for Operating System and Linux Basics, showing the course description, the syllabus with module one, and a list of downloadable resources.',
+    detail: { x: 846, y: 350, w: 400, h: 262 },
   },
   {
     id: 'university',
     title: 'Studying at a university',
     body: 'Join your professor\u2019s class and your labs are assigned and graded for you. Spend lab time learning, not troubleshooting laptops.',
-    linkTo: ROUTES.CURRICULUM,
-    linkLabel: 'How classes work \u2192',
+    linkTo: ROUTES.SIGNUP,
+    linkLabel: 'Create an account',
+    image: audienceUniversity,
+    alt: 'A student dashboard greeting Alex, with a CS 401 Cloud and DevOps class card, a continue-learning course, a streak tracker and recommended courses.',
+    detail: { x: 846, y: 258, w: 392, h: 400 },
   },
   {
     id: 'team',
     title: 'Upskilling a team',
     body: 'Give your engineers one hands-on path, with seats and progress tracked in a single place.',
     linkTo: ROUTES.CONTACT,
-    linkLabel: 'Talk to us \u2192',
+    linkLabel: 'Talk to us',
+    image: audienceTeam,
+    alt: 'An organization dashboard for Acme Engineering Academy, with cohort, student and seat utilization totals above a table of cohorts and their enrolled capacity.',
+    detail: { x: 340, y: 470, w: 880, h: 300 },
   },
 ];
 
@@ -1473,25 +1592,18 @@ function TargetAudiencesSection() {
             </h2>
           </div>
 
-          <div className="hp-audiences__grid">
+          <div className="hp-audiences__grid site-stagger">
             {TARGET_AUDIENCES.map((item) => (
-              <div key={item.id} className="hp-audiences-card">
+              <div key={item.id} className="hp-audiences-card spot">
                 <div className="hp-audiences-card__top">
-                  <div className="hp-audiences-card__media" aria-hidden="true">
-                    <svg
-                      className="hp-audiences-card__media-icon"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                      <circle cx="8.5" cy="8.5" r="1.5" />
-                      <polyline points="21 15 16 10 5 21" />
-                    </svg>
-                    <span className="hp-audiences-card__media-label">Image placeholder</span>
+                  <div className="hp-audiences-card__media">
+                    <ParallaxShot
+                      src={item.image}
+                      alt={item.alt}
+                      width={1280}
+                      height={800}
+                      detail={item.detail}
+                    />
                   </div>
                   <h3 className="hp-audiences-card__title">{item.title}</h3>
                   <p className="hp-audiences-card__body">{item.body}</p>
@@ -1501,6 +1613,7 @@ function TargetAudiencesSection() {
                   <div className="hp-audiences-card__bottom">
                     <Link to={item.linkTo} className="hp-audiences-card__link">
                       <span>{item.linkLabel}</span>
+                      <Icon name="arrow-right" size={14} />
                     </Link>
                   </div>
                 )}
@@ -1524,34 +1637,31 @@ function EducatorSpotlightSection() {
             <h2 id="hp-educator-title" className="hp-educator__title">
               Are you an educator?
             </h2>
-            <p className="hp-educator__sub">
-              Give your class real labs without maintaining a single lab machine.
-            </p>
           </div>
 
           <div className="hp-educator__grid">
             {/* Left Column: 2x2 feature card grid + CTA */}
             <div className="hp-educator__copy">
-              <ul className="hp-educator__bullets">
-                <li className="hp-educator__bullet">
+              <ul className="hp-educator__bullets site-stagger">
+                <li className="hp-educator__bullet spot">
                   <span className="hp-educator__bullet-title">Ready in seconds</span>
                   <span className="hp-educator__bullet-body">
                     Students open a lab and start. Nothing to install.
                   </span>
                 </li>
-                <li className="hp-educator__bullet">
+                <li className="hp-educator__bullet spot">
                   <span className="hp-educator__bullet-title">Checked automatically</span>
                   <span className="hp-educator__bullet-body">
                     Every lab verifies the student’s work for you.
                   </span>
                 </li>
-                <li className="hp-educator__bullet">
+                <li className="hp-educator__bullet spot">
                   <span className="hp-educator__bullet-title">See who’s stuck</span>
                   <span className="hp-educator__bullet-body">
                     Track progress and spot where the class struggles.
                   </span>
                 </li>
-                <li className="hp-educator__bullet">
+                <li className="hp-educator__bullet spot">
                   <span className="hp-educator__bullet-title">Your class, your roster</span>
                   <span className="hp-educator__bullet-body">
                     Create classes, invite students, assign modules.
@@ -1559,36 +1669,27 @@ function EducatorSpotlightSection() {
                 </li>
               </ul>
               <div className="hp-educator__cta">
-                <Link to={ROUTES.CONTACT} className="hp-educator__cta-link">
-                  <Button variant="primary" size="md">
-                    Teach with DevOps Mentor
-                  </Button>
-                </Link>
+                <Button href={ROUTES.CONTACT} variant="primary" size="md" className="hp-cta">
+                  Teach with DevOps Mentor
+                </Button>
               </div>
             </div>
 
-            {/* Right Column: Instructor dashboard placeholder image */}
+            {/* Right Column: Class progress screenshot */}
             <div className="hp-educator__visual-col">
-              <ProductFrame variant="app" label="app.devopsmentor.io/instructor">
-                <div className="hp-educator__shot-placeholder" aria-hidden="true">
-                  <svg
-                    className="hp-educator__shot-placeholder-icon"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                    <circle cx="8.5" cy="8.5" r="1.5" />
-                    <polyline points="21 15 16 10 5 21" />
-                  </svg>
-                  <span className="hp-educator__shot-placeholder-label">
-                    Instructor dashboard · Image placeholder
-                  </span>
-                </div>
-              </ProductFrame>
+              <ParallaxShot
+                src={educatorClassProgress}
+                alt="A professor's class progress view for CS 401 Cloud and DevOps Fall 2026, listing each student with a progress bar, completed labs, last active time and a View detail button."
+                width={1280}
+                height={800}
+                detail={{ x: 372, y: 288, w: 840, h: 180 }}
+                className="pshot--lift"
+                wrap={(image) => (
+                  <ProductFrame variant="app" label="Class progress" flush>
+                    {image}
+                  </ProductFrame>
+                )}
+              />
             </div>
           </div>
         </div>
@@ -1622,16 +1723,14 @@ function FinalCtaSection() {
                 <>
                   <h3 className="hp-final-card__heading">Welcome Back</h3>
                   <div className="hp-final-card__actions">
-                    <Link
-                      to={ROUTES.DASHBOARD}
-                      className="w-full block"
-                      aria-label="Go to Dashboard"
-                      tabIndex={-1}
+                    <Button
+                      href={ROUTES.DASHBOARD}
+                      variant="primary"
+                      className="w-full justify-center"
+                      size="md"
                     >
-                      <Button variant="primary" className="w-full justify-center" size="md">
-                        Go to Dashboard
-                      </Button>
-                    </Link>
+                      Go to Dashboard
+                    </Button>
                   </div>
                 </>
               ) : (
@@ -1642,41 +1741,19 @@ function FinalCtaSection() {
                     <OAuthButton provider="google" onClick={() => initiateOAuth('google')} />
                     <OAuthButton provider="github" onClick={() => initiateOAuth('github')} />
 
-                    <div className="hp-final-card__divider" aria-hidden="true">
-                      <span className="hp-final-card__divider-line" />
-                      <span className="hp-final-card__divider-text">or</span>
-                      <span className="hp-final-card__divider-line" />
-                    </div>
+                    <p className="hp-final-card__divider" aria-hidden="true">
+                      or
+                    </p>
 
-                    <Link
-                      to={ROUTES.SIGNUP}
-                      className="w-full block"
-                      aria-label="Continue with Email"
-                      tabIndex={-1}
+                    <Button
+                      href={ROUTES.SIGNUP}
+                      variant="primary"
+                      iconName="email"
+                      className="w-full justify-center"
+                      size="md"
                     >
-                      <Button
-                        variant="primary"
-                        icon={
-                          <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <rect width="20" height="16" x="2" y="4" rx="0" />
-                            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-                          </svg>
-                        }
-                        className="w-full justify-center"
-                        size="md"
-                      >
-                        Continue with Email
-                      </Button>
-                    </Link>
+                      Continue with Email
+                    </Button>
                   </div>
 
                   <p className="hp-final-card__legal">
@@ -1702,6 +1779,7 @@ function FinalCtaSection() {
 
 // ─── Main Homepage Composition ────────────────────────────────────────────────
 export default function HomePage() {
+  useIdleCue();
   useEffect(() => {
     document.documentElement.classList.add('site-home');
     return () => document.documentElement.classList.remove('site-home');

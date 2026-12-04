@@ -20,7 +20,7 @@ const TEAM: TeamMember[] = [
     initials: 'AN',
     role: 'Lead, Architecture & Frontend',
     contribution:
-      'Owns the platform architecture and the public site design system — every token, component, and pattern in this interface.',
+      'Owns the platform architecture and the public site design system: every token, component, and pattern in this interface.',
     photo:
       'https://media.licdn.com/dms/image/v2/D5603AQH-wcTNuacPqQ/profile-displayphoto-scale_400_400/B56Z4YCBrbJIAg-/0/1778519646180?e=1787788800&v=beta&t=y6tREMSWiSCQGQ9cIUonYoJNfR4QAyU438rIhhWGDSM',
   },
@@ -38,7 +38,7 @@ const TEAM: TeamMember[] = [
     initials: 'RS',
     role: 'Frontend, Security & DevOps',
     contribution:
-      'Owns the frontend and the security posture — session handling, secrets hygiene, and the deployment hardening of the platform.',
+      'Owns the frontend and the security posture: session handling, secrets hygiene, and the deployment hardening of the platform.',
     photo:
       'https://media.licdn.com/dms/image/v2/D4E03AQFhBv-rR66NHw/profile-displayphoto-scale_400_400/B4EZ4OJnIHKAAg-/0/1778353866590?e=1787788800&v=beta&t=soziGR1CyHt6RU7-ssNLssEh_Gk7XIrrP3KGA_Al3kQ',
   },
@@ -54,7 +54,11 @@ function TeamPhoto({ member }: { member: TeamMember }) {
 
   if (failed) {
     return (
-      <div className="abt-row__monogram" aria-label={`${member.name} — no photo available`}>
+      <div
+        className="abt-row__monogram"
+        role="img"
+        aria-label={`${member.name}, no photo available`}
+      >
         <span aria-hidden="true">{member.initials}</span>
       </div>
     );
@@ -65,7 +69,10 @@ function TeamPhoto({ member }: { member: TeamMember }) {
       className="abt-row__photo"
       src={member.photo}
       alt={`Photo of ${member.name}`}
+      width={400}
+      height={400}
       loading="lazy"
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
     />
@@ -106,7 +113,7 @@ export default function AboutPage() {
                 mentor that hints instead of answers.
               </h1>
               <p className="abt-opening__body">
-                DevOpsMentOr is a final-year project at FAST-NUCES — a platform where students run
+                DevOpsMentOr is a final-year project at FAST-NUCES, a platform where students run
                 real Kubernetes labs in the browser, graded against live cluster state in seconds.
               </p>
               <p className="abt-opening__body">

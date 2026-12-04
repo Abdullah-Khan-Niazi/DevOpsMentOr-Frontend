@@ -1,0 +1,236 @@
+/* Layered, parallax product screenshot. Transform-family properties only, one per job:
+   translate = scroll depth, transform = pointer, and the inner .pshot__float = idle loop. */
+
+.pshot {
+  --mx: 0;
+  --my: 0;
+  --depth: 0.75rem;
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+  margin-bottom: var(--space-6);
+}
+
+.pshot__layer {
+  position: relative;
+}
+
+.pshot__layer--shape,
+.pshot__layer--detail {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pshot__layer--shape {
+  z-index: 0;
+}
+
+.pshot__layer--main {
+  z-index: 1;
+}
+
+.pshot__layer--detail {
+  z-index: 2;
+}
+
+.pshot__float,
+.pshot__shape {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Soft shape behind: a tilted tinted slab that peeks out above-left of the frame. */
+.pshot__shape {
+  border-radius: var(--radius-lg);
+  background-color: color-mix(in srgb, var(--ink) 7%, var(--paper-dim));
+  border: 0.0625rem solid color-mix(in srgb, var(--ink) 8%, transparent);
+  rotate: -3deg;
+  scale: 0.94;
+  translate: -3% -4%;
+}
+
+.pshot__main {
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background-color: var(--paper);
+  box-shadow: var(--shadow-md);
+}
+
+.pshot__img {
+  display: block;
+  scale: var(--pshot-zoom, 1);
+  transform-origin: top left;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top left;
+}
+
+/* Detail card: same image, zoomed to a crop, floating bottom-right at its own depth. */
+.pshot__detail {
+  position: absolute;
+  right: -0.375rem;
+  bottom: -1.25rem;
+  width: var(--detail-width, 44%);
+  aspect-ratio: var(--detail-aspect, 4 / 3);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background-color: var(--paper);
+  border: 0.0625rem solid var(--paper-line);
+  box-shadow: var(--shadow-lg, var(--shadow-md));
+}
+
+/* Exact crop: the full image is scaled so the crop rectangle fills the card, then shifted by the
+   crop's origin (percentages of the image's own size). */
+.pshot__detail-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: var(--detail-img-w, 100%);
+  max-width: none;
+  height: auto;
+  translate: var(--detail-tx, 0) var(--detail-ty, 0);
+}
+
+/* The detail card sits at the corner of the layer, so its float wrapper only needs to be a box. */
+.pshot__layer--detail .pshot__float {
+  position: relative;
+}
+
+@media (min-width: 640px) {
+  .pshot {
+    --depth: 1.25rem;
+  }
+}
+
+/* ─── Pointer tilt (fine pointers only; the listener is not attached otherwise) ─── */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .pshot__layer {
+    transition: transform var(--motion-lift);
+  }
+
+  .pshot__layer--shape {
+    transform: translate3d(calc(var(--mx) * -0.25rem), calc(var(--my) * -0.25rem), 0);
+  }
+
+  .pshot__layer--main {
+    transform: perspective(60rem) rotateX(calc(var(--my) * -2.5deg)) rotateY(calc(var(--mx) * 3deg));
+  }
+
+  .pshot__layer--detail {
+    transform: translate3d(calc(var(--mx) * 0.75rem), calc(var(--my) * 0.75rem), 0);
+  }
+}
+
+/* ─── Idle float: long period, small amplitude, only while on screen ─── */
+@media (prefers-reduced-motion: no-preference) {
+  .pshot__float {
+    animation: pshot-float 9s ease-in-out infinite alternate;
+    animation-play-state: paused;
+  }
+
+  .pshot[data-visible='true'] .pshot__float {
+    animation-play-state: running;
+  }
+
+  .pshot__layer--shape .pshot__float {
+    animation-duration: 12s;
+    animation-delay: -3s;
+  }
+
+  .pshot__layer--detail .pshot__float {
+    animation-duration: 7s;
+    animation-delay: -1.5s;
+    --float: 0.375rem;
+  }
+
+  /* ─── Scroll depth: layers translate at different rates as the shot crosses the viewport ─── */
+  @supports (animation-timeline: view()) {
+    .pshot__layer {
+      animation: pshot-depth linear both;
+      animation-timeline: view();
+      animation-range: cover;
+    }
+
+    .pshot__layer--shape {
+      --rate: 0.35;
+    }
+
+    .pshot__layer--main {
+      --rate: 1;
+    }
+
+    .pshot__layer--detail {
+      --rate: 1.9;
+    }
+  }
+}
+
+@keyframes pshot-float {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, calc(var(--float, 0.25rem) * -1), 0);
+  }
+}
+
+@keyframes pshot-depth {
+  from {
+    translate: 0 calc(var(--depth) * var(--rate));
+  }
+  to {
+    translate: 0 calc(var(--depth) * var(--rate) * -1);
+  }
+}
+
+/* ─── Store-style lift (opt in with the pshot--lift class) ───
+   The whole shot grows from its inner edge over its neighbours, with a deep shadow, and the
+   screenshot inside zooms a little further so its text becomes legible. An overlay scale, so
+   layout never shifts. The audience cards drive the same zoom from their own hover/focus. */
+.pshot--lift {
+  transform-origin: right center;
+  z-index: 0;
+}
+
+.pshot--lift:hover,
+.pshot--lift:focus-within {
+  z-index: 6;
+}
+
+.pshot--lift:hover .pshot__main,
+.pshot--lift:focus-within .pshot__main {
+  box-shadow:
+    0 1.5rem 3.5rem color-mix(in srgb, var(--ink) 20%, transparent),
+    0 0.5rem 1rem color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .pshot__img {
+    transition: scale 160ms var(--motion-expressive-spatial-default);
+  }
+
+  .pshot--lift {
+    transition: scale 160ms var(--motion-expressive-spatial-default);
+  }
+
+  .pshot--lift:hover,
+  .pshot--lift:focus-within {
+    scale: 1.15;
+    transition: scale var(--motion-expressive-spatial-default-duration)
+      var(--motion-expressive-spatial-default) 120ms;
+  }
+
+  .pshot--lift:hover .pshot__img,
+  .pshot--lift:focus-within .pshot__img,
+  .hp-audiences-card:hover .pshot__img,
+  .hp-audiences-card:focus-within .pshot__img {
+    scale: 1.07;
+    transition: scale var(--motion-expressive-spatial-default-duration)
+      var(--motion-expressive-spatial-default) 120ms;
+  }
+}

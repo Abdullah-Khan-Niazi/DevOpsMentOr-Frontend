@@ -16,7 +16,6 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--space-2) var(--space-4);
-  border-bottom: 0.0625rem solid var(--paper-line);
   background-color: var(--paper-dim);
   flex-shrink: 0;
 }
@@ -52,7 +51,7 @@
   letter-spacing: var(--tracking-normal);
   background-color: var(--paper);
   border: 0.0625rem solid var(--paper-line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   padding: 0.125rem var(--space-3);
   max-width: 60%;
   overflow: hidden;
@@ -77,4 +76,10 @@
   background-color: var(--paper);
   font-family: var(--font-body);
   font-size: var(--text-body-m);
+}
+
+.pf-body--flush {
+  padding: 0;
+  overflow: hidden;
+  line-height: 0;
 }

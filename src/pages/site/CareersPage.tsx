@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants';
 import { useScrollReveal } from './hooks';
 import { SiteLayout } from './components/SiteLayout';
@@ -13,7 +12,7 @@ const CULTURE = [
   {
     num: '01',
     title: 'Real infrastructure',
-    body: 'You will not mock Kubernetes. You will run it — clusters, pipelines, and production debugging with real consequences.',
+    body: 'You will not mock Kubernetes. You will run it: clusters, pipelines, and production debugging with real consequences.',
   },
   {
     num: '02',
@@ -41,12 +40,12 @@ const ROLES = [
   {
     title: 'Lab Author',
     meta: 'Curriculum · Remote',
-    body: 'Exercise design for the 15-module curriculum — versioned labs with reference solutions and safe failure paths.',
+    body: 'Exercise design for the 15-module curriculum: versioned labs with reference solutions and safe failure paths.',
   },
   {
     title: 'Student Success Engineer',
     meta: 'Support · Remote',
-    body: 'The first line for stuck students and instructors — reproduce, fix, and turn every support case into a better lab.',
+    body: 'The first line for stuck students and instructors. Reproduce, fix, and turn every support case into a better lab.',
   },
 ];
 
@@ -81,9 +80,9 @@ export default function CareersPage() {
               <h2 id="cr-culture-title" className="ssp-title">
                 How we work
               </h2>
-              <div className="ssp-card-grid">
+              <div className="ssp-card-grid site-stagger">
                 {CULTURE.map((item) => (
-                  <article key={item.num} className="ssp-card">
+                  <article key={item.num} className="ssp-card spot">
                     <span className="cr-card__num" aria-hidden="true">
                       {item.num}
                     </span>
@@ -103,21 +102,21 @@ export default function CareersPage() {
               <h2 id="cr-roles-title" className="ssp-title">
                 Open roles
               </h2>
-              <div className="cr-roles__grid">
+              <div className="cr-roles__grid site-stagger">
                 {ROLES.map((role) => (
-                  <article key={role.title} className="cr-role">
-                    <p className="cr-role__meta">{role.meta}</p>
+                  <article key={role.title} className="cr-role spot">
                     <h3 className="cr-role__title">{role.title}</h3>
+                    <p className="cr-role__meta">{role.meta}</p>
                     <p className="cr-role__body">{role.body}</p>
                     <div className="cr-role__apply">
-                      <Link
-                        to={ROUTES.CONTACT}
-                        aria-label={`Apply for ${role.title} — opens contact form`}
+                      <Button
+                        href={ROUTES.CONTACT}
+                        variant="secondary"
+                        size="sm"
+                        aria-label={`Ask about ${role.title}, opens the contact form`}
                       >
-                        <Button variant="secondary" size="sm">
-                          Apply
-                        </Button>
-                      </Link>
+                        Ask about this role
+                      </Button>
                     </div>
                   </article>
                 ))}
@@ -135,11 +134,15 @@ export default function CareersPage() {
                 We hire for problems, not headcount. If you want to build labs, tell us what you
                 would build first.
               </p>
-              <Link to={ROUTES.CONTACT} aria-label="Get in touch about an open application">
-                <Button variant="primary" withArrow size="md">
-                  Get in touch
-                </Button>
-              </Link>
+              <Button
+                href={ROUTES.CONTACT}
+                variant="primary"
+                withArrow
+                size="md"
+                aria-label="Get in touch about an open application"
+              >
+                Get in touch
+              </Button>
             </div>
           </div>
         </section>

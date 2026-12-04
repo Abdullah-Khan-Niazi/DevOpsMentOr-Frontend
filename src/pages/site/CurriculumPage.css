@@ -1,247 +1,175 @@
 /* ══════════════════════════════════════════════════════════════════════════════
-   DevOpsMentor — Curriculum Slideshow (Contract v8 Standalone)
-   Zero cards, zero borders, pure elevated typography & floating 3D icons.
-   Strict token-based design: zero hardcoded colors or raw pixel fonts.
-   Margins & max-width match homepage sections (1200px container, clamp padding).
+   Curriculum page. Two layouts:
+   - .cur-slideshow: slide deck, large screens with a fine pointer (>=1024px).
+   - .cur-doc: natural scrolling document everywhere else (no wheel hijack, no 100vh traps).
    ══════════════════════════════════════════════════════════════════════════════ */
 
-/* Complete Scrollbar Suppression across all browsers (Firefox, Chrome, Safari, Edge) */
+/* The deck owns the viewport, so the page itself does not scroll while it is mounted. */
 html:has(.cur-slideshow),
 body:has(.cur-slideshow) {
   overflow: hidden;
   scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-html:has(.cur-slideshow)::-webkit-scrollbar,
-body:has(.cur-slideshow)::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
 }
 
 .cur-slideshow {
   position: relative;
   width: 100%;
-  height: calc(100vh - 4rem);
-  min-height: calc(100vh - 4rem);
+  height: calc(100dvh - var(--site-header-height, 4rem));
   background-color: var(--paper);
-  /* Dotted matrix canvas texture matching Hero and Catalog Teaser */
   background-image: radial-gradient(var(--paper-line) 0.09375rem, transparent 0.09375rem);
   background-size: 1.5rem 1.5rem;
-  background-position: 0 0;
   overflow: hidden;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  display: flex;
-  flex-direction: column;
 }
 
-.cur-slideshow::-webkit-scrollbar,
 .cur-slideshow *::-webkit-scrollbar {
   display: none;
-  width: 0;
-  height: 0;
 }
 
-@media (max-width: 900px) {
-  .cur-slideshow {
-    height: auto;
-    min-height: calc(100vh - 4rem);
-    overflow-y: visible;
-  }
-}
-
-/* ═══════════════ Vertical Dot Navigation (Right Side Middle) ═══════════════ */
+/* ═══════════════ Dot navigation: rest, hover, focus, pressed, current, current+hover ═══════════════ */
 .cur-dots-nav {
   position: fixed;
-  right: var(--space-6);
+  right: clamp(var(--space-4), 1.6vw, var(--space-10));
   top: 50%;
-  transform: translateY(-50%);
+  translate: 0 -50%;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-2);
   z-index: var(--z-sticky);
-  background: transparent;
-  pointer-events: auto;
-}
-
-@media (max-width: 900px) {
-  .cur-dots-nav {
-    display: none;
-  }
 }
 
 .cur-dot {
   position: relative;
-  width: 0.5625rem;
-  height: 0.5625rem;
-  border-radius: var(--radius-full);
-  background-color: var(--paper-line);
-  border: 0.0625rem solid var(--paper-line);
+  width: clamp(0.5625rem, 0.6vw, 0.875rem);
+  height: clamp(0.5625rem, 0.6vw, 0.875rem);
   padding: 0;
+  border-radius: var(--radius-full);
+  border: 0.0625rem solid var(--paper-line);
+  background-color: var(--paper-line);
   cursor: pointer;
   outline: none;
   transition:
-    transform var(--duration-base) var(--ease-standard),
-    background-color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-fast) var(--ease-standard);
+    scale var(--motion-press),
+    background-color var(--motion-color),
+    border-color var(--motion-color),
+    box-shadow var(--motion-color);
 }
 
-/* Expanded clickable hit target (17px high × 37px wide) tiling vertically without overlap */
+/* Hit target: 44px wide, tiles vertically without overlap. */
 .cur-dot::before {
   content: '';
   position: absolute;
-  inset: -0.25rem -0.875rem;
-  border-radius: var(--radius-full);
-  background: transparent;
+  inset: -0.25rem -1.25rem;
 }
 
 .cur-dot:hover {
   background-color: var(--text-secondary);
   border-color: var(--text-secondary);
-  transform: scale(1.35);
+  scale: 1.35;
+}
+
+.cur-dot:focus-visible {
+  box-shadow: var(--focus-ring);
+  scale: 1.35;
+}
+
+.cur-dot:active {
+  scale: 0.9;
 }
 
 .cur-dot--active {
   background-color: var(--ink);
   border-color: var(--ink);
-  transform: scale(1.45);
+  scale: 1.45;
   box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
-/* ═══════════════ Slide Layout & Transition Physics ═══════════════ */
+.cur-dot--active:hover {
+  background-color: var(--ink-soft);
+  scale: 1.65;
+  box-shadow: 0 0 0 0.3125rem color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.cur-dot--active:focus-visible {
+  box-shadow:
+    0 0 0 0.1875rem color-mix(in srgb, var(--ink) 12%, transparent),
+    var(--focus-ring);
+}
+
+.cur-dot--active:active {
+  background-color: var(--ink-deep);
+  scale: 1.2;
+}
+
+/* ═══════════════ Slides: spatial spring travel in the direction of navigation ═══════════════ */
 .cur-slide {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(0.875rem);
-  transition:
-    opacity var(--duration-slow) var(--ease-standard),
-    transform var(--duration-slow) var(--ease-standard);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   box-sizing: border-box;
-  padding-top: clamp(2.5rem, 4.8vh, 3rem);
-  padding-bottom: clamp(var(--space-4), 2.5vh, var(--space-6));
+  padding-block: clamp(var(--space-6), 4vh, var(--space-16));
   overflow-y: auto;
   scrollbar-width: none;
-  -ms-overflow-style: none;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-fade),
+    transform var(--motion-page);
 }
 
-.cur-slide--overview,
-.cur-slide--closing {
-  justify-content: center;
+.cur-slide[data-state='before'] {
+  transform: translateY(-2.5rem) scale(0.97);
 }
 
-.cur-slide::-webkit-scrollbar,
-.cur-slide *::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+.cur-slide[data-state='after'] {
+  transform: translateY(2.5rem) scale(0.97);
 }
 
-@media (max-width: 900px) {
-  .cur-slide {
-    position: relative;
-    inset: auto;
-    height: auto;
-    opacity: 1;
-    pointer-events: auto;
-    transform: none;
-    display: none;
-    padding: var(--space-8) 0;
-  }
-
-  .cur-slide--active {
-    display: flex !important;
-  }
-}
-
-.cur-slide--active {
+.cur-slide[data-state='current'] {
   opacity: 1;
   pointer-events: auto;
-  transform: translateY(0);
+  transform: none;
   z-index: var(--z-raised);
 }
 
-/* Unified container strictly matching homepage sections below Hero (§5.1.2) */
+/* Content fits the container: it grows with the screen up to ~1600px, then stops. */
 .cur-slide__inner,
 .cur-slide__inner.site-container {
   width: 100%;
-  max-width: 75rem !important;
-  margin: 0 auto !important;
-  padding-left: clamp(1.25rem, 2.5vw, 2rem) !important;
-  padding-right: clamp(1.25rem, 2.5vw, 2rem) !important;
+  max-width: clamp(75rem, 82vw, 100rem);
+  margin-inline: auto;
+  padding-inline: clamp(1.5rem, 3vw, 4rem);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
+  /* Right gutter keeps content clear of the dot navigation. */
+  padding-right: clamp(3rem, 4vw, 6rem);
 }
 
 .cur-slide__grid {
   display: grid;
   grid-template-columns: 1.15fr 1fr;
-  gap: clamp(var(--space-8), 4vw, var(--space-16));
-  align-items: center;
-  width: 100%;
-}
-
-.cur-slide__grid--overview {
-  display: grid;
-  grid-template-columns: 1.15fr 1fr;
-  gap: clamp(var(--space-8), 4vw, var(--space-16));
+  gap: clamp(var(--space-8), 5vw, 9rem);
   align-items: center;
   width: 100%;
 }
 
 .cur-slide--module .cur-slide__grid {
-  grid-template-columns: minmax(0, 1fr) clamp(15rem, 24vw, 20rem);
-  gap: clamp(var(--space-8), 4vw, var(--space-14));
+  grid-template-columns: minmax(0, 1fr) clamp(15rem, 26vw, 36rem);
   align-items: start;
-  width: 100%;
 }
 
 .cur-slide--module .cur-slide__visual {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: clamp(17.5rem, 36vh, 21.25rem);
+  min-height: clamp(17.5rem, 38vh, 32rem);
   width: 100%;
 }
 
-@media (max-width: 900px) {
-  .cur-slide__inner,
-  .cur-slide__inner.site-container {
-    min-height: auto;
-  }
-
-  .cur-slide__head-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-3);
-    margin-bottom: var(--space-4);
-  }
-
-  .cur-slide__head-row .cur-slide__title {
-    white-space: normal;
-  }
-
-  .cur-slide__grid,
-  .cur-slide--module .cur-slide__grid {
-    grid-template-columns: 1fr !important;
-    gap: var(--space-8);
-  }
-}
-
-/* ─── Left Column Typography ─── */
 .cur-slide__text {
   display: flex;
   flex-direction: column;
@@ -249,162 +177,59 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
   width: 100%;
 }
 
-/* ─── Module Slide Header Row (Title Left, Tab Switcher Right at Same Level) ─── */
 .cur-slide__head-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-6);
   width: 100%;
-  margin-bottom: var(--space-4);
-  padding-bottom: 0;
-  border-bottom: none;
-  min-height: 2.5rem;
-  flex-shrink: 0;
+  margin-bottom: clamp(var(--space-4), 2vh, var(--space-8));
 }
 
 .cur-slide__head-row .cur-slide__title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.45rem, 2.3vw, 2.2rem);
-  font-weight: 500;
-  line-height: 1.25;
-  letter-spacing: var(--tracking-tight);
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-.cur-slide__head-row .cur-slide__tabs {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-bottom: 0;
-  padding: var(--space-1);
-  border: 0.0625rem solid var(--paper-line);
-  background-color: var(--paper-dim);
-  border-radius: var(--radius-md);
-  width: auto;
-  max-width: none;
-  flex-shrink: 0;
-}
-
-.cur-slide__head-row .cur-slide__tab {
-  padding: 0.3125rem var(--space-4);
-  font-size: 0.8rem;
-  border-radius: var(--radius-sm);
+  white-space: normal;
 }
 
 .cur-slide__title {
   font-family: var(--font-display);
-  font-size: clamp(1.4rem, 2.2vw, 2.15rem);
+  font-size: clamp(1.6rem, 2.4vw, 3.5rem);
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.2;
   letter-spacing: var(--tracking-tight);
   color: var(--ink);
   margin: 0 0 var(--space-3);
-  white-space: nowrap;
 }
 
 .cur-slide--overview .cur-slide__title {
-  margin: 0 0 var(--space-4);
-  white-space: normal;
-}
-
-.cur-slide__body {
-  font-family: var(--font-body);
-  font-size: clamp(0.98rem, 1.15vw, 1.08rem);
-  line-height: 1.72;
-  color: var(--text-secondary);
-  margin: 0 0 clamp(var(--space-4), 2vh, var(--space-6));
-  max-width: 42.5rem;
-}
-
-/* ─── Interactive Segmented Tabs ─── */
-.cur-slide__tabs {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-  width: 100%;
-  max-width: 36.25rem;
-  border-radius: var(--radius-md);
-}
-
-.cur-slide__tab {
-  background: transparent;
-  border: 0.0625rem solid transparent;
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  font-weight: 500;
-  letter-spacing: var(--tracking-wide);
-  color: var(--text-secondary);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  outline: none;
-  transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
-}
-
-.cur-slide__tab:hover {
-  color: var(--ink);
-  background-color: var(--paper-dim);
-}
-
-.cur-slide__tab--active {
-  background-color: var(--ink);
-  color: var(--paper);
-  border-color: var(--ink);
-  font-weight: 600;
-}
-
-.cur-slide__tab--active:hover {
-  background-color: var(--pearl-100);
-  color: var(--ink);
-  border-color: var(--ink);
-  outline: 0.0625rem solid var(--ink);
-}
-
-.cur-slide__tab:focus-visible {
-  outline: 0.125rem solid var(--accent);
-  outline-offset: 0.125rem;
-}
-
-/* ─── Tab Panes & Content ─── */
-.cur-tab-pane {
-  width: 100%;
-  max-width: 47.5rem;
-  display: flex;
-  flex-direction: column;
+  font-size: clamp(2rem, 3.6vw, 5rem);
+  margin-bottom: var(--space-6);
 }
 
 .cur-slide__desc {
   font-family: var(--font-body);
-  font-size: clamp(0.94rem, 1.1vw, 1.04rem);
+  font-size: clamp(0.95rem, 1.1vw, 1.4rem);
   line-height: 1.68;
   color: var(--text-secondary);
   margin: 0;
-  max-width: 47.5rem;
 }
 
-/* ─── Coverage & Outcomes Consolidated Section ─── */
+.cur-slide__action {
+  margin-top: clamp(var(--space-4), 2vh, var(--space-8));
+}
+
 .cur-slide__coverage {
   width: 100%;
-  max-width: 47.5rem;
-  margin-top: clamp(var(--space-4), 2.5vh, var(--space-6));
+  margin-top: clamp(var(--space-4), 2.5vh, var(--space-8));
 }
 
 .cur-slide__coverage-heading {
   display: block;
   font-family: var(--font-mono);
-  font-size: 0.74rem;
+  font-size: clamp(0.74rem, 0.8vw, 1rem);
   font-weight: 700;
-  letter-spacing: 0.08em;
   color: var(--text-tertiary);
-  margin-bottom: var(--space-3);
-  text-transform: uppercase;
+  margin: 0 0 var(--space-3);
 }
 
 .cur-slide__coverage-list {
@@ -413,7 +238,7 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: clamp(var(--space-2), 1.6vh, var(--space-3));
+  gap: clamp(var(--space-2), 1.6vh, var(--space-4));
 }
 
 .cur-slide__coverage-item {
@@ -421,20 +246,16 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
   align-items: baseline;
   gap: var(--space-2);
   font-family: var(--font-body);
-  font-size: clamp(0.9rem, 1.06vw, 0.98rem);
+  font-size: clamp(0.9rem, 1vw, 1.3rem);
   line-height: 1.58;
   color: var(--text-secondary);
 }
 
 .cur-slide__coverage-bullet {
-  font-family: var(--font-mono);
+  display: inline-flex;
   color: var(--accent);
-  font-weight: 700;
   flex-shrink: 0;
-}
-
-.cur-slide__coverage-text {
-  color: var(--text-secondary);
+  translate: 0 0.15em;
 }
 
 .cur-slide__coverage-label {
@@ -442,24 +263,235 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
   color: var(--ink);
 }
 
-/* ─── Hands-On Labs (Whitespace Separated, No Cards, No Badges, No Dividers) ─── */
-.cur-tab-pane--labs {
-  max-width: 55rem;
+/* ═══════════════ Scrolling document ═══════════════ */
+.cur-doc {
+  background-color: var(--paper);
+  background-image: radial-gradient(var(--paper-line) 0.09375rem, transparent 0.09375rem);
+  background-size: 1.5rem 1.5rem;
+}
+
+.cur-doc__hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-6);
+  padding-block: clamp(var(--space-8), 6vw, var(--space-16)) var(--space-8);
+}
+
+.cur-doc__title,
+.cur-doc__module-title {
+  font-family: var(--font-display);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-tight);
+  color: var(--ink);
+  margin: 0;
+  text-wrap: balance;
+}
+
+.cur-doc__title {
+  font-size: clamp(1.9rem, 6vw, 3rem);
+}
+
+.cur-doc__module-title {
+  font-size: clamp(1.4rem, 4.2vw, 2.1rem);
+}
+
+.cur-doc .cur-floating-grid {
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+}
+
+.cur-doc .cur-floating-tile__img {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+/* Sticky, horizontally scrollable module index. */
+.cur-index {
+  position: sticky;
+  top: var(--site-header-height, 4rem);
+  z-index: var(--z-sticky);
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  background-color: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(0.75rem);
+  padding-inline: var(--gutter, 1rem);
+}
+
+.cur-index::-webkit-scrollbar {
+  display: none;
+}
+
+.cur-index__list {
+  display: flex;
+  gap: var(--space-1);
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1) 0;
+  width: max-content;
+}
+
+.cur-index__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding-inline: var(--space-4);
+  border: 0.0625rem solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  scroll-snap-align: center;
+  transition:
+    color var(--motion-color),
+    background-color var(--motion-color),
+    border-color var(--motion-color),
+    scale var(--motion-press);
+}
+
+.cur-index__num {
+  color: var(--text-tertiary);
+  transition: color var(--motion-color);
+}
+
+.cur-index__item:hover {
+  color: var(--ink);
+  background-color: var(--paper-dim);
+}
+
+.cur-index__item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.cur-index__item:active {
+  scale: var(--press-scale);
+}
+
+.cur-index__item[aria-current='true'] {
+  color: var(--ink);
+  border-color: var(--ink);
+  font-weight: 600;
+}
+
+.cur-index__item[aria-current='true'] .cur-index__num {
+  color: var(--accent);
+}
+
+.cur-index__item[aria-current='true']:hover {
+  background-color: var(--pearl-100);
+}
+
+.cur-doc__module {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-block: var(--space-10) var(--space-6);
+  scroll-margin-top: calc(var(--site-header-height, 4rem) + 3.5rem);
+}
+
+.cur-doc__module-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.cur-doc__icon {
+  width: 4.5rem;
+  height: 4.5rem;
+  flex-shrink: 0;
+  object-fit: contain;
+  filter: drop-shadow(0 0.5rem 0.875rem color-mix(in srgb, var(--ink) 12%, transparent));
+}
+
+.cur-doc__module-name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.cur-doc__panels {
   width: 100%;
 }
 
+.cur-doc .cur-tab-pane,
+.cur-doc .cur-tab-pane--labs {
+  max-width: 48rem;
+}
+
+.cur-doc__closing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-block: var(--space-12) var(--space-16);
+}
+
+.cur-doc__closing .cur-closing-box__desc {
+  margin-inline: 0;
+}
+
+.cur-doc__closing .cur-closing-box__ctas {
+  justify-content: flex-start;
+}
+
+/* Scroll-driven reveals for the sections (static when unsupported or reduced motion). */
+@keyframes cur-reveal {
+  from {
+    opacity: 0;
+    translate: 0 2rem;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .cur-doc__module,
+  .cur-doc__closing {
+    animation: cur-reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 35%;
+  }
+}
+
+.cur-doc .cur-labs-grid {
+  grid-template-columns: 1fr;
+  row-gap: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .cur-doc .cur-labs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ─── Module tab switcher placement ─── */
+.cur-switcher {
+  flex-shrink: 0;
+}
+
+/* ─── Labs ─── */
 .cur-labs-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: clamp(var(--space-8), 4vw, var(--space-12));
+  column-gap: clamp(var(--space-8), 4vw, var(--space-16));
   width: 100%;
-  overflow: visible;
 }
 
 .cur-labs-col {
   display: flex;
   flex-direction: column;
-  gap: clamp(var(--space-3), 1.4vh, var(--space-4));
+  gap: clamp(var(--space-3), 1.4vh, var(--space-5));
   min-width: 0;
 }
 
@@ -468,19 +500,16 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
   align-items: flex-start;
   gap: var(--space-3);
   min-width: 0;
-  transition: opacity var(--duration-fast) var(--ease-standard);
 }
 
 .cur-lab-row__num {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: clamp(0.8rem, 0.85vw, 1.05rem);
   font-weight: 700;
   color: var(--accent);
   line-height: 1.3;
   flex-shrink: 0;
   width: 2.2ch;
-  margin-top: 0.0625rem;
-  letter-spacing: 0.02em;
 }
 
 .cur-lab-row__main {
@@ -492,11 +521,11 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
 
 .cur-lab-row__title {
   font-family: var(--font-display);
-  font-size: clamp(0.86rem, 0.98vw, 0.92rem);
+  font-size: clamp(0.88rem, 1vw, 1.25rem);
   font-weight: 600;
   color: var(--ink);
   line-height: 1.3;
-  transition: color var(--duration-fast) var(--ease-standard);
+  transition: color var(--motion-color);
 }
 
 .cur-lab-row:hover .cur-lab-row__title {
@@ -505,28 +534,30 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
 
 .cur-lab-row__desc {
   font-family: var(--font-body);
-  font-size: clamp(0.76rem, 0.86vw, 0.8rem);
+  font-size: clamp(0.78rem, 0.88vw, 1.1rem);
   color: var(--text-secondary);
   line-height: 1.45;
 }
 
-@media (max-width: 768px) {
-  .cur-labs-grid {
-    grid-template-columns: 1fr;
-    row-gap: var(--space-4);
-  }
+/* ─── Tab Panes & Content ─── */
+.cur-tab-pane {
+  width: 100%;
+  max-width: clamp(38rem, 44vw, 64rem);
+  display: flex;
+  flex-direction: column;
+  /* Content swaps with a fade-through when the tab changes */
+  animation: fade-through-in var(--motion-fade) backwards;
 }
 
-.cur-slide__action,
-.cur-slide__action-row {
-  margin-top: clamp(var(--space-6), 3vh, var(--space-8));
+.cur-slide .cur-tab-pane--labs {
+  max-width: clamp(44rem, 56vw, 80rem);
 }
 
 /* ═══════════════ Slide 1: 16 Floating Icons in 4x4 Grid ═══════════════ */
 .cur-floating-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3) var(--space-2);
+  grid-template-columns: repeat(auto-fill, minmax(clamp(5.5rem, min(7vw, 12vh), 10rem), 1fr));
+  gap: clamp(var(--space-3), min(1.6vw, 2.4vh), var(--space-8)) var(--space-2);
   align-items: center;
   width: 100%;
 }
@@ -554,7 +585,8 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
   align-items: center;
   justify-content: flex-start;
   gap: var(--space-1);
-  padding: 0.125rem;
+  padding: var(--space-1);
+  min-height: 2.75rem;
   background: transparent !important;
   border: none !important;
   border-radius: var(--radius);
@@ -563,8 +595,9 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
   outline: none;
   text-decoration: none;
   user-select: none;
-  transition: transform var(--duration-base) var(--ease-standard);
-  animation: cur-tile-pop 520ms var(--ease-standard) calc(var(--i) * 35ms) both;
+  transition: transform var(--motion-lift);
+  animation: cur-tile-pop var(--motion-expressive-spatial-slow-duration) var(--ease-standard)
+    calc(var(--i) * var(--stagger-step)) both;
 }
 
 .cur-floating-tile:hover {
@@ -573,7 +606,7 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
 
 .cur-floating-tile:active {
   transform: translateY(-0.125rem) scale(0.96);
-  transition-duration: var(--duration-fast);
+  transition-duration: var(--motion-spatial-fast-duration);
 }
 
 .cur-floating-tile:focus-visible {
@@ -583,8 +616,9 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
 
 /* 3D Isometric Floating Tile Icons — 72px Matching Homepage Teaser */
 .cur-floating-tile__img {
-  width: 4.5rem;
-  height: 4.5rem;
+  /* Bounded by height too, so 5 rows always fit wide-but-short screens (e.g. 2560x800). */
+  width: clamp(3.5rem, min(5vw, 8.5vh), 7.5rem);
+  height: clamp(3.5rem, min(5vw, 8.5vh), 7.5rem);
   object-fit: contain;
   image-rendering: -webkit-optimize-contrast;
   backface-visibility: hidden;
@@ -627,22 +661,6 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
   font-weight: 700;
 }
 
-@media (max-width: 600px) {
-  .cur-floating-grid {
-    grid-template-columns: repeat(4, 1fr);
-    gap: var(--space-3) var(--space-1);
-  }
-
-  .cur-floating-tile__img {
-    width: 3rem;
-    height: 3rem;
-  }
-
-  .cur-floating-tile__name {
-    font-size: 0.68rem;
-  }
-}
-
 /* ═══════════════ Slides 2–16: Floating Solo 3D Showcase (No Cards) ═══════════════ */
 .cur-solo-stage {
   display: flex;
@@ -672,8 +690,8 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
 
 /* Scaled 3D icon balanced with rich module overview */
 .cur-solo-icon {
-  width: clamp(8.125rem, 17vh, 10.5rem);
-  height: clamp(8.125rem, 17vh, 10.5rem);
+  width: clamp(8rem, min(24vh, 17vw), 20rem);
+  height: clamp(8rem, min(24vh, 17vw), 20rem);
   object-fit: contain;
   image-rendering: -webkit-optimize-contrast;
   backface-visibility: hidden;
@@ -699,7 +717,7 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
 
 .cur-solo-caption__name {
   font-family: var(--font-display);
-  font-size: clamp(1.3rem, 1.8vw, 1.6rem);
+  font-size: clamp(1.3rem, 1.8vw, 2.4rem);
   font-weight: 600;
   color: var(--ink);
   letter-spacing: var(--tracking-tight);
@@ -707,27 +725,16 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
 
 .cur-solo-caption__sub {
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: clamp(0.82rem, 0.9vw, 1.1rem);
   color: var(--text-tertiary);
   letter-spacing: var(--tracking-wide);
-}
-
-@media (max-width: 900px) {
-  .cur-solo-icon {
-    width: 5.625rem;
-    height: 5.625rem;
-  }
-
-  .cur-solo-caption__name {
-    font-size: 1.15rem;
-  }
 }
 
 /* ═══════════════ Slide 17: Closing CTA-Only Slide (No Cards) ═══════════════ */
 .cur-closing-box {
   padding: var(--space-12) var(--space-8);
   text-align: center;
-  max-width: 53.75rem;
+  max-width: clamp(40rem, 52vw, 70rem);
   margin: 0 auto;
 }
 
@@ -739,27 +746,20 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
 
 .cur-closing-box__title {
   font-family: var(--font-display);
-  font-size: clamp(1.6rem, 2.8vw, 2.4rem);
+  font-size: clamp(1.6rem, 2.8vw, 3.5rem);
   font-weight: 500;
   line-height: 1.25;
   letter-spacing: var(--tracking-tight);
   color: var(--ink);
   margin: 0 0 var(--space-4);
-  white-space: nowrap;
-}
-
-@media (max-width: 768px) {
-  .cur-closing-box__title {
-    white-space: normal;
-  }
 }
 
 .cur-closing-box__desc {
   font-family: var(--font-body);
-  font-size: var(--text-body-l);
+  font-size: clamp(1rem, 1.1vw, 1.4rem);
   line-height: 1.7;
   color: var(--text-secondary);
-  max-width: 33.75rem;
+  max-width: clamp(28rem, 34vw, 44rem);
   margin: 0 auto var(--space-8);
 }
 
@@ -771,15 +771,29 @@ body:has(.cur-slideshow)::-webkit-scrollbar {
   flex-wrap: wrap;
 }
 
-/* ═══════════════ Reduced Motion ═══════════════ */
+/* ═══════════════ Reduced motion ═══════════════ */
 @media (prefers-reduced-motion: reduce) {
-  .cur-slide,
+  .cur-slide {
+    transition: opacity var(--motion-reduced);
+    transform: none !important;
+  }
+
+  .cur-doc__module,
+  .cur-doc__closing,
+  .cur-floating-tile,
+  .cur-solo-icon-wrap {
+    animation: none !important;
+  }
+
+  .cur-tab-pane {
+    animation: none;
+  }
+
+  .cur-dot,
+  .cur-index__item,
   .cur-floating-tile,
   .cur-floating-tile__img,
-  .cur-solo-icon,
-  .cur-dot {
-    transition: none !important;
-    animation: none !important;
-    transform: none !important;
+  .cur-solo-icon {
+    transition-duration: var(--duration-instant, 0.01ms);
   }
 }

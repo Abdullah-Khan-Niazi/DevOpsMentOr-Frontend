@@ -62,19 +62,6 @@
   margin-bottom: var(--space-6);
 }
 
-/* Tier label — §2.5 eyebrow format: plain mono, --text-caption, tracking-wide,
-   uppercase, quiet tertiary color (the tier name labels the card, and the
-   audience line beneath carries the descriptive weight). */
-.prc-tier-eyebrow {
-  margin: 0 0 var(--space-2) 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  font-weight: 400;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-  color: var(--color-text-tertiary);
-}
-
 .prc-tier-price {
   margin: 0 0 var(--space-2) 0;
   font-family: var(--font-display);
@@ -91,7 +78,7 @@
 }
 
 /* Flat Feature List — Contract §2.2: NO card-in-card nesting. §2.3: no
-   icon-before-every-list-item — features render as plain hairline rows. */
+   icon-before-every-list-item — features render as plain rows separated by spacing. */
 .prc-feature-list {
   list-style: none;
   margin: 0 0 var(--space-8) 0;
@@ -105,7 +92,6 @@
   display: flex;
   align-items: flex-start;
   padding: var(--space-3) 0;
-  border-bottom: 0.0625rem solid var(--color-border-subtle);
   font-family: var(--font-body);
   font-size: var(--text-body-m);
   color: var(--color-text-primary);
@@ -117,7 +103,6 @@
 }
 
 .prc-feature-item:last-child {
-  border-bottom: none;
   padding-bottom: 0;
 }
 
@@ -125,12 +110,7 @@
   margin-top: auto;
 }
 
-.prc-btn-link {
-  text-decoration: none;
-  display: block;
-}
-
-.prc-btn-link button {
+.prc-btn-full {
   width: 100%;
   justify-content: center;
 }
@@ -165,21 +145,19 @@
   gap: var(--space-4);
 }
 
-/* FAQ category label — §2.5 eyebrow format (mono caption, quiet tertiary) */
+/* FAQ category label: mono caption, quiet tertiary, sentence case */
 .prc-faq-category-label {
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--text-caption);
   font-weight: 400;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  letter-spacing: var(--tracking-normal);
   color: var(--color-text-tertiary);
 }
 
 .prc-faq-footer {
   margin-top: var(--space-12);
   padding-top: var(--space-6);
-  border-top: 0.0625rem solid var(--color-border-subtle);
 }
 
 .prc-faq-footer-text {
@@ -199,13 +177,17 @@
   background-size: 0% 0.0625rem;
   background-repeat: no-repeat;
   transition:
-    color var(--duration-fast) var(--ease-standard),
-    background-size var(--duration-fast) var(--ease-standard);
+    color var(--motion-color),
+    background-size var(--motion-lift);
 }
 
 .prc-faq-contact-link:hover {
   color: var(--color-accent-400);
   background-size: 100% 0.0625rem;
+}
+
+.prc-faq-contact-link:active {
+  background-size: 100% 0.125rem;
 }
 
 .prc-faq-contact-link:focus-visible {

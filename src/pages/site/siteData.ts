@@ -90,7 +90,7 @@ export interface FaqCategory {
 export const FAQ_CATEGORIES: FaqCategory[] = [
   {
     id: 'access',
-    label: 'ACCESS',
+    label: 'Access',
     items: [
       {
         id: 'access-1',
@@ -108,13 +108,13 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
         id: 'access-3',
         question: 'When can I start a lab session?',
         answer:
-          'Lab sessions start on demand from any supported browser — there are no scheduled slots during the initial release.',
+          'Lab sessions start on demand from any supported browser. There are no scheduled slots during the initial release.',
       },
     ],
   },
   {
     id: 'technical',
-    label: 'TECHNICAL',
+    label: 'Technical',
     items: [
       {
         id: 'tech-1',
@@ -138,12 +138,12 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
   },
   {
     id: 'institutions',
-    label: 'INSTITUTIONS',
+    label: 'Institutions',
     items: [
       {
         id: 'inst-1',
         question: 'How is institutional deployment arranged?',
-        answer: 'Institutional onboarding is currently manual — contact us to arrange access.',
+        answer: 'Institutional onboarding is currently manual. Contact us to arrange access.',
       },
       {
         id: 'inst-2',

@@ -18,8 +18,8 @@ export default function PrivacyPage() {
         <section className="lg-header site-section--void" aria-labelledby="pr-headline">
           <div className="site-container">
             <div className="site-reveal" ref={headerRevealRef}>
-              <span className="ssp-eyebrow">Privacy Policy</span>
               <h1 id="pr-headline" className="ssp-headline">
+                <span className="sr-only">Privacy Policy: </span>
                 The usual lecture.
               </h1>
             </div>
@@ -30,16 +30,18 @@ export default function PrivacyPage() {
         <section className="pr-main site-section--base" aria-label="Privacy principles">
           <div className="site-container">
             <div className="site-reveal" ref={frameRevealRef}>
-              <ProductFrame variant="app" label="sudo — devopsmentor" className="pr-frame">
+              <ProductFrame variant="app" label="sudo: devopsmentor" className="pr-frame">
                 <p className="pr-line">
                   We trust you have received the usual lecture from the local System Administrator.
                   It usually boils down to these three things:
                 </p>
-                <p className="pr-line pr-line--rule">- Respect the privacy of others.</p>
-                <p className="pr-line pr-line--rule">- Think before you type.</p>
-                <p className="pr-line pr-line--rule">
-                  - With great power comes great responsibility.
-                </p>
+                <ul className="pr-rules">
+                  <li className="pr-line pr-line--rule">Respect the privacy of others.</li>
+                  <li className="pr-line pr-line--rule">Think before you type.</li>
+                  <li className="pr-line pr-line--rule">
+                    With great power comes great responsibility.
+                  </li>
+                </ul>
               </ProductFrame>
             </div>
           </div>

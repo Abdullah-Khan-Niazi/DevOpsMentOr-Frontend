@@ -33,14 +33,11 @@
   gap: var(--space-3);
   align-items: baseline;
   padding: var(--space-3) 0;
-  border-bottom: 0.0625rem solid var(--color-border-subtle);
-}
-
-.dc-report__row:last-of-type {
-  border-bottom: none;
 }
 
 .dc-report__mark {
+  display: inline-flex;
+  align-self: center;
   font-size: var(--text-mono-m);
   font-variant-numeric: tabular-nums;
 }
@@ -80,13 +77,14 @@
   padding: var(--space-24) 0;
 }
 
-/* ─── Reference index — hairline list rows (§2.3) ──────────────────────────── */
+/* ─── Reference index: flat list rows, no dividers (§2.3) ──────────────────── */
 .dc-ref {
   padding: var(--space-24) 0;
 }
 
 .dc-ref-list {
-  border-top: 0.0625rem solid var(--color-border-subtle);
+  display: flex;
+  flex-direction: column;
 }
 
 .dc-ref-row {
@@ -94,8 +92,19 @@
   grid-template-columns: 1fr auto;
   gap: var(--space-6);
   align-items: baseline;
-  padding: var(--space-4) 0;
-  border-bottom: 0.0625rem solid var(--color-border-subtle);
+  /* Bleeds into the gutter so the hover tint has room while text stays aligned. */
+  margin: 0 calc(var(--space-3) * -1);
+  padding: var(--space-4) var(--space-3);
+  border-radius: var(--radius-md);
+  transition:
+    background-color var(--motion-color),
+    translate var(--motion-lift);
+}
+
+.dc-ref-row:hover,
+.dc-ref-row:focus-within {
+  background-color: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+  translate: 0.25rem 0;
 }
 
 .dc-ref-row__title {
@@ -123,6 +132,13 @@
 }
 
 /* ─── Responsive ───────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .dc-ref-row:hover,
+  .dc-ref-row:focus-within {
+    translate: none;
+  }
+}
+
 @media (max-width: 767px) {
   .dc-header {
     padding-top: var(--space-16);

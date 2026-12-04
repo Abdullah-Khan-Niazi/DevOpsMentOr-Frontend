@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants';
 import { SiteLayout } from './components/SiteLayout';
 import { Button } from '@/shared/components';
@@ -22,13 +21,13 @@ const TERMINAL_LINES: TermLine[] = [
   { text: 'exit code 404', kind: 'err' },
 ];
 
-const CHAR_MS = 16;
+const CHAR_MS = 16; // ms per typed character
 const LINE_HOLD = 20; // ticks of pause after each line (~320ms)
 
 const TOTAL_TICKS = TERMINAL_LINES.reduce((sum, line) => sum + line.text.length + LINE_HOLD, 0);
 
 // Map an absolute tick counter to (lineIndex, charIndex) so the interval is a
-// single monotonic count — no cascading timers.
+// single monotonic count, no cascading timers.
 function progressAt(tick: number): { line: number; char: number } {
   let remaining = tick;
   for (let i = 0; i < TERMINAL_LINES.length; i++) {
@@ -67,7 +66,7 @@ export default function NotFoundPage() {
       <div className="notfound-page">
         <h1 className="notfound-sr-heading">Page not found</h1>
         <div className="site-container notfound-inner">
-          <ProductFrame label="bash — devopsmentor" className="notfound-frame">
+          <ProductFrame label="bash: devopsmentor" className="notfound-frame">
             {TERMINAL_LINES.map((line, i) => {
               const visible = reduced
                 ? line.text
@@ -88,12 +87,13 @@ export default function NotFoundPage() {
             })}
           </ProductFrame>
 
-          <div className={`notfound-cta-wrap ${done ? 'notfound-cta-wrap--visible' : ''}`}>
-            <Link to={ROUTES.HOME}>
-              <Button variant="primary" size="md">
-                Return home
-              </Button>
-            </Link>
+          <div
+            className={`notfound-cta-wrap ${done ? 'notfound-cta-wrap--visible' : ''}`}
+            inert={!done}
+          >
+            <Button href={ROUTES.HOME} variant="primary" size="md">
+              Return home
+            </Button>
           </div>
         </div>
       </div>

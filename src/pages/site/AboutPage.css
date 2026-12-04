@@ -120,8 +120,7 @@
 .abt-row__role {
   font-family: var(--font-mono);
   font-size: var(--text-caption);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wide);
+  letter-spacing: var(--tracking-normal);
   color: var(--color-accent-500);
   margin: 0;
 }
@@ -160,11 +159,16 @@
   border: 0.0625rem solid var(--color-border-default);
   /* Desaturated 10–15% at rest → full color on hover (--duration-base) */
   filter: saturate(0.87);
-  transition: filter var(--duration-base) var(--ease-decelerate);
+  transition:
+    filter var(--motion-fade),
+    scale var(--motion-lift),
+    box-shadow var(--motion-color);
 }
 
 .abt-row__visual:hover .abt-row__photo {
   filter: saturate(1);
+  scale: 1.02;
+  box-shadow: var(--shadow-md);
 }
 
 /* Monogram fallback tile — only when the team photo cannot be fetched */
@@ -270,5 +274,9 @@
 
   .abt-row__photo {
     transition: none;
+  }
+
+  .abt-row__visual:hover .abt-row__photo {
+    scale: 1;
   }
 }

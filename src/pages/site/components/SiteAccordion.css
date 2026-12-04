@@ -11,7 +11,9 @@
   border: 0.0625rem solid var(--color-border-subtle);
   border-radius: var(--radius-md);
   background-color: var(--color-bg-raised);
-  transition: border-color var(--duration-fast) var(--ease-standard);
+  transition:
+    border-color var(--motion-color),
+    background-color var(--motion-color);
   overflow: hidden;
 }
 
@@ -40,11 +42,21 @@
   text-align: left;
   cursor: pointer;
   outline: none;
-  transition: color var(--duration-fast) var(--ease-standard);
+  transition:
+    color var(--motion-color),
+    background-color var(--motion-color);
 }
 
 .site-accordion__trigger:hover {
-  color: var(--color-text-primary);
+  background-color: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+}
+
+.site-accordion__trigger:active {
+  background-color: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+}
+
+.site-accordion__item--expanded .site-accordion__trigger:hover {
+  background-color: color-mix(in srgb, var(--color-accent-500) 8%, transparent);
 }
 
 .site-accordion__trigger:focus-visible {
@@ -64,21 +76,20 @@
   justify-content: center;
   color: var(--color-text-tertiary);
   flex-shrink: 0;
-  transition:
-    transform var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
+  transition: color var(--motion-color);
+}
+
+.site-accordion__trigger:hover .site-accordion__icon {
+  color: var(--color-text-secondary);
 }
 
 .site-accordion__item--expanded .site-accordion__icon {
-  transform: rotate(180deg);
   color: var(--color-accent-500);
 }
 
-/* Expanded Answer Panel — Hairline divider + dedicated answer spacing tokens */
+/* Expanded Answer Panel: opens and closes through the shared Collapsible */
 .site-accordion__panel {
-  border-top: 0.0625rem solid var(--color-border-subtle);
-  padding: var(--space-6);
-  animation: site-accordion-expand var(--duration-fast) var(--ease-decelerate);
+  padding: 0 var(--space-6) var(--space-6);
 }
 
 .site-accordion__content {
@@ -94,23 +105,9 @@
   line-height: var(--leading-normal);
 }
 
-/* Smooth deliberate animation token */
-@keyframes site-accordion-expand {
-  from {
-    opacity: 0;
-    transform: translateY(-0.25rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
+  .site-accordion__trigger,
   .site-accordion__icon {
     transition: none !important;
-  }
-  .site-accordion__panel {
-    animation: none !important;
   }
 }
