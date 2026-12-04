@@ -51,7 +51,13 @@ function contentSecurityPolicy(env: Record<string, string>): Plugin {
     'font-src': "'self' https://fonts.gstatic.com",
     'img-src': unique(["'self'", 'data:', 'blob:', 'https:', apiOrigin]),
     'media-src': unique(["'self'", 'https:', apiOrigin]),
-    'connect-src': unique(["'self'", apiOrigin, labsAssetsOrigin, slidesOrigin, 'https://api.stripe.com']),
+    'connect-src': unique([
+      "'self'",
+      apiOrigin,
+      labsAssetsOrigin,
+      slidesOrigin,
+      'https://api.stripe.com',
+    ]),
     'frame-src': unique([
       'https://js.stripe.com',
       'https://hooks.stripe.com',
