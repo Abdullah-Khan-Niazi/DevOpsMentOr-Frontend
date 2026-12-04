@@ -75,7 +75,7 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <AuthLayout title="Reset password">
+    <AuthLayout title="Choose a new password" scene="recover">
       <div className="flex flex-col gap-4">
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
           {resetFailure ? (

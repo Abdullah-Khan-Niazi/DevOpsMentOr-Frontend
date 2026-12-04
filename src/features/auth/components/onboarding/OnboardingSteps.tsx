@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import type { IconName } from '@/shared/components/Icon';
 import { useMutation } from '@tanstack/react-query';
 import {
   Button,
@@ -11,10 +12,9 @@ import {
 import { precise, passwordIssues } from '@/shared/validation';
 import type { ApiError } from '@/shared/types';
 import { useOnboardingStore } from '../../stores/onboardingStore';
-import { useOAuthLogin } from '../../hooks/useOAuth';
 import { useVerifyEmail, useResendVerification } from '../../hooks/useVerifyEmail';
 import { authService } from '../../services';
-import { OAuthButton } from '../OAuthButton';
+import { OAuthButton, useOAuthBusy } from '../OAuthButton';
 import { OtpInputGroup } from '../OtpInputGroup';
 import { extractInvitationToken } from '../../utils/invitation';
 import { describeAuthFailure } from '@/shared/utils';
@@ -75,108 +75,74 @@ export interface StepProps {
   onPasswordChange?: (value: string) => void;
 }
 
-export function AccountTypeStep({ onNext }: StepProps) {
-  const setAccountType = useOnboardingStore((s) => s.setAccountType);
-  const [value, setValue] = useState<AccountType>('individual');
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  const options: Array<{ value: AccountType; label: string; desc: string }> = [
+const ACCOUNT_OPTIONS: Array<{ value: AccountType; label: string; desc: string; icon: IconName }> =
+  [
     {
       value: 'individual',
-      label: 'Individual',
-      desc: 'Learn on your own with free individual access.',
+      label: 'Learning on my own',
+      desc: 'Free labs, at your pace.',
+      icon: 'person',
     },
     {
       value: 'organization',
-      label: 'Organization',
-      desc: 'Create a workspace and invite your team.',
+      label: 'Setting up a team',
+      desc: 'Create a workspace and invite people.',
+      icon: 'group-add',
     },
     {
       value: 'member',
-      label: 'Student / Instructor',
-      desc: 'You are part of an organization: join with an invitation code.',
+      label: 'I have an invite',
+      desc: 'Join your school or company.',
+      icon: 'key',
     },
   ];
 
-  const selected = options.find((option) => option.value === value) ?? options[0];
-
-  useEffect(() => {
-    if (!open) return;
-    const onDocClick = (event: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, [open]);
+export function AccountTypeStep({ onNext }: StepProps) {
+  const setAccountType = useOnboardingStore((s) => s.setAccountType);
+  const stored = useOnboardingStore((s) => s.accountType);
+  const [value, setValue] = useState<AccountType>(stored ?? 'individual');
 
   const choose = (next: AccountType) => {
     setValue(next);
     setAccountType(next);
-    setOpen(false);
-  };
-
-  const submit = () => {
-    setAccountType(value);
-    onNext?.();
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="auth-field">
-        <label className="auth-label" htmlFor="account-type">
-          What defines you best?
-        </label>
-        <div className="auth-select-wrap" ref={wrapRef}>
-          <button
-            id="account-type"
-            type="button"
-            className="auth-select-trigger"
-            aria-haspopup="listbox"
-            aria-expanded={open}
-            onClick={() => setOpen((state) => !state)}
-          >
-            <span className="auth-select-trigger__value">{selected.label}</span>
-            <Icon name="chevron-down" disclosure size={18} />
-          </button>
-          <ul
-            className="auth-select-menu"
-            role="listbox"
-            aria-label="What defines you best"
-            data-open={open}
-            onKeyDown={(event) => {
-              if (event.key !== 'Escape') return;
-              setOpen(false);
-              document.getElementById('account-type')?.focus();
-            }}
-          >
-            {options.map((option) => {
-              const isSelected = option.value === value;
-              return (
-                <li
-                  key={option.value}
-                  role="option"
-                  aria-selected={isSelected}
-                  tabIndex={open ? 0 : -1}
-                  className={`auth-select-option state-layer${isSelected ? ' is-selected' : ''}`}
-                  onClick={() => choose(option.value)}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'Enter' && event.key !== ' ') return;
-                    event.preventDefault();
-                    choose(option.value);
-                  }}
-                >
-                  <span className="auth-select-option__label">{option.label}</span>
-                  <span className="auth-select-option__desc">{option.desc}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-        <p className="auth-select__hint">{selected.desc}</p>
+    <div className="auth-step">
+      <div className="auth-choices" role="radiogroup" aria-label="What brings you here?">
+        {ACCOUNT_OPTIONS.map((option) => {
+          const selected = option.value === value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              className="auth-choice state-layer"
+              data-selected={selected || undefined}
+              onClick={() => choose(option.value)}
+            >
+              <span className="auth-choice__icon">
+                <Icon name={option.icon} size={24} filled={selected} />
+              </span>
+              <span className="auth-choice__text">
+                <span className="auth-choice__title">{option.label}</span>
+                <span className="auth-choice__desc">{option.desc}</span>
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      <Button type="button" className="w-full" onClick={submit}>
+      <Button
+        type="button"
+        size="lg"
+        className="w-full auth-cta"
+        onClick={() => {
+          setAccountType(value);
+          onNext?.();
+        }}
+      >
         Continue
       </Button>
     </div>
@@ -189,7 +155,7 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
   const fullName0 = useOnboardingStore((s) => s.fullName);
   const flow = useOnboardingStore((s) => s.flow);
   const setCredentials = useOnboardingStore((s) => s.setCredentials);
-  const { initiateOAuth, feedback } = useOAuthLogin();
+  const oauthBusy = useOAuthBusy();
   const [username, setUsername] = useState(username0 ?? '');
   const [fullName, setFullName] = useState(fullName0 ?? '');
   const [email, setEmail] = useState(email0 ?? '');
@@ -216,7 +182,18 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="auth-step">
+      {flow === 'email' ? (
+        <>
+          <div className="auth-stack__group">
+            <OAuthButton provider="google" intent="signup" />
+            <OAuthButton provider="github" intent="signup" />
+          </div>
+          <p className="auth-or" aria-hidden="true">
+            or
+          </p>
+        </>
+      ) : null}
       <div className="grid grid-cols-2 gap-3">
         <Input
           label="Username"
@@ -279,12 +256,18 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
       </div>
       <PasswordRules value={password} />
 
-      <Button type="button" className="w-full" onClick={submit}>
+      <Button
+        type="button"
+        size="lg"
+        className="w-full auth-cta"
+        disabled={Boolean(oauthBusy)}
+        onClick={submit}
+      >
         Continue
       </Button>
 
-      <div className="flex flex-col items-center gap-1 -mt-2">
-        <p className="text-sm text-muted">Setting up for an organization or school?</p>
+      <div className="flex flex-col items-center gap-1">
+        <p className="text-sm text-muted">Joining as a team or a school?</p>
         <Button
           type="button"
           variant="ghost"
@@ -296,27 +279,9 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
             useOnboardingStore.getState().setStep('account-type');
           }}
         >
-          Customize workspace
+          Choose your path
         </Button>
       </div>
-
-      {flow === 'email' ? (
-        <>
-          <div className="auth-divider" aria-hidden="true">
-            <span className="auth-divider__label">or continue with</span>
-          </div>
-          <div className="flex flex-col gap-3">
-            <OAuthButton provider="google" onClick={() => initiateOAuth('google')} />
-            <OAuthButton provider="github" onClick={() => initiateOAuth('github')} />
-          </div>
-        </>
-      ) : null}
-
-      {feedback ? (
-        <p className="auth-alert" role="status">
-          {feedback}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -357,7 +322,7 @@ export function OrganizationStep({ onNext }: StepProps) {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="auth-step">
       <Input
         label="Organization name"
         placeholder="Acme University"
@@ -383,7 +348,7 @@ export function OrganizationStep({ onNext }: StepProps) {
         }}
       />
       <p className="auth-account-slug-preview">
-        Workspace URL: app.devopsmentor.io/org/{slug || 'your-organization'}
+        Your workspace lives at app.devopsmentor.io/org/{slug || 'your-team'}
       </p>
       <Input
         label="Website"
@@ -414,7 +379,7 @@ export function OrganizationStep({ onNext }: StepProps) {
         }}
       />
 
-      <Button type="button" className="w-full" onClick={submit}>
+      <Button type="button" size="lg" className="w-full auth-cta" onClick={submit}>
         Continue
       </Button>
     </div>
@@ -430,7 +395,7 @@ export function InvitationStep({ onNext }: StepProps) {
   const submit = () => {
     const extracted = extractInvitationToken(code);
     if (!extracted) {
-      setError('Enter the invitation code, or paste the invite link from your email.');
+      setError('Paste the invite code, or the link from your email.');
       return;
     }
     setInvitationCode(extracted);
@@ -438,10 +403,10 @@ export function InvitationStep({ onNext }: StepProps) {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="auth-step">
       <Input
         label="Invitation code or link"
-        placeholder="Paste invite link or enter 72h access code"
+        placeholder="Paste the link or the code"
         value={code}
         error={error ?? undefined}
         onChange={(event: ChangeEvent<HTMLInputElement>) => {
@@ -451,10 +416,10 @@ export function InvitationStep({ onNext }: StepProps) {
         required
       />
       <p className="auth-account-slug-preview">
-        Invitations are valid for 72 hours from issuance and must match your email address.
+        Invites last 72 hours and match the email they were sent to.
       </p>
 
-      <Button type="button" className="w-full" onClick={submit}>
+      <Button type="button" size="lg" className="w-full auth-cta" onClick={submit}>
         Continue
       </Button>
     </div>
@@ -619,11 +584,11 @@ export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: 
 
   return (
     <div className="flex flex-col gap-4">
-      {signup.isPending ? <p className="auth-status">Creating your account...</p> : null}
+      {signup.isPending ? <p className="auth-status">Creating your account…</p> : null}
       {info ? <InlineAlert tone="error">{info}</InlineAlert> : null}
       {!signup.isPending && !signup.isError ? (
         <p className="auth-account-slug-preview">
-          We sent a 6-digit code to {email || 'your email'}.
+          We sent a 6-digit code to {email || 'your email'}. Type it in below.
         </p>
       ) : null}
       <OtpInputGroup
@@ -639,7 +604,7 @@ export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: 
       ) : null}
       {isExpired ? (
         <p className="auth-otp-timer auth-alert--error" role="alert">
-          This code has expired. Request a new one below.
+          That code expired. Grab a fresh one below.
         </p>
       ) : null}
       <Button

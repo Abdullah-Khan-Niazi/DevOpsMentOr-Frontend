@@ -94,6 +94,12 @@ export function useFieldFeedback<T extends FieldElement>({
 
   const [touched, setTouched] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  // Never punish while typing: while the field has focus, an error that was not already showing
+  // when focus arrived is held back. Blur or a submit releases it; an error that was already
+  // visible stays live so it can clear the moment the value is fixed.
+  const [focused, setFocused] = useState(false);
+  const [errorShownAtFocus, setErrorShownAtFocus] = useState(false);
+  const [submittedWhileFocused, setSubmittedWhileFocused] = useState(false);
   const [typedLength, setTypedLength] = useState(() => lengthOf(value ?? defaultValue));
 
   const length = typeof value === 'string' ? value.length : typedLength;
@@ -110,7 +116,9 @@ export function useFieldFeedback<T extends FieldElement>({
   // Past the limit is an error in its own right, with the exact count.
   const overLimitMessage =
     limit !== undefined && length > limit ? lengthIssue('x'.repeat(length), { max: limit }) : null;
-  const message = error || localError || overLimitMessage || undefined;
+  const heldBack = focused && !errorShownAtFocus && !submittedWhileFocused;
+  const rawMessage = error || localError || overLimitMessage || undefined;
+  const message = heldBack && rawMessage !== overLimitMessage ? undefined : rawMessage;
   const invalid = Boolean(message);
 
   // Recovered: invalid -> valid. Cleared again when the field is emptied or turns invalid.
@@ -144,6 +152,7 @@ export function useFieldFeedback<T extends FieldElement>({
     const form = controlEl.current?.form;
     if (!form) return;
     const onSubmit = () => {
+      setSubmittedWhileFocused(true);
       lastSubmitAt.current = Date.now();
       if (messageRef.current) {
         lastSubmitAt.current = 0;
@@ -161,6 +170,26 @@ export function useFieldFeedback<T extends FieldElement>({
       shake();
     }
   }, [message, shake]);
+
+  // Focus tracking via listeners on the control, so every Field component gets it without
+  // wiring an onFocus prop. `messageRef` holds the message rendered before focus arrived.
+  useEffect(() => {
+    const element = controlEl.current;
+    if (!element) return;
+    const onFocus = () => {
+      setErrorShownAtFocus(Boolean(messageRef.current));
+      setSubmittedWhileFocused(false);
+      setFocused(true);
+    };
+    const onFocusOut = () => setFocused(false);
+    if (document.activeElement === element) onFocus();
+    element.addEventListener('focus', onFocus);
+    element.addEventListener('blur', onFocusOut);
+    return () => {
+      element.removeEventListener('focus', onFocus);
+      element.removeEventListener('blur', onFocusOut);
+    };
+  }, []);
 
   const handleBlur = (event: FocusEvent<T>) => {
     setTouched(true);

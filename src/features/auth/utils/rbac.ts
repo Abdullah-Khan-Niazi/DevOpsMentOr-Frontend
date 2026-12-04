@@ -23,7 +23,12 @@ export function getDefaultRouteForUser(user: AuthUser | null): string {
 
   // Professor / Instructor -> Organization workspace / cohort overview
   if (roles.has('professor') || permissions.has('progress.org.read')) {
-    return ROUTES.ORG_DASHBOARD;
+    return ROUTES.PROFESSOR_DASHBOARD;
+  }
+
+  // Organization students -> their class dashboard
+  if (roles.has('org_student') && !permissions.has('progress.self.read')) {
+    return ROUTES.STUDENT_MY_CLASS;
   }
 
   // Students & Individual learners -> Learner dashboard
