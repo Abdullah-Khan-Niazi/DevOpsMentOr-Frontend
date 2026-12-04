@@ -26,7 +26,7 @@ export function CertificateCard({
   });
 
   return (
-    <Card className="certificate-card spotlight-card spot">
+    <Card className="certificate-card spotlight-card">
       <div className="certificate-card__header">
         <h3 className="certificate-card__title">{certificate.courseTitle}</h3>
         <span

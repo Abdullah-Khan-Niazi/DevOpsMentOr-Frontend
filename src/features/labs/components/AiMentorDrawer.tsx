@@ -293,7 +293,7 @@ export function AiMentorDrawer({
                     <button
                       key={prompt}
                       type="button"
-                      className="ai-mentor-modal__prompt-chip"
+                      className="ai-mentor-modal__prompt"
                       disabled={blocked}
                       onClick={() => submitPrompt(prompt)}
                     >
@@ -396,7 +396,7 @@ export function AiMentorDrawer({
                       Too many questions. Ready in {secondsLeft}s.
                     </span>
                   ) : (
-                    'Enter to send · Shift+Enter for newline'
+                    'Enter to send, Shift+Enter for newline'
                   )}
                 </span>
                 <span key={streaming ? 'stop' : 'send'} className="motion-fade-in inline-flex">

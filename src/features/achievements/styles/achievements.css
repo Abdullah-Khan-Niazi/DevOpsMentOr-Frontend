@@ -355,7 +355,6 @@
 /* Rich card: hover lift and press squish; the pointer glow comes from the global `.spot` class.
    Hover and press tint sit on the card, not on its children. */
 .spotlight-card {
-  --spot-alpha: 16%;
   overflow: hidden;
   transition:
     transform var(--duration-spring-snappy) var(--spring-snappy),

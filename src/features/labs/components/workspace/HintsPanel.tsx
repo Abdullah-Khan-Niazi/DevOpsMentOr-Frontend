@@ -53,6 +53,7 @@ export function StepHintButton({
       >
         <Icon name="hint" size={13} />
         <span>{hints.revealed.length > 1 ? `Hints (${hints.revealed.length})` : 'Hint'}</span>
+        <Icon name="chevron-down" size={13} disclosure />
       </button>
     );
   }
