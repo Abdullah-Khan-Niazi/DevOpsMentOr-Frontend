@@ -1,5 +1,11 @@
 import { apiClient } from '@/shared/services';
-import type { ActivityTrendDto, AnalyticsOverviewDto, DetailedAnalyticsDto } from '../types';
+import type {
+  ActivityTrendDto,
+  AnalyticsOverviewDto,
+  DetailedAnalyticsDto,
+  ObservabilityDto,
+  ObservabilityRange,
+} from '../types';
 
 function unwrap<T>(envelope: { data: T }): T {
   return envelope.data;
@@ -27,6 +33,15 @@ export const adminAnalyticsService = {
   async getDetailedAnalytics(): Promise<DetailedAnalyticsDto> {
     const { data } = await apiClient.get<{ data: DetailedAnalyticsDto }>(
       '/admin/analytics/detailed',
+    );
+    return unwrap(data);
+  },
+
+  /** Requests, queries, background jobs, page views and revenue over a range. */
+  async getObservability(range: ObservabilityRange): Promise<ObservabilityDto> {
+    const { data } = await apiClient.get<{ data: ObservabilityDto }>(
+      '/admin/analytics/observability',
+      { params: { range } },
     );
     return unwrap(data);
   },
