@@ -8,7 +8,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { Card, TabSwitcher } from '@/shared/components';
+import { TabSwitcher } from '@/shared/components';
 import { TELEMETRY_TOKENS } from '@/shared/constants';
 import type {
   AiTelemetry,
@@ -414,17 +414,11 @@ export function SystemTelemetryMonitor({
   ]);
 
   return (
-    <Card
-      className={`p-5 flex flex-col gap-4 font-mono text-xs w-full min-w-0 max-w-full overflow-hidden ${className}`}
+    <div
+      className={`flex flex-col gap-4 font-mono text-xs w-full min-w-0 max-w-full overflow-hidden ${className}`}
     >
       {/* Top Header & Multilevel Tab Switcher - Single Horizontal Level */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h2 className="whitespace-nowrap text-sm font-semibold text-card-foreground">
-            Host & system telemetry
-          </h2>
-        </div>
-
         {/* Multilevel Tab Switcher (Placed from the right, on same level) */}
         <div className="flex flex-wrap items-center gap-2 ml-auto">
           <TabSwitcher
@@ -1866,7 +1860,7 @@ export function SystemTelemetryMonitor({
           </>
         )}
       </div>
-    </Card>
+    </div>
   );
 }
 

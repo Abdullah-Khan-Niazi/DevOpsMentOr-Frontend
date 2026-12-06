@@ -1,4 +1,12 @@
-import { Button, EmptyState, Skeleton } from '@/shared/components';
+import {
+  DataTable,
+  EmptyState,
+  IconButton,
+  Pagination,
+  Skeleton,
+  type DataTableColumn,
+} from '@/shared/components';
+import { useClientTable } from '@/shared/hooks';
 import type { PendingAdminInvite } from '@/features/auth/types';
 
 // InvitationStatusTable - pending platform-admin invitations with revoke
@@ -17,70 +25,85 @@ function formatExpiry(iso: string): string {
   return expiresAt.toLocaleString();
 }
 
+export function InvitationStatusTableSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="w-full" role="status" aria-label="Loading invitations">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center justify-between gap-4 px-3 py-3">
+          <div className="w-1/3 space-y-1.5">
+            <Skeleton className="h-4 w-32 rounded-xs" />
+            <Skeleton className="h-3 w-44 rounded-xs" />
+          </div>
+          <Skeleton className="hidden h-4 w-36 rounded-xs sm:block" />
+          <Skeleton className="h-7 w-7 rounded-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function InvitationStatusTable({
   invites,
   isLoading,
   revokingId,
   onRevoke,
 }: InvitationStatusTableProps) {
-  if (isLoading) {
-    return (
-      <div className="admin-table-card" role="status" aria-label="Loading invitations">
-        {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="flex items-center justify-between px-3 py-3">
-            <Skeleton className="h-4 w-32 rounded-xs" />
-            <Skeleton className="h-4 w-44 rounded-xs" />
-            <Skeleton className="h-4 w-36 rounded-xs" />
-            <Skeleton className="h-7 w-16 rounded-xs" />
-          </div>
-        ))}
-      </div>
-    );
-  }
+  const columns: DataTableColumn<PendingAdminInvite>[] = [
+    {
+      id: 'name',
+      header: 'Invitee',
+      sortValue: (invite) => invite.fullName.toLowerCase(),
+      render: (invite) => (
+        <>
+          <div className="font-medium text-card-foreground">{invite.fullName}</div>
+          <div className="font-mono text-xs text-muted">{invite.email}</div>
+        </>
+      ),
+    },
+    {
+      id: 'expires',
+      header: 'Expires',
+      hideBelow: 'sm',
+      nowrap: true,
+      muted: true,
+      sortValue: (invite) => new Date(invite.expiresAt).getTime() || 0,
+      render: (invite) => formatExpiry(invite.expiresAt),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      srOnlyHeader: true,
+      align: 'end',
+      render: (invite) => (
+        <IconButton
+          icon="block"
+          tone="danger"
+          label={`Revoke invitation for ${invite.fullName}`}
+          disabled={revokingId === invite.id}
+          isLoading={revokingId === invite.id}
+          onClick={() => onRevoke(invite)}
+        />
+      ),
+    },
+  ];
+  const table = useClientTable(invites ?? [], columns);
+
+  if (isLoading) return <InvitationStatusTableSkeleton />;
 
   if (!invites || invites.length === 0) {
-    return (
-      <div className="admin-table-card">
-        <EmptyState title="No pending invitations." />
-      </div>
-    );
+    return <EmptyState icon="email" title="No pending invitations" />;
   }
 
   return (
-    <div className="admin-table-card">
-      <table className="admin-table">
-        <thead>
-          <tr>
-            <th scope="col">Full name</th>
-            <th scope="col">Email</th>
-            <th scope="col">Expires</th>
-            <th scope="col" className="admin-table__actions">
-              <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {invites.map((invite) => (
-            <tr key={invite.id}>
-              <td className="admin-table__strong">{invite.fullName}</td>
-              <td>{invite.email}</td>
-              <td>{formatExpiry(invite.expiresAt)}</td>
-              <td className="admin-table__actions">
-                <Button
-                  type="button"
-                  variant="danger"
-                  size="sm"
-                  onClick={() => onRevoke(invite)}
-                  disabled={revokingId === invite.id}
-                  isLoading={revokingId === invite.id}
-                >
-                  Revoke
-                </Button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <DataTable
+        label="Pending invitations"
+        rows={table.rows}
+        rowKey={(invite) => invite.id}
+        columns={table.columns}
+        sort={table.sort}
+      />
+      <Pagination {...table.pagination} />
+    </>
   );
 }
