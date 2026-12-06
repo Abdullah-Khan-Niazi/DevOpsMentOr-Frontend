@@ -1,0 +1,148 @@
+/* Floating action button + speed dial. Tokens and motion roles only:
+   trigger press/lift = --motion-press / --motion-lift, icon turn = --motion-icon,
+   dial items = --motion-sheet enter with --stagger-step, --motion-sheet-exit on close.
+   Reduced motion is handled by the global override in globals.css. */
+.fab {
+  position: fixed;
+  right: max(var(--space-6), env(safe-area-inset-right));
+  bottom: max(var(--space-6), env(safe-area-inset-bottom));
+  z-index: var(--z-floating);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+.fab > * {
+  pointer-events: auto;
+}
+
+/* ─── Trigger ─────────────────────────────────────────────────────────────── */
+.fab__main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 0.0625rem solid color-mix(in srgb, var(--ink-deep) 35%, transparent);
+  border-radius: var(--radius-xl);
+  background-color: var(--ink);
+  color: var(--pearl-100);
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow:
+    0 0.125rem 0.25rem color-mix(in srgb, var(--ink) 14%, transparent),
+    0 0.5rem 1rem color-mix(in srgb, var(--ink) 12%, transparent),
+    0 1rem 2rem color-mix(in srgb, var(--ink) 8%, transparent),
+    inset 0 0.0625rem 0 color-mix(in srgb, var(--pearl-100) 16%, transparent);
+  transition:
+    translate var(--motion-lift),
+    scale var(--motion-press),
+    border-radius var(--motion-shape),
+    box-shadow var(--motion-color),
+    background-color var(--motion-color);
+}
+.fab__main:hover {
+  translate: 0 calc(var(--lift-y) * 2);
+}
+.fab__main:active {
+  translate: 0 0;
+  scale: var(--press-scale);
+  border-radius: var(--radius-lg);
+  background-color: var(--ink-deep);
+}
+.fab__main:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.fab__main--extended {
+  width: auto;
+  padding-inline: var(--space-5) var(--space-6);
+  font-size: var(--text-body-s);
+  font-weight: 600;
+}
+.fab__main-icon {
+  display: inline-flex;
+  transition: rotate var(--motion-icon);
+}
+.fab[data-open] .fab__main-icon {
+  rotate: 45deg;
+}
+
+/* ─── Speed dial ──────────────────────────────────────────────────────────── */
+.fab__menu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fab__menu[hidden] {
+  display: none;
+}
+.fab__menu > li {
+  animation: fab-item-in var(--motion-sheet) both;
+  animation-delay: calc(var(--fab-i, 0) * var(--stagger-step));
+}
+
+.fab__action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  border: 0.0625rem solid var(--paper-line);
+  border-radius: var(--radius-full);
+  background-color: var(--pearl-100);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-body-s);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: var(--shadow-md);
+  transition:
+    translate var(--motion-lift),
+    scale var(--motion-press),
+    border-color var(--motion-color);
+}
+.fab__action:hover {
+  translate: calc(var(--lift-y) * 2) 0;
+  border-color: var(--paper-line-strong);
+}
+.fab__action:active {
+  scale: var(--press-scale);
+}
+.fab__action:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.fab__action[data-tone='danger'] {
+  color: var(--color-error);
+}
+.fab__action-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-full);
+  background-color: var(--paper-dim);
+}
+
+@keyframes fab-item-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--space-3);
+    scale: 0.92;
+  }
+}
+
+@media (max-width: 767px) {
+  .fab {
+    right: max(var(--space-4), env(safe-area-inset-right));
+    bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  }
+}
