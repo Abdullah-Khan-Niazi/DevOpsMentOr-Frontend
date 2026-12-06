@@ -1,12 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/shared/constants';
-import type { ApiError, PaginatedResponse } from '@/shared/types';
+import type { ApiError } from '@/shared/types';
 import { usersService } from '../services';
-import type { User } from '../types';
+import type { UserListPage, UserListParams } from '../types';
 
-export function useUsers() {
-  return useQuery<PaginatedResponse<User>, ApiError>({
-    queryKey: QUERY_KEYS.users.all,
-    queryFn: () => usersService.getUsers(),
+export function useUsers(params: UserListParams = { page: 1 }) {
+  return useQuery<UserListPage, ApiError>({
+    queryKey: [...QUERY_KEYS.users.all, JSON.stringify(params)],
+    queryFn: () => usersService.getUsers(params),
+    placeholderData: keepPreviousData,
   });
 }
