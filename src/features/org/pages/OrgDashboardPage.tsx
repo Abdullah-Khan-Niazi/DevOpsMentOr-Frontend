@@ -1,38 +1,32 @@
 import { useState, useMemo } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import {
-  Button,
   Callout,
+  DataToolbar,
   DatabaseView,
   ErrorState,
+  Fab,
   NotionPage,
   NotionTitle,
   OrgDashboardSkeleton,
+  Pagination,
   ProgressBar,
   PropertyList,
   SearchInput,
   Select,
   StatBlocks,
-  TabPanel,
-  TabSwitcher,
+  ToggleBlock,
   type DatabaseColumn,
-  type TabSwitcherItem,
+  type FabAction,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
-import { useUrlState } from '@/shared/hooks';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { useMyOrg, useOrgClasses, useOrgUsers } from '../hooks';
 import type { ClassDto, OrgUserDto } from '../types';
 import { NewCohortDrawer, OrgInviteDrawer, OrgMemberDetailDrawer } from '../components';
 import { safeHttpUrl } from '@/shared/utils';
 
-const TAB_IDS = ['cohorts', 'members'] as const;
-type OrgDashboardTab = (typeof TAB_IDS)[number];
-
-const TABS: ReadonlyArray<TabSwitcherItem<OrgDashboardTab>> = [
-  { id: 'cohorts', label: 'Cohorts', icon: 'classes' },
-  { id: 'members', label: 'Organization members', icon: 'users' },
-];
+const MEMBERS_PAGE_SIZE = 10;
 
 const ROLE_FILTER_OPTIONS = [
   { value: 'all', label: 'All roles' },
@@ -41,7 +35,7 @@ const ROLE_FILTER_OPTIONS = [
   { value: 'org_admin', label: 'Admins' },
 ];
 
-const COHORTS_FROM_URL = '/org/dashboard?tab=cohorts';
+const COHORTS_FROM_URL = '/org/dashboard';
 
 /** F3 contract §09 SCR-F3-03: org workspace dashboard with NothingOS aesthetic. */
 export function OrgDashboardPage() {
@@ -66,17 +60,6 @@ export function OrgDashboardPage() {
     ].includes(p),
   );
   const canViewSettings = canManageOrg;
-
-  // Active tab lives in the URL. Professors do not receive the org-directory
-  // tab; only org admins may see organization members.
-  const [urlTab, setUrlTab] = useUrlState<OrgDashboardTab>('tab', TAB_IDS, 'cohorts');
-  const activeTab: OrgDashboardTab = canManageOrg ? urlTab : 'cohorts';
-  const tabs = canManageOrg ? TABS : TABS.slice(0, 1);
-
-  const setActiveTab = (tabId: OrgDashboardTab) => {
-    if (tabId === 'members' && !canManageOrg) return;
-    setUrlTab(tabId);
-  };
 
   // Drawer states bound to search parameters for seamless back button support
   const activeDrawer = searchParams.get('drawer'); // 'cohort' | 'invite' | null
@@ -123,6 +106,7 @@ export function OrgDashboardPage() {
   const [memberSearch, setMemberSearch] = useState('');
   type MemberRoleFilter = 'all' | 'org_student' | 'professor' | 'org_admin';
   const [memberRoleFilter, setMemberRoleFilter] = useState<MemberRoleFilter>('all');
+  const [memberPage, setMemberPage] = useState(1);
 
   const cohorts = useMemo<ClassDto[]>(
     () => classesQuery.data?.data ?? [],
@@ -195,6 +179,7 @@ export function OrgDashboardPage() {
     {
       id: 'professor',
       header: 'Lead professor',
+      hideBelow: 'md',
       sortValue: (c) => c.professorName ?? '',
       render: (c) => c.professorName ?? <span className="text-muted">Unassigned</span>,
     },
@@ -223,6 +208,7 @@ export function OrgDashboardPage() {
     {
       id: 'created',
       header: 'Provisioned',
+      hideBelow: 'lg',
       alignEnd: true,
       sortValue: (c) => new Date(c.createdAt).getTime(),
       render: (c) => new Date(c.createdAt).toLocaleDateString(),
@@ -250,15 +236,23 @@ export function OrgDashboardPage() {
         </button>
       ),
     },
-    { id: 'role', header: 'Role', sortValue: (m) => m.role, render: (m) => roleLabel(m.role) },
+    {
+      id: 'role',
+      header: 'Role',
+      hideBelow: 'sm',
+      sortValue: (m) => m.role,
+      render: (m) => roleLabel(m.role),
+    },
     {
       id: 'classes',
       header: 'Assigned cohorts',
+      hideBelow: 'lg',
       render: (m) => (m.classes.length > 0 ? m.classes.map((c) => c.className).join(', ') : '-'),
     },
     {
       id: 'modules',
       header: 'Modules done',
+      hideBelow: 'md',
       alignEnd: true,
       sortValue: (m) => m.completedModules,
       render: (m) => m.completedModules,
@@ -266,106 +260,48 @@ export function OrgDashboardPage() {
     {
       id: 'joined',
       header: 'Joined',
+      hideBelow: 'xl',
       alignEnd: true,
       sortValue: (m) => new Date(m.enrolledAt).getTime(),
       render: (m) => new Date(m.enrolledAt).toLocaleDateString(),
     },
   ];
 
+  const memberPages = Math.max(1, Math.ceil(filteredMembers.length / MEMBERS_PAGE_SIZE));
+  const pagedMembers = filteredMembers.slice(
+    (memberPage - 1) * MEMBERS_PAGE_SIZE,
+    memberPage * MEMBERS_PAGE_SIZE,
+  );
+  const openSeats = Math.max(0, totalCapacity - org.stats.studentCount);
+  const fabActions: FabAction[] = [
+    ...(canCreateCohort
+      ? [{ id: 'cohort', label: 'New cohort', icon: 'classes' as const, onClick: openCohortDrawer }]
+      : []),
+    ...(canInvite
+      ? [
+          {
+            id: 'invite',
+            label: 'Invite users',
+            icon: 'person-add' as const,
+            onClick: openInviteDrawer,
+          },
+        ]
+      : []),
+    ...(canViewSettings
+      ? [
+          {
+            id: 'settings',
+            label: 'Organization settings',
+            icon: 'settings' as const,
+            href: ROUTES.ORG_SETTINGS,
+          },
+        ]
+      : []),
+  ];
+
   return (
     <NotionPage>
-      <NotionTitle
-        icon="organization"
-        title={org.name}
-        description={[
-          org.industry,
-          org.emailDomain ? `@${org.emailDomain} restricted` : 'Open enrollment',
-        ]
-          .filter(Boolean)
-          .join(', ')}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {canCreateCohort ? (
-              <Button variant="primary" size="sm" iconName="plus" onClick={openCohortDrawer}>
-                New cohort
-              </Button>
-            ) : null}
-            {canInvite ? (
-              <Button variant="secondary" size="sm" onClick={openInviteDrawer}>
-                Invite users
-              </Button>
-            ) : null}
-            {canViewSettings ? (
-              <Button variant="ghost" size="sm" href={ROUTES.ORG_SETTINGS}>
-                Organization settings
-              </Button>
-            ) : null}
-          </div>
-        }
-      />
-
-      <PropertyList
-        items={[
-          {
-            label: 'Verification',
-            icon: 'verified',
-            value: org.isVerified ? 'Verified' : 'Not verified',
-          },
-          ...(logo
-            ? [
-                {
-                  label: 'Logo',
-                  icon: 'image' as const,
-                  value: (
-                    <img
-                      src={logo}
-                      alt={`${org.name} logo`}
-                      width={32}
-                      height={32}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-8 w-8 object-contain"
-                    />
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
-
-      <StatBlocks
-        items={[
-          {
-            label: 'Active cohorts',
-            value: org.stats.classCount,
-            onClick: () => setActiveTab('cohorts'),
-          },
-          {
-            label: 'Enrolled students',
-            value: org.stats.studentCount,
-            onClick: canManageOrg
-              ? () => {
-                  setActiveTab('members');
-                  setMemberRoleFilter('org_student');
-                }
-              : undefined,
-          },
-          {
-            label: 'Professors',
-            value: org.stats.professorCount,
-            onClick: canManageOrg
-              ? () => {
-                  setActiveTab('members');
-                  setMemberRoleFilter('professor');
-                }
-              : undefined,
-          },
-          {
-            label: 'Seat utilization',
-            value: totalCapacity > 0 ? `${utilizationRate}%` : 'Nominal',
-          },
-        ]}
-      />
+      <NotionTitle icon="organization" title={org.name} />
 
       {totalCapacity > 0 && utilizationRate >= 90 ? (
         <Callout icon="warning" tone="warning" title="Seats are almost full">
@@ -374,18 +310,36 @@ export function OrgDashboardPage() {
         </Callout>
       ) : null}
 
-      <TabSwitcher
-        items={tabs}
-        value={activeTab}
-        onChange={setActiveTab}
-        ariaLabel="Organization dashboard sections"
-        idPrefix="org-dashboard"
+      <StatBlocks
+        items={[
+          {
+            label: 'Active cohorts',
+            value: org.stats.classCount,
+            hint: totalCapacity > 0 ? `${totalCapacity} seats in total` : undefined,
+            href: ROUTES.ORG_CLASSES,
+          },
+          {
+            label: 'Enrolled students',
+            value: org.stats.studentCount,
+            hint: canManageOrg ? 'Open progress' : undefined,
+            href: canManageOrg ? ROUTES.ORG_STUDENTS_PROGRESS : undefined,
+          },
+          {
+            label: 'Professors',
+            value: org.stats.professorCount,
+            href: canManageOrg ? ROUTES.ORG_PROFESSORS : undefined,
+          },
+          {
+            label: 'Seat utilization',
+            value: totalCapacity > 0 ? `${utilizationRate}%` : 'No limit',
+            hint: totalCapacity > 0 ? `${openSeats} seats open` : undefined,
+            tone: totalCapacity > 0 && utilizationRate >= 90 ? 'warning' : 'neutral',
+          },
+        ]}
       />
 
-      <TabPanel idPrefix="org-dashboard" id="cohorts" active={activeTab === 'cohorts'}>
+      <ToggleBlock title="Cohorts" icon="classes" count={cohorts.length}>
         <DatabaseView
-          title="Cohorts"
-          icon="classes"
           rows={cohorts}
           rowKey={(c) => c.classId}
           columns={cohortColumns}
@@ -411,42 +365,95 @@ export function OrgDashboardPage() {
           addLabel={canCreateCohort ? 'New cohort' : undefined}
           onAdd={canCreateCohort ? openCohortDrawer : undefined}
         />
-      </TabPanel>
+      </ToggleBlock>
 
-      <TabPanel idPrefix="org-dashboard" id="members" active={activeTab === 'members'}>
-        <div className="grid gap-4">
-          <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
-            <div className="max-w-md grow">
+      {canManageOrg ? (
+        <ToggleBlock title="Members" icon="users" count={allMembers.length}>
+          <div className="grid gap-3">
+            <DataToolbar>
               <SearchInput
-                label="Search members"
-                placeholder="Search member name, email, or username…"
+                size="sm"
+                className="min-w-0 flex-1 basis-56"
+                label="Search member name, email, or username"
                 value={memberSearch}
-                onValueChange={setMemberSearch}
+                onValueChange={(next) => {
+                  setMemberSearch(next);
+                  setMemberPage(1);
+                }}
               />
-            </div>
-            <Select
-              aria-label="Filter by role"
-              size="sm"
-              inline
-              options={ROLE_FILTER_OPTIONS}
-              value={memberRoleFilter}
-              onChange={(e) => setMemberRoleFilter(e.target.value as MemberRoleFilter)}
+              <Select
+                aria-label="Filter by role"
+                size="sm"
+                inline
+                options={ROLE_FILTER_OPTIONS}
+                value={memberRoleFilter}
+                onChange={(e) => {
+                  setMemberRoleFilter(e.target.value as MemberRoleFilter);
+                  setMemberPage(1);
+                }}
+              />
+            </DataToolbar>
+            <DatabaseView
+              rows={pagedMembers}
+              rowKey={(m) => m.userId}
+              columns={memberColumns}
+              onRowClick={(m) => openMemberDetail(m.userId)}
+              loading={orgUsersQuery.isLoading}
+              emptyTitle={memberSearch ? 'No matching members' : 'No organization members found'}
+              addLabel={canInvite ? 'Invite users' : undefined}
+              onAdd={canInvite ? openInviteDrawer : undefined}
+            />
+            <Pagination
+              page={memberPage}
+              pageSize={MEMBERS_PAGE_SIZE}
+              total={filteredMembers.length}
+              totalPages={memberPages}
+              onPageChange={setMemberPage}
             />
           </div>
-          <DatabaseView
-            title="Organization members"
-            icon="users"
-            rows={filteredMembers}
-            rowKey={(m) => m.userId}
-            columns={memberColumns}
-            onRowClick={(m) => openMemberDetail(m.userId)}
-            loading={orgUsersQuery.isLoading}
-            emptyTitle={memberSearch ? 'No matching members' : 'No organization members found'}
-            addLabel={canInvite ? 'Invite users' : undefined}
-            onAdd={canInvite ? openInviteDrawer : undefined}
-          />
-        </div>
-      </TabPanel>
+        </ToggleBlock>
+      ) : null}
+
+      <ToggleBlock title="About this organization" icon="info" defaultOpen={false}>
+        <PropertyList
+          items={[
+            {
+              label: 'Verification',
+              icon: 'verified',
+              value: org.isVerified ? 'Verified' : 'Not verified',
+            },
+            ...(org.industry
+              ? [{ label: 'Industry', icon: 'organization' as const, value: org.industry }]
+              : []),
+            {
+              label: 'Enrollment',
+              icon: 'lock',
+              value: org.emailDomain ? `Restricted to @${org.emailDomain}` : 'Open enrollment',
+            },
+            ...(logo
+              ? [
+                  {
+                    label: 'Logo',
+                    icon: 'image' as const,
+                    value: (
+                      <img
+                        src={logo}
+                        alt={`${org.name} logo`}
+                        width={32}
+                        height={32}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-8 w-8 object-contain"
+                      />
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </ToggleBlock>
+
+      <Fab label="Organization actions" actions={fabActions} />
 
       <NewCohortDrawer
         isOpen={activeDrawer === 'cohort'}

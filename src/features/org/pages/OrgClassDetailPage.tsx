@@ -2,13 +2,17 @@ import { useState, useMemo } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Button,
-  Card,
+  Callout,
+  NotionPage,
+  NotionTitle,
+  PropertyList,
+  StatBlocks,
+  DataToolbar,
   ConfirmDialog,
   CopyButton,
   ErrorState,
   Input,
   LoadingState,
-  PageHeader,
   Pagination,
   SearchInput,
   Select,
@@ -71,6 +75,7 @@ const CLASS_TAB_ITEMS: ReadonlyArray<TabSwitcherItem<ClassTab>> = [
 ];
 const ROSTER_PAGE_SIZE = 20;
 const INVITES_PAGE_SIZE = 20;
+const PROGRESS_PAGE_SIZE = 20;
 
 function sortStudents<
   T extends {
@@ -142,10 +147,8 @@ function ClassSettingsCard({ klass, canManage, update }: ClassSettingsCardProps)
   };
 
   return (
-    <Card className="p-6 space-y-5">
-      <div>
-        <h3 className="text-base font-semibold text-card-foreground">Cohort settings</h3>
-      </div>
+    <section className="grid max-w-3xl gap-5">
+      <h3 className="m-0 text-base font-semibold text-card-foreground">Cohort settings</h3>
 
       {canManage ? (
         <div className="space-y-4">
@@ -198,7 +201,7 @@ function ClassSettingsCard({ klass, canManage, update }: ClassSettingsCardProps)
       ) : (
         <p className="text-sm text-muted">You do not have permission to edit this cohort.</p>
       )}
-    </Card>
+    </section>
   );
 }
 
@@ -323,27 +326,37 @@ export function OrgClassDetailPage() {
     () => sortStudents(classProgress.data?.students ?? [], progressSort),
     [classProgress.data, progressSort],
   );
+  const [progressPage, setProgressPage] = useState(1);
+  const progressTotalPages = Math.max(
+    1,
+    Math.ceil(sortedProgressStudents.length / PROGRESS_PAGE_SIZE),
+  );
+  const currentProgressPage = Math.min(progressPage, progressTotalPages);
+  const pagedProgressStudents = sortedProgressStudents.slice(
+    (currentProgressPage - 1) * PROGRESS_PAGE_SIZE,
+    currentProgressPage * PROGRESS_PAGE_SIZE,
+  );
 
   if (detail.isLoading) {
     return (
-      <div>
-        <PageHeader title="Class" onBack={handleBack} />
+      <NotionPage>
+        <NotionTitle icon="classes" title="Class" />
         <LoadingState
           stages={['Loading cohort', 'Fetching roster and assignments', 'Almost ready']}
         />
-      </div>
+      </NotionPage>
     );
   }
 
   if (detail.isError || !detail.data) {
     return (
-      <div>
-        <PageHeader title="Class" onBack={handleBack} />
+      <NotionPage>
+        <NotionTitle icon="classes" title="Class" />
         <ErrorState
           message={detail.error?.message ?? 'Unable to load this class.'}
           onRetry={() => void detail.refetch()}
         />
-      </div>
+      </NotionPage>
     );
   }
 
@@ -385,8 +398,16 @@ export function OrgClassDetailPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader title={klass.className} onBack={handleBack} />
+    <NotionPage>
+      <NotionTitle
+        icon="classes"
+        title={klass.className}
+        actions={
+          <Button variant="ghost" size="sm" iconName="arrow-left" onClick={handleBack}>
+            Back
+          </Button>
+        }
+      />
 
       <TabSwitcher
         items={CLASS_TAB_ITEMS}
@@ -398,86 +419,112 @@ export function OrgClassDetailPage() {
 
       {/* ─── Overview Tab ─── */}
       <TabPanel idPrefix="class-detail" id="overview" active={activeTab === 'overview'}>
-        <div className="grid gap-6 lg:grid-cols-2 items-start">
-          <Card className="space-y-4 p-5">
-            <h3 className="font-medium text-card-foreground">Details</h3>
-            <dl className="mt-3 space-y-2 text-sm">
-              <div className="flex justify-between">
-                <dt className="text-muted">Slug</dt>
-                <dd className="font-mono text-card-foreground">{klass.slug}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-muted">Max students</dt>
-                <dd className="text-card-foreground">{klass.maxStudents}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-muted">Enrolled</dt>
-                <dd className="text-card-foreground">{klass.studentCount}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-muted">Created</dt>
-                <dd className="text-card-foreground">
-                  {new Date(klass.createdAt).toLocaleDateString()}
-                </dd>
-              </div>
-            </dl>
-            <div>
-              <p className="text-xs text-muted">Description</p>
-              <p className="mt-1 text-sm text-card-foreground">
-                {klass.description || 'No description provided.'}
-              </p>
-            </div>
-          </Card>
-
-          <Card className="space-y-4 p-5">
-            <h3 className="font-medium text-card-foreground">Professor assignment</h3>
-            <div>
-              {canManageOrg ? (
-                <ProfessorAssignmentSelector
-                  professors={professors.query.data ?? []}
-                  currentProfessorUserId={klass.professorUserId}
-                  submitting={assignProfessor.isPending}
-                  onAssign={(professorUserId) =>
-                    assignProfessor.mutate(professorUserId, {
-                      onSuccess: () => toast.success('Professor assigned.'),
-                      onError: (error) => toast.error(error.message),
-                    })
-                  }
-                />
-              ) : (
-                <p className="text-sm text-card-foreground">
-                  {klass.professorName ?? 'No professor assigned yet.'}
-                </p>
-              )}
-            </div>
-          </Card>
+        <div className="grid gap-8">
+          <StatBlocks
+            items={[
+              {
+                label: 'Enrolled',
+                value: klass.studentCount,
+                hint: `${Math.max(0, klass.maxStudents - klass.studentCount)} of ${klass.maxStudents} seats open`,
+                tone:
+                  klass.maxStudents > 0 && klass.studentCount >= klass.maxStudents
+                    ? 'warning'
+                    : 'neutral',
+                onClick: () => setTab('students'),
+              },
+              {
+                label: 'Average progress',
+                value: classProgress.data
+                  ? `${Math.round(
+                      (classProgress.data.students ?? []).reduce(
+                        (n, st) => n + st.progressPercentage,
+                        0,
+                      ) / Math.max(1, (classProgress.data.students ?? []).length),
+                    )}%`
+                  : '–',
+                onClick: () => setTab('progress'),
+              },
+              {
+                label: 'Pending invitations',
+                value: invitations.data?.total ?? 0,
+                onClick: () => setTab('invitations'),
+              },
+            ]}
+          />
+          <PropertyList
+            items={[
+              {
+                label: 'Lead professor',
+                icon: 'person',
+                value: canManageOrg ? (
+                  <ProfessorAssignmentSelector
+                    professors={professors.query.data ?? []}
+                    currentProfessorUserId={klass.professorUserId}
+                    submitting={assignProfessor.isPending}
+                    onAssign={(professorUserId) =>
+                      assignProfessor.mutate(professorUserId, {
+                        onSuccess: () => toast.success('Professor assigned.'),
+                        onError: (error) => toast.error(error.message),
+                      })
+                    }
+                  />
+                ) : (
+                  (klass.professorName ?? 'No professor assigned yet')
+                ),
+              },
+              {
+                label: 'Slug',
+                icon: 'link',
+                value: <span className="font-mono">{klass.slug}</span>,
+              },
+              {
+                label: 'Created',
+                icon: 'calendar',
+                value: new Date(klass.createdAt).toLocaleDateString(),
+              },
+              {
+                label: 'Description',
+                icon: 'lesson',
+                value: klass.description || 'No description provided.',
+              },
+            ]}
+          />
         </div>
       </TabPanel>
 
       {/* ─── Students Tab ─── */}
       <TabPanel idPrefix="class-detail" id="students" active={activeTab === 'students'}>
-        <Card className="space-y-4 p-5">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div className="grow max-w-md">
-              <div className="flex gap-2">
-                <SearchInput
-                  label="Search students"
-                  placeholder="Name or email…"
-                  value={rosterDraft}
-                  onValueChange={setRosterDraft}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') applyRosterSearch();
-                  }}
-                  className="grow"
-                />
-                <Button variant="secondary" onClick={applyRosterSearch}>
-                  Search
-                </Button>
-              </div>
-            </div>
+        <div className="flex flex-col gap-4">
+          <DataToolbar>
+            <SearchInput
+              label="Search students by name or email"
+              size="sm"
+              className="min-w-0 flex-1 basis-56"
+              value={rosterDraft}
+              onValueChange={setRosterDraft}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') applyRosterSearch();
+              }}
+            />
+            <Button variant="secondary" size="sm" onClick={applyRosterSearch}>
+              Search
+            </Button>
+            {rosterSearch ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setRosterDraft('');
+                  setRosterSearch('');
+                  setRosterPage(1);
+                }}
+              >
+                Reset
+              </Button>
+            ) : null}
 
             {canInvite && (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="ml-auto flex flex-wrap items-center gap-2">
                 {eligibleOrgStudents.length > 0 && (
                   <div className="flex items-center gap-1.5">
                     <Select
@@ -517,7 +564,7 @@ export function OrgClassDetailPage() {
                 </Button>
               </div>
             )}
-          </div>
+          </DataToolbar>
 
           {roster.isError ? (
             <ErrorState
@@ -531,14 +578,17 @@ export function OrgClassDetailPage() {
                 isLoading={roster.isLoading}
                 canManage={canInvite}
                 onWithdraw={(userId) => setWithdrawTarget(userId)}
+                busy={roster.isPlaceholderData}
+                filtered={rosterSearch !== ''}
               />
-              {roster.data && roster.data.totalPages > 1 ? (
+              {roster.data ? (
                 <Pagination
                   page={roster.data.page}
                   pageSize={roster.data.pageSize}
                   total={roster.data.total}
                   totalPages={roster.data.totalPages}
                   onPageChange={setRosterPage}
+                  isLoading={roster.isPlaceholderData}
                 />
               ) : null}
             </>
@@ -555,7 +605,7 @@ export function OrgClassDetailPage() {
               message="Remove this student from the class? Their historical enrollment record is preserved."
             />
           )}
-        </Card>
+        </div>
       </TabPanel>
 
       {/* ─── Progress Tab ─── */}
@@ -577,15 +627,25 @@ export function OrgClassDetailPage() {
                 isLoading={classProgress.isLoading}
               />
 
-              <Card className="p-5">
+              <div>
                 <StudentProgressTable
-                  students={sortedProgressStudents}
+                  students={pagedProgressStudents}
                   isLoading={classProgress.isLoading}
                   sort={progressSort}
-                  onSortChange={setProgressSort}
+                  onSortChange={(next) => {
+                    setProgressSort(next);
+                    setProgressPage(1);
+                  }}
                   onSelectStudent={setSelectedProgressUserId}
                 />
-              </Card>
+                <Pagination
+                  page={currentProgressPage}
+                  pageSize={PROGRESS_PAGE_SIZE}
+                  total={sortedProgressStudents.length}
+                  totalPages={progressTotalPages}
+                  onPageChange={setProgressPage}
+                />
+              </div>
 
               {selectedProgressUserId !== null ? (
                 <div id="cohort-student-progress-detail" className="mt-8">
@@ -604,20 +664,20 @@ export function OrgClassDetailPage() {
                     />
                   ) : (
                     <div className="space-y-6">
-                      <PageHeader
-                        title={studentDetail.data.student.fullName ?? 'Student'}
-                        actions={
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setSelectedProgressUserId(null)}
-                          >
-                            Close detail
-                          </Button>
-                        }
-                      />
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h3 className="m-0 text-lg font-semibold text-card-foreground">
+                          {studentDetail.data.student.fullName ?? 'Student'}
+                        </h3>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setSelectedProgressUserId(null)}
+                        >
+                          Close detail
+                        </Button>
+                      </div>
                       <CourseProgressCard course={studentDetail.data.course} isLoading={false} />
-                      <Card className="p-5">
+                      <section>
                         <h2 className="mb-3 text-sm font-semibold text-card-foreground">
                           Module breakdown
                         </h2>
@@ -625,13 +685,13 @@ export function OrgClassDetailPage() {
                           modules={studentDetail.data.modules}
                           isLoading={false}
                         />
-                      </Card>
-                      <Card className="p-5">
+                      </section>
+                      <section>
                         <h2 className="mb-3 text-sm font-semibold text-card-foreground">
                           Activity log
                         </h2>
                         <ActivityLogTable items={studentDetail.data.activity} isLoading={false} />
-                      </Card>
+                      </section>
                     </div>
                   )}
                 </div>
@@ -648,47 +708,43 @@ export function OrgClassDetailPage() {
 
       {/* ─── Invitations Tab ─── */}
       <TabPanel idPrefix="class-detail" id="invitations" active={activeTab === 'invitations'}>
-        <div className="space-y-6">
-          <Card className="p-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div>
-                <h3 className="text-base font-semibold text-card-foreground">Cohort invitations</h3>
-              </div>
-              <div className="flex items-center gap-2">
-                {canInvite && (
-                  <Button variant="primary" size="sm" iconName="plus" onClick={openInviteDrawer}>
-                    Invite students
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            {invitations.isError ? (
-              <ErrorState
-                message={invitations.error?.message ?? 'Unable to load invitations.'}
-                onRetry={() => void invitations.refetch()}
-              />
-            ) : (
-              <>
-                <InvitationStatusTable
-                  invitations={invitations.data?.data ?? []}
-                  isLoading={invitations.isLoading}
-                  canResend={canInvite}
-                  resendingId={resendingId}
-                  onResend={handleResend}
-                />
-                {invitations.data && invitations.data.totalPages > 1 ? (
-                  <Pagination
-                    page={invitations.data.page}
-                    pageSize={invitations.data.pageSize}
-                    total={invitations.data.total}
-                    totalPages={invitations.data.totalPages}
-                    onPageChange={setInvitesPage}
-                  />
-                ) : null}
-              </>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-base font-semibold text-card-foreground">Cohort invitations</h3>
+            {canInvite && (
+              <Button variant="primary" size="sm" iconName="plus" onClick={openInviteDrawer}>
+                Invite students
+              </Button>
             )}
-          </Card>
+          </div>
+
+          {invitations.isError ? (
+            <ErrorState
+              message={invitations.error?.message ?? 'Unable to load invitations.'}
+              onRetry={() => void invitations.refetch()}
+            />
+          ) : (
+            <>
+              <InvitationStatusTable
+                invitations={invitations.data?.data ?? []}
+                isLoading={invitations.isLoading}
+                canResend={canInvite}
+                resendingId={resendingId}
+                onResend={handleResend}
+                busy={invitations.isPlaceholderData}
+              />
+              {invitations.data ? (
+                <Pagination
+                  page={invitations.data.page}
+                  pageSize={invitations.data.pageSize}
+                  total={invitations.data.total}
+                  totalPages={invitations.data.totalPages}
+                  onPageChange={setInvitesPage}
+                  isLoading={invitations.isPlaceholderData}
+                />
+              ) : null}
+            </>
+          )}
         </div>
       </TabPanel>
 
@@ -703,41 +759,10 @@ export function OrgClassDetailPage() {
             update={update}
           />
 
-          {/* Academic Leadership & Professor Assignment */}
-          <Card className="p-6 space-y-4">
-            <div>
-              <h3 className="text-base font-semibold text-card-foreground">
-                Lead professor assignment
-              </h3>
-            </div>
-
-            <div>
-              {canManageOrg ? (
-                <ProfessorAssignmentSelector
-                  professors={professors.query.data ?? []}
-                  currentProfessorUserId={klass.professorUserId}
-                  submitting={assignProfessor.isPending}
-                  onAssign={(professorUserId) =>
-                    assignProfessor.mutate(professorUserId, {
-                      onSuccess: () => toast.success('Professor assigned to cohort.'),
-                      onError: (error) => toast.error(error.message),
-                    })
-                  }
-                />
-              ) : (
-                <p className="text-sm text-card-foreground font-mono">
-                  {klass.professorName ?? 'No professor assigned yet.'}
-                </p>
-              )}
-            </div>
-          </Card>
-
           {/* Reusable class code: students self-enroll without email invites. */}
           {canManage && (
-            <Card className="p-6 space-y-4">
-              <div>
-                <h3 className="text-base font-semibold text-card-foreground">Class join code</h3>
-              </div>
+            <section className="grid max-w-3xl gap-4">
+              <h3 className="m-0 text-base font-semibold text-card-foreground">Class join code</h3>
 
               {joinCode ? (
                 <div className="space-y-3">
@@ -777,34 +802,31 @@ export function OrgClassDetailPage() {
                   </Button>
                 </div>
               )}
-            </Card>
+            </section>
           )}
 
           {/* Danger zone */}
-          <Card className="p-6 space-y-4 border-error/40 bg-error/5">
-            <div>
-              <h3 className="text-base font-semibold text-error">Danger zone</h3>
+          <Callout icon="warning" tone="danger" title="Danger zone">
+            <div className="mt-3 grid gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span>Withdraw every student from this class.</span>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={klass.studentCount === 0}
+                  onClick={() => setWithdrawAllOpen(true)}
+                >
+                  Withdraw all students
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span>Delete the class and its roster.</span>
+                <Button variant="danger" size="sm" onClick={() => setDeleteClassOpen(true)}>
+                  Delete class
+                </Button>
+              </div>
             </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
-              <p className="text-sm font-semibold text-card-foreground">Withdraw all students</p>
-              <Button
-                variant="danger"
-                size="sm"
-                disabled={klass.studentCount === 0}
-                onClick={() => setWithdrawAllOpen(true)}
-              >
-                Withdraw all students
-              </Button>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <p className="text-sm font-semibold text-card-foreground">Delete class</p>
-              <Button variant="danger" size="sm" onClick={() => setDeleteClassOpen(true)}>
-                Delete class
-              </Button>
-            </div>
-          </Card>
+          </Callout>
         </div>
       </TabPanel>
 
@@ -875,7 +897,7 @@ export function OrgClassDetailPage() {
           confirmTextLabel={`Type "${klass.className}" to confirm deletion`}
         />
       )}
-    </div>
+    </NotionPage>
   );
 }
 

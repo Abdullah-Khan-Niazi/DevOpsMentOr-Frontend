@@ -11,10 +11,10 @@ export function OrgClassesPageSkeleton() {
           <Skeleton className="h-8 w-28 rounded-sm" />
         </div>
       </div>
-      <div className="flex w-full flex-col gap-4 rounded-lg border border-border p-6">
-        <Skeleton className="h-10 w-full max-w-md rounded-sm" />
+      <div className="flex w-full flex-col gap-4">
+        <Skeleton className="h-8 w-full rounded-sm" />
         {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="flex items-center gap-4">
+          <div key={i} className="flex items-center gap-4 px-3 py-1.5">
             <div className="flex w-1/3 flex-col gap-1.5">
               <Skeleton className="h-4 w-2/3 rounded-xs" />
               <Skeleton className="h-3 w-1/3 rounded-xs" />

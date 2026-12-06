@@ -2,33 +2,101 @@ import { useState, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Button,
-  Card,
+  DataTable,
+  DataToolbar,
   EmptyState,
   ErrorState,
   PageHeader,
   Pagination,
   ProgressBar,
   SearchInput,
+  type DataTableColumn,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
+import { useDebounce } from '@/shared/hooks';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { useOrgClasses } from '../hooks';
 import type { ClassDto } from '../types';
 import { NewCohortDrawer, OrgInviteDrawer } from '../components';
 import { OrgClassesPageSkeleton } from './OrgClassesPageSkeleton';
 
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 20;
 
-/** Row clicks skip presses on a nested link or button, which navigate on their own. */
-function isNestedControl(target: EventTarget) {
-  return target instanceof Element && target.closest('a, button') !== null;
+function detailPath(cohort: ClassDto): string {
+  return ROUTES.ORG_CLASS_DETAIL.replace(':classId', String(cohort.classId));
 }
+
+const columns: DataTableColumn<ClassDto>[] = [
+  {
+    id: 'cohort',
+    header: 'Cohort',
+    sortValue: (cohort) => cohort.className.toLowerCase(),
+    render: (cohort) => (
+      <Link
+        to={detailPath(cohort)}
+        state={{ fromUrl: ROUTES.ORG_CLASSES }}
+        className="block rounded-sm outline-none focus-visible:[box-shadow:var(--focus-ring)]"
+      >
+        <span className="block font-medium text-card-foreground">{cohort.className}</span>
+        <span className="font-mono text-xs text-muted">{cohort.slug}</span>
+      </Link>
+    ),
+  },
+  {
+    id: 'professor',
+    header: 'Lead professor',
+    hideBelow: 'md',
+    sortValue: (cohort) => (cohort.professorName ?? '').toLowerCase(),
+    render: (cohort) =>
+      cohort.professorName ? (
+        <span className="font-medium">{cohort.professorName}</span>
+      ) : (
+        <span className="font-mono text-xs italic text-muted">Unassigned</span>
+      ),
+  },
+  {
+    id: 'students',
+    header: 'Enrolled students',
+    sortValue: (cohort) => cohort.studentCount,
+    render: (cohort) => {
+      const percent =
+        cohort.maxStudents > 0
+          ? Math.min(100, Math.round((cohort.studentCount / cohort.maxStudents) * 100))
+          : 0;
+      return (
+        <div className="flex items-center gap-3">
+          <ProgressBar
+            value={percent}
+            label={`Enrolled students in ${cohort.className}`}
+            size="sm"
+            className="hidden w-28 sm:block"
+          />
+          <span className="whitespace-nowrap font-mono text-xs text-muted">
+            {cohort.studentCount} / {cohort.maxStudents}
+          </span>
+        </div>
+      );
+    },
+  },
+  {
+    id: 'createdAt',
+    header: 'Creation date',
+    hideBelow: 'lg',
+    align: 'end',
+    nowrap: true,
+    muted: true,
+    className: 'font-mono text-xs',
+    sortValue: (cohort) => new Date(cohort.createdAt).getTime(),
+    render: (cohort) => new Date(cohort.createdAt).toLocaleDateString(),
+  },
+];
 
 /** F3 contract §09 SCR-F3-05: Cohort workspace list and governance. */
 export function OrgClassesPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search.trim(), 350);
   const [page, setPage] = useState(1);
   const [inviteTargetCohortId, setInviteTargetCohortId] = useState<number | undefined>(undefined);
 
@@ -72,18 +140,19 @@ export function OrgClassesPage() {
     });
   };
 
-  const { data, isLoading, isError, error, refetch, isRefetching } = useOrgClasses({
-    search: search || undefined,
-    page,
-    pageSize: PAGE_SIZE,
-  });
+  const { data, isLoading, isError, error, refetch, isRefetching, isPlaceholderData } =
+    useOrgClasses({
+      search: debouncedSearch || undefined,
+      page,
+      pageSize: PAGE_SIZE,
+    });
 
   const cohorts = useMemo<ClassDto[]>(() => data?.data ?? [], [data?.data]);
 
   if (isLoading) return <OrgClassesPageSkeleton />;
 
   return (
-    <div className="space-y-6 w-full min-w-0 max-w-full">
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
       <PageHeader
         title="Cohorts"
         backTo={ROUTES.ORG_DASHBOARD}
@@ -103,119 +172,50 @@ export function OrgClassesPage() {
         }
       />
 
-      <Card className="p-6 space-y-4">
-        {/* Search bar */}
-        <div className="max-w-md">
-          <SearchInput
-            label="Search cohorts"
-            placeholder="Search by cohort name or slug…"
-            value={search}
-            onValueChange={(next) => {
-              setSearch(next);
-              setPage(1);
-            }}
+      <DataToolbar>
+        <SearchInput
+          label="Search by cohort name or slug"
+          size="sm"
+          className="min-w-0 flex-1 basis-56"
+          value={search}
+          onValueChange={(next) => {
+            setSearch(next);
+            setPage(1);
+          }}
+        />
+      </DataToolbar>
+
+      {isError ? (
+        <ErrorState error={error} onRetry={() => void refetch()} retrying={isRefetching} />
+      ) : cohorts.length === 0 ? (
+        <EmptyState
+          icon="classes"
+          title={search ? 'No matching cohorts found' : 'No cohorts provisioned yet'}
+        />
+      ) : (
+        <>
+          <DataTable
+            label="Cohorts"
+            rows={cohorts}
+            rowKey={(cohort) => cohort.classId}
+            columns={columns}
+            onRowClick={(cohort) =>
+              navigate(detailPath(cohort), { state: { fromUrl: ROUTES.ORG_CLASSES } })
+            }
+            busy={isPlaceholderData}
           />
-        </div>
-
-        {isError ? (
-          <ErrorState
-            message={error?.message ?? 'Unable to load cohorts.'}
-            onRetry={() => void refetch()}
-            retrying={isRefetching}
-          />
-        ) : cohorts.length === 0 ? (
-          <EmptyState title={search ? 'No matching cohorts found' : 'No cohorts provisioned yet'} />
-        ) : (
-          <div className="w-full max-w-full overflow-x-auto">
-            <table className="w-full text-left text-sm border-collapse">
-              <thead>
-                <tr className="text-xs text-muted font-mono">
-                  <th className="px-4 py-3 font-medium">Cohort</th>
-                  <th className="px-4 py-3 font-medium">Lead professor</th>
-                  <th className="px-4 py-3 font-medium">Enrolled students</th>
-                  <th className="px-4 py-3 font-medium text-right">Creation date</th>
-                </tr>
-              </thead>
-              <tbody className="enter-stagger">
-                {cohorts.map((cohort) => {
-                  const percent =
-                    cohort.maxStudents > 0
-                      ? Math.min(100, Math.round((cohort.studentCount / cohort.maxStudents) * 100))
-                      : 0;
-
-                  const detailPath = ROUTES.ORG_CLASS_DETAIL.replace(
-                    ':classId',
-                    String(cohort.classId),
-                  );
-
-                  return (
-                    <tr
-                      key={cohort.classId}
-                      onClick={(e) => {
-                        if (!isNestedControl(e.target)) {
-                          navigate(detailPath, { state: { fromUrl: ROUTES.ORG_CLASSES } });
-                        }
-                      }}
-                      className="cursor-pointer [transition:background-color_var(--motion-color)] hover:bg-(--surface-hover) active:bg-(--surface-pressed) focus-within:bg-(--surface-focus)"
-                    >
-                      <td className="px-4 py-3.5">
-                        <Link
-                          to={detailPath}
-                          state={{ fromUrl: ROUTES.ORG_CLASSES }}
-                          className="block"
-                        >
-                          <span className="font-semibold text-card-foreground block">
-                            {cohort.className}
-                          </span>
-                          <span className="text-xs text-muted font-mono">{cohort.slug}</span>
-                        </Link>
-                      </td>
-
-                      <td className="px-4 py-3.5 text-xs text-card-foreground">
-                        {cohort.professorName ? (
-                          <span className="font-medium">{cohort.professorName}</span>
-                        ) : (
-                          <span className="text-muted italic font-mono">Unassigned</span>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <ProgressBar
-                            value={percent}
-                            label={`Enrolled students in ${cohort.className}`}
-                            size="sm"
-                            className="w-28"
-                          />
-                          <span className="text-xs text-muted font-mono whitespace-nowrap">
-                            {cohort.studentCount} / {cohort.maxStudents}
-                          </span>
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5 text-right text-xs text-muted font-mono">
-                        {new Date(cohort.createdAt).toLocaleDateString()}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {data && data.totalPages > 1 ? (
-          <div className="pt-4">
+          {data ? (
             <Pagination
               page={data.page}
               pageSize={data.pageSize}
               total={data.total}
               totalPages={data.totalPages}
-              onPageChange={(p) => setPage(p)}
+              onPageChange={setPage}
+              isLoading={isPlaceholderData}
             />
-          </div>
-        ) : null}
-      </Card>
+          ) : null}
+        </>
+      )}
 
       {/* Slide-over Drawers */}
       <NewCohortDrawer
