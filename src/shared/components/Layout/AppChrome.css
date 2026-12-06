@@ -60,7 +60,7 @@
   gap: var(--space-6);
   width: 100%;
   height: var(--space-16);
-  padding-inline: var(--gutter);
+  padding-inline: var(--gutter-app);
 }
 
 .app-chrome__topbar .logo--full {
@@ -245,7 +245,7 @@
   justify-content: center;
   gap: var(--space-2);
   width: 100%;
-  padding: var(--space-2) var(--gutter);
+  padding: var(--space-2) var(--gutter-app);
   background-color: var(--ink);
   color: var(--pearl-100);
   font-size: var(--text-body-s);
@@ -972,9 +972,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-1);
   padding: var(--space-3) var(--space-4);
   flex-shrink: 0;
   background-color: var(--paper-dim);
+}
+.app-chrome__mobile-drawer-footer .app-chrome__profile {
+  flex: 1;
+  min-width: 0;
 }
 
 /* ─── Content ─────────────────────────────────────────────────────────────── */
@@ -988,14 +993,21 @@
   width: 100%;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: var(--space-8) var(--gutter) var(--space-16);
+  padding: var(--space-6) var(--gutter-app) var(--space-12);
 }
 
 @media (max-width: 767px) {
   .app-chrome__main {
-    padding: var(--space-4) var(--space-3) var(--space-12);
+    padding-bottom: var(--space-12);
     width: 100%;
     max-width: 100vw;
+  }
+}
+
+/* The fixed mobile header overlays main below 1024px: restate its offset after the base padding. */
+@media (max-width: 1023px) {
+  .app-chrome__main {
+    padding-top: calc(3.625rem + var(--space-4));
   }
 }
 
