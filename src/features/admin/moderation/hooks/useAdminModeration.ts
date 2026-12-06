@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/shared/constants';
 import { adminModerationService } from '../services';
 
@@ -7,6 +7,7 @@ export function useAdminReviews(status: 'pending' | 'approved' | 'all', page = 1
   const query = useQuery({
     queryKey: QUERY_KEYS.adminModeration.reviews(status, page),
     queryFn: () => adminModerationService.listReviews(status, page),
+    placeholderData: keepPreviousData,
     retry: false,
   });
 
@@ -30,6 +31,7 @@ export function useAdminComments(page = 1) {
   const query = useQuery({
     queryKey: QUERY_KEYS.adminModeration.comments(page),
     queryFn: () => adminModerationService.listComments(page),
+    placeholderData: keepPreviousData,
     retry: false,
   });
 
@@ -56,6 +58,7 @@ export function useAdminReports(
   const query = useQuery({
     queryKey: QUERY_KEYS.adminModeration.reports(status, page),
     queryFn: () => adminModerationService.listReports(status, page),
+    placeholderData: keepPreviousData,
     retry: false,
   });
 

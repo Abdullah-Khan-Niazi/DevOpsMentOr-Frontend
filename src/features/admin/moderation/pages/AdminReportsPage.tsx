@@ -1,14 +1,15 @@
 import '../styles/moderation-admin.css';
 import { useState } from 'react';
 import {
-  Button,
-  type ButtonStatus,
-  Card,
   ConfirmDialog,
+  DataTable,
   EmptyState,
   ErrorState,
+  IconButton,
   PageHeader,
+  Pagination,
   TabSwitcher,
+  type DataTableColumn,
   type TabSwitcherItem,
   toast,
 } from '@/shared/components';
@@ -16,6 +17,7 @@ import { useUrlState } from '@/shared/hooks';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { AdminReportsSkeleton } from './AdminReportsSkeleton';
 import { useAdminReports } from '../hooks/useAdminModeration';
+import { MODERATION_PAGE_SIZE } from '../services';
 import { ModerationStatus } from '../components/ModerationStatus';
 import { reportStatus } from '../components/moderationStatusInfo';
 import type { AdminReportDto } from '../types';
@@ -41,14 +43,6 @@ interface PendingReportAction {
   report: AdminReportDto;
 }
 
-function rowStatus(mutation: { status: string; variables: unknown }, id: number): ButtonStatus {
-  if (mutation.variables !== id) return 'idle';
-  if (mutation.status === 'pending') return 'loading';
-  if (mutation.status === 'success') return 'success';
-  if (mutation.status === 'error') return 'error';
-  return 'idle';
-}
-
 const CONSEQUENCE: Record<ReportAction, (report: AdminReportDto) => string> = {
   resolve: (report) =>
     `The report moves to the Resolved tab. The reported ${report.targetType} #${report.targetId} is not changed by this step.`,
@@ -56,10 +50,18 @@ const CONSEQUENCE: Record<ReportAction, (report: AdminReportDto) => string> = {
     `The report moves to the Dismissed tab and no action is taken on the reported ${report.targetType} #${report.targetId}.`,
 };
 
-export function AdminReportsPage() {
+/** `embedded`: rendered as a tab inside a hub page, which owns the title. */
+export function AdminReportsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [tab, setTab] = useUrlState<ReportTab>('tab', REPORT_TAB_IDS, 'pending');
   const [pending, setPending] = useState<PendingReportAction | null>(null);
-  const { query, resolve: resolveReport, dismiss: dismissReport } = useAdminReports(tab, 1);
+  const [page, setPage] = useState(1);
+  const [lastTab, setLastTab] = useState(tab);
+  if (lastTab !== tab) {
+    setLastTab(tab);
+    setPage(1);
+  }
+  const { query, resolve: resolveReport, dismiss: dismissReport } = useAdminReports(tab, page);
+  const busy = resolveReport.isPending || dismissReport.isPending;
 
   const runPending = (): Promise<void> => {
     if (!pending) return Promise.resolve();
@@ -71,9 +73,78 @@ export function AdminReportsPage() {
     });
   };
 
+  const columns: DataTableColumn<AdminReportDto>[] = [
+    {
+      id: 'report',
+      header: 'Report',
+      render: (report) => (
+        <>
+          <div className="font-medium text-card-foreground">{report.reportReason}</div>
+          {report.description ? (
+            <div className="line-clamp-2 text-xs text-muted">{report.description}</div>
+          ) : null}
+          <div className="text-xs text-muted">
+            By {report.reporter.fullName ?? `User ${report.reporter.userId}`}
+          </div>
+        </>
+      ),
+    },
+    {
+      id: 'target',
+      header: 'Target',
+      hideBelow: 'md',
+      nowrap: true,
+      muted: true,
+      className: 'font-mono text-xs',
+      sortValue: (report) => `${report.targetType}-${report.targetId}`,
+      render: (report) => `${report.targetType} #${report.targetId}`,
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      hideBelow: 'sm',
+      render: (report) => <ModerationStatus {...reportStatus(report.status)} />,
+    },
+    {
+      id: 'createdAt',
+      header: 'Reported',
+      hideBelow: 'lg',
+      nowrap: true,
+      muted: true,
+      sortValue: (report) => new Date(report.createdAt).getTime(),
+      render: (report) => new Date(report.createdAt).toLocaleString(),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      srOnlyHeader: true,
+      align: 'end',
+      nowrap: true,
+      render: (report) =>
+        report.status !== 'resolved' && report.status !== 'dismissed' ? (
+          <div className="flex items-center justify-end gap-1">
+            <IconButton
+              icon="check-circle"
+              label={`Resolve report #${report.reportId}`}
+              disabled={busy}
+              isLoading={resolveReport.isPending && resolveReport.variables === report.reportId}
+              onClick={() => setPending({ action: 'resolve', report })}
+            />
+            <IconButton
+              icon="x-circle"
+              label={`Dismiss report #${report.reportId}`}
+              disabled={busy}
+              isLoading={dismissReport.isPending && dismissReport.variables === report.reportId}
+              onClick={() => setPending({ action: 'dismiss', report })}
+            />
+          </div>
+        ) : null,
+    },
+  ];
+
   return (
     <div className="moderation-admin-page">
-      <PageHeader title="Report queue" />
+      {embedded ? null : <PageHeader title="Report queue" />}
 
       <TabSwitcher items={REPORT_TABS} value={tab} onChange={setTab} ariaLabel="Report status" />
 
@@ -87,63 +158,23 @@ export function AdminReportsPage() {
       ) : query.isLoading ? (
         <AdminReportsSkeleton />
       ) : query.data && query.data.data.length > 0 ? (
-        <div className="moderation-admin-page__list">
-          {query.data.data.map((report) => {
-            const actionable = report.status !== 'resolved' && report.status !== 'dismissed';
-            const busy = resolveReport.isPending || dismissReport.isPending;
-            return (
-              <Card key={report.reportId} className="moderation-item">
-                <div className="moderation-item__head">
-                  <span className="moderation-item__author">
-                    {report.reporter.fullName ?? `User ${report.reporter.userId}`}
-                  </span>
-                  <ModerationStatus {...reportStatus(report.status)} />
-                </div>
-                <p className="moderation-item__meta flex flex-wrap items-center gap-3">
-                  <span>
-                    {report.targetType} #{report.targetId}
-                  </span>
-                  <span>{report.reportReason}</span>
-                  <span>{new Date(report.createdAt).toLocaleString()}</span>
-                </p>
-                {report.description ? (
-                  <p className="moderation-item__content">{report.description}</p>
-                ) : null}
-                {actionable ? (
-                  <div className="moderation-item__actions">
-                    <Button
-                      size="sm"
-                      onClick={() => setPending({ action: 'resolve', report })}
-                      status={rowStatus(resolveReport, report.reportId)}
-                      statusLabels={{
-                        loading: 'Resolving…',
-                        success: 'Resolved',
-                        error: "Couldn't resolve",
-                      }}
-                      disabled={busy}
-                    >
-                      Resolve
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setPending({ action: 'dismiss', report })}
-                      status={rowStatus(dismissReport, report.reportId)}
-                      statusLabels={{
-                        loading: 'Dismissing…',
-                        success: 'Dismissed',
-                        error: "Couldn't dismiss",
-                      }}
-                      disabled={busy}
-                    >
-                      Dismiss
-                    </Button>
-                  </div>
-                ) : null}
-              </Card>
-            );
-          })}
-        </div>
+        <>
+          <DataTable
+            label="Reports"
+            rows={query.data.data}
+            rowKey={(report) => report.reportId}
+            columns={columns}
+            busy={query.isPlaceholderData}
+          />
+          <Pagination
+            page={query.data.page}
+            pageSize={MODERATION_PAGE_SIZE}
+            total={query.data.total}
+            totalPages={Math.ceil(query.data.total / MODERATION_PAGE_SIZE)}
+            onPageChange={setPage}
+            isLoading={query.isPlaceholderData}
+          />
+        </>
       ) : (
         <EmptyState icon="flag" title="No reports in this view" />
       )}
