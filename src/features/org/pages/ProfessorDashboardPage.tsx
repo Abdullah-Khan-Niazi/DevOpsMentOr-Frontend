@@ -111,7 +111,9 @@ export function ProfessorDashboardPage() {
   const studentTotal = myClasses.reduce((sum, c) => sum + c.studentCount, 0);
 
   const openProgress = (c: { classId: number }) =>
-    navigate(generatePath(ROUTES.PROFESSOR_CLASS_PROGRESS, { classId: String(c.classId) }));
+    navigate(
+      `${generatePath(ROUTES.ORG_CLASS_DETAIL, { classId: String(c.classId) })}?tab=progress`,
+    );
 
   const atRiskColumns: DatabaseColumn<AtRiskRow>[] = [
     {
@@ -139,11 +141,7 @@ export function ProfessorDashboardPage() {
 
   return (
     <NotionPage>
-      <NotionTitle
-        icon="classes"
-        title="Teaching"
-        description="Your classes, what needs review, and who needs a nudge."
-      />
+      <NotionTitle icon="classes" title="Teaching" />
 
       <StatBlocks
         loading={classesQuery.isLoading}
@@ -201,7 +199,7 @@ export function ProfessorDashboardPage() {
               icon: 'clock',
               title: `${a.courseTitle} in ${a.className}`,
               meta: `${a.overdueCount} overdue`,
-              href: generatePath(ROUTES.PROFESSOR_CLASS_PROGRESS, { classId: String(a.classId) }),
+              href: `${generatePath(ROUTES.ORG_CLASS_DETAIL, { classId: String(a.classId) })}?tab=progress`,
             }))}
           />
         )}

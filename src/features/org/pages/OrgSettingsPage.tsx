@@ -1,12 +1,14 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Button,
-  Card,
   ErrorState,
   Input,
   InlineAlert,
-  LoadingState,
-  PageHeader,
+  NotionPage,
+  NotionPageSkeleton,
+  NotionTitle,
+  PropertyList,
   Textarea,
   type ButtonStatus,
 } from '@/shared/components';
@@ -107,11 +109,40 @@ function OrgSettingsForm({
   };
 
   return (
-    <div className="w-full min-w-0">
-      <PageHeader title="Organization settings" backTo={ROUTES.ORG_DASHBOARD} />
+    <NotionPage>
+      <NotionTitle icon="settings" title="Organization settings" />
 
-      <Card className="space-y-4 p-6">
-        <h3 className="font-medium text-card-foreground">Organization details</h3>
+      <PropertyList
+        items={[
+          {
+            label: 'Workspace URL',
+            icon: 'link',
+            value: <span className="font-mono">{org.slug}</span>,
+          },
+          {
+            label: 'Verification',
+            icon: 'verified',
+            value: org.isVerified ? 'Verified by DevOpsMentor' : 'Not verified yet',
+          },
+          {
+            label: 'Created',
+            icon: 'calendar',
+            value: new Date(org.createdAt).toLocaleDateString(),
+          },
+          {
+            label: 'Seats and plan',
+            icon: 'card',
+            value: (
+              <Link to={ROUTES.BILLING} className="font-medium underline underline-offset-2">
+                Billing & seats
+              </Link>
+            ),
+          },
+        ]}
+      />
+
+      <section className="grid max-w-3xl gap-4">
+        <h2 className="m-0 text-lg font-semibold text-card-foreground">Organization details</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
             label="Name"
@@ -152,10 +183,10 @@ function OrgSettingsForm({
             Save details
           </Button>
         </div>
-      </Card>
+      </section>
 
-      <Card className="mt-4 space-y-4 p-6">
-        <h3 className="font-medium text-card-foreground">Email domain restriction</h3>
+      <section className="grid max-w-3xl gap-4">
+        <h2 className="m-0 text-lg font-semibold text-card-foreground">Enrollment</h2>
         <Input
           label="Domain"
           placeholder="example.edu"
@@ -179,8 +210,8 @@ function OrgSettingsForm({
             Save domain
           </Button>
         </div>
-      </Card>
-    </div>
+      </section>
+    </NotionPage>
   );
 }
 
@@ -189,28 +220,19 @@ export function OrgSettingsPage() {
   const { query, update, setEmailDomain } = useMyOrg();
 
   if (query.isLoading) {
-    return (
-      <div className="w-full min-w-0" aria-busy="true">
-        <PageHeader title="Organization settings" backTo={ROUTES.ORG_DASHBOARD} />
-        <Card className="p-6">
-          <LoadingState
-            stages={['Loading organization settings', 'Fetching email domains', 'Almost ready']}
-          />
-        </Card>
-      </div>
-    );
+    return <NotionPageSkeleton label="Loading organization settings" stats={0} sections={2} />;
   }
 
   if (query.isError || !query.data) {
     return (
-      <div>
-        <PageHeader title="Settings" />
+      <NotionPage>
+        <NotionTitle icon="settings" title="Organization settings" />
         <ErrorState
           message={query.error?.message ?? 'Unable to load organization settings.'}
           onRetry={() => void query.refetch()}
           retrying={query.isRefetching}
         />
-      </div>
+      </NotionPage>
     );
   }
 

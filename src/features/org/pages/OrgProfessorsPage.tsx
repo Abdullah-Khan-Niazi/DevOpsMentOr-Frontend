@@ -1,27 +1,42 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Button,
-  Card,
+  DataTable,
+  DataToolbar,
   EmptyState,
   ErrorState,
+  IconButton,
   PageHeader,
+  Pagination,
   SearchInput,
-  SortableHeader,
   TabSwitcher,
+  type DataTableColumn,
   type TabSwitcherItem,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
+import { useDebounce } from '@/shared/hooks';
 import { useAuthStore } from '@/features/auth/stores/authStore';
-import { useOrgUsers } from '../hooks';
+import { useOrgUsersPage } from '../hooks';
 import { OrgInviteDrawer, OrgMemberDetailDrawer } from '../components';
-import type { OrgUserDto } from '../types';
+import type { OrgUserDto, OrgUserListParams } from '../types';
 import { OrgProfessorsPageSkeleton } from './OrgProfessorsPageSkeleton';
 
 type MemberRoleTab = 'ALL' | 'PROFESSOR' | 'ORG_STUDENT' | 'ORG_ADMIN';
+type SortColumn = NonNullable<OrgUserListParams['sortBy']>;
 
-type SortColumn = 'fullName' | 'email' | 'role' | 'classes' | 'createdAt';
-type SortDirection = 'asc' | 'desc';
+const PAGE_SIZE = 20;
+
+const ROLE_FOR_TAB: Record<MemberRoleTab, OrgUserDto['role'] | undefined> = {
+  ALL: undefined,
+  PROFESSOR: 'professor',
+  ORG_STUDENT: 'org_student',
+  ORG_ADMIN: 'org_admin',
+};
+
+function roleLabel(role: OrgUserDto['role']): string {
+  return role === 'org_admin' ? 'Admin' : role === 'professor' ? 'Professor' : 'Student';
+}
 
 /**
  * F3 contract §09 SCR-F3-04: Students & Professors directory with
@@ -35,14 +50,29 @@ export function OrgProfessorsPage() {
     ),
   );
 
-  const orgUsersQuery = useOrgUsers();
-
   const [roleTab, setRoleTab] = useState<MemberRoleTab>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const search = useDebounce(searchQuery.trim(), 350);
+  const [page, setPage] = useState(1);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  const [sortCol, setSortCol] = useState<SortColumn>('name');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
-  const [sortCol, setSortCol] = useState<SortColumn>('fullName');
-  const [sortDir, setSortDir] = useState<SortDirection>('asc');
+  const [lastFilterKey, setLastFilterKey] = useState('ALL|');
+  const filterKey = `${roleTab}|${search}`;
+  if (filterKey !== lastFilterKey) {
+    setLastFilterKey(filterKey);
+    setPage(1);
+  }
+
+  const orgUsersQuery = useOrgUsersPage({
+    page,
+    pageSize: PAGE_SIZE,
+    role: ROLE_FOR_TAB[roleTab],
+    search: search || undefined,
+    sortBy: sortCol,
+    sortDir,
+  });
 
   const isInviteDrawerOpen = searchParams.get('drawer') === 'invite';
 
@@ -62,88 +92,91 @@ export function OrgProfessorsPage() {
     });
   };
 
-  const handleSort = (column: SortColumn) => {
-    if (sortCol === column) {
+  const handleSort = (column: string) => {
+    const next = column as SortColumn;
+    if (sortCol === next) {
       setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
-      setSortCol(column);
+      setSortCol(next);
       setSortDir('asc');
     }
+    setPage(1);
   };
 
-  const filteredMembers = useMemo(() => {
-    const list = orgUsersQuery.data ?? [];
-    return list.filter((m) => {
-      // Role filter
-      if (roleTab === 'PROFESSOR' && m.role !== 'professor') return false;
-      if (roleTab === 'ORG_STUDENT' && m.role !== 'org_student') return false;
-      if (roleTab === 'ORG_ADMIN' && m.role !== 'org_admin') return false;
-
-      // Text search
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const name = (m.fullName ?? '').toLowerCase();
-        const email = m.email.toLowerCase();
-        const username = (m.username ?? '').toLowerCase();
-        if (!name.includes(q) && !email.includes(q) && !username.includes(q)) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-  }, [orgUsersQuery.data, roleTab, searchQuery]);
-
-  const sortedMembers = useMemo(() => {
-    const sorted = [...filteredMembers];
-    sorted.sort((a, b) => {
-      let valA: string | number = '';
-      let valB: string | number = '';
-
-      switch (sortCol) {
-        case 'fullName':
-          valA = (a.fullName ?? a.email).toLowerCase();
-          valB = (b.fullName ?? b.email).toLowerCase();
-          break;
-        case 'email':
-          valA = a.email.toLowerCase();
-          valB = b.email.toLowerCase();
-          break;
-        case 'role':
-          valA = a.role;
-          valB = b.role;
-          break;
-        case 'classes':
-          valA = a.classes?.length ?? 0;
-          valB = b.classes?.length ?? 0;
-          break;
-        case 'createdAt':
-          valA = a.userId;
-          valB = b.userId;
-          break;
-      }
-
-      if (valA < valB) return sortDir === 'asc' ? -1 : 1;
-      if (valA > valB) return sortDir === 'asc' ? 1 : -1;
-      return 0;
-    });
-    return sorted;
-  }, [filteredMembers, sortCol, sortDir]);
-
-  const roleCounts = useMemo(() => {
-    const all = orgUsersQuery.data ?? [];
-    return {
-      all: all.length,
-      professors: all.filter((u) => u.role === 'professor').length,
-      students: all.filter((u) => u.role === 'org_student').length,
-      admins: all.filter((u) => u.role === 'org_admin').length,
-    };
-  }, [orgUsersQuery.data]);
+  const columns: DataTableColumn<OrgUserDto>[] = [
+    {
+      id: 'name',
+      header: 'Member',
+      sortable: true,
+      render: (member) => (
+        <>
+          <div className="font-medium text-card-foreground">
+            {member.fullName ?? member.username ?? '-'}
+          </div>
+          <div className="font-mono text-xs text-muted">{member.email}</div>
+        </>
+      ),
+    },
+    {
+      id: 'role',
+      header: 'Role',
+      sortable: true,
+      nowrap: true,
+      className: 'font-mono text-xs',
+      render: (member) => (
+        <span
+          className={
+            member.role === 'org_admin'
+              ? 'text-muted'
+              : member.role === 'professor'
+                ? 'font-semibold text-accent'
+                : 'text-card-foreground'
+          }
+        >
+          {roleLabel(member.role)}
+        </span>
+      ),
+    },
+    {
+      id: 'classes',
+      header: 'Assigned cohorts',
+      sortable: true,
+      hideBelow: 'md',
+      className: 'font-mono text-xs',
+      render: (member) =>
+        member.classes.length > 0 ? (
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {member.classes.map((c) => (
+              <span key={c.classId}>{c.className}</span>
+            ))}
+          </div>
+        ) : (
+          <span className="text-muted">-</span>
+        ),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      srOnlyHeader: true,
+      align: 'end',
+      render: (member) => (
+        <IconButton
+          icon="visibility"
+          label={`View ${member.fullName ?? member.email}`}
+          onClick={() => setSelectedUserId(member.userId)}
+        />
+      ),
+    },
+  ];
 
   if (orgUsersQuery.isLoading) return <OrgProfessorsPageSkeleton />;
 
+  const counts = orgUsersQuery.data?.roleCounts;
+  const members = orgUsersQuery.data?.data ?? [];
+  const filtersActive = searchQuery !== '' || roleTab !== 'ALL';
+
   return (
-    <div className="space-y-6 w-full min-w-0 max-w-full">
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
       <PageHeader
         title="Students & professors"
         backTo={ROUTES.ORG_DASHBOARD}
@@ -156,148 +189,73 @@ export function OrgProfessorsPage() {
         }
       />
 
-      <Card className="p-6 space-y-4">
-        {/* Search Bar & Minimal Roundness Segmented Switcher */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          {/* Search input */}
-          <div className="grow max-w-md">
-            <SearchInput
-              label="Search members"
-              placeholder="Search member name, email, or username…"
-              value={searchQuery}
-              onValueChange={setSearchQuery}
+      <DataToolbar>
+        <SearchInput
+          label="Search member name, email, or username"
+          size="sm"
+          className="min-w-0 flex-1 basis-56"
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+        />
+
+        <TabSwitcher<MemberRoleTab>
+          ariaLabel="Filter organization members by role"
+          value={roleTab}
+          onChange={setRoleTab}
+          className="shrink-0"
+          items={
+            [
+              { id: 'ALL', label: `All (${counts?.all ?? 0})`, icon: 'users' },
+              {
+                id: 'PROFESSOR',
+                label: `Professors (${counts?.professor ?? 0})`,
+                icon: 'professors',
+              },
+              {
+                id: 'ORG_STUDENT',
+                label: `Students (${counts?.org_student ?? 0})`,
+                icon: 'my-class',
+              },
+              { id: 'ORG_ADMIN', label: `Admins (${counts?.org_admin ?? 0})`, icon: 'shield' },
+            ] satisfies ReadonlyArray<TabSwitcherItem<MemberRoleTab>>
+          }
+        />
+      </DataToolbar>
+
+      {orgUsersQuery.isError ? (
+        <ErrorState
+          error={orgUsersQuery.error}
+          onRetry={() => void orgUsersQuery.refetch()}
+          retrying={orgUsersQuery.isRefetching}
+        />
+      ) : members.length === 0 ? (
+        <EmptyState
+          icon="users"
+          title={filtersActive ? 'No matching members found' : 'No members yet'}
+        />
+      ) : (
+        <>
+          <DataTable
+            label="Organization members"
+            rows={members}
+            rowKey={(member) => member.userId}
+            columns={columns}
+            sort={{ column: sortCol, direction: sortDir, onSort: handleSort }}
+            onRowClick={(member) => setSelectedUserId(member.userId)}
+            busy={orgUsersQuery.isPlaceholderData}
+          />
+          {orgUsersQuery.data ? (
+            <Pagination
+              page={orgUsersQuery.data.page}
+              pageSize={orgUsersQuery.data.pageSize}
+              total={orgUsersQuery.data.total}
+              totalPages={orgUsersQuery.data.totalPages}
+              onPageChange={setPage}
+              isLoading={orgUsersQuery.isPlaceholderData}
             />
-          </div>
-
-          <TabSwitcher<MemberRoleTab>
-            ariaLabel="Filter organization members by role"
-            value={roleTab}
-            onChange={setRoleTab}
-            className="shrink-0"
-            items={
-              [
-                { id: 'ALL', label: `All (${roleCounts.all})`, icon: 'users' },
-                {
-                  id: 'PROFESSOR',
-                  label: `Professors (${roleCounts.professors})`,
-                  icon: 'professors',
-                },
-                { id: 'ORG_STUDENT', label: `Students (${roleCounts.students})`, icon: 'my-class' },
-                { id: 'ORG_ADMIN', label: `Admins (${roleCounts.admins})`, icon: 'shield' },
-              ] satisfies ReadonlyArray<TabSwitcherItem<MemberRoleTab>>
-            }
-          />
-        </div>
-
-        {orgUsersQuery.isError ? (
-          <ErrorState
-            message={orgUsersQuery.error?.message ?? 'Unable to load organization members.'}
-            onRetry={() => void orgUsersQuery.refetch()}
-            retrying={orgUsersQuery.isRefetching}
-          />
-        ) : sortedMembers.length === 0 ? (
-          <EmptyState
-            icon="users"
-            title={searchQuery ? 'No matching members found' : 'No members yet'}
-          />
-        ) : (
-          <div className="w-full max-w-full overflow-x-auto">
-            <table className="w-full text-left text-sm border-collapse">
-              <thead>
-                <tr className="text-xs text-muted font-mono">
-                  <SortableHeader<SortColumn>
-                    column="fullName"
-                    activeColumn={sortCol}
-                    direction={sortDir}
-                    onSort={handleSort}
-                    className="px-4 py-3 font-medium"
-                  >
-                    Member
-                  </SortableHeader>
-                  <SortableHeader<SortColumn>
-                    column="role"
-                    activeColumn={sortCol}
-                    direction={sortDir}
-                    onSort={handleSort}
-                    className="px-4 py-3 font-medium"
-                  >
-                    Role
-                  </SortableHeader>
-                  <SortableHeader<SortColumn>
-                    column="classes"
-                    activeColumn={sortCol}
-                    direction={sortDir}
-                    onSort={handleSort}
-                    className="px-4 py-3 font-medium"
-                  >
-                    Assigned cohorts
-                  </SortableHeader>
-                  <th className="px-4 py-3 font-medium text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="enter-stagger">
-                {sortedMembers.map((member: OrgUserDto) => {
-                  const roleClass =
-                    member.role === 'org_admin'
-                      ? 'text-muted'
-                      : member.role === 'professor'
-                        ? 'text-accent font-semibold'
-                        : 'text-card-foreground';
-
-                  const roleLabel =
-                    member.role === 'org_admin'
-                      ? 'Admin'
-                      : member.role === 'professor'
-                        ? 'Professor'
-                        : 'Student';
-
-                  return (
-                    <tr
-                      key={member.userId}
-                      data-selected={selectedUserId === member.userId ? 'true' : undefined}
-                      onClick={() => setSelectedUserId(member.userId)}
-                      className="cursor-pointer [transition:background-color_var(--motion-color)] data-[selected=true]:bg-(--surface-selected) [&[data-selected=true]:hover]:bg-(--surface-selected-hover) [&[data-selected=true]:active]:bg-(--surface-selected-pressed) hover:bg-(--surface-hover) active:bg-(--surface-pressed) focus-within:bg-(--surface-focus)"
-                    >
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-card-foreground text-sm">
-                          {member.fullName ?? member.username ?? '-'}
-                        </div>
-                        <div className="text-xs text-muted font-mono">{member.email}</div>
-                      </td>
-                      <td className="px-4 py-3 text-xs font-mono">
-                        <span className={roleClass}>{roleLabel}</span>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-card-foreground font-mono">
-                        {member.classes && member.classes.length > 0 ? (
-                          <div className="flex flex-wrap gap-x-3 gap-y-1">
-                            {member.classes.map((c) => (
-                              <span key={c.classId}>{c.className}</span>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-muted">-</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedUserId(member.userId);
-                          }}
-                        >
-                          View detail
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+          ) : null}
+        </>
+      )}
 
       {/* Member Details Drawer */}
       <OrgMemberDetailDrawer
