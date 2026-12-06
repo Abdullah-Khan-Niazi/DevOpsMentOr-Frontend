@@ -1,6 +1,7 @@
 import { apiClient } from '@/shared/services';
 import type {
   AdminOrgListDto,
+  AdminOrgListParams,
   OrgAdminDetailDto,
   OrgCreatedDto,
   OrganizationDto,
@@ -46,11 +47,7 @@ export const adminOrgService = {
   },
 
   /** ORG-02 */
-  async listOrgs(params?: {
-    search?: string;
-    page?: number;
-    pageSize?: number;
-  }): Promise<AdminOrgListDto> {
+  async listOrgs(params?: AdminOrgListParams): Promise<AdminOrgListDto> {
     const { data } = await apiClient.get<{ data: AdminOrgListDto }>('/admin/organizations', {
       params,
     });
