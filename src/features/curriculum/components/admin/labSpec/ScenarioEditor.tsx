@@ -1,5 +1,11 @@
 import { useId } from 'react';
-import { FieldError, NumberInput, TabSwitcher, type TabSwitcherItem } from '@/shared/components';
+import {
+  FieldError,
+  NumberInput,
+  Switch,
+  TabSwitcher,
+  type TabSwitcherItem,
+} from '@/shared/components';
 import type { LabMode } from '@/features/labs/types/labSpec';
 import { CommandListField } from '../fields/CommandListField';
 import { MarkdownField } from '../fields/MarkdownField';
@@ -9,14 +15,15 @@ import {
   MAX_SETUP_COMMAND_LENGTH,
 } from './labSpecSchema';
 
-// Scenario section of the lab spec: mode, intro, scenario setup commands and the
-// completion bonus. Controlled; `issues` are messages keyed by full spec path.
+// Scenario tab of the lab spec: mode, intro, scenario setup commands, break-fix
+// verification and the completion bonus. Controlled; `issues` are messages keyed by full spec path.
 
 export interface ScenarioValue {
   mode: LabMode;
   intro: string;
   setup: string[];
   completionBonus: number;
+  verifyBrokenFirst: boolean;
 }
 
 export interface ScenarioEditorProps {
@@ -30,6 +37,12 @@ const MODE_ITEMS: ReadonlyArray<TabSwitcherItem<LabMode>> = [
   { id: 'guided', label: 'Guided', icon: 'walkthrough' },
   { id: 'break_fix', label: 'Break-fix', icon: 'bug' },
 ];
+
+const MODE_HINTS: Record<LabMode, string> = {
+  guided: 'Learners follow the steps in order; the environment starts in a working state.',
+  break_fix:
+    'The setup commands break the environment; learners diagnose and repair it step by step.',
+};
 
 export function ScenarioEditor({ value, onChange, issues, disabled = false }: ScenarioEditorProps) {
   const idPrefix = `scenario-${useId()}`;
@@ -45,8 +58,15 @@ export function ScenarioEditor({ value, onChange, issues, disabled = false }: Sc
           items={MODE_ITEMS}
           value={value.mode}
           ariaLabel="Lab mode"
-          onChange={(mode) => onChange({ ...value, mode })}
+          onChange={(mode) =>
+            onChange({
+              ...value,
+              mode,
+              verifyBrokenFirst: mode === 'break_fix' ? value.verifyBrokenFirst : false,
+            })
+          }
         />
+        <p className="text-sm text-muted">{MODE_HINTS[value.mode]}</p>
         <FieldError id={`${idPrefix}-mode-error`} message={issues.mode} />
       </div>
 
@@ -73,6 +93,22 @@ export function ScenarioEditor({ value, onChange, issues, disabled = false }: Sc
         disabled={disabled}
         onChange={(setup) => onChange({ ...value, setup })}
       />
+
+      {value.mode === 'break_fix' ? (
+        <div className="flex flex-col gap-1">
+          <Switch
+            label="Verify the lab is broken first"
+            checked={value.verifyBrokenFirst}
+            disabled={disabled}
+            error={issues['scenario.verifyBrokenFirst']}
+            onCheckedChange={(verifyBrokenFirst) => onChange({ ...value, verifyBrokenFirst })}
+          />
+          <p className="text-sm text-muted">
+            After the setup commands run, every task step check must fail. Otherwise starting the
+            lab is refused as misconfigured.
+          </p>
+        </div>
+      ) : null}
 
       <NumberInput
         id={`${idPrefix}-bonus`}
