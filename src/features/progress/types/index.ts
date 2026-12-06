@@ -145,6 +145,23 @@ export interface OrgStudentProgressDto extends StudentProgressDto {
   className: string | null;
 }
 
+/** `GET /progress/org/:orgId/students?page=…` query (server-side paging and sort). */
+export interface OrgStudentProgressParams {
+  page: number;
+  pageSize?: number;
+  search?: string;
+  sortBy?: 'fullName' | 'progressPercentage' | 'labsCompleted' | 'lastActiveAt' | 'status';
+  sortDir?: 'asc' | 'desc';
+}
+
+export interface OrgStudentProgressPageDto {
+  data: OrgStudentProgressDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface AdminUserProgressDto {
   user: {
     userId: number;
@@ -314,8 +331,8 @@ export type LearnerQuizQuestionType =
 
 /** Terminal question environment state of a learner question (C§4.4, C§11.9). */
 export interface TerminalStageState {
-  labId: number;
-  labName: string;
+  imageId: number;
+  imageName: string;
   mode: 'answer' | 'check';
   answerFormat: 'choice' | 'text' | null;
   /** Latest `QUIZ_TERMINAL_STAGED` of this attempt and question, null when not staged. */
