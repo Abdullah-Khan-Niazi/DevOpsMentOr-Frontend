@@ -7,41 +7,11 @@
   gap: var(--space-4);
 }
 
-.gamification-admin__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
-}
-
-.gamification-admin__title {
-  margin: 0;
-  font-size: 1.0625rem;
-  line-height: 1.3;
-  color: var(--color-text-primary);
-}
-
 .gamification-admin__actions {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: var(--space-1);
-}
-
-.gamification-admin__scroll {
-  width: 100%;
-  overflow-x: auto;
-}
-
-/* Catalog tables: sentence-case header labels (overrides the uppercase .admin-table th in labs.css). */
-.gamification-admin__scroll .admin-table th {
-  text-transform: none;
-  letter-spacing: normal;
-  font-weight: 500;
-}
-
-.gamification-admin__scroll .admin-table tbody tr {
-  transition: background-color var(--motion-color);
 }
 
 .gamification-admin__section {
