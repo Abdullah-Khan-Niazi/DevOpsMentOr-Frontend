@@ -4,6 +4,8 @@ import type {
   OrgAnalyticsDto,
   OrgUserDetailDto,
   OrgUserDto,
+  OrgUserListParams,
+  OrgUserPageDto,
   ProfessorDto,
 } from '../types';
 
@@ -122,9 +124,15 @@ export const orgService = {
     return unwrap(data);
   },
 
-  /** ORG members list */
+  /** ORG members list (every member; used by pickers and the dashboard). */
   async listOrgUsers(): Promise<OrgUserDto[]> {
     const { data } = await apiClient.get<{ data: OrgUserDto[] }>('/org/users');
+    return unwrap(data);
+  },
+
+  /** ORG members, one page with role/search filters and sorting (directory table). */
+  async listOrgUsersPage(params: OrgUserListParams): Promise<OrgUserPageDto> {
+    const { data } = await apiClient.get<{ data: OrgUserPageDto }>('/org/users', { params });
     return unwrap(data);
   },
 
