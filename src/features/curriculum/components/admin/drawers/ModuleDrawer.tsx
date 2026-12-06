@@ -16,6 +16,10 @@ import {
   Textarea,
 } from '@/shared/components';
 import { usePermission } from '@/shared/hooks';
+import {
+  AttachmentsSection,
+  DeckSection,
+} from '@/features/media/components/ContentResourceSections';
 import type { IconName } from '@/shared/components';
 import { getErrorMessage, getFieldErrors, getStatusCode } from '@/shared/services/apiError';
 import { DeleteEntityDialog } from '../DeleteEntityDialog';
@@ -254,6 +258,20 @@ export function ModuleDrawer({ open, mode, id, parentId, onClose, onCreated }: M
               )}
             />
           </section>
+
+          {detail ? (
+            <DeckSection
+              ownerType="module"
+              ownerId={moduleId}
+              canManage={canManage}
+              title="Module deck"
+              description="The slides for this module. Optional; attach it when the module has one."
+            />
+          ) : null}
+
+          {detail ? (
+            <AttachmentsSection ownerType="module" ownerId={moduleId} canManage={canManage} />
+          ) : null}
 
           {detail ? (
             <section className="flex flex-col gap-3">

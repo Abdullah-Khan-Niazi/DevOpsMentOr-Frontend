@@ -13,6 +13,7 @@ import { usePermission } from '@/shared/hooks';
 import { useAdminCourses } from '../../hooks/useAdminCurriculum';
 import { useAdminTracks } from '../../hooks/useAdminTracks';
 import type { PublishFilter } from '../../types/admin';
+import { MediaLibrary } from '@/features/media/components';
 import { CurriculumDrawerHost } from './CurriculumDrawerHost';
 import { CurriculumPageSkeleton } from './CurriculumPageSkeleton';
 import {
@@ -35,9 +36,11 @@ const TAB_ITEMS: ReadonlyArray<TabSwitcherItem<CurriculumTab>> = [
   { id: 'tracks', label: 'Tracks', icon: 'track' },
   { id: 'courses', label: 'Courses', icon: 'course' },
   { id: 'modules', label: 'Modules', icon: 'module' },
+  { id: 'media', label: 'Media', icon: 'image' },
 ];
 
-const ROOT_LEVEL: Record<CurriculumTab, CurriculumRootLevel> = {
+/** Tree root level per tab; the media tab renders the media library instead of the tree. */
+const ROOT_LEVEL: Partial<Record<CurriculumTab, CurriculumRootLevel>> = {
   tracks: 'track',
   courses: 'course',
   modules: 'module',
@@ -146,86 +149,92 @@ export function CurriculumControlPanel() {
     <div className="curriculum-page flex min-w-0 w-full flex-1 flex-col gap-4 pb-12">
       <PageHeader title="Curriculum" actions={createAction} />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="w-full shrink-0 sm:w-56 md:w-64">
-          <SearchInput
-            label="Search curriculum"
-            shortcut
-            size="sm"
-            value={url.searchValue}
-            onValueChange={url.setSearchValue}
-          />
-        </div>
-        <Select
-          inline
-          aria-label="Publish status"
-          size="sm"
-          value={url.status}
-          options={STATUS_OPTIONS}
-          onChange={(event) => url.setStatus(event.target.value as PublishFilter)}
-        />
-        {url.tab !== 'modules' ? (
+      {url.tab !== 'media' ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-full shrink-0 sm:w-56 md:w-64">
+            <SearchInput
+              label="Search curriculum"
+              shortcut
+              size="sm"
+              value={url.searchValue}
+              onValueChange={url.setSearchValue}
+            />
+          </div>
           <Select
             inline
-            aria-label="Sort order"
+            aria-label="Publish status"
             size="sm"
-            value={sort}
-            options={url.tab === 'courses' ? COURSE_SORT_OPTIONS : TRACK_SORT_OPTIONS}
-            onChange={(event) => setSort(event.target.value as CurriculumSort)}
+            value={url.status}
+            options={STATUS_OPTIONS}
+            onChange={(event) => url.setStatus(event.target.value as PublishFilter)}
           />
-        ) : null}
-        {url.tab === 'modules' && courseList.length > 1 && activeCourseId !== null ? (
-          <Select
-            inline
-            aria-label="Course"
-            size="sm"
-            value={String(activeCourseId)}
-            options={courseList.map((course) => ({
-              value: String(course.courseId),
-              label: `${course.slug}: ${course.title} (${course.moduleCount})`,
-            }))}
-            onChange={(event) => url.setCourseId(Number(event.target.value))}
-          />
-        ) : null}
-        <div className="ml-auto flex items-center gap-1">
-          <IconButton icon="expand-all" label="Expand all" onClick={() => setExpandAll(true)} />
-          <IconButton
-            icon="collapse-all"
-            label="Collapse all"
-            onClick={() => setExpandAll(false)}
-          />
-          <TabSwitcher
-            items={TAB_ITEMS}
-            value={url.tab}
-            onChange={url.setTab}
-            ariaLabel="Curriculum level"
-            size="sm"
-          />
+          {url.tab !== 'modules' ? (
+            <Select
+              inline
+              aria-label="Sort order"
+              size="sm"
+              value={sort}
+              options={url.tab === 'courses' ? COURSE_SORT_OPTIONS : TRACK_SORT_OPTIONS}
+              onChange={(event) => setSort(event.target.value as CurriculumSort)}
+            />
+          ) : null}
+          {url.tab === 'modules' && courseList.length > 1 && activeCourseId !== null ? (
+            <Select
+              inline
+              aria-label="Course"
+              size="sm"
+              value={String(activeCourseId)}
+              options={courseList.map((course) => ({
+                value: String(course.courseId),
+                label: `${course.slug}: ${course.title} (${course.moduleCount})`,
+              }))}
+              onChange={(event) => url.setCourseId(Number(event.target.value))}
+            />
+          ) : null}
+          <div className="ml-auto flex items-center gap-1">
+            <IconButton icon="expand-all" label="Expand all" onClick={() => setExpandAll(true)} />
+            <IconButton
+              icon="collapse-all"
+              label="Collapse all"
+              onClick={() => setExpandAll(false)}
+            />
+            <TabSwitcher
+              items={TAB_ITEMS}
+              value={url.tab}
+              onChange={url.setTab}
+              ariaLabel="Curriculum level"
+              size="sm"
+            />
+          </div>
         </div>
-      </div>
+      ) : null}
 
-      <div className="flex min-w-0 max-w-full flex-1 flex-col">
-        <CurriculumTree
-          rootLevel={ROOT_LEVEL[url.tab]}
-          search={url.debouncedSearch}
-          status={url.status}
-          courseId={activeCourseId}
-          selectedDrawer={url.drawer}
-          onOpenDrawer={url.openDrawer}
-          flash={flash}
-          expand={expand}
-          sort={sort}
-          onResetFilters={() => {
-            url.setSearchValue('');
-            url.setStatus('all');
-          }}
-          onCreate={() => {
-            if (url.tab === 'tracks') setTrackCreateOpen(true);
-            else if (url.tab === 'courses') url.openDrawer('course-new', 0);
-            else if (activeCourseId !== null) url.openDrawer('module-new', activeCourseId);
-          }}
-        />
-      </div>
+      {url.tab === 'media' ? (
+        <MediaLibrary />
+      ) : (
+        <div className="flex min-w-0 max-w-full flex-1 flex-col">
+          <CurriculumTree
+            rootLevel={ROOT_LEVEL[url.tab] ?? 'track'}
+            search={url.debouncedSearch}
+            status={url.status}
+            courseId={activeCourseId}
+            selectedDrawer={url.drawer}
+            onOpenDrawer={url.openDrawer}
+            flash={flash}
+            expand={expand}
+            sort={sort}
+            onResetFilters={() => {
+              url.setSearchValue('');
+              url.setStatus('all');
+            }}
+            onCreate={() => {
+              if (url.tab === 'tracks') setTrackCreateOpen(true);
+              else if (url.tab === 'courses') url.openDrawer('course-new', 0);
+              else if (activeCourseId !== null) url.openDrawer('module-new', activeCourseId);
+            }}
+          />
+        </div>
+      )}
 
       <CurriculumDrawerHost
         drawer={url.drawer}
