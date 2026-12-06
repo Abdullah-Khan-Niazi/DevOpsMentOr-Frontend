@@ -3,26 +3,29 @@ import { useRef, useState } from 'react';
 import {
   Button,
   type ButtonStatus,
-  Card,
   Checkbox,
+  DataTable,
+  DataToolbar,
   EmptyState,
   ErrorState,
   Icon,
-  PageHeader,
+  IconButton,
+  NotionPage,
+  NotionTitle,
   Pagination,
   toast,
+  type DataTableColumn,
 } from '@/shared/components';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { AdminFilesSkeleton } from './AdminFilesSkeleton';
-import { useAdminFiles } from '../hooks/useAdminFiles';
+import { ADMIN_FILES_PAGE_SIZE, useAdminFiles } from '../hooks/useAdminFiles';
+import type { AdminFileDto } from '../types';
 import { useFileDownload } from '@/features/operations';
 import { safeHttpUrl } from '@/shared/utils';
 
 // SCR-F8-17: platform file library - upload (multipart, 25 MB server limit)
 // and browse files with public/private visibility. SCR-F8-08: each row has
 // a download action resolving a signed URL via OPS-20.
-
-const PAGE_SIZE = 25;
 
 function formatBytes(bytes: number | null): string {
   if (bytes === null) return '-';
@@ -73,87 +76,147 @@ export function AdminFilesPage() {
     );
   };
 
-  return (
-    <div className="files-admin-page">
-      <PageHeader title="File library" />
-
-      <Card className="files-admin-page__upload">
-        <Checkbox
-          label="Public (no entitlement required)"
-          checked={isPublic}
-          onChange={(event) => setIsPublic(event.target.checked)}
-        />
-        <input
-          ref={fileInputRef}
-          type="file"
-          className="files-admin-page__file-input"
-          onChange={(event) => handleUpload(event.target.files?.[0])}
-        />
-        <Button
-          onClick={() => fileInputRef.current?.click()}
-          status={uploadStatus}
-          statusLabels={{ loading: 'Uploading…', success: 'Uploaded', error: "Couldn't upload" }}
-          onStatusSettled={() => upload.reset()}
-          disabled={upload.isPending}
-        >
-          Upload file
-        </Button>
-      </Card>
-
-      {query.isError ? (
-        <ErrorState
-          title="Could not load files"
-          error={query.error}
-          onRetry={() => void query.refetch()}
-          retrying={query.isRefetching}
-        />
-      ) : query.isLoading ? (
-        <AdminFilesSkeleton />
-      ) : query.data && query.data.data.length > 0 ? (
+  const columns: DataTableColumn<AdminFileDto>[] = [
+    {
+      id: 'fileName',
+      header: 'File',
+      sortValue: (file) => file.fileName.toLowerCase(),
+      render: (file) => (
         <>
-          <div className="files-admin-page__list enter-stagger">
-            {query.data.data.map((file) => (
-              <Card key={file.fileId} className="files-admin-page__item">
-                <div className="files-admin-page__item-head">
-                  <h3 className="files-admin-page__item-title">{file.fileName}</h3>
-                  <span className="files-admin-page__item-visibility" data-public={file.isPublic}>
-                    <Icon name={file.isPublic ? 'globe' : 'lock'} size={16} />
-                    {file.isPublic ? 'Public' : 'Private'}
-                  </span>
-                </div>
-                <p className="files-admin-page__item-meta">
-                  <span>{formatBytes(file.fileSizeBytes)}</span>
-                  <span>{file.mimeType ?? 'unknown type'}</span>
-                  <span>{file.downloadsCount} downloads</span>
-                  <span>Uploaded {new Date(file.createdAt).toLocaleDateString()}</span>
-                </p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleDownload(file.fileId)}
-                  status={
-                    download.isPending && download.variables === file.fileId ? 'loading' : 'idle'
-                  }
-                  statusLabels={{ loading: 'Getting link…' }}
-                  disabled={download.isPending}
-                >
-                  Download
-                </Button>
-              </Card>
-            ))}
-          </div>
-          <Pagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={query.data.total}
-            totalPages={Math.max(1, Math.ceil(query.data.total / PAGE_SIZE))}
-            onPageChange={setPage}
-          />
+          <div className="font-mono text-sm font-medium text-card-foreground">{file.fileName}</div>
+          <div className="text-xs text-muted">{file.mimeType ?? 'unknown type'}</div>
         </>
-      ) : (
-        <EmptyState icon="file" title="No files uploaded yet" />
-      )}
-    </div>
+      ),
+    },
+    {
+      id: 'visibility',
+      header: 'Visibility',
+      hideBelow: 'sm',
+      nowrap: true,
+      sortValue: (file) => (file.isPublic ? 1 : 0),
+      render: (file) => (
+        <span className="files-admin-page__item-visibility" data-public={file.isPublic}>
+          <Icon name={file.isPublic ? 'globe' : 'lock'} size={16} />
+          {file.isPublic ? 'Public' : 'Private'}
+        </span>
+      ),
+    },
+    {
+      id: 'size',
+      header: 'Size',
+      hideBelow: 'md',
+      align: 'end',
+      nowrap: true,
+      muted: true,
+      sortValue: (file) => file.fileSizeBytes ?? 0,
+      render: (file) => formatBytes(file.fileSizeBytes),
+    },
+    {
+      id: 'downloads',
+      header: 'Downloads',
+      hideBelow: 'lg',
+      align: 'end',
+      muted: true,
+      sortValue: (file) => file.downloadsCount,
+      render: (file) => file.downloadsCount,
+    },
+    {
+      id: 'createdAt',
+      header: 'Uploaded',
+      hideBelow: 'lg',
+      align: 'end',
+      nowrap: true,
+      muted: true,
+      sortValue: (file) => new Date(file.createdAt).getTime(),
+      render: (file) => new Date(file.createdAt).toLocaleDateString(),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      srOnlyHeader: true,
+      align: 'end',
+      render: (file) => (
+        <IconButton
+          icon="download"
+          label={`Download ${file.fileName}`}
+          isLoading={download.isPending && download.variables === file.fileId}
+          disabled={download.isPending}
+          onClick={() => handleDownload(file.fileId)}
+        />
+      ),
+    },
+  ];
+
+  return (
+    <NotionPage>
+      <NotionTitle
+        icon="file"
+        title="File library"
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            iconName="upload"
+            onClick={() => fileInputRef.current?.click()}
+            status={uploadStatus}
+            statusLabels={{ loading: 'Uploading…', success: 'Uploaded', error: "Couldn't upload" }}
+            onStatusSettled={() => upload.reset()}
+            disabled={upload.isPending}
+          >
+            Upload file
+          </Button>
+        }
+      />
+
+      <section className="grid gap-4" aria-label="Files">
+        <DataToolbar>
+          <Checkbox
+            label="Upload as public (no entitlement required)"
+            checked={isPublic}
+            onChange={(event) => setIsPublic(event.target.checked)}
+          />
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(event) => handleUpload(event.target.files?.[0])}
+          />
+        </DataToolbar>
+
+        {query.isError ? (
+          <ErrorState
+            title="Could not load files"
+            error={query.error}
+            onRetry={() => void query.refetch()}
+            retrying={query.isRefetching}
+          />
+        ) : query.isLoading ? (
+          <AdminFilesSkeleton />
+        ) : query.data && query.data.data.length > 0 ? (
+          <>
+            <DataTable
+              label="Files"
+              rows={query.data.data}
+              rowKey={(file) => file.fileId}
+              columns={columns}
+              busy={query.isPlaceholderData}
+            />
+            <Pagination
+              page={page}
+              pageSize={ADMIN_FILES_PAGE_SIZE}
+              total={query.data.total}
+              totalPages={Math.max(1, Math.ceil(query.data.total / ADMIN_FILES_PAGE_SIZE))}
+              onPageChange={setPage}
+              isLoading={query.isPlaceholderData}
+            />
+          </>
+        ) : (
+          <EmptyState icon="file" title="No files uploaded yet" />
+        )}
+      </section>
+    </NotionPage>
   );
 }
 

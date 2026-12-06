@@ -1,18 +1,20 @@
-import { PageSkeleton, Skeleton } from '@/shared/components';
+import { PageSkeleton, Skeleton, SkeletonCircle } from '@/shared/components';
 
-/** File library cards (header and upload card above stay live). */
+/** File library rows (header and upload toolbar above stay live). */
 export function AdminFilesSkeleton() {
   return (
     <PageSkeleton label="Loading files">
-      <div className="files-admin-page__list">
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="rounded-md bg-card p-6 shadow-sm space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <Skeleton className="h-5 w-64 max-w-full rounded-sm" />
-              <Skeleton className="h-4 w-14 rounded-xs" />
+      <div className="w-full">
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} className="flex items-center justify-between gap-4 px-3 py-3">
+            <div className="w-1/3 space-y-1.5">
+              <Skeleton className="h-4 w-56 max-w-full rounded-xs" />
+              <Skeleton className="h-3 w-24 rounded-xs" />
             </div>
-            <Skeleton className="h-3 w-80 max-w-full rounded-xs" />
-            <Skeleton className="h-8 w-24 rounded-md" />
+            <Skeleton className="hidden h-4 w-16 rounded-xs sm:block" />
+            <Skeleton className="hidden h-4 w-16 rounded-xs md:block" />
+            <Skeleton className="hidden h-4 w-20 rounded-xs lg:block" />
+            <SkeletonCircle size={28} />
           </div>
         ))}
       </div>
