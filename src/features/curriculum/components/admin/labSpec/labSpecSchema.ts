@@ -2,20 +2,23 @@ import { z } from 'zod';
 import type {
   LabMode,
   LabSpecIssue,
-  LabSpecV2,
+  LabSpecV3,
   LabStepCheck,
   LabStepV2,
+  LabTaskV3,
 } from '@/features/labs/types/labSpec';
 import { LAB_STEP_DEFAULTS } from '../question/defaults';
 
-// Client mirror of the lab step spec v2 rules (contract C§2.2 `labSpecV2Schema`) and the
+// Client mirror of the lab spec v3 rules (contract §3, backend `labSpecV3Schema`) and the
 // editor's draft model. The server stays authoritative: `POST /admin/labs/spec/validate`
 // and `PUT /admin/labs/:labId/spec` run the same rules again. Issues are keyed by dotted
-// path, for example `steps.2.check.command`.
+// path, for example `tasks.0.steps.2.check.command`.
 
 export const STEP_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 export const STEP_ID_MAX_LENGTH = 64;
-export const MAX_STEPS = 50;
+export const MAX_STEPS = 100;
+export const MAX_TASKS = 20;
+export const MAX_STEPS_PER_TASK = 20;
 export const MAX_HINTS = 5;
 export const MAX_STEP_SETUP = 10;
 export const MAX_SCENARIO_SETUP = 20;
@@ -270,9 +273,25 @@ export const labStepSchema = z
     }
   });
 
+export const labTaskSchema = z
+  .object({
+    id: stepIdSchema,
+    title: titleSchema,
+    instructions: z
+      .string()
+      .trim()
+      .max(MAX_INSTRUCTIONS_LENGTH, `Use ${MAX_INSTRUCTIONS_LENGTH} characters or fewer.`)
+      .default(''),
+    steps: z
+      .array(labStepSchema)
+      .min(1, 'Add at least one step.')
+      .max(MAX_STEPS_PER_TASK, `Use ${MAX_STEPS_PER_TASK} steps or fewer per task.`),
+  })
+  .strict();
+
 export const labSpecSchema = z
   .object({
-    version: z.literal(2, { error: 'The spec version must be 2.' }),
+    version: z.literal(3, { error: 'The spec version must be 3.' }),
     mode: z.enum(['guided', 'break_fix'], { error: 'Choose Guided or Break-fix.' }),
     scenario: z
       .object({
@@ -285,21 +304,44 @@ export const labSpecSchema = z
           .array(commandText(MAX_SETUP_COMMAND_LENGTH))
           .max(MAX_SCENARIO_SETUP, `Use ${MAX_SCENARIO_SETUP} setup commands or fewer.`)
           .default([]),
+        verifyBrokenFirst: z.boolean().default(false),
       })
       .strict(),
     completionBonus: wholeNumber(0, MAX_COMPLETION_BONUS).default(
       LAB_STEP_DEFAULTS.completionBonus,
     ),
-    steps: z
-      .array(labStepSchema)
-      .min(1, 'Add at least one step.')
-      .max(MAX_STEPS, `Use ${MAX_STEPS} steps or fewer.`),
+    tasks: z
+      .array(labTaskSchema)
+      .min(1, 'Add at least one task.')
+      .max(MAX_TASKS, `Use ${MAX_TASKS} tasks or fewer.`),
   })
   .strict()
   .superRefine((spec, ctx) => {
-    const ids = spec.steps.map((step) => step.id);
-    if (new Set(ids).size !== ids.length) {
-      ctx.addIssue({ code: 'custom', path: ['steps'], message: 'Step ids must be unique.' });
+    const taskIds = spec.tasks.map((task) => task.id);
+    if (new Set(taskIds).size !== taskIds.length) {
+      ctx.addIssue({ code: 'custom', path: ['tasks'], message: 'Task ids must be unique.' });
+    }
+    const stepIds = spec.tasks.flatMap((task) => task.steps.map((step) => step.id));
+    if (new Set(stepIds).size !== stepIds.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['tasks'],
+        message: 'Step ids must be unique across the lab.',
+      });
+    }
+    if (stepIds.length > MAX_STEPS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['tasks'],
+        message: `A lab can have at most ${MAX_STEPS} steps in total.`,
+      });
+    }
+    if (spec.scenario.verifyBrokenFirst && spec.mode !== 'break_fix') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['scenario', 'verifyBrokenFirst'],
+        message: 'Verify-broken-first only applies to break-fix labs.',
+      });
     }
   });
 
@@ -327,23 +369,38 @@ export function unrecognizedKeyIssues(spec: unknown): LabSpecIssue[] {
 /** One step in the editor. `key` is a stable local id (ReorderList identity, selection). */
 export interface StepDraft {
   key: string;
-  /** The id still follows the title (new steps until the author edits the id). */
+  /** The id follows the position (`t1-s2`) until the author edits it. */
   autoId: boolean;
   step: LabStepV2;
 }
 
-export interface SpecDraft {
-  mode: LabMode;
-  scenario: LabSpecV2['scenario'];
-  completionBonus: number;
+export interface TaskDraft {
+  key: string;
+  /** The id follows the position (`t1`) until the author edits it. */
+  autoId: boolean;
+  id: string;
+  title: string;
+  instructions: string;
   steps: StepDraft[];
 }
 
-let stepKeySequence = 0;
+export interface SpecDraft {
+  mode: LabMode;
+  scenario: LabSpecV3['scenario'];
+  completionBonus: number;
+  tasks: TaskDraft[];
+}
+
+let draftKeySequence = 0;
 
 export function createStepKey(): string {
-  stepKeySequence += 1;
-  return `draft-step-${stepKeySequence}`;
+  draftKeySequence += 1;
+  return `draft-step-${draftKeySequence}`;
+}
+
+export function createTaskKey(): string {
+  draftKeySequence += 1;
+  return `draft-task-${draftKeySequence}`;
 }
 
 export function emptyCheck(): LabStepCheck {
@@ -356,9 +413,9 @@ export function emptyCheck(): LabStepCheck {
 }
 
 /** A new task step with the authoring defaults (points 25, hint cost 5). */
-export function emptyStep(index: number): LabStepV2 {
+export function emptyStep(id = ''): LabStepV2 {
   return {
-    id: `step-${index + 1}`,
+    id,
     title: '',
     instructions: '',
     kind: 'task',
@@ -372,14 +429,29 @@ export function emptyStep(index: number): LabStepV2 {
   };
 }
 
-/** A spec with the authoring defaults and one empty step (the editor's starting point). */
-export function emptySpec(): LabSpecV2 {
+export function emptyStepDraft(): StepDraft {
+  return { key: createStepKey(), autoId: true, step: emptyStep() };
+}
+
+export function emptyTaskDraft(): TaskDraft {
   return {
-    version: 2,
+    key: createTaskKey(),
+    autoId: true,
+    id: '',
+    title: '',
+    instructions: '',
+    steps: [emptyStepDraft()],
+  };
+}
+
+/** A spec with the authoring defaults and one empty task with one empty step. */
+export function emptySpec(): LabSpecV3 {
+  return {
+    version: 3,
     mode: 'guided',
-    scenario: { intro: '', setup: [] },
+    scenario: { intro: '', setup: [], verifyBrokenFirst: false },
     completionBonus: LAB_STEP_DEFAULTS.completionBonus,
-    steps: [emptyStep(0)],
+    tasks: [{ id: 't1', title: '', instructions: '', steps: [emptyStep('t1-s1')] }],
   };
 }
 
@@ -398,48 +470,91 @@ function normalizeStep(step: LabStepV2): LabStepV2 {
   };
 }
 
-/** Loads a spec into the editor. Existing steps keep their ids (autoId false). */
-export function specToDraft(
-  spec: Partial<LabSpecV2> & { steps: LabStepV2[] },
-  autoId = false,
-): SpecDraft {
-  return {
-    mode: spec.mode ?? 'guided',
+/** Input of `specToDraft`: a stored spec, or a hand-edited JSON that may omit parts. */
+export interface SpecInput {
+  mode?: LabMode;
+  scenario?: Partial<LabSpecV3['scenario']>;
+  completionBonus?: number;
+  tasks: Array<Partial<Omit<LabTaskV3, 'steps'>> & { steps?: LabStepV2[] }>;
+}
+
+/** Loads a spec into the editor. Existing tasks and steps keep their ids (autoId false). */
+export function specToDraft(spec: SpecInput, autoId = false): SpecDraft {
+  const mode = spec.mode ?? 'guided';
+  const draft: SpecDraft = {
+    mode,
     scenario: {
       intro: spec.scenario?.intro ?? '',
       setup: spec.scenario?.setup ?? [],
+      verifyBrokenFirst: mode === 'break_fix' && spec.scenario?.verifyBrokenFirst === true,
     },
     completionBonus: spec.completionBonus ?? LAB_STEP_DEFAULTS.completionBonus,
-    steps: spec.steps.map((step) => ({
-      key: createStepKey(),
+    tasks: spec.tasks.map((task) => ({
+      key: createTaskKey(),
       autoId,
-      step: normalizeStep(step),
+      id: task.id ?? '',
+      title: task.title ?? '',
+      instructions: task.instructions ?? '',
+      steps: (task.steps ?? []).map((step) => ({
+        key: createStepKey(),
+        autoId,
+        step: normalizeStep(step),
+      })),
+    })),
+  };
+  return autoId ? applyAutoIds(draft) : draft;
+}
+
+export function draftToSpec(draft: SpecDraft): LabSpecV3 {
+  return {
+    version: 3,
+    mode: draft.mode,
+    scenario: draft.scenario,
+    completionBonus: draft.completionBonus,
+    tasks: draft.tasks.map((task) => ({
+      id: task.id,
+      title: task.title,
+      instructions: task.instructions,
+      steps: task.steps.map((entry) => entry.step),
     })),
   };
 }
 
-export function draftToSpec(draft: SpecDraft): LabSpecV2 {
-  return {
-    version: 2,
-    mode: draft.mode,
-    scenario: draft.scenario,
-    completionBonus: draft.completionBonus,
-    steps: draft.steps.map((entry) => entry.step),
-  };
-}
-
-export function specKey(spec: LabSpecV2): string {
+export function specKey(spec: LabSpecV3): string {
   return JSON.stringify(spec);
 }
 
-/** Step id candidate from a title: lower case, dashes, at most 64 characters. */
-export function slugifyStepId(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, STEP_ID_MAX_LENGTH)
-    .replace(/-+$/, '');
+/**
+ * Recomputes the ids that still follow their position: tasks `t<n>`, steps `t<n>-s<m>`.
+ * Hand-edited ids are kept; an automatic id never collides with one (a numeric suffix is added).
+ */
+export function applyAutoIds(draft: SpecDraft): SpecDraft {
+  const taken = new Set<string>();
+  for (const task of draft.tasks) {
+    if (!task.autoId) taken.add(task.id);
+    for (const entry of task.steps) if (!entry.autoId) taken.add(entry.step.id);
+  }
+  const claim = (base: string): string => {
+    const id = uniqueStepId(base, [...taken]);
+    taken.add(id);
+    return id;
+  };
+  return {
+    ...draft,
+    tasks: draft.tasks.map((task, taskIndex) => ({
+      ...task,
+      id: task.autoId ? claim(`t${taskIndex + 1}`) : task.id,
+      steps: task.steps.map((entry, stepIndex) =>
+        entry.autoId
+          ? { ...entry, step: { ...entry.step, id: claim(`t${taskIndex + 1}-s${stepIndex + 1}`) } }
+          : entry,
+      ),
+    })),
+  };
+}
+
+export function countSteps(draft: SpecDraft): number {
+  return draft.tasks.reduce((sum, task) => sum + task.steps.length, 0);
 }
 
 /** `base` when free, else `base-2`, `base-3`, ... (never a taken id). */
