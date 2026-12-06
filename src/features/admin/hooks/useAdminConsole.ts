@@ -96,3 +96,11 @@ export function useAdminSystemSettings() {
 }
 
 export type AdminQueryError = ApiError;
+
+/** Current platform administrators (GET /admin/platform-admins). */
+export function usePlatformAdmins() {
+  return useQuery({
+    queryKey: QUERY_KEYS.admin.platformAdmins,
+    queryFn: () => adminService.listPlatformAdmins(),
+  });
+}
