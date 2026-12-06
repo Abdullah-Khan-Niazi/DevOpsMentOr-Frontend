@@ -2,20 +2,30 @@ import { useState } from 'react';
 import {
   Button,
   ConfirmDialog,
+  DataTable,
+  DataToolbar,
+  Drawer,
+  EmptyState,
   ErrorState,
+  IconButton,
   Input,
   InlineAlert,
-  PageHeader,
+  NotionPage,
+  NotionPageSkeleton,
+  NotionTitle,
   Pagination,
+  SearchInput,
   Select,
-  LoadingState,
+  StatBlocks,
+  Switch,
+  BlockSkeleton,
   TabPanel,
   TabSwitcher,
+  type DataTableColumn,
   type TabSwitcherItem,
   toast,
 } from '@/shared/components';
-import { useUrlState } from '@/shared/hooks';
-import { BillingKpiStrip } from '../components/BillingKpiStrip';
+import { useDebounce, useUrlState } from '@/shared/hooks';
 import {
   useAdminBillingOverview,
   useAdminCoupons,
@@ -26,8 +36,7 @@ import {
   useRefundOrder,
   useToggleCoupon,
 } from '../hooks/useAdminBilling';
-import type { AdminBillingOverview, AdminSubscriptionRow, PlanType } from '../types';
-import { Modal } from '@/shared/components/Modal';
+import type { AdminCouponRow, AdminOrderRow, AdminSubscriptionRow, PlanType } from '../types';
 import { getErrorMessage } from '@/shared/services/apiError';
 import './admin-billing.css';
 
@@ -68,6 +77,21 @@ function formatDate(iso: string | null): string {
     month: 'short',
     day: 'numeric',
   });
+}
+
+const PAGE_SIZE = 20;
+
+function userLabel(row: { userEmail: string; userFullName: string | null; userId: number }) {
+  return (
+    <>
+      <div className="font-medium text-card-foreground">
+        {row.userFullName || row.userEmail || `User #${row.userId}`}
+      </div>
+      {row.userFullName && row.userEmail ? (
+        <div className="font-mono text-xs text-muted">{row.userEmail}</div>
+      ) : null}
+    </>
+  );
 }
 
 interface AdjustDraft {
@@ -203,20 +227,227 @@ function CouponCreateForm({ onClose }: { onClose: () => void }) {
 export function AdminBillingPage() {
   const [tab, setTab] = useUrlState<AdminTab>('tab', TAB_IDS, 'subscriptions');
   const [page, setPage] = useState(1);
+  const [searchDraft, setSearchDraft] = useState('');
+  const search = useDebounce(searchDraft.trim(), 350);
+  const [planFilter, setPlanFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [lastFilterKey, setLastFilterKey] = useState('||');
+  const filterKey = `${search}|${planFilter}|${statusFilter}`;
+  if (filterKey !== lastFilterKey) {
+    setLastFilterKey(filterKey);
+    setPage(1);
+  }
   const [adjusting, setAdjusting] = useState<AdminSubscriptionRow | null>(null);
   const [draft, setDraft] = useState<AdjustDraft | null>(null);
   const [couponOpen, setCouponOpen] = useState(false);
   const [refunding, setRefunding] = useState<{ orderId: number; orderNumber: string } | null>(null);
 
   const overview = useAdminBillingOverview();
-  const subscriptions = useAdminSubscriptions({ page, limit: 20 });
-  const orders = useAdminOrders({ page, limit: 20 });
-  const coupons = useAdminCoupons({ page, limit: 20 });
+  const subscriptions = useAdminSubscriptions(
+    { page, limit: PAGE_SIZE, search: search || undefined, planType: planFilter || undefined },
+    tab === 'subscriptions',
+  );
+  const orders = useAdminOrders(
+    { page, limit: PAGE_SIZE, search: search || undefined, status: statusFilter || undefined },
+    tab === 'orders',
+  );
+  const coupons = useAdminCoupons(
+    { page, limit: PAGE_SIZE, search: search || undefined },
+    tab === 'coupons',
+  );
+  // Failed payments: the overview has no such figure, so read the total of the filtered order list.
+  const failedOrders = useAdminOrders({ page: 1, limit: 1, status: 'failed' });
   const adjust = useAdjustSubscription();
   const toggleCoupon = useToggleCoupon();
   const refund = useRefundOrder();
 
   const active = tab === 'subscriptions' ? subscriptions : tab === 'orders' ? orders : coupons;
+  const filtersActive = searchDraft !== '' || planFilter !== '' || statusFilter !== '';
+  const resetFilters = (): void => {
+    setSearchDraft('');
+    setPlanFilter('');
+    setStatusFilter('');
+  };
+
+  const subscriptionColumns: DataTableColumn<AdminSubscriptionRow>[] = [
+    { id: 'user', header: 'User', render: userLabel },
+    {
+      id: 'plan',
+      header: 'Plan',
+      nowrap: true,
+      sortValue: (row) => row.planName.toLowerCase(),
+      render: (row) => row.planName,
+    },
+    {
+      id: 'organization',
+      header: 'Organization',
+      hideBelow: 'xl',
+      muted: true,
+      sortValue: (row) => (row.organizationName ?? '').toLowerCase(),
+      render: (row) => row.organizationName ?? '-',
+    },
+    {
+      id: 'autoRenew',
+      header: 'Auto-renew',
+      hideBelow: 'lg',
+      muted: true,
+      sortValue: (row) => (row.autoRenew ? 1 : 0),
+      render: (row) => (row.autoRenew ? 'On' : 'Off'),
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      hideBelow: 'sm',
+      sortValue: (row) => (row.isActive ? 1 : 0),
+      render: (row) => (row.isActive ? 'Active' : 'Inactive'),
+    },
+    {
+      id: 'endDate',
+      header: 'Renews on',
+      hideBelow: 'md',
+      align: 'end',
+      nowrap: true,
+      muted: true,
+      sortValue: (row) => (row.endDate ? new Date(row.endDate).getTime() : 0),
+      render: (row) => formatDate(row.endDate),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      srOnlyHeader: true,
+      align: 'end',
+      render: (row) => (
+        <IconButton
+          icon="edit"
+          label={`Adjust subscription for ${row.userEmail || `user #${row.userId}`}`}
+          onClick={() => openAdjust(row)}
+        />
+      ),
+    },
+  ];
+
+  const orderColumns: DataTableColumn<AdminOrderRow>[] = [
+    {
+      id: 'order',
+      header: 'Order',
+      sortValue: (row) => row.orderNumber,
+      render: (row) => (
+        <>
+          <div className="font-mono text-sm font-medium text-card-foreground">
+            {row.orderNumber}
+          </div>
+          <div className="text-xs text-muted">{row.userEmail || `User #${row.userId}`}</div>
+        </>
+      ),
+    },
+    {
+      id: 'total',
+      header: 'Total',
+      align: 'end',
+      nowrap: true,
+      sortValue: (row) => row.finalAmount,
+      render: (row) => formatMoney(row.finalAmount, row.currency),
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      hideBelow: 'sm',
+      nowrap: true,
+      sortValue: (row) => row.status,
+      render: (row) => ORDER_STATUS_LABELS[row.status],
+    },
+    {
+      id: 'paidAt',
+      header: 'Paid',
+      hideBelow: 'md',
+      align: 'end',
+      nowrap: true,
+      muted: true,
+      sortValue: (row) => (row.paidAt ? new Date(row.paidAt).getTime() : 0),
+      render: (row) => formatDate(row.paidAt),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      srOnlyHeader: true,
+      align: 'end',
+      render: (row) =>
+        row.status === 'paid' ? (
+          <IconButton
+            icon="flag"
+            label={`Flag refund for ${row.orderNumber}`}
+            onClick={() => setRefunding({ orderId: row.orderId, orderNumber: row.orderNumber })}
+          />
+        ) : null,
+    },
+  ];
+
+  const couponColumns: DataTableColumn<AdminCouponRow>[] = [
+    {
+      id: 'code',
+      header: 'Code',
+      sortValue: (row) => row.code,
+      render: (row) => (
+        <>
+          <div className="font-mono text-sm font-medium text-card-foreground">{row.code}</div>
+          {row.description ? <div className="text-xs text-muted">{row.description}</div> : null}
+        </>
+      ),
+    },
+    {
+      id: 'discount',
+      header: 'Discount',
+      nowrap: true,
+      sortValue: (row) => row.discountValue,
+      render: (row) =>
+        row.discountType === 'percentage'
+          ? `${row.discountValue}%`
+          : `$${row.discountValue.toFixed(2)}`,
+    },
+    {
+      id: 'redeemed',
+      header: 'Redeemed',
+      hideBelow: 'md',
+      align: 'end',
+      nowrap: true,
+      muted: true,
+      sortValue: (row) => row.usedCount,
+      render: (row) => `${row.usedCount}${row.maxUses > 0 ? ` / ${row.maxUses}` : ''}`,
+    },
+    {
+      id: 'expiresAt',
+      header: 'Expires',
+      hideBelow: 'lg',
+      align: 'end',
+      nowrap: true,
+      muted: true,
+      sortValue: (row) => new Date(row.expiresAt).getTime(),
+      render: (row) => formatDate(row.expiresAt),
+    },
+    {
+      id: 'active',
+      header: 'Active',
+      sortValue: (row) => (row.isActive ? 1 : 0),
+      render: (row) => (
+        <Switch
+          hideLabel
+          label={`Active: ${row.code}`}
+          checked={row.isActive}
+          disabled={toggleCoupon.isPending}
+          isLoading={toggleCoupon.isPending && toggleCoupon.variables.couponId === row.couponId}
+          onCheckedChange={(next) =>
+            toggleCoupon.mutate(
+              { couponId: row.couponId, isActive: next },
+              {
+                onError: (error) =>
+                  toast.error(getErrorMessage(error, `${row.code} was not updated. Try again.`)),
+              },
+            )
+          }
+        />
+      ),
+    },
+  ];
 
   const openAdjust = (row: AdminSubscriptionRow): void => {
     setAdjusting(row);
@@ -248,20 +479,89 @@ export function AdminBillingPage() {
   };
 
   if (overview.isLoading) {
-    return (
-      <LoadingState stages={['Loading billing overview', 'Totalling subscriptions and revenue']} />
-    );
+    return <NotionPageSkeleton label="Loading billing overview" stats={5} sections={1} />;
   }
 
   if (overview.isError) {
-    return <ErrorState title="Could not load billing" message="Please try again later." />;
+    return (
+      <ErrorState
+        title="Could not load billing"
+        error={overview.error}
+        onRetry={() => void overview.refetch()}
+        retrying={overview.isRefetching}
+      />
+    );
   }
 
-  return (
-    <div className="admin-billing">
-      <PageHeader title="Billing" />
+  const data = overview.data;
+  if (!data) return null;
+  const planBreakdown = Object.entries(data.byPlan)
+    .filter(([, count]) => count > 0)
+    .map(([plan, count]) => `${count} ${PLAN_LABELS[plan as PlanType] ?? plan}`)
+    .join(' · ');
+  const goTo = (next: AdminTab, status = '') => {
+    setTab(next);
+    setPage(1);
+    resetFilters();
+    if (status) setStatusFilter(status);
+  };
 
-      <BillingKpiStrip overview={overview.data as AdminBillingOverview} />
+  const listState = (
+    query: { isLoading: boolean; isError: boolean; error: unknown; refetch: () => unknown },
+    count: number,
+    emptyTitle: string,
+  ) =>
+    query.isLoading ? (
+      <BlockSkeleton rows={5} />
+    ) : query.isError ? (
+      <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+    ) : count === 0 ? (
+      <EmptyState icon={filtersActive ? 'search' : 'list'} title={emptyTitle} />
+    ) : null;
+
+  return (
+    <NotionPage>
+      <NotionTitle
+        icon="payments"
+        title="Billing"
+        actions={
+          <Button variant="primary" size="sm" iconName="plus" onClick={() => setCouponOpen(true)}>
+            New coupon
+          </Button>
+        }
+      />
+
+      <StatBlocks
+        items={[
+          {
+            label: 'MRR estimate',
+            value: `$${data.monthlyRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+          },
+          {
+            label: 'Active subscriptions',
+            value: data.activeSubscriptions,
+            hint: planBreakdown || undefined,
+            onClick: () => goTo('subscriptions'),
+          },
+          {
+            label: 'Failed payments',
+            value: failedOrders.data?.total ?? '-',
+            tone: (failedOrders.data?.total ?? 0) > 0 ? 'danger' : 'neutral',
+            onClick: () => goTo('orders', 'failed'),
+          },
+          {
+            label: 'Pending refunds',
+            value: data.openRefundFlags,
+            tone: data.openRefundFlags > 0 ? 'warning' : 'neutral',
+            onClick: () => goTo('orders'),
+          },
+          {
+            label: 'Active coupons',
+            value: data.activeCoupons,
+            onClick: () => goTo('coupons'),
+          },
+        ]}
+      />
 
       <TabSwitcher
         items={TAB_ITEMS}
@@ -269,160 +569,124 @@ export function AdminBillingPage() {
         onChange={(next) => {
           setTab(next);
           setPage(1);
+          resetFilters();
         }}
         ariaLabel="Billing sections"
         idPrefix="billing"
       />
 
-      {active.isLoading ? <LoadingState label={`Loading ${tab} list`} /> : null}
-      {active.isError ? <p className="admin-billing__hint">Could not load data.</p> : null}
+      <DataToolbar>
+        <SearchInput
+          label={
+            tab === 'coupons'
+              ? 'Search coupon code'
+              : tab === 'orders'
+                ? 'Search order number or email'
+                : 'Search name or email'
+          }
+          size="sm"
+          className="min-w-0 flex-1 basis-56"
+          value={searchDraft}
+          onValueChange={setSearchDraft}
+        />
+        {tab === 'subscriptions' ? (
+          <Select
+            aria-label="Filter by plan"
+            size="sm"
+            inline
+            value={planFilter}
+            onChange={(e) => setPlanFilter(e.target.value)}
+            options={Object.entries(PLAN_LABELS).map(([value, label]) => ({ value, label }))}
+            placeholder="All plans"
+          />
+        ) : null}
+        {tab === 'orders' ? (
+          <Select
+            aria-label="Filter by status"
+            size="sm"
+            inline
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            options={Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => ({
+              value,
+              label,
+            }))}
+            placeholder="All statuses"
+          />
+        ) : null}
+        {filtersActive ? (
+          <Button variant="ghost" size="sm" onClick={resetFilters}>
+            Reset
+          </Button>
+        ) : null}
+      </DataToolbar>
 
       <TabPanel idPrefix="billing" id="subscriptions" active={tab === 'subscriptions'}>
-        {!subscriptions.isLoading && !subscriptions.isError ? (
-          <div className="admin-billing__scroll">
-            <table className="admin-billing__table">
-              <thead>
-                <tr>
-                  <th>User</th>
-                  <th>Plan</th>
-                  <th>Auto-renew</th>
-                  <th>Status</th>
-                  <th>Renews on</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {(subscriptions.data?.items ?? []).map((row) => (
-                  <tr key={row.subscriptionId}>
-                    <td>{row.userEmail || row.userFullName || `User #${row.userId}`}</td>
-                    <td>{row.planName}</td>
-                    <td>{row.autoRenew ? 'On' : 'Off'}</td>
-                    <td>{row.isActive ? 'Active' : 'Inactive'}</td>
-                    <td>{formatDate(row.endDate)}</td>
-                    <td>
-                      <Button variant="ghost" size="sm" onClick={() => openAdjust(row)}>
-                        Adjust
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
+        {listState(
+          subscriptions,
+          subscriptions.data?.items.length ?? 0,
+          filtersActive ? 'No subscriptions match' : 'No subscriptions yet',
+        ) ?? (
+          <DataTable
+            label="Subscriptions"
+            rows={subscriptions.data?.items ?? []}
+            rowKey={(row) => row.subscriptionId}
+            columns={subscriptionColumns}
+            busy={subscriptions.isPlaceholderData}
+          />
+        )}
       </TabPanel>
 
       <TabPanel idPrefix="billing" id="orders" active={tab === 'orders'}>
-        {!orders.isLoading && !orders.isError ? (
-          <div className="admin-billing__scroll">
-            <table className="admin-billing__table">
-              <thead>
-                <tr>
-                  <th>Order</th>
-                  <th>User</th>
-                  <th>Total</th>
-                  <th>Status</th>
-                  <th>Paid</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {(orders.data?.items ?? []).map((row) => (
-                  <tr key={row.orderId}>
-                    <td>{row.orderNumber}</td>
-                    <td>{row.userEmail || row.userFullName || `User #${row.userId}`}</td>
-                    <td>{formatMoney(row.finalAmount, row.currency)}</td>
-                    <td>{ORDER_STATUS_LABELS[row.status]}</td>
-                    <td>{formatDate(row.paidAt)}</td>
-                    <td>
-                      {row.status === 'paid' ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            setRefunding({ orderId: row.orderId, orderNumber: row.orderNumber })
-                          }
-                        >
-                          Flag refund
-                        </Button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
+        {listState(
+          orders,
+          orders.data?.items.length ?? 0,
+          filtersActive ? 'No orders match' : 'No orders yet',
+        ) ?? (
+          <DataTable
+            label="Orders"
+            rows={orders.data?.items ?? []}
+            rowKey={(row) => row.orderId}
+            columns={orderColumns}
+            busy={orders.isPlaceholderData}
+          />
+        )}
       </TabPanel>
 
       <TabPanel idPrefix="billing" id="coupons" active={tab === 'coupons'}>
-        {!coupons.isLoading && !coupons.isError ? (
-          <div className="admin-billing__coupons">
-            <div className="admin-billing__coupons-header">
-              <Button size="sm" onClick={() => setCouponOpen(true)}>
-                New coupon
-              </Button>
-            </div>
-            <div className="admin-billing__scroll">
-              <table className="admin-billing__table">
-                <thead>
-                  <tr>
-                    <th>Code</th>
-                    <th>Discount</th>
-                    <th>Redeemed</th>
-                    <th>Expires</th>
-                    <th>Active</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {(coupons.data?.items ?? []).map((row) => (
-                    <tr key={row.couponId}>
-                      <td>{row.code}</td>
-                      <td>
-                        {row.discountType === 'percentage'
-                          ? `${row.discountValue}%`
-                          : `$${row.discountValue.toFixed(2)}`}
-                      </td>
-                      <td>
-                        {row.usedCount}
-                        {row.maxUses > 0 ? ` / ${row.maxUses}` : ''}
-                      </td>
-                      <td>{formatDate(row.expiresAt)}</td>
-                      <td>{row.isActive ? 'Yes' : 'No'}</td>
-                      <td>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          isLoading={toggleCoupon.isPending}
-                          onClick={() =>
-                            toggleCoupon.mutate({ couponId: row.couponId, isActive: !row.isActive })
-                          }
-                        >
-                          {row.isActive ? 'Deactivate' : 'Activate'}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : null}
+        {listState(
+          coupons,
+          coupons.data?.items.length ?? 0,
+          filtersActive ? 'No coupons match' : 'No coupons yet',
+        ) ?? (
+          <DataTable
+            label="Coupons"
+            rows={coupons.data?.items ?? []}
+            rowKey={(row) => row.couponId}
+            columns={couponColumns}
+            busy={coupons.isPlaceholderData}
+          />
+        )}
       </TabPanel>
 
-      {active.data && active.data.total > active.data.limit ? (
+      {active.data && !active.isError ? (
         <Pagination
           page={active.data.page}
           pageSize={active.data.limit}
           total={active.data.total}
           totalPages={Math.ceil(active.data.total / active.data.limit)}
           onPageChange={setPage}
+          isLoading={active.isPlaceholderData}
         />
       ) : null}
 
       {adjusting && draft ? (
-        <Modal open title={`Adjust ${adjusting.planName}`} onClose={() => setAdjusting(null)}>
+        <Drawer
+          open
+          title={`Adjust ${adjusting.planName}`}
+          onClose={() => setAdjusting(null)}
+          busy={adjust.isPending}
+        >
           <div className="admin-billing__form">
             <Select
               label="Plan"
@@ -468,13 +732,13 @@ export function AdminBillingPage() {
             </div>
             {adjust.isError ? <p className="admin-billing__error">{adjust.error.message}</p> : null}
           </div>
-        </Modal>
+        </Drawer>
       ) : null}
 
       {couponOpen ? (
-        <Modal open title="New coupon" onClose={() => setCouponOpen(false)}>
+        <Drawer open title="New coupon" onClose={() => setCouponOpen(false)}>
           <CouponCreateForm onClose={() => setCouponOpen(false)} />
-        </Modal>
+        </Drawer>
       ) : null}
 
       <ConfirmDialog
@@ -496,7 +760,7 @@ export function AdminBillingPage() {
           toast.error(getErrorMessage(error, 'Could not flag the refund. Try again.'))
         }
       />
-    </div>
+    </NotionPage>
   );
 }
 
