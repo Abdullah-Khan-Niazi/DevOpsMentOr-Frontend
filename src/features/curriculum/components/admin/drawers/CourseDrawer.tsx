@@ -18,6 +18,10 @@ import {
 } from '@/shared/components';
 import { usePermission } from '@/shared/hooks';
 import {
+  AttachmentsSection,
+  DeckSection,
+} from '@/features/media/components/ContentResourceSections';
+import {
   getErrorMessage,
   getFieldErrors,
   getStatusCode,
@@ -446,10 +450,25 @@ export function CourseDrawer({ open, mode, id, onClose, onCreated }: CourseDrawe
                 label="Trailer video URL"
                 type="url"
                 placeholder="https://"
+                hint="Public https link to the course trailer."
                 error={errors.videoTrailerUrl?.message}
                 {...register('videoTrailerUrl')}
               />
             </section>
+          ) : null}
+
+          {detail ? (
+            <DeckSection
+              ownerType="course"
+              ownerId={courseId}
+              canManage={canManage}
+              title="Course deck (combined)"
+              description="One PDF covering the whole course, shown on the course page."
+            />
+          ) : null}
+
+          {detail ? (
+            <AttachmentsSection ownerType="course" ownerId={courseId} canManage={canManage} />
           ) : null}
 
           {detail ? (

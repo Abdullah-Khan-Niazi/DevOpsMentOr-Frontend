@@ -1,29 +1,30 @@
 import '../styles/labs.css';
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import {
   Button,
-  Card,
   ConfirmDialog,
+  DataTable,
+  DataToolbar,
   EmptyState,
   ErrorState,
+  IconButton,
   PageHeader,
   Pagination,
   SearchInput,
   Select,
-  SortableHeader,
   toast,
+  type DataTableColumn,
 } from '@/shared/components';
 import { useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/shared/constants';
+import { useDebounce } from '@/shared/hooks';
 import { useAdminLabInstances } from '../hooks';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { labsService } from '../services';
+import type { AdminInstanceDto } from '../types';
 import { AdminLabInstancesSkeleton } from './AdminLabInstancesSkeleton';
 
 const PAGE_SIZE = 20;
-
-type SortColumn = 'instanceId' | 'username' | 'labName' | 'status' | 'assignedIp' | 'expiresAt';
-type SortDirection = 'asc' | 'desc';
 
 const STATUS_OPTIONS = [
   { value: 'running', label: 'running' },
@@ -34,33 +35,19 @@ const STATUS_OPTIONS = [
 ];
 
 /** LAB-22: instance fleet - filter by status/search and force-terminate. */
-export function AdminLabInstancesPage() {
+/** `embedded`: rendered as a tab inside a hub page, which owns the title. */
+export function AdminLabInstancesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search.trim(), 350);
 
   const [terminatingId, setTerminatingId] = useState<number | null>(null);
   const [pendingTerminateId, setPendingTerminateId] = useState<number | null>(null);
 
-  const [sortCol, setSortCol] = useState<SortColumn>('instanceId');
-  const [sortDir, setSortDir] = useState<SortDirection>('desc');
-
-  const { data, isLoading, isError, error, refetch, isRefetching } = useAdminLabInstances(
-    page,
-    PAGE_SIZE,
-    status || undefined,
-    search || undefined,
-  );
-
-  const handleSort = (col: SortColumn) => {
-    if (sortCol === col) {
-      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortCol(col);
-      setSortDir('asc');
-    }
-  };
+  const { data, isLoading, isError, error, refetch, isRefetching, isPlaceholderData } =
+    useAdminLabInstances(page, PAGE_SIZE, status || undefined, debouncedSearch || undefined);
 
   const invalidate = (): void => {
     void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminLabs.instancesRoot });
@@ -85,236 +72,176 @@ export function AdminLabInstancesPage() {
       });
   };
 
-  const instances = useMemo(() => data?.instances ?? [], [data]);
-  const total = data?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-
-  const sortedInstances = useMemo(() => {
-    const list = [...instances];
-    list.sort((a, b) => {
-      let valA: string | number = '';
-      let valB: string | number = '';
-
-      switch (sortCol) {
-        case 'instanceId':
-          valA = a.instanceId;
-          valB = b.instanceId;
-          break;
-        case 'username':
-          valA = (a.username ?? `user#${a.userId}`).toLowerCase();
-          valB = (b.username ?? `user#${b.userId}`).toLowerCase();
-          break;
-        case 'labName':
-          valA = (a.labName ?? `lab#${a.labId}`).toLowerCase();
-          valB = (b.labName ?? `lab#${b.labId}`).toLowerCase();
-          break;
-        case 'status':
-          valA = a.status;
-          valB = b.status;
-          break;
-        case 'assignedIp':
-          valA = a.assignedIp ?? '';
-          valB = b.assignedIp ?? '';
-          break;
-        case 'expiresAt':
-          valA = a.expiresAt ? new Date(a.expiresAt).getTime() : 0;
-          valB = b.expiresAt ? new Date(b.expiresAt).getTime() : 0;
-          break;
-      }
-
-      if (valA < valB) return sortDir === 'asc' ? -1 : 1;
-      if (valA > valB) return sortDir === 'asc' ? 1 : -1;
-      return 0;
-    });
-    return list;
-  }, [instances, sortCol, sortDir]);
-
   if (isLoading) {
     return <AdminLabInstancesSkeleton />;
   }
 
-  const sortProps = { activeColumn: sortCol, direction: sortDir, onSort: handleSort };
+  const instances = data?.instances ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const filtersActive = search !== '' || status !== '';
+
+  const columns: DataTableColumn<AdminInstanceDto>[] = [
+    {
+      id: 'learner',
+      header: 'Learner',
+      sortValue: (i) => (i.username ?? `user#${i.userId}`).toLowerCase(),
+      render: (i) => (
+        <>
+          <div className="font-medium text-card-foreground">{i.username ?? `user#${i.userId}`}</div>
+          <div className="font-mono text-xs text-muted">#{i.instanceId}</div>
+        </>
+      ),
+    },
+    {
+      id: 'labName',
+      header: 'Lab',
+      hideBelow: 'md',
+      muted: true,
+      sortValue: (i) => (i.labName ?? `lab#${i.labId}`).toLowerCase(),
+      render: (i) => i.labName ?? `lab#${i.labId ?? '?'}`,
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      nowrap: true,
+      className: 'font-mono text-xs',
+      sortValue: (i) => i.status,
+      render: (i) => (
+        <span className={i.status === 'running' ? 'font-semibold text-success' : 'text-muted'}>
+          {i.status}
+        </span>
+      ),
+    },
+    {
+      id: 'assignedIp',
+      header: 'Assigned IP',
+      hideBelow: 'xl',
+      nowrap: true,
+      muted: true,
+      className: 'font-mono text-xs',
+      sortValue: (i) => i.assignedIp ?? '',
+      render: (i) => i.assignedIp ?? '-',
+    },
+    {
+      id: 'expiresAt',
+      header: 'Expires',
+      hideBelow: 'lg',
+      nowrap: true,
+      muted: true,
+      sortValue: (i) => (i.expiresAt ? new Date(i.expiresAt).getTime() : 0),
+      render: (i) => (i.expiresAt ? new Date(i.expiresAt).toLocaleString() : '-'),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      srOnlyHeader: true,
+      align: 'end',
+      render: (i) =>
+        i.status !== 'terminated' ? (
+          <IconButton
+            icon="stop"
+            tone="danger"
+            label={`Terminate instance ${i.instanceId}`}
+            isLoading={terminatingId === i.instanceId}
+            disabled={terminatingId !== null}
+            onClick={() => setPendingTerminateId(i.instanceId)}
+          />
+        ) : null,
+    },
+  ];
+
+  const refreshAction = (
+    <Button
+      variant="secondary"
+      size="sm"
+      iconName="refresh"
+      onClick={() => void refetch()}
+      isLoading={isRefetching && !isPlaceholderData}
+    >
+      Refresh fleet
+    </Button>
+  );
 
   return (
-    <div className="space-y-6 w-full min-w-0 max-w-full">
-      <PageHeader
-        title="Lab instances"
-        actions={
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
+      {embedded ? (
+        <div className="flex justify-end">{refreshAction}</div>
+      ) : (
+        <PageHeader title="Lab instances" actions={refreshAction} />
+      )}
+
+      <DataToolbar>
+        <SearchInput
+          label="Search lab name or username"
+          size="sm"
+          className="min-w-0 flex-1 basis-56"
+          value={search}
+          onValueChange={(next) => {
+            setSearch(next);
+            setPage(1);
+          }}
+        />
+
+        <Select
+          aria-label="Filter by status"
+          size="sm"
+          inline
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
+          options={STATUS_OPTIONS}
+          placeholder="All statuses"
+        />
+
+        {filtersActive && (
           <Button
-            variant="secondary"
+            variant="ghost"
             size="sm"
-            onClick={() => void refetch()}
-            isLoading={isRefetching}
+            onClick={() => {
+              setSearch('');
+              setStatus('');
+              setPage(1);
+            }}
           >
-            Refresh fleet
+            Reset
           </Button>
-        }
-      />
-
-      <Card>
-        {/* Filter toolbar wraps on narrow screens */}
-        <div className="mb-4 flex flex-wrap items-center gap-2 w-full">
-          <SearchInput
-            label="Search lab name or username"
-            size="sm"
-            className="min-w-0 flex-1 basis-56"
-            value={search}
-            onValueChange={(next) => {
-              setSearch(next);
-              setPage(1);
-            }}
-          />
-
-          <Select
-            aria-label="Filter by status"
-            size="sm"
-            inline
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(1);
-            }}
-            options={STATUS_OPTIONS}
-            placeholder="All statuses"
-          />
-
-          {(search || status) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSearch('');
-                setStatus('');
-                setPage(1);
-              }}
-            >
-              Reset
-            </Button>
-          )}
-        </div>
-
-        {isError ? (
-          <ErrorState
-            title="Could not load instances"
-            message={error.message}
-            onRetry={() => void refetch()}
-            retrying={isRefetching}
-          />
-        ) : sortedInstances.length === 0 ? (
-          <EmptyState title="No lab instances found" icon="server" />
-        ) : (
-          <>
-            <div className="w-full max-w-full overflow-x-auto">
-              <table className="w-full text-left text-xs font-mono border-collapse">
-                <thead>
-                  <tr className="text-muted">
-                    <SortableHeader<SortColumn>
-                      column="instanceId"
-                      className="px-3 py-2 font-medium"
-                      {...sortProps}
-                    >
-                      Instance ID
-                    </SortableHeader>
-                    <SortableHeader<SortColumn>
-                      column="username"
-                      className="px-3 py-2 font-medium"
-                      {...sortProps}
-                    >
-                      Learner
-                    </SortableHeader>
-                    <SortableHeader<SortColumn>
-                      column="labName"
-                      className="px-3 py-2 font-medium"
-                      {...sortProps}
-                    >
-                      Lab
-                    </SortableHeader>
-                    <SortableHeader<SortColumn>
-                      column="status"
-                      className="px-3 py-2 font-medium"
-                      {...sortProps}
-                    >
-                      Status
-                    </SortableHeader>
-                    <SortableHeader<SortColumn>
-                      column="assignedIp"
-                      className="px-3 py-2 font-medium"
-                      {...sortProps}
-                    >
-                      Assigned IP
-                    </SortableHeader>
-                    <SortableHeader<SortColumn>
-                      column="expiresAt"
-                      className="px-3 py-2 font-medium"
-                      {...sortProps}
-                    >
-                      Expires
-                    </SortableHeader>
-                    <th className="px-3 py-2 font-medium text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="enter-stagger">
-                  {sortedInstances.map((instance) => (
-                    <tr
-                      key={instance.instanceId}
-                      className="[transition:background-color_var(--motion-color)] hover:bg-(--surface-hover) active:bg-(--surface-pressed)"
-                    >
-                      <td className="px-3 py-2.5 whitespace-nowrap text-muted">
-                        #{instance.instanceId}
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap font-semibold text-card-foreground">
-                        {instance.username ?? `user#${instance.userId}`}
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-muted">
-                        {instance.labName ?? `lab#${instance.labId ?? '?'}`}
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap font-mono text-xs">
-                        <span
-                          className={
-                            instance.status === 'running'
-                              ? 'font-semibold text-success'
-                              : 'text-muted'
-                          }
-                        >
-                          {instance.status}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-muted">
-                        {instance.assignedIp ?? '-'}
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-muted">
-                        {instance.expiresAt ? new Date(instance.expiresAt).toLocaleString() : '-'}
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-right">
-                        {instance.status !== 'terminated' && (
-                          <Button
-                            variant="danger"
-                            size="sm"
-                            onClick={() => setPendingTerminateId(instance.instanceId)}
-                            isLoading={terminatingId === instance.instanceId}
-                            disabled={terminatingId !== null}
-                          >
-                            Terminate
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-4 flex justify-end">
-              <Pagination
-                page={page}
-                pageSize={PAGE_SIZE}
-                total={total}
-                totalPages={totalPages}
-                onPageChange={setPage}
-              />
-            </div>
-          </>
         )}
-      </Card>
+      </DataToolbar>
+
+      {isError ? (
+        <ErrorState
+          title="Could not load instances"
+          error={error}
+          onRetry={() => void refetch()}
+          retrying={isRefetching}
+        />
+      ) : instances.length === 0 ? (
+        <EmptyState
+          title={filtersActive ? 'No lab instances match' : 'No lab instances found'}
+          icon="server"
+        />
+      ) : (
+        <>
+          <DataTable
+            label="Lab instances"
+            rows={instances}
+            rowKey={(i) => i.instanceId}
+            columns={columns}
+            busy={isPlaceholderData}
+          />
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            isLoading={isPlaceholderData}
+          />
+        </>
+      )}
 
       <ConfirmDialog
         open={pendingTerminateId !== null}

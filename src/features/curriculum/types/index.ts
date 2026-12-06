@@ -64,8 +64,8 @@ export interface ModuleDto {
   isPublished: boolean;
   createdAt: string;
   updatedAt: string;
-  /** Read-only positional slug `CxxMxx` derived from the course slug and `moduleOrder` (C1). */
-  slug: string;
+  /** Read-only positional slug `CxxMxx` derived from the course slug and `moduleOrder` (C1); null when not derivable. */
+  slug: string | null;
   /** Module slide deck URL (`slides/<moduleSlug>.pdf`), null when slides are disabled (C2). */
   slidesUrl: string | null;
 }
@@ -74,7 +74,7 @@ export interface LessonDto {
   lessonId: number;
   moduleId: number;
   title: string;
-  /** Stable slug used for deep links and GitOps slide/walkthrough asset matching. */
+  /** Item slug `CxxMxxLxx` (server assigned). */
   slug: string | null;
   content: string | null;
   contentType: ContentType;
@@ -93,7 +93,7 @@ export interface LessonDto {
   quizId: number | null;
   courseId: number;
   /** Module slug `CxxMxx` the item belongs to. */
-  moduleSlug: string;
+  moduleSlug: string | null;
   /** Module slide deck URL (see `ModuleDto.slidesUrl`). */
   slidesUrl: string | null;
 }
@@ -143,29 +143,32 @@ export interface LearnerCourseDetailDto {
   access: CourseAccessDto;
 }
 
-export interface CourseResourceFileDto {
-  id: string;
+export type CourseResourceRole = 'deck' | 'video' | 'attachment';
+
+/**
+ * One course resource, listed once (de-duplicated by file on the server). Module decks carry
+ * their module; the course deck and the course-level files have `scope: 'course'`.
+ */
+export interface CourseLearnerResourceDto {
+  fileId: number;
+  role: CourseResourceRole;
+  scope: 'course' | 'module';
+  moduleId: number | null;
+  moduleTitle: string | null;
   title: string;
-  kind: 'slides' | 'resource';
   fileName: string;
+  mimeType: string | null;
+  /** Presigned inline URL. */
   url: string;
+  /** Presigned download URL. */
   downloadUrl: string;
   expiresAt: string;
 }
 
-export interface CourseWalkthroughResourceDto {
-  labId: number;
-  moduleId: number;
-  moduleTitle: string;
-  slug: string;
-  title: string;
-}
-
-export interface CourseResourcesDto {
+/** `GET /curriculum/courses/:courseId/resources`. */
+export interface CourseLearnerResourcesDto {
   courseId: number;
-  slides: CourseResourceFileDto | null;
-  files: CourseResourceFileDto[];
-  walkthroughs: CourseWalkthroughResourceDto[];
+  resources: CourseLearnerResourceDto[];
 }
 
 export interface QuizDto {

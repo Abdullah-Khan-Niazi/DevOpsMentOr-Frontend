@@ -5,12 +5,17 @@ import { adminLabsService } from '../services/adminLabsService';
 import type {
   AdminLabDetailDto,
   AdminLabDto,
-  TestCheckPayload,
+  CreateAdminLabPayload,
+  LabImageDto,
+  TestRunPayload,
   UpdateAdminLabPayload,
 } from '../types/admin';
-import type { LabSpecV2 } from '../types/labSpec';
+import type { LabSpecV3 } from '../types/labSpec';
 
-/** Module items show each lab's readiness (`isActive`, `specStatus`, `stepCount`). */
+// The single set of admin lab hooks. Cache keys: `adminLabs.list` (rows), `adminLabs.detail(id)`
+// (full lab with spec) and `adminLabs.images`. Module items show each lab's readiness, so every
+// lab write also invalidates the curriculum admin tree.
+
 const CURRICULUM_ADMIN_ROOT = QUERY_KEYS.curriculumAdmin.all;
 
 /* ── Queries ───────────────────────────────────────────────────────────── */
@@ -25,85 +30,88 @@ export function useAdminLabs(enabled = true) {
   });
 }
 
-/** Lab detail with the full spec (admin only). */
+/** Lab detail with the full spec and walkthrough (admin only). */
 export function useAdminLab(labId: number, enabled = true) {
   return useQuery({
     queryKey: QUERY_KEYS.adminLabs.detail(labId),
     queryFn: () => adminLabsService.get(labId),
-    enabled: enabled && Boolean(labId),
+    enabled: enabled && labId > 0,
     retry: false,
   });
 }
 
-/** Labs catalog for the import picker; `unusedOnly` hides slugs already imported. */
-export function useAdminLabCatalog(unusedOnly = false, enabled = true) {
+/** Toolchain images (admin). */
+export function useLabImages(enabled = true) {
   return useQuery({
-    queryKey: QUERY_KEYS.adminLabs.catalog(unusedOnly),
-    queryFn: () => adminLabsService.catalog(unusedOnly),
+    queryKey: QUERY_KEYS.adminLabs.images,
+    queryFn: () => adminLabsService.listImages(),
     enabled,
     retry: false,
   });
 }
 
-/* ── Lab mutations ─────────────────────────────────────────────────────── */
-
-/** Imports (or re-imports) a lab from the Labs catalog; not optimistic. */
-export function useImportCatalogLab() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (slug: string) => adminLabsService.importFromCatalog(slug),
-    onSuccess: ({ lab }) => {
-      queryClient.setQueryData<AdminLabDetailDto>(QUERY_KEYS.adminLabs.detail(lab.labId), lab);
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminLabs.list });
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminLabs.catalog(true) });
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminLabs.catalog(false) });
-    },
-  });
-}
+/* ── Mutations ─────────────────────────────────────────────────────────── */
 
 /** Live spec validation for the editor. Takes an abort signal for stale requests. */
 export function useValidateLabSpec() {
   return useMutation({
-    mutationFn: ({ spec, signal }: { spec: unknown; signal?: AbortSignal }) =>
+    mutationFn: ({ spec, signal }: { spec: LabSpecV3; signal?: AbortSignal }) =>
       adminLabsService.validateSpec(spec, signal),
   });
 }
 
-/** Saves the step spec; the detail cache takes the returned lab. */
-export function useSaveLabSpec(labId: number) {
+/** Rescans the toolchain images; the images cache takes the result. */
+export function useSyncLabImages() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (spec: LabSpecV2) => adminLabsService.saveSpec(labId, spec),
-    onSuccess: ({ lab }) => {
-      queryClient.setQueryData<AdminLabDetailDto>(QUERY_KEYS.adminLabs.detail(labId), lab);
+    mutationFn: () => adminLabsService.syncImages(),
+    onSuccess: (result) => {
+      queryClient.setQueryData<LabImageDto[]>(QUERY_KEYS.adminLabs.images, result.images);
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminLabs.list });
-      void queryClient.invalidateQueries({ queryKey: CURRICULUM_ADMIN_ROOT });
     },
   });
 }
 
-/** Edits the lab metadata (no spec, no flag values). Caches take the response. */
+/** Creates a lab (details, image, walkthrough and an optional spec in one request). */
+export function useCreateAdminLab() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CreateAdminLabPayload) => adminLabsService.create(payload),
+    onSuccess: (lab) => {
+      queryClient.setQueryData<AdminLabDetailDto>(QUERY_KEYS.adminLabs.detail(lab.labId), lab);
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminLabs.list });
+    },
+  });
+}
+
+/**
+ * Saves a lab (any subset of fields). Callers handle 409 `LAB_IN_USE` and resend with
+ * `confirm: true`. Both caches take the returned lab.
+ */
 export function useUpdateAdminLab(labId: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: UpdateAdminLabPayload) => adminLabsService.update(labId, payload),
-    onSuccess: (lab) => {
-      queryClient.setQueryData<AdminLabDetailDto>(
-        QUERY_KEYS.adminLabs.detail(labId),
-        (old) => old && { ...old, ...lab },
-      );
+    mutationFn: ({
+      payload,
+      confirm = false,
+    }: {
+      payload: UpdateAdminLabPayload;
+      confirm?: boolean;
+    }) => adminLabsService.update(labId, payload, confirm),
+    onSuccess: ({ lab }) => {
+      queryClient.setQueryData<AdminLabDetailDto>(QUERY_KEYS.adminLabs.detail(labId), lab);
       queryClient.setQueryData<AdminLabDto[]>(QUERY_KEYS.adminLabs.list, (old) =>
         old?.map((existing) => (existing.labId === labId ? lab : existing)),
       );
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminLabs.list });
       void queryClient.invalidateQueries({ queryKey: CURRICULUM_ADMIN_ROOT });
     },
   });
 }
 
 /**
- * Active switch. Optimistic on the lab list. Errors are not toasted here:
- * `LAB_NOT_READY`, `CATALOG_LAB_NOT_FOUND` and `CATALOG_UNAVAILABLE` need
- * their own messages and actions, so the caller handles `onError`.
+ * Active switch. Optimistic on the lab list. Errors are not toasted here: `LAB_NOT_READY`
+ * needs its own message, so the caller handles `onError`.
  */
 export function useSetLabActive() {
   const queryClient = useQueryClient();
@@ -133,14 +141,31 @@ export function useDeleteLab() {
     onSuccess: (_data, labId) => {
       queryClient.removeQueries({ queryKey: QUERY_KEYS.adminLabs.detail(labId) });
     },
-    invalidate: [QUERY_KEYS.adminLabs.catalog(true), QUERY_KEYS.adminLabs.catalog(false)],
+    invalidate: [CURRICULUM_ADMIN_ROOT],
     errorMessage: false,
   });
 }
 
-/** Runs one check on a running instance. Not cached: the result belongs to the editor. */
-export function useTestCheck(labId: number) {
+/** Duplicates a lab (inactive copy). */
+export function useDuplicateLab() {
+  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: TestCheckPayload) => adminLabsService.testCheck(labId, payload),
+    mutationFn: (labId: number) => adminLabsService.duplicate(labId),
+    onSuccess: (lab) => {
+      queryClient.setQueryData<AdminLabDetailDto>(QUERY_KEYS.adminLabs.detail(lab.labId), lab);
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminLabs.list });
+    },
+  });
+}
+
+/** Fetches the export JSON for a download; not cached. */
+export function useExportLab() {
+  return useMutation({ mutationFn: (labId: number) => adminLabsService.exportLab(labId) });
+}
+
+/** Test run of one saved step in the admin's own environment. Not cached. */
+export function useTestRun(labId: number) {
+  return useMutation({
+    mutationFn: (payload: TestRunPayload) => adminLabsService.testRun(labId, payload),
   });
 }

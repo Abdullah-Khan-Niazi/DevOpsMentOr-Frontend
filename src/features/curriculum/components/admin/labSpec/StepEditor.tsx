@@ -1,5 +1,12 @@
-import { useId } from 'react';
-import { Input, NumberInput, TabSwitcher, type TabSwitcherItem } from '@/shared/components';
+import { useId, useState } from 'react';
+import {
+  Button,
+  ConfirmDialog,
+  Input,
+  NumberInput,
+  TabSwitcher,
+  type TabSwitcherItem,
+} from '@/shared/components';
 import type { LabStepKind, LabStepV2 } from '@/features/labs/types/labSpec';
 import { LAB_STEP_DEFAULTS } from '../question/defaults';
 import { CommandListField } from '../fields/CommandListField';
@@ -7,7 +14,6 @@ import { MarkdownField } from '../fields/MarkdownField';
 import { PenaltyFields } from '../fields/PenaltyFields';
 import { AnswerEditor } from './AnswerEditor';
 import { CheckEditor } from './CheckEditor';
-import { getCheckIssues } from './checkDraft';
 import { HintsEditor } from './HintsEditor';
 import {
   emptyCheck,
@@ -16,22 +22,24 @@ import {
   MAX_STEP_SETUP,
   MAX_TITLE_LENGTH,
   rowIssues,
-  slugifyStepId,
   STEP_ID_MAX_LENGTH,
-  uniqueStepId,
   type StepDraft,
 } from './labSpecSchema';
-import { TestCheckPanel } from './TestCheckPanel';
+import { TestRunPanel } from './TestRunPanel';
 
-// One step of the spec. Task steps carry a check (tested in the admin's lab environment);
-// question steps carry accepted answers and penalties. The id follows the title until
-// the author edits it (`entry.autoId`). `issues` are messages relative to the step.
+// One step of the spec. Task steps carry a check (tested with "Test run" in the admin's own
+// lab environment); question steps carry accepted answers and penalties. The id follows the
+// step's position (`t1-s2`) until the author edits it (`entry.autoId`). `issues` are messages
+// relative to the step. Switching the kind asks first when it would drop a check or answers.
 
 export interface StepEditorProps {
-  labId: number;
+  /** Null while the lab is not saved yet (no test run). */
+  labId: number | null;
+  /** Step ids of the saved spec: only these can be test-run. */
+  savedStepIds: ReadonlySet<string>;
+  /** The draft differs from the saved lab, so a test run uses the saved version. */
+  dirty: boolean;
   entry: StepDraft;
-  /** Ids of the other steps, for uniqueness. */
-  otherIds: ReadonlyArray<string>;
   issues: Record<string, string>;
   disabled?: boolean;
   onChange: (next: StepDraft) => void;
@@ -42,32 +50,45 @@ const KIND_ITEMS: ReadonlyArray<TabSwitcherItem<LabStepKind>> = [
   { id: 'question', label: 'Question', icon: 'quiz' },
 ];
 
+/** True when the check or the answers hold something the author typed. */
+function hasKindContent(step: StepDraft['step']): boolean {
+  const check = step.check;
+  if (check) {
+    const text = check.type === 'command' || check.type === 'output' ? check.command : check.path;
+    if (text.trim() !== '') return true;
+  }
+  return (step.answer?.accepted ?? []).some((answer) => answer.trim() !== '');
+}
+
 export function StepEditor({
   labId,
+  savedStepIds,
+  dirty,
   entry,
-  otherIds,
   issues,
   disabled = false,
   onChange,
 }: StepEditorProps) {
   const idPrefix = `step-${useId()}`;
   const step = entry.step;
+  const [pendingKind, setPendingKind] = useState<LabStepKind | null>(null);
 
   function setStep(next: LabStepV2) {
     onChange({ ...entry, step: next });
   }
 
   function changeTitle(title: string) {
-    if (entry.autoId) {
-      const id = uniqueStepId(slugifyStepId(title), otherIds);
-      onChange({ ...entry, step: { ...step, title, id } });
-    } else {
-      setStep({ ...step, title });
-    }
+    setStep({ ...step, title });
   }
 
   function changeId(id: string) {
     onChange({ ...entry, autoId: false, step: { ...step, id } });
+  }
+
+  function requestKind(kind: LabStepKind) {
+    if (kind === step.kind) return;
+    if (hasKindContent(step)) setPendingKind(kind);
+    else changeKind(kind);
   }
 
   function changeKind(kind: LabStepKind) {
@@ -122,9 +143,23 @@ export function StepEditor({
             value={step.id}
             disabled={disabled}
             error={issues.id}
+            hint={entry.autoId ? 'Follows the position until edited.' : undefined}
             onChange={(event) => changeId(event.target.value)}
           />
         </div>
+        {entry.autoId ? null : (
+          <div>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconName="refresh"
+              disabled={disabled}
+              onClick={() => onChange({ ...entry, autoId: true })}
+            >
+              Use the automatic id
+            </Button>
+          </div>
+        )}
 
         <div className="flex flex-col gap-2">
           <span className="input-label">Kind</span>
@@ -132,7 +167,7 @@ export function StepEditor({
             items={KIND_ITEMS}
             value={step.kind}
             ariaLabel="Step kind"
-            onChange={changeKind}
+            onChange={requestKind}
           />
         </div>
 
@@ -218,10 +253,11 @@ export function StepEditor({
             disabled={disabled}
             onChange={(next) => setStep({ ...step, check: next })}
           />
-          <TestCheckPanel
+          <TestRunPanel
             labId={labId}
-            check={check}
-            checkValid={Object.keys(getCheckIssues(check)).length === 0}
+            stepId={step.id}
+            saved={savedStepIds.has(step.id)}
+            dirty={dirty}
             disabled={disabled}
           />
         </section>
@@ -236,6 +272,23 @@ export function StepEditor({
           />
         </section>
       )}
+
+      <ConfirmDialog
+        open={pendingKind !== null}
+        title={pendingKind === 'question' ? 'Change to a question?' : 'Change to a task?'}
+        message={
+          pendingKind === 'question'
+            ? 'A question step has accepted answers instead of a check. The check of this step will be removed.'
+            : 'A task step has a check instead of accepted answers. The accepted answers of this step will be removed.'
+        }
+        confirmLabel="Change kind"
+        tone="warning"
+        onCancel={() => setPendingKind(null)}
+        onConfirm={() => {
+          if (pendingKind) changeKind(pendingKind);
+          setPendingKind(null);
+        }}
+      />
     </div>
   );
 }

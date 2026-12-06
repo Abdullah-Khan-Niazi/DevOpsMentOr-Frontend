@@ -171,7 +171,7 @@ export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerPr
       setSaveError(invalidFieldsMessage(Object.keys(fieldErrors).length));
       return;
     }
-    const payload = editor.toPayload(draft.values);
+    const payload = editor.toPayload(draft.values, draft.questionId === null ? 'create' : 'update');
     setSaveError(null);
     try {
       const saved =

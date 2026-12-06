@@ -27,16 +27,33 @@ export interface LabDto {
   updatedAt: string;
 }
 
-/** @deprecated not part of any learner DTO anymore (C§4.1); read only by the legacy LabDetailPage. */
-export interface ProLabDetailDto {
-  proLabId: number;
-  labId: number;
-  networkIpRange: string | null;
-  totalMachines: number;
-  requiredRootCount: number;
-  /** @deprecated checkpoint assertions are retired; learners see step state (C§4.1). */
-  checkpoints: Array<{ checkpointId: string; assertionGroupId: string }>;
-  activeUsersCount: number;
+/** A running environment's web service (`services` of a provision / active-instance response). */
+export interface LabServiceDto {
+  port: number;
+  label: string;
+  url: string;
+}
+
+/** Learner-visible task: its steps are referenced by id (`stepIds`, spec order). */
+export interface LearnerLabTaskDto {
+  id: string;
+  title: string;
+  /** Markdown. */
+  instructions: string;
+  stepIds: string[];
+}
+
+/** Course deck resolved for a lab (lab, then module, then course). */
+export interface LabDeckDto {
+  fileId: number;
+  title: string;
+  source: 'lab' | 'module' | 'course';
+}
+
+/** Resources the lab workspace can show: a deck (Slides tab) and a walkthrough (Walkthrough tab). */
+export interface LabResourcesDto {
+  deck: LabDeckDto | null;
+  hasWalkthrough: boolean;
 }
 
 export interface SherlockDetailDto {
@@ -52,6 +69,7 @@ export interface SherlockDetailDto {
 /** One step of a lab as listed before starting it (no instructions, hints or checks). Points are scaled. */
 export interface LabStepSummaryDto {
   stepId: string;
+  taskId: string;
   position: number;
   title: string;
   kind: LabStepKind;
@@ -69,13 +87,10 @@ export interface LabDetailDto extends LabDto {
   stepCount: number;
   /** Sum of scaled step points plus the scaled completion bonus (C3). */
   pointsAvailable: number;
+  tasks: LearnerLabTaskDto[];
   steps: LabStepSummaryDto[];
+  resources: LabResourcesDto;
   sherlock: SherlockDetailDto | null;
-  /**
-   * @deprecated the learner DTO no longer carries `proLab` (C§4.1); kept optional so the
-   * legacy LabDetailPage compiles until wave 4 removes it.
-   */
-  proLab?: ProLabDetailDto | null;
 }
 
 export type LabStepStatus = 'locked' | 'current' | 'passed';
@@ -86,6 +101,7 @@ export type LabStepStatus = 'locked' | 'current' | 'passed';
  */
 export interface LearnerLabStepDto {
   stepId: string;
+  taskId: string;
   position: number;
   title: string;
   kind: LabStepKind;
@@ -126,7 +142,9 @@ export interface LabStepsStateDto {
   labName: string;
   mode: LabMode;
   scenarioIntro: string;
+  tasks: LearnerLabTaskDto[];
   steps: LearnerLabStepDto[];
+  resources: LabResourcesDto;
   currentStepId: string | null;
   completedAt: string | null;
   /** Scaled completion bonus of the spec. */
@@ -137,6 +155,7 @@ export interface LabStepsStateDto {
     status: LabInstanceStatus;
     expiresAt: string | null;
     terminalWsUrl: string | null;
+    services: LabServiceDto[];
   } | null;
   /** Set when the user's active instance belongs to another lab, so the FE can offer "End it". */
   otherActiveInstance: { instanceId: number; labId: number; labName: string } | null;
@@ -202,6 +221,9 @@ export interface LabSlidesDto {
   url: string;
   /** ISO instant after which the URL stops working. */
   expiresAt: string;
+  /** Title of the resolved deck (lab, module or course). */
+  title: string;
+  source: LabDeckDto['source'];
 }
 
 /** `POST /labs/:labId/instances` response. No credential is generated or returned (D27). */
@@ -213,7 +235,9 @@ export interface ProvisionInstanceDto {
   hostname: string | null;
   assignedIp: string | null;
   sshPort: number;
+  /** Same-host proxy URL of the lab terminal (the engine's `terminalUrl`). */
   terminalWsUrl: string;
+  services: LabServiceDto[];
   expiresAt: string;
   vpnAssignment: { ovpnConfigUrl: string | null };
 }
@@ -233,6 +257,7 @@ export interface ActiveInstanceDto {
   startedAt: string;
   expiresAt: string | null;
   terminalWsUrl: string | null;
+  services: LabServiceDto[];
 }
 
 export interface StopInstanceDto {
@@ -250,14 +275,6 @@ export interface ExtendInstanceDto {
   newExpiresAt: string;
   extensionsUsed: number;
   extensionsRemaining: number;
-}
-
-/** @deprecated assertion engine retired; replaced by `LabStepCheckResultDto` (C§4.1). */
-export interface AssertionResultDto {
-  instanceId: number;
-  assertions: Array<{ name: string; passed: boolean; message: string | null }>;
-  allPassed: boolean;
-  completedAt: string | null;
 }
 
 export interface SherlockSubmissionResultDto {
@@ -337,23 +354,6 @@ export interface AiMentorMessageDto {
   messages: Array<{ role: 'user' | 'assistant'; content: string; timestamp: string }>;
 }
 
-export interface AdminLabDto {
-  labId: number;
-  labName: string;
-  slug: string;
-  description: string | null;
-  difficultyId: number;
-  difficultyName: string | null;
-  categoryId: number | null;
-  categoryName: string | null;
-  labType: LabType;
-  isActive: boolean;
-  isPremium: boolean;
-  estimatedHours: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface AdminTrackDto {
   trackId: number;
   trackName: string;
@@ -391,46 +391,4 @@ export interface AdminInstancesResponseDto {
   total: number;
   page: number;
   pageSize: number;
-}
-
-export interface CreateLabPayload {
-  labName: string;
-  slug: string;
-  description?: string;
-  difficultyId: number;
-  categoryId?: number;
-  labType: LabType;
-  isPremium?: boolean;
-  estimatedHours?: number;
-  networkDiagramUrl?: string;
-  proLabConfig?: {
-    networkIpRange?: string;
-    totalMachines: number;
-    requiredRootCount: number;
-    flagValues?: Record<string, string>;
-  };
-  sherlockConfig?: {
-    evidenceFileUrl?: string;
-    evidenceFileSize?: number;
-    fileHash?: string;
-    questions: Array<{ id: string; text: string; hint?: string }>;
-    answers: Array<{ id: string; answer: string }>;
-    requiredCorrectAnswers: number;
-  };
-}
-
-export interface CreateTrackPayload {
-  trackName: string;
-  slug: string;
-  description?: string;
-  difficultyId?: number;
-  categoryId?: number;
-  totalLabs: number;
-  isPremium?: boolean;
-  content: Array<{
-    contentType: TrackContentType;
-    contentId: number;
-    displayOrder: number;
-    required: boolean;
-  }>;
 }

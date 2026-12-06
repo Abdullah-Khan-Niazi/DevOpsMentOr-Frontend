@@ -1,4 +1,10 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/shared/constants';
 import { labsService } from '../services';
 import type { VpnRegion } from '../types';
@@ -138,14 +144,6 @@ export function useTrackProgressBatch(trackIds: string[]) {
 
 /* ── Admin (LAB-16..LAB-22) ──────────────────────────────────────────── */
 
-export function useAdminLabs() {
-  return useQuery({
-    queryKey: QUERY_KEYS.adminLabs.labs('all'),
-    queryFn: () => labsService.adminListLabs(),
-    retry: false,
-  });
-}
-
 export function useAdminTracks() {
   return useQuery({
     queryKey: QUERY_KEYS.adminLabs.tracks('all'),
@@ -158,6 +156,7 @@ export function useAdminLabInstances(page = 1, pageSize = 20, status?: string, s
   return useQuery({
     queryKey: QUERY_KEYS.adminLabs.instances(`${page}-${pageSize}-${status ?? ''}-${search ?? ''}`),
     queryFn: () => labsService.adminListInstances({ page, pageSize, status, search }),
+    placeholderData: keepPreviousData,
     retry: false,
     refetchInterval: 30_000,
   });

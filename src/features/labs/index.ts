@@ -19,5 +19,5 @@ export {
 } from './hooks';
 export { AdminLabInstancesPage } from './pages/AdminLabInstancesPage';
 export { LearnLabPage } from './pages/LearnLabPage';
-export { VpnSettingsPage } from './pages/VpnSettingsPage';
+export { VpnSection } from './components/VpnSection';
 export type * from './types';

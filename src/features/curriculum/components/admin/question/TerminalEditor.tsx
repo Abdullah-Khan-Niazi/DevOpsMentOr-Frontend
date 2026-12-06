@@ -1,13 +1,12 @@
 import { z } from 'zod';
 import {
   ErrorState,
-  Icon,
   Select,
   TabSwitcher,
   type SelectOptionItem,
   type TabSwitcherItem,
 } from '@/shared/components';
-import { useAdminLabs } from '@/features/labs/hooks';
+import { useLabImages } from '@/features/labs/hooks/useAdminLabs';
 import type { LabStepCheck } from '@/features/labs/types/labSpec';
 import type {
   AdminQuestionDto,
@@ -40,7 +39,7 @@ import {
 import { OptionRows, QuestionFrame } from './ChoiceEditor';
 import { getCheckIssues } from '../labSpec/checkDraft';
 
-// Terminal question (C§4.4). A lab environment is staged for the learner; the question is
+// Terminal question (C§4.4). An environment from a lab image is staged for the learner; the question is
 // answered in one of two modes:
 //   answer: the learner answers a choice or types text (guess penalty applies)
 //   check:  the learner's shell state is checked by a LabStepCheck (no answers)
@@ -90,47 +89,51 @@ export function TerminalEditor({
   onChange(next: TerminalForm): void;
   errors: Record<string, string>;
 }) {
-  const labsQuery = useAdminLabs();
-  const labs = labsQuery.data ?? [];
-  const selectedLab = labs.find((lab) => lab.labId === value.labId);
-  const labOptions: SelectOptionItem[] = labs.map((lab) => ({
-    value: String(lab.labId),
-    label: `${lab.slug}  ${lab.labName}`,
-  }));
+  const imagesQuery = useLabImages();
+  const images = imagesQuery.data ?? [];
+  const selectedImage = images.find((image) => image.imageId === value.imageId);
+  // Only active images can be newly chosen; the saved one stays listed so it is not lost.
+  const imageOptions: SelectOptionItem[] = images
+    .filter((image) => image.isActive || image.imageId === value.imageId)
+    .map((image) => ({
+      value: String(image.imageId),
+      label: image.isActive ? image.name : `${image.name} (inactive)`,
+    }));
   const isAnswer = value.mode === 'answer';
   const isText = value.answerFormat === 'text';
 
   return (
     <QuestionFrame value={value} onChange={onChange} errors={errors} showGuess={isAnswer}>
       <div className="flex flex-col gap-3">
-        {labsQuery.isError ? (
+        {imagesQuery.isError ? (
           <ErrorState
             compact
-            title="Labs could not be loaded"
-            error={labsQuery.error}
-            onRetry={() => void labsQuery.refetch()}
+            title="Lab images could not be loaded"
+            error={imagesQuery.error}
+            onRetry={() => void imagesQuery.refetch()}
           />
         ) : (
           <Select
-            label="Lab"
+            label="Environment image"
             required
-            placeholder={labsQuery.isPending ? 'Loading labs' : 'Select a lab'}
-            disabled={labsQuery.isPending}
-            options={labOptions}
-            value={value.labId === null ? '' : String(value.labId)}
-            error={errors.labId}
+            placeholder={imagesQuery.isPending ? 'Loading images' : 'Select an image'}
+            disabled={imagesQuery.isPending}
+            options={imageOptions}
+            value={value.imageId === null ? '' : String(value.imageId)}
+            error={errors.imageId}
+            hint="The learner gets a fresh environment from this image for the question."
             onChange={(event) =>
               onChange({
                 ...value,
-                labId: event.target.value ? Number(event.target.value) : null,
+                imageId: event.target.value ? Number(event.target.value) : null,
               })
             }
           />
         )}
-        {selectedLab?.isPremium ? (
-          <p role="status" className="flex items-center gap-2 text-sm text-signal">
-            <Icon name="warning" size={16} />
-            <span>Premium lab. Learners without premium access cannot answer this question.</span>
+        {selectedImage ? (
+          <p className="text-sm text-muted">
+            {selectedImage.toolchain}
+            {selectedImage.description ? `: ${selectedImage.description}` : ''}
           </p>
         ) : null}
       </div>
@@ -217,10 +220,10 @@ export const terminalSchema = z
     instructions: z.string().max(INSTRUCTIONS_MAX, {
       error: `Use ${INSTRUCTIONS_MAX} characters or fewer.`,
     }),
-    labId: z
-      .number({ error: 'Choose a lab.' })
-      .int({ error: 'Choose a lab.' })
-      .positive({ error: 'Choose a lab.' }),
+    imageId: z
+      .number({ error: 'Choose an image.' })
+      .int({ error: 'Choose an image.' })
+      .positive({ error: 'Choose an image.' }),
     mode: z.enum(['answer', 'check']),
     answerFormat: z.enum(['choice', 'text']),
     setup: z
@@ -278,7 +281,7 @@ export function terminalEmpty(): TerminalForm {
   return {
     ...commonEmpty(),
     instructions: '',
-    labId: null,
+    imageId: null,
     mode: 'answer',
     answerFormat: 'choice',
     setup: [],
@@ -291,7 +294,7 @@ export function terminalToPayload(value: TerminalForm): CreateQuestionPayload {
   const isCheck = value.mode === 'check';
   const instructions = value.instructions.trim();
   const terminal: TerminalQuestionConfig['terminal'] = {
-    labId: value.labId ?? Number.NaN,
+    imageId: value.imageId ?? Number.NaN,
     mode: value.mode,
     answerFormat: isCheck ? null : value.answerFormat,
     setup: value.setup.map((command) => command.trim()),
@@ -316,7 +319,7 @@ export function terminalFromDto(question: AdminQuestionDto): TerminalForm {
   return {
     ...commonFromDto(question),
     instructions: typeof config.instructions === 'string' ? config.instructions : '',
-    labId: typeof terminal.labId === 'number' ? terminal.labId : null,
+    imageId: typeof terminal.imageId === 'number' ? terminal.imageId : null,
     mode: terminal.mode === 'check' ? 'check' : 'answer',
     answerFormat: terminal.answerFormat === 'text' ? 'text' : 'choice',
     setup: Array.isArray(terminal.setup)

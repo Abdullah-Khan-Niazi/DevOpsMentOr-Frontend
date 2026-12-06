@@ -9,7 +9,7 @@ import {
   getEffectiveStepXp,
   getStepHintDeduction,
 } from '@/features/labs/utils/stepXp';
-import { Button, EmptyState, Icon, IconButton } from '@/shared/components';
+import { Button, EmptyState, Icon, IconButton, Markdown } from '@/shared/components';
 import { ERROR_CODES } from '@/shared/constants/errorCodes';
 import { getErrorMessage, getStatusCode, hasCode } from '@/shared/services';
 import { cn } from '@/shared/utils';
@@ -263,6 +263,36 @@ export function StepsPane({
   const completed = state.completedAt !== null && shownStep === null;
   const effectiveTotalXp = getEffectiveLabTotalXp(state);
   const passedStepCount = state.steps.filter((step) => step.status === 'passed').length;
+  const taskGroups = state.tasks.map((task, index) => ({
+    task,
+    number: index + 1,
+    steps: state.steps.filter((step) => step.taskId === task.id),
+  }));
+  const ungroupedSteps = state.steps.filter(
+    (step) => !state.tasks.some((task) => task.id === step.taskId),
+  );
+  const renderStep = (step: LearnerLabStepDto) => {
+    const isSelected = step.stepId === shownStepId && !completed;
+    return (
+      <StepChecklistItem
+        key={step.stepId}
+        step={step}
+        isSelected={isSelected}
+        environment={environment}
+        staging={staging}
+        result={result}
+        checkError={isSelected ? checkError : null}
+        checkPending={checkPending}
+        retryAfterSeconds={retryAfterSeconds}
+        isRevealing={isRevealing}
+        onSelectStep={onSelectStep}
+        onCheck={onCheck}
+        onRetryCheck={onRetryCheck}
+        onAdvance={onAdvance}
+        onRevealHint={onRevealHint}
+      />
+    );
+  };
 
   return (
     <section
@@ -323,29 +353,44 @@ export function StepsPane({
               </span>
             </h3>
 
-            <div className="flex flex-col gap-2">
-              {state.steps.map((step) => {
-                const isSelected = step.stepId === shownStepId && !completed;
+            <div className="flex flex-col gap-6">
+              {taskGroups.map(({ task, number, steps }) => {
+                const taskPassed = steps.filter((step) => step.status === 'passed').length;
                 return (
-                  <StepChecklistItem
-                    key={step.stepId}
-                    step={step}
-                    isSelected={isSelected}
-                    environment={environment}
-                    staging={staging}
-                    result={result}
-                    checkError={isSelected ? checkError : null}
-                    checkPending={checkPending}
-                    retryAfterSeconds={retryAfterSeconds}
-                    isRevealing={isRevealing}
-                    onSelectStep={onSelectStep}
-                    onCheck={onCheck}
-                    onRetryCheck={onRetryCheck}
-                    onAdvance={onAdvance}
-                    onRevealHint={onRevealHint}
-                  />
+                  <section
+                    key={task.id}
+                    aria-label={`Task ${number}: ${task.title}`}
+                    className="flex flex-col gap-3"
+                  >
+                    <header className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span className="font-mono text-caption font-semibold uppercase tracking-wide text-muted">
+                          Task {number}
+                        </span>
+                        <h4 className="m-0 text-sm font-semibold text-card-foreground">
+                          {task.title}
+                        </h4>
+                      </div>
+                      <span
+                        className="shrink-0 pt-0.5 font-mono text-xs text-muted tabular-nums"
+                        title="Steps passed in this task"
+                      >
+                        {taskPassed}/{steps.length} passed
+                      </span>
+                    </header>
+
+                    {task.instructions.trim() ? (
+                      <Markdown variant="compact">{task.instructions}</Markdown>
+                    ) : null}
+
+                    <div className="flex flex-col gap-2">{steps.map(renderStep)}</div>
+                  </section>
                 );
               })}
+
+              {ungroupedSteps.length > 0 ? (
+                <div className="flex flex-col gap-2">{ungroupedSteps.map(renderStep)}</div>
+              ) : null}
             </div>
           </div>
         )}

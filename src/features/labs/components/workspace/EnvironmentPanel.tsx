@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Button, Icon, ProgressBar } from '@/shared/components';
 import { getErrorMessage } from '@/shared/services';
 import { safeHttpUrl } from '@/shared/utils';
-import type { ActiveInstanceDto } from '@/features/labs/types';
 import { StagedLoader } from './StagedLoader';
 import { TerminalFrame } from './TerminalFrame';
 
@@ -11,9 +10,14 @@ const BOOT_STAGES = ['Starting lab environment', 'Attaching terminal', 'Almost r
 export type EnvironmentPanelState =
   'none' | 'pending' | 'running' | 'reconnecting' | 'stopped' | 'error' | 'timeout';
 
+/** The part of an environment the panel renders: its terminal URL (lab or quiz terminal). */
+export interface EnvironmentPanelInstance {
+  terminalWsUrl: string | null;
+}
+
 export interface EnvironmentPanelProps {
   state: EnvironmentPanelState;
-  instance: ActiveInstanceDto | null;
+  instance: EnvironmentPanelInstance | null;
   error: unknown | null;
   onStart: () => void;
   onRestart: () => void;

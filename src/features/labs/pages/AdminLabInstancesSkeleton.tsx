@@ -8,7 +8,7 @@ export function AdminLabInstancesSkeleton() {
         <Skeleton className="h-8 w-48 rounded-md" />
         <Skeleton className="h-8 w-32 rounded-md" />
       </div>
-      <div className="space-y-4 rounded-md bg-card p-5">
+      <div className="space-y-4">
         <div className="flex items-center gap-2">
           <Skeleton className="h-8 flex-1 rounded-sm" />
           <Skeleton className="h-8 w-36 rounded-sm" />

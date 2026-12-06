@@ -1,6 +1,6 @@
 /**
- * Lab step spec v2 (`pro_labs.flag_values`), mirrored from the backend
- * `src/features/labs/dto/lab-spec.dto.ts` (contract C§2.1). Admin-only: the
+ * Lab spec v3 (`pro_labs.flag_values`), mirrored from the backend
+ * `src/features/labs/validators/lab-spec.validator.ts` (contract §3). Admin-only: the
  * full spec carries check commands, setup scripts, accepted answers and hints,
  * so it is only ever read and written by the staff lab spec editor.
  */
@@ -51,6 +51,7 @@ export interface LabHint {
   text: string;
 }
 
+/** One step (the step shape is unchanged since spec v2). */
 export interface LabStepV2 {
   id: string;
   title: string;
@@ -74,17 +75,31 @@ export interface LabStepV2 {
   guessPenalty: number;
 }
 
-export interface LabSpecV2 {
-  version: 2;
-  mode: LabMode;
-  scenario: { intro: string; setup: string[] };
-  /** Awarded once per lab when every step passed (0..10000, default 50), scaled by the difficulty multiplier. */
-  completionBonus: number;
+export interface LabTaskV3 {
+  id: string;
+  /** One line, at most 120 characters. */
+  title: string;
+  /** Markdown shown for the whole task (may be empty). */
+  instructions: string;
   steps: LabStepV2[];
 }
 
+export interface LabSpecV3 {
+  version: 3;
+  mode: LabMode;
+  scenario: {
+    intro: string;
+    setup: string[];
+    /** `break_fix` only: every step check must fail right after the scenario setup. */
+    verifyBrokenFirst: boolean;
+  };
+  /** Awarded once per lab when every step passed (0..10000, default 50), scaled by the difficulty multiplier. */
+  completionBonus: number;
+  tasks: LabTaskV3[];
+}
+
 /** How the stored `flag_values` parsed on the server. */
-export type LabSpecStatus = 'v2' | 'legacy' | 'missing' | 'invalid';
+export type LabSpecStatus = 'v3' | 'missing' | 'invalid';
 
 /** One validation issue; `path` is dotted, for example `steps.2.check.command`. */
 export interface LabSpecIssue {

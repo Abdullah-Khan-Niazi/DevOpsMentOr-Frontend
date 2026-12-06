@@ -16,6 +16,8 @@ import { LAB_STEP_DEFAULTS, QUESTION_DEFAULTS } from './defaults';
 // the empty form, the payload builder and the DTO reader. Form paths use the server
 // field names (`answers.2.answerText`, `check.command`), so server issues map 1:1.
 
+export type PayloadMode = 'create' | 'update';
+
 export interface QuestionEditorModule<TForm> {
   type: AdminQuestionType;
   label: string;
@@ -27,7 +29,8 @@ export interface QuestionEditorModule<TForm> {
   }>;
   schema: ZodType<TForm>;
   empty(): TForm;
-  toPayload(v: TForm): CreateQuestionPayload;
+  /** `create` (the default) omits `isActive`: the create schema is strict. `update` includes it. */
+  toPayload(v: TForm, mode?: PayloadMode): CreateQuestionPayload;
   fromDto(q: AdminQuestionDto): TForm;
 }
 
@@ -39,7 +42,17 @@ export type AnyQuestionEditorModule = QuestionEditorModule<unknown>;
  * question type, so each module only ever receives the value shape it produced.
  */
 export function eraseModule<TForm>(module: QuestionEditorModule<TForm>): AnyQuestionEditorModule {
-  return module as unknown as AnyQuestionEditorModule;
+  const erased = module as unknown as AnyQuestionEditorModule;
+  return {
+    ...erased,
+    toPayload(value, mode = 'create') {
+      const payload = erased.toPayload(value);
+      if (mode === 'update') return payload;
+      const { isActive: _isActive, ...rest } = payload;
+      void _isActive;
+      return rest;
+    },
+  };
 }
 
 /* ── Form values ─────────────────────────────────────────────────────── */
@@ -99,7 +112,8 @@ export type TerminalAnswerFormat = 'choice' | 'text';
 
 export interface TerminalForm extends QuestionCommonValues {
   instructions: string;
-  labId: number | null;
+  /** Lab image the terminal question runs in. */
+  imageId: number | null;
   mode: TerminalMode;
   answerFormat: TerminalAnswerFormat;
   setup: string[];
@@ -266,7 +280,8 @@ export function commonFromDto(question: AdminQuestionDto): QuestionCommonValues 
 /**
  * Common payload fields. The schema has already rejected empty numbers before a payload is
  * built, so `NaN` (serialized as null) only shows up if validation was skipped, and the
- * server then rejects it instead of storing a silent default.
+ * server then rejects it instead of storing a silent default. `isActive` is included here and
+ * stripped again for a CREATE by `eraseModule` (the create schema is strict and rejects it).
  */
 export function commonPayload(
   value: QuestionCommonValues,

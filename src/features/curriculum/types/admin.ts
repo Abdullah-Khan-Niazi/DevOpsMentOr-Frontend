@@ -111,6 +111,8 @@ export interface AdminModuleItemLabDto {
   isPremium: boolean;
   isActive: boolean;
   specStatus: LabSpecStatus;
+  /** Server readiness (valid v3 spec, image set and active). */
+  ready: boolean;
 }
 
 export interface AdminModuleItemQuizDto {
@@ -218,7 +220,8 @@ export interface QuestionPenaltyFields {
 export interface TerminalQuestionConfig extends QuestionPenaltyFields {
   instructions?: string;
   terminal: {
-    labId: number;
+    /** Lab image (`GET /admin/lab-images`) the question runs in. */
+    imageId: number;
     mode: 'answer' | 'check';
     /** Required when mode is `answer`, null when `check`. */
     answerFormat: 'choice' | 'text' | null;
@@ -286,6 +289,7 @@ export interface CreateQuestionPayload {
   config: AdminQuestionConfig | null;
   points: number;
   explanation?: string | null;
+  /** Update only: the create schema is strict and rejects it. */
   isActive?: boolean;
   answers: QuestionAnswerInput[];
 }

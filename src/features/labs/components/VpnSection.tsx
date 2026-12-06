@@ -1,24 +1,15 @@
 import '../styles/labs.css';
-import {
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  PageHeader,
-} from '@/shared/components';
+import { Button, EmptyState, ErrorState, LoadingState } from '@/shared/components';
 import { useVpnConfig } from '../hooks';
 
 const CONFIG_LINK_EXPIRY_NOTE = 'The download link expires one hour after it is issued.';
 
 /** LAB-10: VPN assignment details with signed .ovpn download link. */
-export function VpnSettingsPage() {
+export function VpnSection() {
   const { data, isLoading, isError, error, refetch, isFetching } = useVpnConfig();
 
   return (
     <div className="vpn-settings">
-      <PageHeader title="VPN" />
-
       {isError ? (
         <ErrorState
           title="Could not load VPN config"
@@ -27,7 +18,7 @@ export function VpnSettingsPage() {
           retrying={isFetching}
         />
       ) : (
-        <Card className="vpn-settings__card">
+        <section data-settings-block className="vpn-settings__card">
           <div aria-busy={isLoading || undefined}>
             {isLoading ? (
               <LoadingState
@@ -83,10 +74,10 @@ export function VpnSettingsPage() {
               </Button>
             )}
           </div>
-        </Card>
+        </section>
       )}
     </div>
   );
 }
 
-export default VpnSettingsPage;
+export default VpnSection;

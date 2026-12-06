@@ -790,7 +790,7 @@ function ItemNode({ item, level, ctx }: ItemNodeProps) {
     if (editTarget) ctx.onOpenDrawer(editTarget.kind, editTarget.id);
   };
 
-  const specReady = item.lab !== null && item.lab.specStatus === 'v2' && item.lab.isActive;
+  const specReady = item.lab !== null && item.lab.ready && item.lab.isActive;
   const meta = (
     <>
       {item.kind === 'lesson' && item.videoDurationSeconds !== null ? (

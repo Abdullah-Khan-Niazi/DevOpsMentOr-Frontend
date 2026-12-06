@@ -1,12 +1,10 @@
-import { EmptyState, ErrorState, Markdown, Skeleton } from '@/shared/components';
-import { ERROR_CODES } from '@/shared/constants/errorCodes';
-import { hasCode } from '@/shared/services/apiError';
+import { ErrorState, Markdown, Skeleton } from '@/shared/components';
 
 export interface WalkthroughPanelProps {
   /** Walkthrough Markdown from `GET /labs/:labId/walkthrough`. */
   markdown: string | null;
   loading: boolean;
-  /** Query error; `WALKTHROUGH_NOT_FOUND` renders the empty state, anything else the error state. */
+  /** Query error, shown as the error state. The tab only exists when the lab has a walkthrough. */
   error: unknown | null;
   onRetry: () => void;
 }
@@ -34,19 +32,9 @@ function WalkthroughSkeleton() {
   );
 }
 
-function NoWalkthrough() {
-  return (
-    <div className="flex min-h-0 flex-1 items-center justify-center bg-pearl-100 p-6 text-card-foreground">
-      <EmptyState icon="walkthrough" title="No walkthrough for this lab" />
-    </div>
-  );
-}
-
 /** Lab walkthrough tab. Markdown is rendered by the shared sanitized `Markdown`. */
 export function WalkthroughPanel({ markdown, loading, error, onRetry }: WalkthroughPanelProps) {
   if (loading) return <WalkthroughSkeleton />;
-
-  if (hasCode(error, ERROR_CODES.WALKTHROUGH_NOT_FOUND)) return <NoWalkthrough />;
 
   if (error !== null && error !== undefined) {
     return (
@@ -56,7 +44,7 @@ export function WalkthroughPanel({ markdown, loading, error, onRetry }: Walkthro
     );
   }
 
-  if (!markdown?.trim()) return <NoWalkthrough />;
+  if (!markdown?.trim()) return null;
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-pearl-100 p-6 text-card-foreground">

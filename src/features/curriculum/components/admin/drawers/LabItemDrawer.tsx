@@ -13,16 +13,10 @@ import {
   Input,
   SearchInput,
   TabSwitcher,
-  toast,
   type TabSwitcherItem,
 } from '@/shared/components';
 import { usePermission } from '@/shared/hooks';
-import {
-  getErrorMessage,
-  getFieldErrors,
-  getStatusCode,
-  hasCode,
-} from '@/shared/services/apiError';
+import { getErrorMessage, getFieldErrors, getStatusCode } from '@/shared/services/apiError';
 import {
   useAdminLesson,
   useAdminModule,
@@ -30,17 +24,13 @@ import {
   useUpdateItemTitle,
 } from '../../../hooks/useAdminCurriculum';
 import type { AdminModuleItemLabDto } from '../../../types/admin';
-import {
-  useAdminLabCatalog,
-  useAdminLabs,
-  useImportCatalogLab,
-} from '@/features/labs/hooks/useAdminLabs';
-import type { AdminLabDto, CatalogLabDto } from '@/features/labs/types/admin';
+import { useAdminLabs } from '@/features/labs/hooks/useAdminLabs';
+import type { AdminLabDto } from '@/features/labs/types/admin';
+import { labReadinessLabel } from '@/features/labs/utils/labReadiness';
 
-// Lab item create and edit. Create picks a lab from the Labs library, or imports one
-// from the Labs catalog first (`POST /admin/labs/import` through
-// `adminLabsService.importFromCatalog`). Edit changes the item title only
-// (`PATCH /admin/curriculum/items/:itemId`); steps are edited in the lab spec drawer.
+// Lab item create and edit. Create picks a lab from the unified labs list (only `ready` labs
+// can be picked; the others show why not). Labs are created and edited on the Labs page or in
+// the lab drawer. Edit changes the item title only (`PATCH /admin/curriculum/items/:itemId`).
 
 const MANAGE_PERMISSION = 'platform.curriculum.manage';
 const LABS_PERMISSION = 'platform.labs.manage';
@@ -72,29 +62,19 @@ type EditValues = z.infer<typeof editSchema>;
 
 const CREATE_EMPTY: CreateValues = { labId: 0, title: '' };
 
-/** A lab can be published in a module once its spec is v2 and the lab is active. */
-function isLabReady(lab: Pick<AdminLabDto, 'specStatus' | 'isActive'>): boolean {
-  return lab.specStatus === 'v2' && lab.isActive;
-}
-
 function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
-function LabReadiness({ lab }: { lab: Pick<AdminLabDto, 'specStatus' | 'isActive'> }) {
-  const ready = isLabReady(lab);
-  const reason = ready
-    ? 'Ready'
-    : lab.specStatus !== 'v2'
-      ? 'Steps not configured'
-      : 'Lab is inactive';
+function LabReadiness({ lab }: { lab: Pick<AdminLabDto, 'ready' | 'specStatus' | 'imageId'> }) {
+  const reason = labReadinessLabel(lab);
   return (
     <span className="has-tooltip inline-flex shrink-0" data-tooltip={reason}>
       <Icon
-        name={ready ? 'check-circle' : 'warning'}
+        name={lab.ready ? 'check-circle' : 'warning'}
         size={18}
         title={reason}
-        className={ready ? 'text-success' : 'text-warning'}
+        className={lab.ready ? 'text-success' : 'text-warning'}
       />
     </span>
   );
@@ -130,14 +110,11 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
   const canManageLabs = usePermission(LABS_PERMISSION);
 
   const labsQuery = useAdminLabs(open && canManageLabs);
-  const catalogQuery = useAdminLabCatalog(true, open && canManageLabs);
-  const importLab = useImportCatalogLab();
   const createItem = useCreateItem(moduleId);
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<LabFilter>('ready');
   const [formError, setFormError] = useState<string | null>(null);
-  const [importFailure, setImportFailure] = useState<{ slug: string; error: unknown } | null>(null);
 
   const {
     control,
@@ -159,27 +136,12 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
     setSearch('');
     setFilter('ready');
     setFormError(null);
-    setImportFailure(null);
     reset(CREATE_EMPTY);
     onClose();
   }
 
   function selectLab(labId: number) {
     setValue('labId', labId, { shouldDirty: true, shouldValidate: true });
-  }
-
-  async function handleImport(slug: string) {
-    setImportFailure(null);
-    try {
-      const result = await importLab.mutateAsync(slug);
-      toast.success(result.created ? 'Lab imported.' : 'Lab updated from the catalog.');
-      // Imported labs start inactive, so they only show under All.
-      setFilter('all');
-      selectLab(result.lab.labId);
-    } catch (error) {
-      if (hasCode(error, 'CATALOG_LAB_NOT_FOUND')) void catalogQuery.refetch();
-      setImportFailure({ slug, error });
-    }
   }
 
   const onSubmit = handleSubmit(async (values) => {
@@ -204,7 +166,7 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
   const query = search.trim().toLowerCase();
   const visibleLabs = labs.filter(
     (lab) =>
-      (filter === 'all' || isLabReady(lab) || lab.labId === selectedLabId) &&
+      (filter === 'all' || lab.ready || lab.labId === selectedLabId) &&
       (query === '' ||
         lab.slug.toLowerCase().includes(query) ||
         lab.labName.toLowerCase().includes(query)),
@@ -232,7 +194,20 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
     if (labs.length === 0) {
       labList = <EmptyState title="No labs in the library yet" icon="lab" />;
     } else if (visibleLabs.length === 0) {
-      labList = <EmptyState title={query ? 'No labs match' : 'No ready labs'} icon="lab" />;
+      labList = (
+        <EmptyState
+          title={query ? 'No labs match' : 'No ready labs'}
+          message={query ? undefined : 'A lab is ready with a valid spec and an active image.'}
+          icon="lab"
+          action={
+            !query && filter === 'ready' ? (
+              <Button variant="secondary" size="sm" onClick={() => setFilter('all')}>
+                Show all labs
+              </Button>
+            ) : undefined
+          }
+        />
+      );
     } else {
       labList = (
         <ul aria-label="Labs" className="flex flex-col gap-1">
@@ -243,8 +218,9 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
                 <button
                   type="button"
                   aria-pressed={selected}
+                  disabled={!lab.ready}
                   onClick={() => selectLab(lab.labId)}
-                  className="state-layer flex w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-left"
+                  className="state-layer flex w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-left disabled:cursor-not-allowed disabled:opacity-(--state-disabled-content)"
                 >
                   <Icon name="lab" size={18} className="shrink-0" />
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -256,6 +232,9 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
                       {lab.difficultyName ? <span>{lab.difficultyName}</span> : null}
                       <span>{plural(lab.stepCount, 'step')}</span>
                       <span>{`Used in ${plural(lab.usage.itemIds.length, 'module')}`}</span>
+                      {lab.ready ? null : (
+                        <span className="text-warning">{labReadinessLabel(lab)}</span>
+                      )}
                     </span>
                   </span>
                   <LabReadiness lab={lab} />
@@ -298,36 +277,6 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
           />
           <FieldError id="lab-item-drawer-error" message={formError} />
         </form>
-
-        {canManageLabs ? (
-          <section className="flex flex-col gap-3">
-            <h3 className="text-base font-medium">Import from catalog</h3>
-            {catalogQuery.isPending ? (
-              <DrawerFormSkeleton fields={2} />
-            ) : catalogQuery.isError ? (
-              <ErrorState
-                compact
-                error={catalogQuery.error}
-                onRetry={() => void catalogQuery.refetch()}
-                retrying={catalogQuery.isFetching}
-              />
-            ) : (
-              <CatalogList
-                labs={catalogQuery.data}
-                importingSlug={importLab.isPending ? importLab.variables : undefined}
-                onImport={(slug) => void handleImport(slug)}
-              />
-            )}
-            {importFailure ? (
-              <ErrorState
-                compact
-                error={importFailure.error}
-                onRetry={() => void handleImport(importFailure.slug)}
-                retrying={importLab.isPending}
-              />
-            ) : null}
-          </section>
-        ) : null}
       </fieldset>
     );
   }
@@ -339,7 +288,7 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
       title="Add lab"
       size="lg"
       dirty={isDirty && canManage}
-      busy={saving || importLab.isPending}
+      busy={saving}
       footer={(requestClose) => (
         <>
           <Button variant="ghost" onClick={requestClose} disabled={saving}>
@@ -351,7 +300,6 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
               form={FORM_ID}
               isLoading={saving}
               statusLabels={{ loading: 'Adding lab…' }}
-              disabled={importLab.isPending}
             >
               Add lab
             </Button>
@@ -361,47 +309,6 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
     >
       {body}
     </Drawer>
-  );
-}
-
-interface CatalogListProps {
-  labs: CatalogLabDto[];
-  importingSlug: string | undefined;
-  onImport: (slug: string) => void;
-}
-
-function CatalogList({ labs, importingSlug, onImport }: CatalogListProps) {
-  if (labs.length === 0) {
-    return <EmptyState title="Every catalog lab is imported" icon="lab" />;
-  }
-  return (
-    <ul aria-label="Catalog labs" className="flex flex-col gap-1">
-      {labs.map((lab) => (
-        <li key={lab.slug} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="min-w-0 truncate text-sm">
-              <span className="font-mono text-muted">{lab.slug}</span> <span>{lab.title}</span>
-            </span>
-            <span className="flex flex-wrap items-center gap-x-3 text-xs text-muted">
-              <span>{lab.difficulty}</span>
-              <span>{plural(lab.stepCount, 'step')}</span>
-            </span>
-          </span>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            iconName="download"
-            isLoading={importingSlug === lab.slug}
-            statusLabels={{ loading: 'Importing…' }}
-            disabled={importingSlug !== undefined}
-            onClick={() => onImport(lab.slug)}
-          >
-            Import
-          </Button>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -424,6 +331,8 @@ function EditLabItemDrawer({
   const item = moduleQuery.data?.items.find((existing) => existing.itemId === itemId);
   const lab: AdminModuleItemLabDto | null = item?.lab ?? null;
 
+  const labsQuery = useAdminLabs(open && canManageLabs);
+  const labRow = lab ? labsQuery.data?.find((row) => row.labId === lab.labId) : undefined;
   const updateTitle = useUpdateItemTitle(moduleId);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -511,7 +420,7 @@ function EditLabItemDrawer({
                 <dd className="flex min-w-0 items-center gap-2 text-sm">
                   <span className="font-mono text-muted">{lab.slug}</span>
                   <span className="min-w-0 truncate">{lab.labName}</span>
-                  <LabReadiness lab={lab} />
+                  {labRow ? <LabReadiness lab={labRow} /> : null}
                 </dd>
               </div>
               <div className="flex flex-col gap-1">
@@ -536,7 +445,7 @@ function EditLabItemDrawer({
                   iconName="checklist"
                   onClick={() => onOpenLabSpec(lab.labId)}
                 >
-                  Edit steps
+                  Edit lab
                 </Button>
               </div>
             ) : null}

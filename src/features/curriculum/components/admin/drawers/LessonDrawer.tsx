@@ -25,6 +25,9 @@ import {
   hasCode,
 } from '@/shared/services/apiError';
 import { safeHttpUrl } from '@/shared/utils';
+import { VideoSourceField } from '@/features/media/components/VideoSourceField';
+import { isHttpUrl } from '@/features/media/utils';
+import { isValidMediaKey } from '@/features/media/services/upload';
 import { DeleteEntityDialog } from '../DeleteEntityDialog';
 import { MarkdownField } from '../fields/MarkdownField';
 import {
@@ -59,7 +62,7 @@ const SLIDE_SEPARATOR = '<!-- slide -->';
 const FORMAT_ITEMS: ReadonlyArray<TabSwitcherItem<LessonContentType>> = [
   { id: 'text', label: 'Text', icon: 'lesson' },
   { id: 'video', label: 'Video', icon: 'video' },
-  { id: 'interactive', label: 'Slides', icon: 'slides' },
+  { id: 'interactive', label: 'Markdown slides', icon: 'slides' },
 ];
 
 const lessonSchema = z
@@ -78,11 +81,13 @@ const lessonSchema = z
   .superRefine((values, ctx) => {
     if (values.contentType !== 'video') return;
     const url = values.videoUrl;
-    if (url && (url.length > VIDEO_URL_MAX || !safeHttpUrl(url))) {
+    // A video is either an http(s) URL or an R2 object key chosen from the media library.
+    const valid = isHttpUrl(url) ? safeHttpUrl(url) !== null : isValidMediaKey(url);
+    if (url && (url.length > VIDEO_URL_MAX || !valid)) {
       ctx.addIssue({
         code: 'custom',
         path: ['videoUrl'],
-        message: `Use an http(s) URL of at most ${VIDEO_URL_MAX} characters.`,
+        message: `Choose a library video or use an http(s) URL of at most ${VIDEO_URL_MAX} characters.`,
       });
     }
     const duration = values.videoDurationSeconds;
@@ -410,14 +415,19 @@ export function LessonDrawer({ open, mode, id, parentId, onClose, onCreated }: L
 
           {contentType === 'video' ? (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input
-                label="Video URL"
-                type="url"
-                placeholder="https://"
-                maxLength={VIDEO_URL_MAX}
-                error={errors.videoUrl?.message}
-                {...register('videoUrl')}
-              />
+              <div className="sm:col-span-2">
+                <Controller
+                  name="videoUrl"
+                  control={control}
+                  render={({ field }) => (
+                    <VideoSourceField
+                      value={field.value}
+                      onChange={field.onChange}
+                      error={errors.videoUrl?.message}
+                    />
+                  )}
+                />
+              </div>
               <Controller
                 name="videoDurationSeconds"
                 control={control}

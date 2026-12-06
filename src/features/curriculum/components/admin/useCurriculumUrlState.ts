@@ -10,7 +10,7 @@ import type { PublishFilter } from '../../types/admin';
  * Exactly one drawer is open at a time.
  */
 
-export const CURRICULUM_TABS = ['tracks', 'courses', 'modules'] as const;
+export const CURRICULUM_TABS = ['tracks', 'courses', 'modules', 'media'] as const;
 export type CurriculumTab = (typeof CURRICULUM_TABS)[number];
 
 const STATUS_VALUES = ['all', 'published', 'draft'] as const satisfies readonly PublishFilter[];
