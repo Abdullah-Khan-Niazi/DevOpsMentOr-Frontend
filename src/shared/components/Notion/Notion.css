@@ -1,24 +1,28 @@
 /* Notion-style page primitives. Tokens only; no dividers, separation by spacing and surface. */
+/* Pages fill the content area at every screen size; the shell gutter is the only side spacing. */
 .notion-page {
   display: grid;
-  gap: var(--space-10);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
   width: 100%;
-  max-width: 60rem;
-  margin-inline: auto;
-  padding-block: var(--space-6) var(--space-16);
+  min-width: 0;
+  padding-block: 0 var(--space-12);
 }
 .notion-page[data-rail='true'] {
-  max-width: 78rem;
-  grid-template-columns: minmax(0, 60rem) minmax(14rem, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
   align-items: start;
-  column-gap: var(--space-12);
+  column-gap: var(--space-10);
 }
 .notion-page[data-rail='true'] > .notion-page__main {
   min-width: 0;
 }
 .notion-page__main {
+  min-width: 0;
+}
+.notion-page__main {
   display: grid;
-  gap: var(--space-10);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
   min-width: 0;
 }
 .notion-page__rail {
@@ -38,23 +42,26 @@
 
 .notion-title {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
-.notion-title__icon {
-  display: grid;
-  place-items: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: var(--radius-lg);
-  background: var(--paper-dim);
-  color: var(--ink);
-}
+/* Icon, title and actions share one row at every width; actions wrap under only when they must. */
 .notion-title__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-3);
+}
+.notion-title__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--text-primary);
+}
+.notion-title__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
 }
 .notion-title__heading {
   margin: 0;
@@ -170,11 +177,12 @@
 
 .notion-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   gap: var(--space-6);
 }
 .notion-stat {
   display: grid;
+  align-content: start;
   gap: var(--space-1);
   padding: var(--space-3);
   margin: calc(var(--space-3) * -1);
@@ -217,9 +225,21 @@
   font-size: var(--text-body-s);
   color: var(--text-secondary);
 }
+.notion-stat__hint {
+  font-size: var(--text-caption);
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.notion-stat[data-tone='warning'] .notion-stat__value {
+  color: var(--color-warning);
+}
+.notion-stat[data-tone='danger'] .notion-stat__value {
+  color: var(--color-error);
+}
 
 .notion-db {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 .notion-db__bar {
@@ -237,53 +257,6 @@
   font-size: var(--text-heading-m);
   font-weight: 650;
 }
-.notion-db__table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0 var(--space-1);
-  font-size: var(--text-body-s);
-}
-.notion-db__table th {
-  padding: var(--space-1) var(--space-3);
-  text-align: start;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-.notion-db__table td {
-  padding: var(--space-3);
-  vertical-align: middle;
-  color: var(--text-primary);
-  transition: background-color var(--motion-state);
-}
-.notion-db__table td:first-child {
-  border-start-start-radius: var(--radius-sm);
-  border-end-start-radius: var(--radius-sm);
-}
-.notion-db__table td:last-child {
-  border-start-end-radius: var(--radius-sm);
-  border-end-end-radius: var(--radius-sm);
-}
-.notion-db__row:hover td,
-.notion-db__row:focus-visible td {
-  background: var(--paper-dim);
-}
-.notion-db__row[data-clickable='true'] {
-  cursor: pointer;
-}
-.notion-db__row:focus-visible {
-  outline: none;
-}
-.notion-db__row:focus-visible td:first-child {
-  box-shadow: var(--focus-ring);
-}
-.notion-db__scroll {
-  overflow-x: auto;
-}
-.notion-db__cell-end {
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-}
-
 .notion-add {
   display: flex;
   align-items: center;
