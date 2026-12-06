@@ -1,6 +1,7 @@
 import { apiClient } from '@/shared/services';
 import type {
   AdminAnnouncementDto,
+  AdminAnnouncementPage,
   CreateAnnouncementPayload,
   UpdateAnnouncementPayload,
 } from '../types';
@@ -11,9 +12,11 @@ function unwrap<T>(envelope: { data: T }): T {
 
 /** F8 §07 admin announcement endpoints (OPS-21..23, SCR-F8-09). */
 export const adminAnnouncementService = {
-  /** Admin list: drafts + published + expired announcements. */
-  async listAnnouncements(): Promise<AdminAnnouncementDto[]> {
-    const { data } = await apiClient.get<{ data: AdminAnnouncementDto[] }>('/admin/announcements');
+  /** Admin list, one page: drafts + published + expired announcements, newest first. */
+  async listAnnouncements(page = 1, pageSize = 20): Promise<AdminAnnouncementPage> {
+    const { data } = await apiClient.get<{ data: AdminAnnouncementPage }>('/admin/announcements', {
+      params: { page, pageSize },
+    });
     return unwrap(data);
   },
 

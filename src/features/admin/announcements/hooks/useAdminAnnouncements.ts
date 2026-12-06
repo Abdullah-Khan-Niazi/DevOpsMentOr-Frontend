@@ -1,12 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/shared/constants';
 import { adminAnnouncementService } from '../services';
 
-export function useAdminAnnouncements() {
+export const ANNOUNCEMENTS_PAGE_SIZE = 20;
+
+export function useAdminAnnouncements(page = 1) {
   const queryClient = useQueryClient();
   const query = useQuery({
-    queryKey: QUERY_KEYS.adminNotifications.announcements,
-    queryFn: () => adminAnnouncementService.listAnnouncements(),
+    queryKey: [...QUERY_KEYS.adminNotifications.announcements, page] as const,
+    queryFn: () => adminAnnouncementService.listAnnouncements(page, ANNOUNCEMENTS_PAGE_SIZE),
+    placeholderData: keepPreviousData,
     retry: false,
   });
 
