@@ -1,40 +1,103 @@
-.settings-hub {
-  margin-bottom: var(--space-8);
-}
-
-.settings-hub__heading {
-  font-size: var(--text-body-l);
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin: 0 0 var(--space-4);
-}
-
-.settings-hub__grid {
+/* Account settings: Notion-style settings layout. A quiet section rail on the left (tabs on
+   phones) and one section of plain blocks on the right. No cards: blocks are separated by
+   spacing only. Tokens only. */
+.settings-layout {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-10);
 }
 
-.settings-hub__link {
+.settings-rail {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.settings-rail__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--text-body-s);
+  font-weight: 500;
+  text-align: start;
   text-decoration: none;
-  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: color var(--motion-color);
 }
-
-.settings-hub__link:focus-visible {
+.settings-rail__item:hover,
+.settings-rail__item.is-selected {
+  color: var(--text-primary);
+}
+.settings-rail__item:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
-
-.settings-hub__card {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-6);
+.settings-rail__out {
+  margin-inline-start: auto;
+  opacity: 0.6;
 }
 
-.settings-hub__card-title {
-  font-size: var(--text-body-m);
-  font-weight: 500;
-  color: var(--color-text-primary);
+.settings-mobile-tabs {
+  display: none;
+}
+
+.settings-content {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.settings-content__title {
+  margin: 0;
+  font-size: var(--text-heading-m);
+  font-weight: 650;
+  color: var(--text-primary);
+}
+.settings-content__body {
+  display: grid;
+  gap: var(--space-10);
+  min-width: 0;
+}
+
+/* A settings block (formerly a card): heading + content on the page surface. */
+[data-settings-block] {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  max-width: 48rem;
+}
+[data-settings-block] .settings-card__title,
+.settings-block__title {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-body-l);
+  font-weight: 600;
+  letter-spacing: normal;
+  color: var(--text-primary);
+}
+[data-settings-block] .settings-card__body {
+  margin: 0;
+}
+
+@media (max-width: 1023px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  .settings-rail {
+    display: none;
+  }
+  .settings-mobile-tabs {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
 }
