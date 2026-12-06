@@ -9,6 +9,7 @@ export {
   useCoursesProgress,
   useModuleItemsProgress,
   useOrgStudents,
+  useOrgStudentsPage,
   useQuizAttemptHistory,
   useStartLesson,
   useStudentDetail,

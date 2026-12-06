@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { OrgStudentProgressParams } from '../types';
 import { QUERY_KEYS } from '@/shared/constants';
 import { ERROR_CODES } from '@/shared/constants/errorCodes';
 import { applyXpDelta, hasCode } from '@/shared/services';
@@ -152,6 +153,27 @@ export function useOrgStudents(orgId: number | null, enabled = true, courseId?: 
     queryKey: [...QUERY_KEYS.progress.orgStudents(orgId), courseId ?? null],
     queryFn: () => progressService.getOrgStudents(orgId as number, courseId ?? undefined),
     enabled: enabled && orgId !== null,
+    retry: false,
+  });
+}
+
+/** Staff: one page of the org aggregate (server-side search, sort and paging). */
+export function useOrgStudentsPage(
+  orgId: number | null,
+  params: OrgStudentProgressParams,
+  courseId?: number | null,
+) {
+  return useQuery({
+    queryKey: [
+      ...QUERY_KEYS.progress.orgStudents(orgId),
+      courseId ?? null,
+      'page',
+      JSON.stringify(params),
+    ],
+    queryFn: () =>
+      progressService.getOrgStudentsPage(orgId as number, params, courseId ?? undefined),
+    enabled: orgId !== null,
+    placeholderData: keepPreviousData,
     retry: false,
   });
 }
