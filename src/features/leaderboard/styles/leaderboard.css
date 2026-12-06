@@ -155,63 +155,18 @@
 }
 
 /* Ranked table */
-.leaderboard-table-wrap {
-  overflow: hidden;
-  border: 0.0625rem solid var(--paper-line);
-  border-radius: var(--radius-md);
-  background-color: var(--pearl-100);
-}
-
-.leaderboard-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-body-s);
-}
-
-.leaderboard-table th {
-  text-align: left;
-  color: var(--text-secondary);
-  font-size: var(--text-caption);
-  font-weight: 600;
-  padding: var(--space-3) var(--space-4);
-}
-
-.leaderboard-table td {
-  padding: var(--space-3) var(--space-4);
-  color: var(--text-primary);
-  vertical-align: middle;
-}
-
-/* Rows separate by tone, not rules. Own row keeps its own highlight. */
-.leaderboard-table tbody tr:nth-child(even):not(.leaderboard-table__row--self) td {
-  background-color: var(--paper-dim);
-}
-
 .leaderboard-table__rank {
-  width: 6rem;
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
 }
 
-.leaderboard-table__num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+/* The viewer's own row. */
+.leaderboard-grid .leaderboard-table__self-row {
+  background-color: color-mix(in srgb, var(--ink) 6%, var(--pearl-100));
 }
 
-.leaderboard-table th.leaderboard-table__num {
-  text-align: right;
-}
-
-.leaderboard-table__courses {
-  width: 6.5rem;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
-}
-
-.leaderboard-table__flag {
-  width: 5.5rem;
+.leaderboard-grid .leaderboard-table__self-row:hover {
+  background-color: var(--surface-selected-hover);
 }
 
 .leaderboard-table__learner {
@@ -276,32 +231,6 @@
   color: var(--accent-signal);
 }
 
-/* Own-row highlight — tonal accent mix (token-driven). */
-.leaderboard-table__row--self {
-  background-color: color-mix(in srgb, var(--ink) 6%, var(--pearl-100));
-}
-
-/* Row states: hover tint, and a dedicated selected+hover tint for the viewer's own row. */
-.leaderboard-table tbody tr td {
-  transition: background-color var(--duration-fast) var(--ease-apple-out);
-}
-
-.leaderboard-table tbody tr:hover td {
-  background-color: var(--surface-hover);
-}
-
-.leaderboard-table tbody tr.leaderboard-table__row--self td {
-  background-color: color-mix(in srgb, var(--ink) 6%, var(--pearl-100));
-}
-
-.leaderboard-table tbody tr.leaderboard-table__row--self:hover td {
-  background-color: var(--surface-selected-hover);
-}
-
-.leaderboard-table tbody tr.leaderboard-table__row--self:active td {
-  background-color: var(--surface-selected-pressed);
-}
-
 .leaderboard-table__self-label {
   margin-left: var(--space-1);
   color: var(--ink);
@@ -322,24 +251,7 @@
     padding-top: var(--space-4);
     padding-bottom: var(--space-4);
   }
-
-  .leaderboard-table__courses {
-    display: none;
-  }
 }
-
-@media (max-width: 560px) {
-  .leaderboard-table th,
-  .leaderboard-table td {
-    padding-left: var(--space-2);
-    padding-right: var(--space-2);
-  }
-
-  .leaderboard-table__flag {
-    display: none;
-  }
-}
-
 
 /* Profile links: pressed and focus-visible steps (hover underline is above). */
 .leaderboard-podium__name,
