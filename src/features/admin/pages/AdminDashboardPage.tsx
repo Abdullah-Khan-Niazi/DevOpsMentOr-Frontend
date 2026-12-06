@@ -2,15 +2,20 @@ import { useState, useMemo } from 'react';
 import {
   Button,
   Callout,
+  DataToolbar,
   DatabaseView,
   ErrorState,
+  Fab,
   NotionPage,
   NotionTitle,
+  Pagination,
   SearchInput,
+  Select,
   StatBlocks,
   TabSwitcher,
   ToggleBlock,
   type DatabaseColumn,
+  type StatBlockItem,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import {
@@ -21,8 +26,9 @@ import {
   type ActivityTrendPoint,
   type PixelatedBarPoint,
 } from '../analytics/components';
-import { SystemTelemetryMonitor } from '../components/SystemTelemetryMonitor';
-import { useActivityTrend } from '../analytics/hooks/useAnalytics';
+import { SystemHealth } from '../components/SystemHealth';
+import { useActivityTrend, useObservability } from '../analytics/hooks/useAnalytics';
+import type { JobMetric } from '../analytics/types';
 import { useAdminDashboard } from '../hooks';
 import { AdminDashboardSkeleton } from './AdminDashboardSkeleton';
 
@@ -43,6 +49,70 @@ function formatPktDate(value: string): string {
   }
 }
 
+function formatRelative(value: string | null): string {
+  if (!value) return 'Never';
+  const diff = Date.now() - new Date(value).getTime();
+  const future = diff < 0;
+  const minutes = Math.round(Math.abs(diff) / 60_000);
+  const span =
+    minutes < 1
+      ? 'under a minute'
+      : minutes < 60
+        ? `${minutes} min`
+        : minutes < 1440
+          ? `${Math.round(minutes / 60)} h`
+          : `${Math.round(minutes / 1440)} d`;
+  return future ? `in ${span}` : `${span} ago`;
+}
+
+function formatMoney(amount: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return `${amount.toFixed(0)} ${currency}`;
+  }
+}
+
+const JOB_STATUS_TONE: Record<JobMetric['lastStatus'], string> = {
+  succeeded: 'text-success',
+  failed: 'text-error',
+  running: 'text-muted',
+  never: 'text-muted',
+};
+
+const jobColumns: DatabaseColumn<JobMetric>[] = [
+  { id: 'job', header: 'Job', render: (j) => <span className="font-medium">{j.label}</span> },
+  {
+    id: 'status',
+    header: 'Last run',
+    render: (j) => (
+      <span className={JOB_STATUS_TONE[j.lastStatus]}>
+        {j.lastStatus === 'never'
+          ? 'Not run yet'
+          : `${j.lastStatus}, ${formatRelative(j.lastRunAt)}`}
+      </span>
+    ),
+  },
+  {
+    id: 'runs',
+    header: 'Runs (24 h)',
+    alignEnd: true,
+    hideBelow: 'md',
+    render: (j) => `${j.succeeded.toLocaleString()} ok, ${j.failed.toLocaleString()} failed`,
+  },
+  {
+    id: 'next',
+    header: 'Next run',
+    alignEnd: true,
+    hideBelow: 'lg',
+    render: (j) => formatRelative(j.nextRunAt),
+  },
+];
+
 type AuditRow = NonNullable<
   ReturnType<typeof useAdminDashboard>['data']
 >['recentAuditLogs'][number];
@@ -54,12 +124,14 @@ export function AdminDashboardPage() {
   });
   const [trendDays, setTrendDays] = useState<number>(14);
   const trend = useActivityTrend(trendDays);
+  const observability = useObservability('24h');
+  const obs = observability.data;
 
   // Single-column audit trail state
   const [auditSearch, setAuditSearch] = useState('');
   const [auditFilter, setAuditFilter] = useState<AuditFilterCategory>('ALL');
   const [auditPage, setAuditPage] = useState(1);
-  const AUDIT_PAGE_SIZE = 6;
+  const AUDIT_PAGE_SIZE = 8;
 
   // Format activity trend for multi-series line chart with clear axes
   const lineChartData: ActivityTrendPoint[] = useMemo(() => {
@@ -138,46 +210,84 @@ export function AdminDashboardPage() {
   const pw = data?.kpis.pwnbox;
   const auditColumns: DatabaseColumn<AuditRow>[] = [
     { id: 'action', header: 'Action', render: (l) => l.action },
-    { id: 'admin', header: 'Admin', render: (l) => l.adminFullName ?? l.adminEmail },
+    {
+      id: 'admin',
+      header: 'Admin',
+      hideBelow: 'md',
+      render: (l) => l.adminFullName ?? l.adminEmail,
+    },
     {
       id: 'target',
       header: 'Target',
+      hideBelow: 'lg',
       render: (l) => `${l.targetType ?? 'system'}${l.targetId ? ` #${l.targetId}` : ''}`,
     },
     { id: 'time', header: 'When', alignEnd: true, render: (l) => formatPktDate(l.createdAt) },
   ];
 
+  const host = data?.kpis.hostTelemetry;
+  const obsDown = observability.isError;
+  const pending = obsDown ? '–' : '…';
+  const failedJobs = obs?.jobs.items.filter((job) => job.lastStatus === 'failed') ?? [];
+  const errorRatePct = obs ? obs.requests.errorRate * 100 : 0;
+
+  const stats: StatBlockItem[] = data
+    ? [
+        {
+          label: 'Registered users',
+          value: data.kpis.totalUsers ?? data.kpis.totalIndividualLearners,
+          hint: `${data.kpis.totalIndividualLearners} individual, ${data.kpis.totalOrgStudents ?? 0} org students`,
+          href: ROUTES.ADMIN_USERS,
+        },
+        {
+          label: 'Active learners, 30 days',
+          value: data.kpis.activeLearners,
+          hint: `${data.kpis.totalOrganizations} organizations`,
+          href: ROUTES.ADMIN_ORGANIZATIONS,
+        },
+        {
+          label: 'Running labs',
+          value: pw?.activePods ?? 0,
+          hint: `${pw?.pendingPods ?? 0} queued, ${pw?.errorPods ?? 0} failing`,
+          tone: (pw?.errorPods ?? 0) > 0 ? 'danger' : 'neutral',
+          href: ROUTES.ADMIN_LAB_INSTANCES,
+        },
+        {
+          label: 'Monthly recurring revenue',
+          value: obs
+            ? obs.revenue.hasData
+              ? formatMoney(obs.revenue.mrr, obs.revenue.currency)
+              : 'None yet'
+            : pending,
+          hint: obs
+            ? obs.revenue.hasData
+              ? `${obs.revenue.activeSubscriptions} active subscriptions`
+              : 'No paid subscriptions'
+            : undefined,
+          href: ROUTES.ADMIN_ANALYTICS,
+        },
+        {
+          label: 'Server errors, 24 h',
+          value: obs ? `${errorRatePct.toFixed(errorRatePct < 1 ? 2 : 1)}%` : pending,
+          hint: obs
+            ? `p95 ${Math.round(obs.requests.p95Ms)} ms, ${obs.requests.total.toLocaleString()} requests`
+            : undefined,
+          tone: errorRatePct >= 2 ? 'danger' : errorRatePct >= 0.5 ? 'warning' : 'neutral',
+          href: ROUTES.ADMIN_ANALYTICS,
+        },
+        {
+          label: 'Failed jobs, 24 h',
+          value: obs ? obs.jobs.totals.failed : pending,
+          hint: obs ? `${obs.jobs.totals.succeeded.toLocaleString()} succeeded` : undefined,
+          tone: (obs?.jobs.totals.failed ?? 0) > 0 ? 'danger' : 'neutral',
+          href: ROUTES.ADMIN_ANALYTICS,
+        },
+      ]
+    : [];
+
   return (
     <NotionPage>
-      <NotionTitle
-        icon="dashboard"
-        title="Platform dashboard"
-        description="Users, lab capacity and admin activity across every organization."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="primary"
-              size="sm"
-              iconName="plus"
-              href={`${ROUTES.ADMIN_ORGANIZATIONS}?create=true`}
-            >
-              New organization
-            </Button>
-            <Button variant="secondary" size="sm" href={ROUTES.ADMIN_USERS}>
-              User governance
-            </Button>
-            <Button variant="secondary" size="sm" href={ROUTES.ADMIN_AUDIT_LOGS}>
-              Audit logs
-            </Button>
-            <Button variant="secondary" size="sm" href={ROUTES.ADMIN_ANALYTICS}>
-              Platform analytics
-            </Button>
-            <Button variant="ghost" size="sm" href={ROUTES.ADMIN_SETTINGS}>
-              System settings
-            </Button>
-          </div>
-        }
-      />
+      <NotionTitle icon="dashboard" title="Platform dashboard" />
 
       {isError ? (
         <ErrorState error={error} onRetry={() => void refetch()} retrying={isRefetching} />
@@ -185,43 +295,67 @@ export function AdminDashboardPage() {
 
       {data ? (
         <>
-          <StatBlocks
-            items={[
-              {
-                label: `Registered users (${data.kpis.totalIndividualLearners} individual, ${data.kpis.totalOrgStudents ?? 0} org students)`,
-                value: (data.kpis.totalUsers ?? data.kpis.totalIndividualLearners).toLocaleString(),
-              },
-              {
-                label: `Live lab environments (${pw?.pendingPods ?? 0} queued, ${pw?.errorPods ?? 0} errors)`,
-                value: (pw?.activePods ?? 0).toLocaleString(),
-              },
-              {
-                label: `Compute allocated, ${pw?.totalActiveCpuCores ?? 0} cores (${(pw?.consumedRamGb ?? 0).toFixed(2)} GB used)`,
-                value: `${pw?.totalActiveRamGb ?? 0} GB`,
-              },
-              {
-                label: `Active learners, 30 days (${data.kpis.totalOrganizations} organizations)`,
-                value: data.kpis.activeLearners.toLocaleString(),
-              },
-            ]}
-          />
-
           {(pw?.errorPods ?? 0) > 0 ? (
-            <Callout icon="warning" tone="warning" title="Lab environments are failing">
-              {pw?.errorPods} pods are in an error state. Check platform analytics.
+            <Callout
+              icon="error"
+              tone="danger"
+              title={`${pw?.errorPods} lab environments are failing`}
+              action={
+                <Button variant="secondary" size="sm" href={ROUTES.ADMIN_LAB_INSTANCES}>
+                  Open lab instances
+                </Button>
+              }
+            />
+          ) : null}
+          {failedJobs.map((job) => (
+            <Callout
+              key={job.name}
+              icon="warning"
+              tone="warning"
+              title={`${job.label} failed ${formatRelative(job.lastRunAt)}`}
+            >
+              {job.lastError ?? 'No error message was recorded.'}
+            </Callout>
+          ))}
+          {errorRatePct >= 2 ? (
+            <Callout
+              icon="warning"
+              tone="warning"
+              title={`Server errors are at ${errorRatePct.toFixed(1)}%`}
+            >
+              See the slowest and failing routes in platform analytics.
+            </Callout>
+          ) : null}
+          {host && (host.activeCpuLoadPercent >= 90 || host.memoryUsagePercent >= 90) ? (
+            <Callout icon="warning" tone="warning" title="The host is near capacity">
+              CPU {Math.round(host.activeCpuLoadPercent)}%, memory{' '}
+              {Math.round(host.memoryUsagePercent)}%.
             </Callout>
           ) : null}
 
+          <StatBlocks items={stats} />
+
           <ToggleBlock title="System health" icon="server">
-            <SystemTelemetryMonitor
+            <SystemHealth
               host={hostTelemetry}
               pwnbox={data.kpis.pwnbox}
               cache={data.kpis.cacheTelemetry}
               db={data.kpis.dbTelemetry}
-              ai={data.kpis.aiTelemetry}
               request={data.kpis.requestTelemetry}
               session={data.kpis.sessionTelemetry}
               telemetry={data.kpis.telemetry}
+            />
+          </ToggleBlock>
+
+          <ToggleBlock title="Background jobs" icon="sync" count={obs?.jobs.items.length}>
+            <DatabaseView
+              rows={obs?.jobs.items ?? []}
+              rowKey={(job) => job.name}
+              columns={jobColumns}
+              loading={observability.isPending}
+              error={observability.isError ? 'Job metrics are unavailable.' : null}
+              onRetry={() => void observability.refetch()}
+              emptyTitle="No jobs have reported yet"
             />
           </ToggleBlock>
 
@@ -250,7 +384,7 @@ export function AdminDashboardPage() {
           </ToggleBlock>
 
           <ToggleBlock title="Activity" icon="chart">
-            <div className="grid min-w-0 gap-8">
+            <div className="grid min-w-0 gap-8 xl:grid-cols-2">
               <ActivityLineChart
                 data={lineChartData}
                 height={250}
@@ -297,71 +431,80 @@ export function AdminDashboardPage() {
             </div>
           </ToggleBlock>
 
-          <ToggleBlock title="Administrative audit stream" icon="audit-logs">
+          <ToggleBlock title="Recent admin activity" icon="audit-logs">
             <div className="grid gap-3">
-              <SearchInput
-                size="sm"
-                label="Search by admin, action, or target ID"
-                value={auditSearch}
-                onValueChange={(next) => {
-                  setAuditSearch(next);
-                  setAuditPage(1);
-                }}
-              />
-              <TabSwitcher<AuditFilterCategory>
-                ariaLabel="Audit category filter"
-                value={auditFilter}
-                onChange={(cat) => {
-                  setAuditFilter(cat);
-                  setAuditPage(1);
-                }}
-                items={[
-                  { id: 'ALL', label: 'All', icon: 'list' },
-                  { id: 'USER', label: 'Users', icon: 'users' },
-                  { id: 'ORG', label: 'Orgs', icon: 'organization' },
-                  { id: 'AUTH', label: 'Auth', icon: 'key' },
-                  { id: 'SETTING', label: 'Settings', icon: 'settings' },
-                ]}
-              />
+              <DataToolbar>
+                <SearchInput
+                  size="sm"
+                  className="min-w-0 flex-1 basis-56"
+                  label="Search by admin, action, or target ID"
+                  value={auditSearch}
+                  onValueChange={(next) => {
+                    setAuditSearch(next);
+                    setAuditPage(1);
+                  }}
+                />
+                <Select
+                  aria-label="Audit category"
+                  size="sm"
+                  inline
+                  value={auditFilter}
+                  onChange={(e) => {
+                    setAuditFilter(e.target.value as AuditFilterCategory);
+                    setAuditPage(1);
+                  }}
+                  options={[
+                    { value: 'ALL', label: 'All actions' },
+                    { value: 'USER', label: 'Users' },
+                    { value: 'ORG', label: 'Organizations' },
+                    { value: 'AUTH', label: 'Sign-in' },
+                    { value: 'SETTING', label: 'Settings' },
+                  ]}
+                />
+              </DataToolbar>
               <DatabaseView
-                title="Recent actions"
-                icon="history"
                 rows={paginatedLogs}
                 rowKey={(l) => l.logId}
                 columns={auditColumns}
                 emptyTitle="No matching audit records"
               />
-              {totalAuditPages > 1 ? (
-                <div className="flex items-center justify-between text-xs text-muted">
-                  <span>
-                    Page {auditPage} of {totalAuditPages}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={auditPage <= 1}
-                      onClick={() => setAuditPage((p) => p - 1)}
-                    >
-                      Prev
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={auditPage >= totalAuditPages}
-                      onClick={() => setAuditPage((p) => p + 1)}
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
+              <Pagination
+                page={auditPage}
+                pageSize={AUDIT_PAGE_SIZE}
+                total={filteredAuditLogs.length}
+                totalPages={totalAuditPages}
+                onPageChange={setAuditPage}
+              />
             </div>
           </ToggleBlock>
         </>
       ) : null}
+
+      <Fab
+        label="Platform actions"
+        actions={[
+          {
+            id: 'org',
+            label: 'New organization',
+            icon: 'organization',
+            href: `${ROUTES.ADMIN_ORGANIZATIONS}?create=true`,
+          },
+          { id: 'users', label: 'Manage users', icon: 'users', href: ROUTES.ADMIN_USERS },
+          { id: 'audit', label: 'Audit logs', icon: 'audit-logs', href: ROUTES.ADMIN_AUDIT_LOGS },
+          {
+            id: 'analytics',
+            label: 'Platform analytics',
+            icon: 'chart',
+            href: ROUTES.ADMIN_ANALYTICS,
+          },
+          {
+            id: 'settings',
+            label: 'System settings',
+            icon: 'settings',
+            href: ROUTES.ADMIN_SETTINGS,
+          },
+        ]}
+      />
     </NotionPage>
   );
 }

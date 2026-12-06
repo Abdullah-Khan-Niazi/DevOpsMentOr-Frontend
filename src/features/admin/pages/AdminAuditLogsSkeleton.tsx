@@ -26,13 +26,13 @@ export function AdminAuditLogsSkeleton() {
   return (
     <PageSkeleton label="Loading audit logs">
       <Skeleton className="h-8 w-44 rounded-md" />
-      <div className="w-full rounded-md bg-card p-4 shadow-sm">
-        <div className="mb-4 flex w-full items-center gap-1.5">
-          <Skeleton className="h-9 min-w-0 flex-1 rounded-sm" />
-          <Skeleton className="h-9 w-28 rounded-sm" />
-          <Skeleton className="hidden h-9 w-28 rounded-sm sm:block" />
-          <Skeleton className="hidden h-9 w-24 rounded-sm md:block" />
-          <Skeleton className="hidden h-9 w-24 rounded-sm md:block" />
+      <div className="flex w-full flex-col gap-4">
+        <div className="flex w-full items-center gap-2">
+          <Skeleton className="h-8 min-w-0 flex-1 rounded-sm" />
+          <Skeleton className="h-8 w-28 rounded-sm" />
+          <Skeleton className="hidden h-8 w-28 rounded-sm sm:block" />
+          <Skeleton className="hidden h-8 w-24 rounded-sm md:block" />
+          <Skeleton className="hidden h-8 w-24 rounded-sm md:block" />
         </div>
         <AdminAuditLogRowsSkeleton />
       </div>
