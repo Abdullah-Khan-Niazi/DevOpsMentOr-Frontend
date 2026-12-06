@@ -23,7 +23,7 @@ export function useLearnCourse(courseId: number | null, enabled = true) {
   });
 }
 
-/** Course R2 slides, downloadable resources, and lab walkthroughs (`GET /curriculum/courses/:courseId/resources`). */
+/** Course resources: course and module decks, videos and attachments (`GET /curriculum/courses/:courseId/resources`). */
 export function useLearnCourseResources(courseId: number | null, enabled = true) {
   return useQuery({
     queryKey: QUERY_KEYS.learn.courseResources(courseId ?? 0),
