@@ -28,6 +28,19 @@ export interface AdminOrgListDto {
   page: number;
   pageSize: number;
   totalPages: number;
+  /** Distinct industries across every organization (filter menu). */
+  industries?: string[];
+}
+
+/** ORG-02 list query: paging plus server-side filters. */
+export interface AdminOrgListParams {
+  search?: string;
+  page?: number;
+  pageSize?: number;
+  industry?: string;
+  billing?: 'with' | 'without';
+  createdWithinDays?: number;
+  sort?: 'newest' | 'oldest' | 'name_asc' | 'name_desc';
 }
 
 /** GET /org/me */
@@ -208,6 +221,26 @@ export interface OrgUserDto {
   classes: Array<{ classId: number; className: string }>;
   enrolledAt: string;
   completedModules: number;
+}
+
+/** GET /org/users?page=… query (server-side paging, filters and sort). */
+export interface OrgUserListParams {
+  page: number;
+  pageSize?: number;
+  role?: OrgUserDto['role'];
+  search?: string;
+  sortBy?: 'name' | 'role' | 'classes' | 'enrolledAt';
+  sortDir?: 'asc' | 'desc';
+}
+
+/** One page of org members plus per-role counts across the whole organization. */
+export interface OrgUserPageDto {
+  data: OrgUserDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  roleCounts: { all: number; org_admin: number; professor: number; org_student: number };
 }
 
 export interface OrgUserDetailDto extends OrgUserDto {
