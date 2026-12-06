@@ -1,14 +1,25 @@
 import '../styles/analytics-admin.css';
-import { useState, useMemo } from 'react';
-import { Card, ErrorState, PageHeader, TabSwitcher } from '@/shared/components';
-import { useCountUp } from '@/shared/hooks';
+import { useMemo, useState } from 'react';
+import {
+  Callout,
+  DatabaseView,
+  ErrorState,
+  NotionPage,
+  NotionTitle,
+  Pagination,
+  PropertyList,
+  StatBlocks,
+  TabSwitcher,
+  ToggleBlock,
+  type DatabaseColumn,
+  type StatBlockItem,
+} from '@/shared/components';
 import {
   ActivityLineChart,
   ContributionHeatmap,
   FluidFunnelChart,
   HatchedPieChart,
   PixelatedBarChart,
-  PixelatedMiniSparkline,
   RegionalMap,
   type ActivityTrendPoint,
   type PixelatedBarPoint,
@@ -20,443 +31,761 @@ import {
   useActivityTrend,
   useAnalyticsOverview,
   useDetailedAnalytics,
+  useObservability,
 } from '../hooks/useAnalytics';
+import type {
+  JobFailure,
+  JobMetric,
+  ObservabilityDto,
+  ObservabilityRange,
+  QueryMetric,
+  RouteMetric,
+} from '../types';
 
 const TREND_RANGES = [7, 14, 30, 90] as const;
+const RANGE_TABS = [
+  { id: '24h' as const, label: '24 hours', icon: 'clock' as const },
+  { id: '7d' as const, label: '7 days', icon: 'calendar' as const },
+  { id: '30d' as const, label: '30 days', icon: 'chart' as const },
+];
+const SLOW_PAGE_SIZE = 8;
 
-export function AdminAnalyticsPage() {
-  const [days, setDays] = useState<number>(14);
+const ms = (value: number) =>
+  value >= 1000 ? `${(value / 1000).toFixed(2)} s` : `${Math.round(value)} ms`;
+const pct = (value: number) => `${(value * 100).toFixed(value * 100 < 1 ? 2 : 1)}%`;
+const num = (value: number) => value.toLocaleString();
 
-  // Poll dashboard data every 8s for live telemetry & hardware monitor
-  const { data: dashboardData } = useAdminDashboard({ refetchInterval: 8000 });
-  const overview = useAnalyticsOverview();
-  const trend = useActivityTrend(days);
-  const detailed = useDetailedAnalytics();
+function formatWhen(value: string | null): string {
+  if (!value) return 'Never';
+  return new Date(value).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
 
-  // Multi-series trend chart data for ActivityLineChart ("Platform Activity Trajectory")
-  const lineChartData: ActivityTrendPoint[] = useMemo(() => {
-    if (!trend.data?.data) return [];
-    return trend.data.data.map((item) => ({
-      date: item.date.slice(5, 10), // MM-DD
-      activeUsers: item.activeUsers,
-      newSignups: item.newSignups,
-      courseCompletions: item.courseCompletions,
-    }));
-  }, [trend.data]);
-
-  // Time horizon for the Peak Traffic Density curve (Day, 7D, Month)
-  const [trafficWindow, setTrafficWindow] = useState<'day' | '7d' | 'month'>('day');
-
-  // Traffic density curve distribution in PKT (Day, 7D, Month)
-  const trafficChartData: PixelatedBarPoint[] = useMemo(() => {
-    if (!dashboardData?.kpis.peakActivity) return [];
-    if (trafficWindow === '7d' && dashboardData.kpis.peakActivity.sevenDayDistribution) {
-      return dashboardData.kpis.peakActivity.sevenDayDistribution.map((pt) => ({
-        label: pt.label,
-        value: pt.count,
-      }));
-    }
-    if (trafficWindow === 'month' && dashboardData.kpis.peakActivity.thirtyDayDistribution) {
-      return dashboardData.kpis.peakActivity.thirtyDayDistribution.map((pt) => ({
-        label: pt.label,
-        value: pt.count,
-      }));
-    }
-    if (dashboardData.kpis.peakActivity.hourlyDistribution) {
-      return dashboardData.kpis.peakActivity.hourlyDistribution.map((h) => ({
-        label: h.label,
-        value: h.count,
-      }));
-    }
-    return [];
-  }, [dashboardData, trafficWindow]);
-
-  if (overview.isError || trend.isError) {
-    return (
-      <ErrorState
-        title="Could not load platform analytics"
-        error={overview.error ?? trend.error}
-        onRetry={() => {
-          void overview.refetch();
-          void trend.refetch();
-        }}
-        retrying={overview.isRefetching || trend.isRefetching}
-      />
-    );
+function formatMoney(amount: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return `${amount.toFixed(0)} ${currency}`;
   }
+}
 
-  if (overview.isLoading || trend.isLoading) {
-    return <AdminAnalyticsSkeleton />;
-  }
+/** Bucket label for charts: hour of day for hourly ranges, month/day otherwise. */
+function bucketLabel(iso: string, bucket: ObservabilityDto['bucket']): string {
+  const date = new Date(iso);
+  return bucket === 'hour'
+    ? date.toLocaleTimeString(undefined, { hour: 'numeric' })
+    : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
 
-  // Derive dynamic sparkline heights from the trend slice
-  const getSliceLevels = (
-    key: 'activeUsers' | 'newSignups' | 'courseCompletions' | 'pointsAwarded',
-    fallback: number[] = [2, 3, 4, 3, 4],
-  ): number[] => {
-    if (!trend.data?.data || trend.data.data.length === 0) return fallback;
-    const slice = trend.data.data.slice(-5).map((d) => Number(d[key] ?? 0));
-    const max = Math.max(...slice, 1);
-    const min = Math.min(...slice);
-    if (max === min && max === 0) return fallback;
-    return slice.map((v) => Math.min(5, Math.max(1, Math.round((v / max) * 5))));
-  };
+const routeColumns: DatabaseColumn<RouteMetric>[] = [
+  {
+    id: 'route',
+    header: 'Route',
+    render: (r) => (
+      <span className="font-mono text-xs">
+        <span className="text-muted">{r.method}</span> {r.route}
+      </span>
+    ),
+  },
+  {
+    id: 'count',
+    header: 'Requests',
+    alignEnd: true,
+    sortValue: (r) => r.count,
+    render: (r) => num(r.count),
+  },
+  {
+    id: 'errors',
+    header: 'Errors',
+    alignEnd: true,
+    hideBelow: 'md',
+    sortValue: (r) => r.errors,
+    render: (r) => num(r.errors),
+  },
+  {
+    id: 'avg',
+    header: 'Average',
+    alignEnd: true,
+    hideBelow: 'lg',
+    sortValue: (r) => r.avgMs,
+    render: (r) => ms(r.avgMs),
+  },
+  {
+    id: 'p95',
+    header: 'p95',
+    alignEnd: true,
+    sortValue: (r) => r.p95Ms,
+    render: (r) => ms(r.p95Ms),
+  },
+];
 
-  const subsVal = overview.data?.activeSubscriptions ?? 0;
-  const notifVal = overview.data?.notificationsSent7d ?? 0;
-  const reportsVal = overview.data?.pendingReports ?? 0;
-  const reviewsVal = overview.data?.newReviews7d ?? 0;
+const queryColumns: DatabaseColumn<QueryMetric>[] = [
+  {
+    id: 'sql',
+    header: 'Query',
+    render: (q) => (
+      <code className="line-clamp-2 break-all font-mono text-xs" title={q.fingerprint}>
+        {q.fingerprint}
+      </code>
+    ),
+  },
+  {
+    id: 'count',
+    header: 'Runs',
+    alignEnd: true,
+    sortValue: (q) => q.count,
+    render: (q) => num(q.count),
+  },
+  {
+    id: 'avg',
+    header: 'Average',
+    alignEnd: true,
+    hideBelow: 'md',
+    sortValue: (q) => q.avgMs,
+    render: (q) => ms(q.avgMs),
+  },
+  {
+    id: 'max',
+    header: 'Max',
+    alignEnd: true,
+    hideBelow: 'lg',
+    sortValue: (q) => q.maxMs,
+    render: (q) => ms(q.maxMs),
+  },
+  {
+    id: 'total',
+    header: 'Total time',
+    alignEnd: true,
+    sortValue: (q) => q.totalMs,
+    render: (q) => ms(q.totalMs),
+  },
+];
 
-  const kpis = [
-    {
-      label: 'Active Users (7d)',
-      value: overview.data?.activeUsers7d ?? 0,
-      spark: getSliceLevels('activeUsers', [2, 3, 4, 3, 5]),
-    },
-    {
-      label: 'New Signups (30d)',
-      value: overview.data?.newSignups30d ?? 0,
-      spark: getSliceLevels('newSignups', [1, 2, 3, 4, 5]),
-    },
-    {
-      label: 'Certifications (30d)',
-      value: overview.data?.courseCompletions30d ?? 0,
-      spark: getSliceLevels('courseCompletions', [1, 2, 2, 3, 4]),
-    },
-    {
-      label: 'Points Awarded (7d)',
-      value: overview.data?.pointsAwarded7d ?? 0,
-      spark: getSliceLevels('pointsAwarded', [2, 3, 5, 4, 5]),
-    },
-    {
-      label: 'Active Subscriptions',
-      value: subsVal,
-      spark: [2, 3, 4, 4, Math.max(1, Math.min(5, Math.round(subsVal / 2) + 2))],
-    },
-    {
-      label: 'System Notifications (7d)',
-      value: notifVal,
-      spark: [1, 2, 4, 3, Math.max(1, Math.min(5, Math.round(notifVal / 3) + 1))],
-    },
-    {
-      label: 'Pending Moderation',
-      value: reportsVal,
-      spark: [1, 2, 1, Math.max(1, Math.min(3, reportsVal)), Math.max(0, Math.min(5, reportsVal))],
-    },
-    {
-      label: 'Learner Reviews (7d)',
-      value: reviewsVal,
-      spark: [2, 3, 3, 4, Math.max(1, Math.min(5, Math.round(reviewsVal / 2) + 2))],
-    },
-  ];
+const slowColumns: DatabaseColumn<ObservabilityDto['database']['slowQueries'][number]>[] = [
+  {
+    id: 'sql',
+    header: 'Query',
+    render: (q) => (
+      <code className="line-clamp-2 break-all font-mono text-xs" title={q.fingerprint}>
+        {q.fingerprint}
+      </code>
+    ),
+  },
+  { id: 'duration', header: 'Duration', alignEnd: true, render: (q) => ms(q.durationMs) },
+  { id: 'at', header: 'When', alignEnd: true, hideBelow: 'md', render: (q) => formatWhen(q.at) },
+];
 
-  const sessionStats = detailed.data?.sessionStats ?? dashboardData?.kpis.sessionTelemetry;
+const JOB_TONE: Record<JobMetric['lastStatus'], string> = {
+  succeeded: 'text-success',
+  failed: 'text-error',
+  running: 'text-muted',
+  never: 'text-muted',
+};
 
+const jobColumns: DatabaseColumn<JobMetric>[] = [
+  { id: 'job', header: 'Job', render: (j) => <span className="font-medium">{j.label}</span> },
+  {
+    id: 'status',
+    header: 'Last run',
+    render: (j) => (
+      <span className={JOB_TONE[j.lastStatus]}>
+        {j.lastStatus === 'never' ? 'Not run yet' : `${j.lastStatus}, ${formatWhen(j.lastRunAt)}`}
+      </span>
+    ),
+  },
+  {
+    id: 'duration',
+    header: 'Duration',
+    alignEnd: true,
+    hideBelow: 'md',
+    render: (j) => (j.lastDurationMs === null ? '-' : ms(j.lastDurationMs)),
+  },
+  {
+    id: 'ok',
+    header: 'Succeeded',
+    alignEnd: true,
+    hideBelow: 'lg',
+    render: (j) => num(j.succeeded),
+  },
+  {
+    id: 'failed',
+    header: 'Failed',
+    alignEnd: true,
+    render: (j) => <span className={j.failed > 0 ? 'text-error' : undefined}>{num(j.failed)}</span>,
+  },
+  {
+    id: 'every',
+    header: 'Every',
+    alignEnd: true,
+    hideBelow: 'xl',
+    render: (j) => `${Math.round(j.intervalSeconds / 60)} min`,
+  },
+  {
+    id: 'next',
+    header: 'Next run',
+    alignEnd: true,
+    hideBelow: 'lg',
+    render: (j) => formatWhen(j.nextRunAt),
+  },
+];
+
+const failureColumns: DatabaseColumn<JobFailure>[] = [
+  { id: 'job', header: 'Job', render: (f) => <span className="font-medium">{f.label}</span> },
+  {
+    id: 'error',
+    header: 'Error',
+    render: (f) => (
+      <span className="line-clamp-2 break-all font-mono text-xs text-error">{f.error}</span>
+    ),
+  },
+  { id: 'at', header: 'When', alignEnd: true, hideBelow: 'md', render: (f) => formatWhen(f.at) },
+];
+
+const pageColumns: DatabaseColumn<ObservabilityDto['pageViews']['topPages'][number]>[] = [
+  {
+    id: 'path',
+    header: 'Page',
+    render: (p) => <span className="font-mono text-xs">{p.path}</span>,
+  },
+  {
+    id: 'views',
+    header: 'Views',
+    alignEnd: true,
+    sortValue: (p) => p.views,
+    render: (p) => num(p.views),
+  },
+  {
+    id: 'visitors',
+    header: 'Visitors',
+    alignEnd: true,
+    sortValue: (p) => p.visitors,
+    render: (p) => num(p.visitors),
+  },
+];
+
+const planColumns: DatabaseColumn<ObservabilityDto['revenue']['byPlan'][number]>[] = [
+  {
+    id: 'plan',
+    header: 'Plan',
+    render: (p) => <span className="font-medium capitalize">{p.plan}</span>,
+  },
+  { id: 'subs', header: 'Subscriptions', alignEnd: true, render: (p) => num(p.subscriptions) },
+  { id: 'mrr', header: 'MRR', alignEnd: true, render: (p) => num(Math.round(p.mrr)) },
+];
+
+function ChartBlock({
+  title,
+  aside,
+  children,
+}: {
+  title: string;
+  aside?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="space-y-6 w-full min-w-0 max-w-full">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <PageHeader title="Platform Analytics" />
-        </div>
-
-        {/* Global Live Sync Indicator & Range Switcher */}
-        <div className="flex items-center gap-3">
-          <TabSwitcher
-            ariaLabel="Analytics time range"
-            value={String(days) as `${(typeof TREND_RANGES)[number]}`}
-            onChange={(val) => setDays(Number(val))}
-            items={TREND_RANGES.map((val) => ({
-              id: String(val) as `${(typeof TREND_RANGES)[number]}`,
-              label: `${val}D`,
-              icon: 'calendar' as const,
-            }))}
-          />
-        </div>
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="m-0 text-sm font-semibold text-card-foreground">{title}</h3>
+        {aside ? <span className="text-xs text-muted tabular-nums">{aside}</span> : null}
       </div>
-
-      {/* Top 8 Database-Driven KPI Tiles with Microinteractions & Context Tooltips */}
-      <div className="enter-stagger grid gap-3 sm:grid-cols-2 md:grid-cols-4">
-        {kpis.map((kpi) => (
-          <AnalyticsKpiCard key={kpi.label} kpi={kpi} />
-        ))}
-      </div>
-
-      {/* Live Concurrent Session Telemetry Strip */}
-      {sessionStats && (
-        <Card className="p-4 flex flex-wrap items-center justify-between gap-4 font-mono text-xs">
-          <div className="flex items-center gap-3">
-            <span className="analytics-live-dot w-2 h-2 bg-signal rounded-full shrink-0 inline-block" />
-            <span className="text-muted text-caption">Concurrent learners online:</span>
-            <span className="font-bold text-card-foreground text-sm">
-              {sessionStats.currentlyActiveUsers} learners active
-            </span>
-            <span className="text-muted text-caption">
-              ({sessionStats.activeSessions} active browser sessions)
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-6 text-caption">
-            <div>
-              <span className="text-muted text-micro mr-1.5">Average stay duration:</span>
-              <span className="font-semibold text-card-foreground">
-                {sessionStats.avgStayDurationMinutes}m
-              </span>
-            </div>
-            <div>
-              <span className="text-muted text-micro mr-1.5">Min stay:</span>
-              <span className="font-semibold text-card-foreground">
-                {sessionStats.minStayDurationMinutes}m
-              </span>
-            </div>
-            <div>
-              <span className="text-muted text-micro mr-1.5">Max stay:</span>
-              <span className="font-semibold text-card-foreground">
-                {sessionStats.maxStayDurationMinutes}m
-              </span>
-            </div>
-          </div>
-        </Card>
-      )}
-
-      {/* Live System Hardware, Database, Redis Cache, AI Mentor & Network Telemetry Monitor */}
-      <SystemTelemetryMonitor
-        host={dashboardData?.kpis.hostTelemetry}
-        pwnbox={
-          dashboardData?.kpis.pwnbox ??
-          (detailed.data?.pwnbox
-            ? {
-                activePods: detailed.data.pwnbox.activeInstances,
-                pendingPods: detailed.data.pwnbox.pendingInstances,
-                stoppedPods: 0,
-                errorPods: detailed.data.pwnbox.errorInstances,
-                terminatedPods: detailed.data.pwnbox.terminatedInstances,
-                totalActiveRamGb: detailed.data.pwnbox.totalRamGb,
-                totalActiveCpuCores: detailed.data.pwnbox.totalCpuCores,
-                consumedRamMb: detailed.data.pwnbox.consumedRamMb,
-                consumedRamGb: detailed.data.pwnbox.consumedRamGb,
-                consumedCpuCores: detailed.data.pwnbox.consumedCpuCores,
-                consumedCpuPercent: detailed.data.pwnbox.consumedCpuPercent,
-                avgDurationMinutes: detailed.data.pwnbox.avgDurationMinutes,
-                maxSimultaneousPods: detailed.data.pwnbox.activeInstances,
-              }
-            : undefined)
-        }
-        cache={dashboardData?.kpis.cacheTelemetry}
-        db={dashboardData?.kpis.dbTelemetry}
-        ai={dashboardData?.kpis.aiTelemetry}
-        request={dashboardData?.kpis.requestTelemetry}
-        session={sessionStats}
-        telemetry={dashboardData?.kpis.telemetry}
-        peakHour={dashboardData?.kpis.peakActivity?.peakHour}
-      />
-
-      {/* Primary Visual Centerpiece: Platform Activity Trajectory Line Chart */}
-      <Card className="p-5 flex flex-col gap-4">
-        <ActivityLineChart
-          data={lineChartData}
-          height={280}
-          days={days}
-          ranges={TREND_RANGES}
-          onDaysChange={setDays}
-        />
-      </Card>
-
-      {/* Multi-Metric Contribution & Activity Heatmap (5 modes: Activity, Logins, Labs, Signups, Orgs) */}
-      <Card className="p-5 flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-card-foreground">
-              Platform interaction and growth heatmap
-            </h2>
-          </div>
-        </div>
-
-        <div className="pt-2 overflow-x-auto">
-          <ContributionHeatmap
-            data={detailed.data?.heatmap ?? []}
-            heatmaps={detailed.data?.heatmaps}
-            weeksCount={12}
-          />
-        </div>
-      </Card>
-
-      {/* Conversion Funnel & Subscription Tiers (Hatched Pie Chart) */}
-      <div className="grid gap-6 lg:grid-cols-2 items-stretch w-full min-w-0 max-w-full">
-        {/* Left: Stepped Fluid Conversion Funnel */}
-        <Card className="p-5 flex flex-col justify-between min-w-0 max-w-full overflow-hidden">
-          <div>
-            <div className="mb-2">
-              <h2 className="text-sm font-semibold text-card-foreground">
-                Learner progression funnel
-              </h2>
-            </div>
-
-            <FluidFunnelChart stages={detailed.data?.funnel ?? []} />
-          </div>
-        </Card>
-
-        {/* Right: Subscription Tiers Hatched Pie Chart */}
-        <Card className="p-5 flex flex-col justify-between min-w-0 max-w-full overflow-hidden">
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <div>
-                <h2 className="text-sm font-semibold text-card-foreground">
-                  Subscription tier distribution
-                </h2>
-              </div>
-            </div>
-
-            <HatchedPieChart
-              data={(detailed.data?.subscriptionBreakdown ?? []).map((sub) => ({
-                label: `${sub.planType.charAt(0).toUpperCase() + sub.planType.slice(1)} Plan`,
-                value: sub.count,
-              }))}
-              headlineValue={overview.data?.activeSubscriptions ?? 0}
-            />
-          </div>
-        </Card>
-      </div>
-
-      {/* Real Vector Geographic Choropleth Map (180 Countries, Darker for more users) */}
-      <Card className="p-5 flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-card-foreground">
-              Regional userbase demographics map
-            </h2>
-          </div>
-        </div>
-
-        <RegionalMap countries={detailed.data?.countries ?? []} />
-      </Card>
-
-      {/* Dual Deep Dive Columns: 24-Hour Traffic Curve (PKT) & Lab environment infrastructure telemetry */}
-      <div className="grid gap-6 lg:grid-cols-2 items-stretch w-full min-w-0 max-w-full">
-        {/* Peak Activity Traffic Density Curve in PKT (Day / 7D / Month) */}
-        <Card className="p-5 flex flex-col justify-between min-w-0 max-w-full overflow-hidden">
-          <div>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-card-foreground">
-                {trafficWindow === 'day' && '24-hour traffic density curve (PKT)'}
-                {trafficWindow === '7d' && '7-day traffic trajectory (PKT)'}
-                {trafficWindow === 'month' && '30-day traffic trajectory (PKT)'}
-              </h2>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <TabSwitcher
-                  ariaLabel="Traffic horizon"
-                  value={trafficWindow}
-                  onChange={setTrafficWindow}
-                  items={[
-                    { id: 'day', label: 'Day', icon: 'clock' },
-                    { id: '7d', label: 'Last 7D', icon: 'calendar' },
-                    { id: 'month', label: 'Month', icon: 'chart' },
-                  ]}
-                />
-
-                {dashboardData?.kpis.peakActivity?.peakHour && (
-                  <div className="flex items-center gap-1 text-muted text-micro font-mono shrink-0 whitespace-nowrap">
-                    <span>Peak</span>
-                    <span className="font-bold text-card-foreground">
-                      {dashboardData.kpis.peakActivity.peakHour}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="h-48 w-full min-w-0 max-w-full overflow-hidden">
-              <PixelatedBarChart
-                data={trafficChartData}
-                height={180}
-                segments={trafficWindow === 'month' ? 14 : 12}
-                color="var(--color-accent-400)"
-              />
-            </div>
-          </div>
-        </Card>
-
-        {/* Container Sandbox Compute & Pod Lifecycle Telemetry */}
-        <Card className="p-5 flex flex-col justify-between min-w-0 max-w-full overflow-hidden">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-sm font-semibold text-card-foreground">
-                  Lab environment infrastructure telemetry
-                </h2>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 text-xs font-mono">
-              <div className="p-3 border border-border bg-surface/50">
-                <span className="text-muted block text-micro">Active pods</span>
-                <span className="text-xl font-bold text-card-foreground">
-                  {detailed.data?.pwnbox?.activeInstances ?? 0}
-                </span>
-                <span className="text-micro text-muted block mt-0.5">
-                  {detailed.data?.pwnbox?.pendingInstances ?? 0} queued in buffer
-                </span>
-              </div>
-
-              <div className="p-3 border border-border bg-surface/50">
-                <span className="text-muted block text-micro">Compute allocated</span>
-                <span className="text-xl font-bold text-card-foreground">
-                  {detailed.data?.pwnbox?.totalRamGb ?? 0} GB
-                </span>
-                <span className="text-micro text-muted block mt-0.5">
-                  {detailed.data?.pwnbox?.totalCpuCores ?? 0} CPU cores
-                </span>
-              </div>
-
-              <div className="p-3 border border-border bg-surface/50">
-                <span className="text-muted block text-micro">Average session duration</span>
-                <span className="text-xl font-bold text-card-foreground">
-                  {detailed.data?.pwnbox?.avgDurationMinutes ?? 0}m
-                </span>
-              </div>
-
-              <div className="p-3 border border-border bg-surface/50">
-                <span className="text-muted block text-micro">Lifecycle buffer</span>
-                <span className="text-xl font-bold text-card-foreground">
-                  {detailed.data?.pwnbox?.terminatedInstances ?? 0}
-                </span>
-                <span className="text-micro text-muted block mt-0.5">
-                  Terminated, {detailed.data?.pwnbox?.errorInstances ?? 0} errors
-                </span>
-              </div>
-            </div>
-          </div>
-        </Card>
-      </div>
+      {children}
     </div>
   );
 }
 
-function AnalyticsKpiCard({
-  kpi,
-}: {
-  kpi: {
-    label: string;
-    value: number;
-    spark: number[];
-  };
-}) {
-  const counted = useCountUp(kpi.value) ?? kpi.value;
-  return (
-    <Card className="analytics-kpi group relative flex flex-col justify-between p-3.5 border border-border bg-surface select-none">
-      <div className="flex items-start justify-between gap-2">
-        <span className="analytics-kpi__caption text-micro font-mono text-muted group-hover:text-card-foreground truncate">
-          {kpi.label}
-        </span>
-        <PixelatedMiniSparkline levels={kpi.spark} />
-      </div>
+/**
+ * Platform analytics in the Notion layout: one header row with the range switch, an overview
+ * row, then toggle sections for traffic, database, jobs, product usage, revenue, growth and
+ * infrastructure. The dashboard keeps the at-a-glance view; the detail lives here.
+ */
+export function AdminAnalyticsPage() {
+  const [range, setRange] = useState<ObservabilityRange>('24h');
+  const [days, setDays] = useState<number>(14);
+  const [slowPage, setSlowPage] = useState(1);
+  const [trafficWindow, setTrafficWindow] = useState<'day' | '7d' | 'month'>('day');
 
-      <div className="mt-2">
-        <span className="analytics-kpi__value text-xl font-bold font-mono tracking-tight text-card-foreground group-hover:text-accent">
-          {Math.round(counted).toLocaleString()}
-        </span>
-      </div>
-    </Card>
+  const observability = useObservability(range);
+  const obs = observability.data;
+  const { data: dashboardData } = useAdminDashboard({ refetchInterval: 15_000 });
+  const overview = useAnalyticsOverview();
+  const trend = useActivityTrend(days);
+  const detailed = useDetailedAnalytics();
+
+  const lineChartData: ActivityTrendPoint[] = useMemo(
+    () =>
+      (trend.data?.data ?? []).map((item) => ({
+        date: item.date.slice(5, 10),
+        activeUsers: item.activeUsers,
+        newSignups: item.newSignups,
+        courseCompletions: item.courseCompletions,
+      })),
+    [trend.data],
+  );
+
+  const trafficChartData: PixelatedBarPoint[] = useMemo(() => {
+    const peak = dashboardData?.kpis.peakActivity;
+    if (!peak) return [];
+    const source =
+      trafficWindow === '7d' && peak.sevenDayDistribution
+        ? peak.sevenDayDistribution
+        : trafficWindow === 'month' && peak.thirtyDayDistribution
+          ? peak.thirtyDayDistribution
+          : peak.hourlyDistribution;
+    return (source ?? []).map((point) => ({ label: point.label, value: point.count }));
+  }, [dashboardData, trafficWindow]);
+
+  const series = useMemo(() => {
+    if (!obs) return null;
+    const label = (iso: string) => bucketLabel(iso, obs.bucket);
+    return {
+      requests: obs.requests.series.map((p) => ({ label: label(p.bucket), value: p.count })),
+      errors: obs.requests.series.map((p) => ({ label: label(p.bucket), value: p.errors })),
+      queries: obs.database.series.map((p) => ({ label: label(p.bucket), value: p.count })),
+      views: obs.pageViews.series.map((p) => ({ label: label(p.bucket), value: p.views })),
+      revenue: obs.revenue.series.map((p) => ({ label: label(p.bucket), value: p.amount })),
+    };
+  }, [obs]);
+
+  if (overview.isLoading && observability.isPending) return <AdminAnalyticsSkeleton />;
+
+  const rangeLabel = RANGE_TABS.find((tab) => tab.id === range)?.label ?? range;
+  const segments = obs?.bucket === 'hour' ? 12 : 14;
+  const slowQueries = obs?.database.slowQueries ?? [];
+  const slowTotalPages = Math.max(1, Math.ceil(slowQueries.length / SLOW_PAGE_SIZE));
+  const slowRows = slowQueries.slice((slowPage - 1) * SLOW_PAGE_SIZE, slowPage * SLOW_PAGE_SIZE);
+
+  const stats: StatBlockItem[] = obs
+    ? [
+        {
+          label: 'API requests',
+          value: obs.requests.total,
+          hint: `${obs.requests.requestsPerMinute.toFixed(1)} per minute`,
+        },
+        {
+          label: 'Server errors',
+          value: pct(obs.requests.errorRate),
+          hint: `${pct(obs.requests.clientErrorRate)} client errors`,
+          tone:
+            obs.requests.errorRate >= 0.02
+              ? 'danger'
+              : obs.requests.errorRate >= 0.005
+                ? 'warning'
+                : 'neutral',
+        },
+        {
+          label: 'Latency p95',
+          value: ms(obs.requests.p95Ms),
+          hint: `p50 ${ms(obs.requests.p50Ms)}, p99 ${ms(obs.requests.p99Ms)}`,
+        },
+        {
+          label: 'Database queries',
+          value: obs.database.totalQueries,
+          hint: `${ms(obs.database.avgMs)} average, ${obs.database.slowCount} slow`,
+        },
+        {
+          label: 'Page views',
+          value: obs.pageViews.total,
+          hint: `${num(obs.pageViews.uniqueVisitors)} unique visitors`,
+        },
+        {
+          label: 'Failed jobs',
+          value: obs.jobs.totals.failed,
+          hint: `${num(obs.jobs.totals.succeeded)} succeeded`,
+          tone: obs.jobs.totals.failed > 0 ? 'danger' : 'neutral',
+        },
+        {
+          label: 'Revenue',
+          value: obs.revenue.hasData
+            ? formatMoney(obs.revenue.totalInRange, obs.revenue.currency)
+            : 'None yet',
+          hint: obs.revenue.hasData
+            ? `MRR ${formatMoney(obs.revenue.mrr, obs.revenue.currency)}`
+            : 'No paid orders',
+        },
+      ]
+    : [];
+
+  const engagement: StatBlockItem[] = overview.data
+    ? [
+        { label: 'Active users, 7 days', value: overview.data.activeUsers7d ?? 0 },
+        { label: 'New signups, 30 days', value: overview.data.newSignups30d ?? 0 },
+        { label: 'Certifications, 30 days', value: overview.data.courseCompletions30d ?? 0 },
+        { label: 'Points awarded, 7 days', value: overview.data.pointsAwarded7d ?? 0 },
+        {
+          label: 'Pending moderation',
+          value: overview.data.pendingReports ?? 0,
+          tone: (overview.data.pendingReports ?? 0) > 0 ? 'warning' : 'neutral',
+        },
+        { label: 'Reviews, 7 days', value: overview.data.newReviews7d ?? 0 },
+      ]
+    : [];
+
+  const pwnbox = detailed.data?.pwnbox;
+
+  return (
+    <NotionPage>
+      <NotionTitle
+        icon="chart"
+        title="Platform analytics"
+        actions={
+          <TabSwitcher<ObservabilityRange>
+            ariaLabel="Time range"
+            size="sm"
+            value={range}
+            onChange={(next) => {
+              setRange(next);
+              setSlowPage(1);
+            }}
+            items={RANGE_TABS}
+          />
+        }
+      />
+
+      {observability.isError ? (
+        <ErrorState
+          title="Could not load request, query and job metrics"
+          error={observability.error}
+          onRetry={() => void observability.refetch()}
+          retrying={observability.isRefetching}
+        />
+      ) : (
+        <StatBlocks items={stats} loading={observability.isPending} />
+      )}
+
+      {obs && series ? (
+        <>
+          <ToggleBlock title="Traffic and API" icon="globe">
+            <div className="grid min-w-0 gap-8">
+              <div className="grid min-w-0 gap-8 xl:grid-cols-2">
+                <ChartBlock
+                  title={`Requests, ${rangeLabel}`}
+                  aside={`${num(obs.requests.total)} total`}
+                >
+                  <PixelatedBarChart
+                    data={series.requests}
+                    height={170}
+                    segments={segments}
+                    color="var(--color-accent-400)"
+                  />
+                </ChartBlock>
+                <ChartBlock title="Server errors" aside={pct(obs.requests.errorRate)}>
+                  <PixelatedBarChart
+                    data={series.errors}
+                    height={170}
+                    segments={segments}
+                    color="var(--color-error)"
+                  />
+                </ChartBlock>
+              </div>
+              <PropertyList
+                className="md:grid md:grid-cols-2 md:gap-x-10"
+                items={obs.requests.statusBreakdown.map((s) => ({
+                  label: `${s.status} responses`,
+                  value: `${num(s.count)} (${obs.requests.total > 0 ? ((s.count / obs.requests.total) * 100).toFixed(1) : '0'}%)`,
+                }))}
+              />
+              <div className="grid min-w-0 gap-8 2xl:grid-cols-2">
+                <DatabaseView
+                  title="Most requested routes"
+                  icon="trending"
+                  rows={obs.requests.topRoutes}
+                  rowKey={(r) => `${r.method} ${r.route}`}
+                  columns={routeColumns}
+                  emptyTitle="No requests recorded in this range"
+                />
+                <DatabaseView
+                  title="Slowest routes"
+                  icon="timer"
+                  rows={obs.requests.slowestRoutes}
+                  rowKey={(r) => `${r.method} ${r.route}`}
+                  columns={routeColumns}
+                  emptyTitle="Not enough traffic to rank routes"
+                />
+              </div>
+            </div>
+          </ToggleBlock>
+
+          <ToggleBlock title="Database" icon="server">
+            <div className="grid min-w-0 gap-8">
+              <div className="grid min-w-0 gap-8 xl:grid-cols-2">
+                <ChartBlock
+                  title={`Queries, ${rangeLabel}`}
+                  aside={`${ms(obs.database.avgMs)} average, p95 ${ms(obs.database.p95Ms)}`}
+                >
+                  <PixelatedBarChart
+                    data={series.queries}
+                    height={170}
+                    segments={segments}
+                    color="var(--color-accent-400)"
+                  />
+                </ChartBlock>
+                <PropertyList
+                  items={[
+                    { label: 'Queries', value: num(obs.database.totalQueries) },
+                    { label: 'Average time', value: ms(obs.database.avgMs) },
+                    { label: 'p95 time', value: ms(obs.database.p95Ms) },
+                    {
+                      label: `Slow (over ${obs.database.slowThresholdMs} ms)`,
+                      value: num(obs.database.slowCount),
+                    },
+                    ...(dashboardData?.kpis.dbTelemetry
+                      ? [
+                          {
+                            label: 'Open connections',
+                            value: num(dashboardData.kpis.dbTelemetry.activeConnections),
+                          },
+                          {
+                            label: 'Storage',
+                            value: `${dashboardData.kpis.dbTelemetry.storageSizeHuman} (${dashboardData.kpis.dbTelemetry.indexSizeHuman} indexes)`,
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              </div>
+              <DatabaseView
+                title="Most frequent queries"
+                icon="list"
+                rows={obs.database.topQueries}
+                rowKey={(q) => q.fingerprint}
+                columns={queryColumns}
+                emptyTitle="No queries recorded in this range"
+              />
+              <DatabaseView
+                title="Heaviest queries (total time)"
+                icon="hourglass"
+                rows={obs.database.heaviestQueries}
+                rowKey={(q) => q.fingerprint}
+                columns={queryColumns}
+                emptyTitle="No queries recorded in this range"
+              />
+              <div className="grid gap-1">
+                <DatabaseView
+                  title="Slow query log"
+                  icon="warning"
+                  rows={slowRows}
+                  rowKey={(q) => `${q.at}-${q.fingerprint}`}
+                  columns={slowColumns}
+                  emptyTitle={`No query took longer than ${obs.database.slowThresholdMs} ms`}
+                />
+                <Pagination
+                  page={slowPage}
+                  pageSize={SLOW_PAGE_SIZE}
+                  total={slowQueries.length}
+                  totalPages={slowTotalPages}
+                  onPageChange={setSlowPage}
+                />
+              </div>
+            </div>
+          </ToggleBlock>
+
+          <ToggleBlock title="Background jobs" icon="sync" count={obs.jobs.items.length}>
+            <div className="grid min-w-0 gap-8">
+              <DatabaseView
+                title="Scheduled jobs"
+                icon="timer"
+                rows={obs.jobs.items}
+                rowKey={(j) => j.name}
+                columns={jobColumns}
+                emptyTitle="No jobs have reported yet"
+              />
+              <DatabaseView
+                title="Recent failures"
+                icon="error"
+                rows={obs.jobs.recentFailures}
+                rowKey={(f) => `${f.name}-${f.at}`}
+                columns={failureColumns}
+                emptyTitle="No failed runs"
+              />
+            </div>
+          </ToggleBlock>
+
+          <ToggleBlock title="Product usage" icon="visibility">
+            <div className="grid min-w-0 gap-8 xl:grid-cols-2">
+              <ChartBlock
+                title={`Page views, ${rangeLabel}`}
+                aside={`${num(obs.pageViews.uniqueVisitors)} unique visitors`}
+              >
+                <PixelatedBarChart
+                  data={series.views}
+                  height={170}
+                  segments={segments}
+                  color="var(--color-accent-400)"
+                />
+              </ChartBlock>
+              <DatabaseView
+                title="Most viewed pages"
+                icon="trending"
+                rows={obs.pageViews.topPages}
+                rowKey={(p) => p.path}
+                columns={pageColumns}
+                emptyTitle="No page views recorded in this range"
+              />
+            </div>
+          </ToggleBlock>
+
+          <ToggleBlock title="Revenue" icon="payments">
+            {obs.revenue.hasData ? (
+              <div className="grid min-w-0 gap-8">
+                <PropertyList
+                  className="md:grid md:grid-cols-2 md:gap-x-10"
+                  items={[
+                    {
+                      label: 'Revenue in range',
+                      value: formatMoney(obs.revenue.totalInRange, obs.revenue.currency),
+                    },
+                    {
+                      label: 'Monthly recurring',
+                      value: formatMoney(obs.revenue.mrr, obs.revenue.currency),
+                    },
+                    { label: 'Active subscriptions', value: num(obs.revenue.activeSubscriptions) },
+                    { label: 'New subscriptions', value: num(obs.revenue.newSubscriptions) },
+                    { label: 'Churned', value: num(obs.revenue.churnedSubscriptions) },
+                    { label: 'Failed payments', value: num(obs.revenue.failedPayments) },
+                    { label: 'Refunds', value: num(obs.revenue.refunds) },
+                  ]}
+                />
+                <div className="grid min-w-0 gap-8 xl:grid-cols-2">
+                  <ChartBlock title={`Paid revenue, ${rangeLabel}`} aside={obs.revenue.currency}>
+                    <PixelatedBarChart
+                      data={series.revenue}
+                      height={170}
+                      segments={segments}
+                      color="var(--color-success)"
+                    />
+                  </ChartBlock>
+                  <DatabaseView
+                    title="By plan"
+                    icon="layers"
+                    rows={obs.revenue.byPlan}
+                    rowKey={(p) => p.plan}
+                    columns={planColumns}
+                    emptyTitle="No active plans"
+                  />
+                </div>
+              </div>
+            ) : (
+              <Callout icon="payments" title="No revenue yet">
+                Paid orders and subscriptions appear here as soon as the first checkout completes.
+              </Callout>
+            )}
+          </ToggleBlock>
+        </>
+      ) : null}
+
+      <ToggleBlock title="Growth and engagement" icon="users">
+        <div className="grid min-w-0 gap-8">
+          <StatBlocks items={engagement} loading={overview.isLoading} />
+          <ActivityLineChart
+            data={lineChartData}
+            height={280}
+            days={days}
+            ranges={TREND_RANGES}
+            onDaysChange={setDays}
+          />
+          <ChartBlock title="Interaction and growth heatmap">
+            <ContributionHeatmap
+              data={detailed.data?.heatmap ?? []}
+              heatmaps={detailed.data?.heatmaps}
+              weeksCount={12}
+            />
+          </ChartBlock>
+          <div className="grid min-w-0 gap-8 lg:grid-cols-2">
+            <ChartBlock title="Learner progression funnel">
+              <FluidFunnelChart stages={detailed.data?.funnel ?? []} />
+            </ChartBlock>
+            <ChartBlock title="Subscription tiers">
+              <HatchedPieChart
+                data={(detailed.data?.subscriptionBreakdown ?? []).map((sub) => ({
+                  label: `${sub.planType.charAt(0).toUpperCase() + sub.planType.slice(1)} plan`,
+                  value: sub.count,
+                }))}
+                headlineValue={overview.data?.activeSubscriptions ?? 0}
+              />
+            </ChartBlock>
+          </div>
+          <ChartBlock title="Where learners are">
+            <RegionalMap countries={detailed.data?.countries ?? []} />
+          </ChartBlock>
+          <ChartBlock
+            title={
+              trafficWindow === 'day'
+                ? 'Activity by hour (PKT)'
+                : trafficWindow === '7d'
+                  ? 'Activity, last 7 days (PKT)'
+                  : 'Activity, last 30 days (PKT)'
+            }
+            aside={
+              dashboardData?.kpis.peakActivity?.peakHour
+                ? `Peak ${dashboardData.kpis.peakActivity.peakHour}`
+                : undefined
+            }
+          >
+            <TabSwitcher
+              ariaLabel="Activity horizon"
+              size="sm"
+              value={trafficWindow}
+              onChange={setTrafficWindow}
+              items={[
+                { id: 'day', label: 'Day', icon: 'clock' },
+                { id: '7d', label: '7 days', icon: 'calendar' },
+                { id: 'month', label: 'Month', icon: 'chart' },
+              ]}
+            />
+            <PixelatedBarChart
+              data={trafficChartData}
+              height={180}
+              segments={trafficWindow === 'month' ? 14 : 12}
+              color="var(--color-accent-400)"
+            />
+          </ChartBlock>
+        </div>
+      </ToggleBlock>
+
+      <ToggleBlock title="Infrastructure" icon="container" defaultOpen={false}>
+        <div className="grid min-w-0 gap-8">
+          {pwnbox ? (
+            <PropertyList
+              className="md:grid md:grid-cols-2 md:gap-x-10"
+              items={[
+                {
+                  label: 'Active lab pods',
+                  value: `${num(pwnbox.activeInstances)} (${num(pwnbox.pendingInstances)} queued)`,
+                },
+                {
+                  label: 'Compute allocated',
+                  value: `${pwnbox.totalCpuCores} cores, ${pwnbox.totalRamGb} GB`,
+                },
+                { label: 'Average session', value: `${pwnbox.avgDurationMinutes} min` },
+                {
+                  label: 'Terminated',
+                  value: `${num(pwnbox.terminatedInstances)} (${num(pwnbox.errorInstances)} errors)`,
+                },
+              ]}
+            />
+          ) : null}
+          <SystemTelemetryMonitor
+            host={dashboardData?.kpis.hostTelemetry}
+            pwnbox={dashboardData?.kpis.pwnbox}
+            cache={dashboardData?.kpis.cacheTelemetry}
+            db={dashboardData?.kpis.dbTelemetry}
+            ai={dashboardData?.kpis.aiTelemetry}
+            request={dashboardData?.kpis.requestTelemetry}
+            session={detailed.data?.sessionStats ?? dashboardData?.kpis.sessionTelemetry}
+            telemetry={dashboardData?.kpis.telemetry}
+            peakHour={dashboardData?.kpis.peakActivity?.peakHour}
+          />
+        </div>
+      </ToggleBlock>
+    </NotionPage>
   );
 }
 

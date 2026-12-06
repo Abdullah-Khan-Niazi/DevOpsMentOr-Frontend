@@ -100,16 +100,22 @@ export function PixelatedBarChart({
       </div>
 
       {/* Monospace X-Axis Labels */}
-      <div className="flex items-center justify-between pt-2 text-micro font-mono text-muted w-full min-w-0 overflow-hidden">
+      <div className="flex items-center justify-between pt-2 text-micro font-mono text-muted w-full min-w-0">
         {data.map((point, idx) => {
-          const showOnMobile =
-            data.length <= 10 || idx === 0 || idx === data.length - 1 || idx % 4 === 0;
+          // Thin the axis at every width so labels never truncate: about 12 labels on wide
+          // screens and 6 on phones, always including the first and last bar.
+          const step = data.length <= 12 ? 1 : Math.ceil(data.length / 12);
+          const mobileStep = data.length <= 6 ? 1 : Math.ceil(data.length / 6);
+          const isEdge = idx === 0 || idx === data.length - 1;
+          const showWide = isEdge || (idx % step === 0 && data.length - 1 - idx >= step);
+          const showMobile =
+            isEdge || (idx % mobileStep === 0 && data.length - 1 - idx >= mobileStep);
           return (
             <span
               key={`${point.label}-lbl-${idx}`}
-              className={`flex-1 min-w-0 text-center truncate ${
+              className={`flex-1 min-w-0 overflow-visible whitespace-nowrap text-center ${
                 hoveredIdx === idx ? 'text-card-foreground font-semibold' : ''
-              } ${showOnMobile ? 'block' : 'hidden sm:block'}`}
+              } ${showMobile ? 'visible' : 'invisible'} ${showWide ? 'sm:visible' : 'sm:invisible'}`}
             >
               {point.label}
             </span>
