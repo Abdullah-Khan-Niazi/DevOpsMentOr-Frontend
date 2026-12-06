@@ -1,6 +1,6 @@
 import { apiClient } from '@/shared/services';
 import type {
-  CourseResourcesDto,
+  CourseLearnerResourcesDto,
   LearnerCourseDetailDto,
   LearnerCourseDto,
   LessonDto,
@@ -28,9 +28,9 @@ export const curriculumService = {
     return unwrap(data);
   },
 
-  /** `GET /curriculum/courses/:courseId/resources`: R2 slides, resource files, and lab walkthroughs. */
-  async getCourseResources(courseId: number): Promise<CourseResourcesDto> {
-    const { data } = await apiClient.get<{ data: CourseResourcesDto }>(
+  /** `GET /curriculum/courses/:courseId/resources`: course deck, module decks, videos and attachments (de-duplicated). */
+  async getCourseResources(courseId: number): Promise<CourseLearnerResourcesDto> {
+    const { data } = await apiClient.get<{ data: CourseLearnerResourcesDto }>(
       `/curriculum/courses/${courseId}/resources`,
     );
     return unwrap(data);
