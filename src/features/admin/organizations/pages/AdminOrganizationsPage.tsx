@@ -1,20 +1,24 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Button,
-  Card,
+  DataTable,
+  DataToolbar,
   Drawer,
   EmptyState,
   ErrorState,
   Input,
   InlineAlert,
-  PageHeader,
+  NotionPage,
+  NotionTitle,
   Pagination,
   SearchInput,
   Select,
   Textarea,
   toast,
+  type DataTableColumn,
 } from '@/shared/components';
+import type { AdminOrgListParams, OrganizationDto } from '@/features/org/types';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { requiredMessage, slugIssue } from '@/shared/validation';
 import { ROUTES } from '@/shared/constants';
@@ -23,7 +27,58 @@ import { useAdminOrganizations, useCreateOrganization } from '../hooks';
 import type { CreateOrgPayload } from '../hooks';
 import './admin-organizations.css';
 
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 20;
+
+type SortOption = NonNullable<AdminOrgListParams['sort']>;
+type BillingFilter = 'all' | 'with_billing' | 'without_billing';
+type TimeFilter = 'all' | '30d' | '90d' | '1y';
+
+const TIME_FILTER_DAYS: Record<Exclude<TimeFilter, 'all'>, number> = {
+  '30d': 30,
+  '90d': 90,
+  '1y': 365,
+};
+
+const columns: DataTableColumn<OrganizationDto>[] = [
+  {
+    id: 'name',
+    header: 'Organization',
+    render: (org) => (
+      <>
+        <Link
+          to={ROUTES.ADMIN_ORGANIZATION_DETAIL.replace(':orgId', String(org.organizationId))}
+          className="rounded-sm font-medium text-card-foreground outline-none [transition:color_var(--motion-color)] hover:text-brand-600 focus-visible:[box-shadow:var(--focus-ring)]"
+        >
+          {org.name}
+        </Link>
+        {org.billingEmail ? <div className="text-xs text-muted">{org.billingEmail}</div> : null}
+      </>
+    ),
+  },
+  {
+    id: 'slug',
+    header: 'Slug',
+    hideBelow: 'md',
+    muted: true,
+    className: 'font-mono text-xs',
+    render: (org) => org.slug,
+  },
+  {
+    id: 'industry',
+    header: 'Industry',
+    hideBelow: 'lg',
+    muted: true,
+    render: (org) => org.industry ?? '-',
+  },
+  {
+    id: 'createdAt',
+    header: 'Created',
+    align: 'end',
+    nowrap: true,
+    muted: true,
+    render: (org) => new Date(org.createdAt).toLocaleDateString(),
+  },
+];
 
 const EMPTY_FORM: CreateOrgPayload = {
   name: '',
@@ -40,11 +95,9 @@ export function AdminOrganizationsPage() {
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
   const [selectedIndustry, setSelectedIndustry] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'name_asc' | 'name_desc'>('newest');
-  const [billingFilter, setBillingFilter] = useState<'all' | 'with_billing' | 'without_billing'>(
-    'all',
-  );
-  const [timeFilter, setTimeFilter] = useState<'all' | '30d' | '90d' | '1y'>('all');
+  const [sortBy, setSortBy] = useState<SortOption>('newest');
+  const [billingFilter, setBillingFilter] = useState<BillingFilter>('all');
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
   const [page, setPage] = useState(1);
   const [isDrawerOpen, setIsDrawerOpen] = useState(() => searchParams.get('create') === 'true');
   const create = useCreateOrganization();
@@ -64,11 +117,21 @@ export function AdminOrganizationsPage() {
     return () => clearTimeout(timer);
   }, [draft, search]);
 
-  const { data, isLoading, isError, error, refetch, isRefetching } = useAdminOrganizations({
-    search: search || undefined,
-    page,
-    pageSize: PAGE_SIZE,
-  });
+  const { data, isLoading, isError, error, refetch, isRefetching, isPlaceholderData } =
+    useAdminOrganizations({
+      search: search || undefined,
+      page,
+      pageSize: PAGE_SIZE,
+      industry: selectedIndustry === 'all' ? undefined : selectedIndustry,
+      billing:
+        billingFilter === 'with_billing'
+          ? 'with'
+          : billingFilter === 'without_billing'
+            ? 'without'
+            : undefined,
+      createdWithinDays: timeFilter === 'all' ? undefined : TIME_FILTER_DAYS[timeFilter],
+      sort: sortBy,
+    });
 
   const openCreateDrawer = () => {
     setForm(EMPTY_FORM);
@@ -134,58 +197,9 @@ export function AdminOrganizationsPage() {
     );
   };
 
-  // Reference time for the created-at window, fixed at mount so the memo stays pure
-  const [referenceNow] = useState(() => Date.now());
-
-  // Filter organizations client-side with rich multi-criteria and sorting
-  const filteredOrgs = useMemo(() => {
-    const source = data?.data;
-    if (!source) return [];
-    let list = [...source];
-
-    if (selectedIndustry !== 'all') {
-      list = list.filter((org) => org.industry?.toLowerCase() === selectedIndustry.toLowerCase());
-    }
-
-    if (billingFilter === 'with_billing') {
-      list = list.filter((org) => !!org.billingEmail && org.billingEmail.trim().length > 0);
-    } else if (billingFilter === 'without_billing') {
-      list = list.filter((org) => !org.billingEmail || org.billingEmail.trim().length === 0);
-    }
-
-    if (timeFilter !== 'all') {
-      const now = referenceNow;
-      const cutoffDays = timeFilter === '30d' ? 30 : timeFilter === '90d' ? 90 : 365;
-      const cutoffTime = now - cutoffDays * 86_400_000;
-      list = list.filter((org) => new Date(org.createdAt).getTime() >= cutoffTime);
-    }
-
-    list.sort((a, b) => {
-      if (sortBy === 'newest')
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      if (sortBy === 'oldest')
-        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-      if (sortBy === 'name_asc') return a.name.localeCompare(b.name);
-      if (sortBy === 'name_desc') return b.name.localeCompare(a.name);
-      return 0;
-    });
-
-    return list;
-  }, [data, referenceNow, selectedIndustry, billingFilter, timeFilter, sortBy]);
-
-  // Unique industries for filter dropdown
-  const availableIndustries = useMemo(() => {
-    if (!data?.data) return [];
-    const set = new Set<string>();
-    data.data.forEach((org) => {
-      if (org.industry) set.add(org.industry);
-    });
-    return Array.from(set);
-  }, [data]);
-
   const industryOptions = [
     { value: 'all', label: 'All industries' },
-    ...availableIndustries.map((ind) => ({ value: ind, label: ind })),
+    ...(data?.industries ?? []).map((ind) => ({ value: ind, label: ind })),
   ];
 
   const hasActiveFilters =
@@ -197,8 +211,9 @@ export function AdminOrganizationsPage() {
     timeFilter !== 'all';
 
   return (
-    <div className="space-y-6 w-full min-w-0 max-w-full">
-      <PageHeader
+    <NotionPage>
+      <NotionTitle
+        icon="organization"
         title="Organizations"
         actions={
           <Button variant="primary" size="sm" iconName="plus" onClick={openCreateDrawer}>
@@ -207,17 +222,16 @@ export function AdminOrganizationsPage() {
         }
       />
 
-      <Card>
-        <div className="mb-4 flex flex-wrap items-center gap-2 w-full">
-          <div className="min-w-0 flex-1 basis-56">
-            <SearchInput
-              id="org-search"
-              label="Search organizations"
-              placeholder="Search name or slug…"
-              value={draft}
-              onValueChange={setDraft}
-            />
-          </div>
+      <section className="grid gap-4" aria-label="All organizations">
+        <DataToolbar>
+          <SearchInput
+            id="org-search"
+            size="sm"
+            className="min-w-0 flex-1 basis-56"
+            label="Search name or slug"
+            value={draft}
+            onValueChange={setDraft}
+          />
 
           <Select
             id="org-industry-filter"
@@ -225,7 +239,10 @@ export function AdminOrganizationsPage() {
             inline
             size="sm"
             value={selectedIndustry}
-            onChange={(e) => setSelectedIndustry(e.target.value)}
+            onChange={(e) => {
+              setSelectedIndustry(e.target.value);
+              setPage(1);
+            }}
             options={industryOptions}
           />
 
@@ -235,7 +252,10 @@ export function AdminOrganizationsPage() {
             inline
             size="sm"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            onChange={(e) => {
+              setSortBy(e.target.value as SortOption);
+              setPage(1);
+            }}
             options={[
               { value: 'newest', label: 'Newest first' },
               { value: 'oldest', label: 'Oldest first' },
@@ -250,7 +270,10 @@ export function AdminOrganizationsPage() {
             inline
             size="sm"
             value={billingFilter}
-            onChange={(e) => setBillingFilter(e.target.value as typeof billingFilter)}
+            onChange={(e) => {
+              setBillingFilter(e.target.value as BillingFilter);
+              setPage(1);
+            }}
             options={[
               { value: 'all', label: 'All contacts' },
               { value: 'with_billing', label: 'Has billing' },
@@ -264,7 +287,10 @@ export function AdminOrganizationsPage() {
             inline
             size="sm"
             value={timeFilter}
-            onChange={(e) => setTimeFilter(e.target.value as typeof timeFilter)}
+            onChange={(e) => {
+              setTimeFilter(e.target.value as TimeFilter);
+              setPage(1);
+            }}
             options={[
               { value: 'all', label: 'All time' },
               { value: '30d', label: 'Past 30 days' },
@@ -290,81 +316,42 @@ export function AdminOrganizationsPage() {
               Reset
             </Button>
           )}
-        </div>
+        </DataToolbar>
 
         {isError ? (
-          <ErrorState
-            message={error?.message ?? 'Unable to load organizations.'}
-            onRetry={() => void refetch()}
-            retrying={isRefetching}
-          />
+          <ErrorState error={error} onRetry={() => void refetch()} retrying={isRefetching} />
         ) : isLoading ? (
           <AdminOrganizationsSkeleton />
-        ) : filteredOrgs.length === 0 ? (
+        ) : !data || data.data.length === 0 ? (
           <EmptyState
             icon="organization"
-            title={
-              search || selectedIndustry !== 'all'
-                ? 'No matching organizations'
-                : 'No organizations yet'
-            }
+            title={hasActiveFilters ? 'No matching organizations' : 'No organizations yet'}
             action={
-              !search && selectedIndustry === 'all' ? (
+              !hasActiveFilters ? (
                 <Button onClick={openCreateDrawer}>New organization</Button>
               ) : undefined
             }
           />
         ) : (
           <>
-            <div className="admin-org-table-wrap">
-              <table className="admin-org-table">
-                <thead>
-                  <tr>
-                    <th className="text-left">Organization</th>
-                    <th className="text-left">Slug</th>
-                    <th className="text-left">Industry</th>
-                    <th className="text-right">Created</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredOrgs.map((org) => (
-                    <tr key={org.organizationId}>
-                      <td>
-                        <Link
-                          to={ROUTES.ADMIN_ORGANIZATION_DETAIL.replace(
-                            ':orgId',
-                            String(org.organizationId),
-                          )}
-                          className="admin-org-row-link"
-                        >
-                          {org.name}
-                        </Link>
-                        {org.billingEmail ? (
-                          <div className="text-xs text-muted">{org.billingEmail}</div>
-                        ) : null}
-                      </td>
-                      <td className="font-mono text-xs text-muted">{org.slug}</td>
-                      <td className="text-muted">{org.industry ?? '-'}</td>
-                      <td className="text-muted text-right text-xs tabular-nums">
-                        {new Date(org.createdAt).toLocaleDateString()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {data ? (
-              <Pagination
-                page={data.page}
-                pageSize={data.pageSize}
-                total={data.total}
-                totalPages={data.totalPages}
-                onPageChange={setPage}
-              />
-            ) : null}
+            <DataTable
+              label="Organizations"
+              rows={data.data}
+              rowKey={(org) => org.organizationId}
+              columns={columns}
+              busy={isPlaceholderData}
+            />
+            <Pagination
+              page={data.page}
+              pageSize={data.pageSize}
+              total={data.total}
+              totalPages={data.totalPages}
+              onPageChange={setPage}
+              isLoading={isPlaceholderData}
+            />
           </>
         )}
-      </Card>
+      </section>
 
       <Drawer
         open={isDrawerOpen}
@@ -456,7 +443,7 @@ export function AdminOrganizationsPage() {
           />
         </div>
       </Drawer>
-    </div>
+    </NotionPage>
   );
 }
 

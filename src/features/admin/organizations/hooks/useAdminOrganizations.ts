@@ -1,16 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AdminOrgListParams } from '@/features/org/types';
 import { QUERY_KEYS } from '@/shared/constants';
 import { adminOrgService, type CreateOrgPayload, type UpdateOrgPayload } from '../services';
 
-export function useAdminOrganizations(params?: {
-  search?: string;
-  page?: number;
-  pageSize?: number;
-}) {
+export function useAdminOrganizations(params?: AdminOrgListParams) {
   const queryKey = JSON.stringify(params ?? {});
   return useQuery({
     queryKey: QUERY_KEYS.admin.organizations(queryKey),
     queryFn: () => adminOrgService.listOrgs(params),
+    placeholderData: keepPreviousData,
   });
 }
 

@@ -1,155 +1,1140 @@
-import { useState, useRef } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  BlockSkeleton,
   Button,
-  type ButtonStatus,
-  Card,
+  Callout,
   ConfirmDialog,
-  DetailFormSkeleton,
+  DataTable,
+  DataToolbar,
   Drawer,
   EmptyState,
   ErrorState,
+  Fab,
   Icon,
   Input,
   InlineAlert,
-  PageHeader,
+  NotionPage,
+  NotionPageSkeleton,
+  NotionTitle,
   Pagination,
-  ProgressBar,
+  PropertyList,
+  QuickAdd,
+  SearchInput,
   Select,
+  StatBlocks,
   TabPanel,
   TabSwitcher,
-  type TabSwitcherItem,
   Textarea,
+  ToggleBlock,
   toast,
+  type DataTableColumn,
+  type FabAction,
+  type PropertyItem,
+  type TabSwitcherItem,
 } from '@/shared/components';
-import { useUrlState } from '@/shared/hooks';
+import { useClientTable, useDebounce } from '@/shared/hooks';
+import { QUERY_KEYS, ROUTES } from '@/shared/constants';
+import { getErrorMessage } from '@/shared/services/apiError';
 import type { OrgAdminDetailDto } from '@/features/org/types';
 import { useAdminOrganizationDetail } from '../hooks';
 import type { UpdateOrgPayload } from '../hooks';
 import { adminOrgService } from '../services';
 import { adminService } from '../../services';
-import { useAdminUsers } from '../../hooks';
-import type { AdminUserListItem } from '../../types';
-import { ROUTES } from '@/shared/constants';
-import { getErrorMessage } from '@/shared/services/apiError';
+import type { AdminUserListItem, AdminUserListQuery } from '../../types';
 import './admin-organizations.css';
 
-interface FormHelpers {
-  onSuccess: () => void;
-  onError: (error: { message?: string }) => void;
-}
+const CLASSES_PAGE_SIZE = 20;
+const MEMBERS_PAGE_SIZE = 20;
+const ADMINS_PAGE_SIZE = 10;
+const ADMIN_PICKER_PAGE_SIZE = 8;
 
-interface OrgDetailFormProps {
-  org: OrgAdminDetailDto;
-  onSave: (payload: UpdateOrgPayload, helpers: FormHelpers) => void;
-  onAssign: (userId: number, helpers: FormHelpers) => void;
-  onDelete: (helpers: FormHelpers) => void;
-  savePending: boolean;
-  assignPending: boolean;
-  deletePending: boolean;
-}
+type OrgRole = 'org_student' | 'professor' | 'org_admin';
 
-const TAB_IDS = ['details', 'leadership', 'cohorts', 'analytics'] as const;
-type OrgDetailTab = (typeof TAB_IDS)[number];
+const ROLE_LABELS: Record<string, string> = {
+  platform_admin: 'Platform admin',
+  org_admin: 'Organization admin',
+  professor: 'Professor',
+  org_student: 'Student',
+  individual_learner: 'Individual learner',
+  guest: 'Guest',
+};
 
-const TABS: ReadonlyArray<TabSwitcherItem<OrgDetailTab>> = [
-  { id: 'details', label: 'Organization details', icon: 'organization' },
-  { id: 'leadership', label: 'Leadership and admins', icon: 'shield' },
-  { id: 'cohorts', label: 'Workspaces and classes', icon: 'classes' },
-  { id: 'analytics', label: 'Organization analytics', icon: 'chart' },
+const ORG_ROLE_OPTIONS: ReadonlyArray<{ value: OrgRole; label: string }> = [
+  { value: 'org_student', label: 'Students' },
+  { value: 'professor', label: 'Professors' },
+  { value: 'org_admin', label: 'Organization admins' },
 ];
+
+const linkClass =
+  'rounded-sm font-medium text-card-foreground outline-none [transition:color_var(--motion-color)] hover:text-brand-600 focus-visible:[box-shadow:var(--focus-ring)]';
+
+const userPath = (userId: number) => ROUTES.ADMIN_USER_DETAIL.replace(':userId', String(userId));
+
+const formatDate = (iso: string) => new Date(iso).toLocaleDateString();
+
+function ExternalLink({ href }: { href: string }) {
+  const url = /^https?:\/\//i.test(href) ? href : `https://${href}`;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer noopener"
+      className="text-brand-600 hover:underline [overflow-wrap:anywhere]"
+    >
+      {href}
+    </a>
+  );
+}
+
+function userStatus(user: AdminUserListItem) {
+  if (user.deletedAt) return <span className="text-muted">Deleted</span>;
+  if (user.isBanned) return <span className="text-error">Banned</span>;
+  if (!user.isActive) return <span className="text-muted">Inactive</span>;
+  return <span className="text-success">Active</span>;
+}
+
+/** Paged admin user list that keeps the previous page on screen while the next one loads. */
+function usePagedUsers(params: AdminUserListQuery, enabled = true) {
+  return useQuery({
+    queryKey: QUERY_KEYS.admin.users(JSON.stringify(params)),
+    queryFn: () => adminService.listUsers(params),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** A bounded in-memory list as a sortable, client-paged grid. */
+function PagedGrid<R>({
+  label,
+  rows,
+  rowKey,
+  columns,
+}: {
+  label: string;
+  rows: R[];
+  rowKey: (row: R) => string | number;
+  columns: DataTableColumn<R>[];
+}) {
+  const table = useClientTable(rows, columns);
+  return (
+    <>
+      <DataTable
+        label={label}
+        rows={table.rows}
+        rowKey={rowKey}
+        columns={table.columns}
+        sort={table.sort}
+      />
+      <Pagination {...table.pagination} />
+    </>
+  );
+}
+
+/* ─── Members ──────────────────────────────────────────────────────────── */
+
+function MembersSection({ orgId, onInvite }: { orgId: number; onInvite: () => void }) {
+  const navigate = useNavigate();
+  const [search, setSearch] = useState('');
+  const [role, setRole] = useState<OrgRole | ''>('');
+  const [page, setPage] = useState(1);
+  const debouncedSearch = useDebounce(search.trim(), 300);
+
+  const members = usePagedUsers({
+    page,
+    pageSize: MEMBERS_PAGE_SIZE,
+    organizationId: orgId,
+    search: debouncedSearch || undefined,
+    role: role || undefined,
+  });
+
+  const filtersActive = search !== '' || role !== '';
+  const rows = members.data?.data ?? [];
+
+  const columns: DataTableColumn<AdminUserListItem>[] = [
+    {
+      id: 'member',
+      header: 'Member',
+      render: (user) => (
+        <>
+          <Link to={userPath(user.userId)} className={linkClass}>
+            {user.fullName ?? user.username}
+          </Link>
+          <div className="font-mono text-xs text-muted [overflow-wrap:anywhere]">{user.email}</div>
+        </>
+      ),
+    },
+    {
+      id: 'roles',
+      header: 'Role',
+      hideBelow: 'sm',
+      muted: true,
+      render: (user) =>
+        user.roles.length ? user.roles.map((r) => ROLE_LABELS[r] ?? r).join(', ') : 'None',
+    },
+    { id: 'status', header: 'Status', hideBelow: 'md', render: userStatus },
+    {
+      id: 'joined',
+      header: 'Joined',
+      hideBelow: 'lg',
+      align: 'end',
+      nowrap: true,
+      muted: true,
+      render: (user) => formatDate(user.createdAt),
+    },
+  ];
+
+  return (
+    <ToggleBlock title="Members" icon="users" count={members.data?.total} busy={members.isFetching}>
+      <div className="grid gap-3">
+        <DataToolbar>
+          <SearchInput
+            label="Search members"
+            size="sm"
+            className="min-w-0 flex-1 basis-56"
+            value={search}
+            onValueChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+          />
+          <Select
+            aria-label="Filter by role"
+            size="sm"
+            inline
+            value={role}
+            onChange={(e) => {
+              setRole(e.target.value as OrgRole | '');
+              setPage(1);
+            }}
+            options={[...ORG_ROLE_OPTIONS]}
+            placeholder="All roles"
+          />
+          {filtersActive ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch('');
+                setRole('');
+                setPage(1);
+              }}
+            >
+              Reset
+            </Button>
+          ) : null}
+        </DataToolbar>
+
+        {members.isLoading ? (
+          <BlockSkeleton rows={5} />
+        ) : members.isError ? (
+          <ErrorState compact error={members.error} onRetry={() => void members.refetch()} />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            icon={filtersActive ? 'search' : 'users'}
+            title={filtersActive ? 'No members match' : 'No members yet'}
+          />
+        ) : (
+          <>
+            <DataTable
+              label="Members"
+              rows={rows}
+              rowKey={(user) => user.userId}
+              columns={columns}
+              busy={members.isPlaceholderData}
+              onRowClick={(user) => navigate(userPath(user.userId))}
+            />
+            {members.data ? (
+              <Pagination
+                page={members.data.page}
+                pageSize={members.data.pageSize}
+                total={members.data.total}
+                totalPages={members.data.totalPages}
+                onPageChange={setPage}
+                isLoading={members.isFetching}
+              />
+            ) : null}
+          </>
+        )}
+        <QuickAdd label="Invite members" onClick={onInvite} />
+      </div>
+    </ToggleBlock>
+  );
+}
+
+/* ─── Organization admins ──────────────────────────────────────────────── */
+
+function AdminsSection({
+  org,
+  pendingInviteTo,
+  onAssign,
+}: {
+  org: OrgAdminDetailDto;
+  pendingInviteTo: string | null;
+  onAssign: () => void;
+}) {
+  const navigate = useNavigate();
+  const [page, setPage] = useState(1);
+  const admins = usePagedUsers({
+    page,
+    pageSize: ADMINS_PAGE_SIZE,
+    organizationId: org.organizationId,
+    role: 'org_admin',
+  });
+  const rows = admins.data?.data ?? [];
+
+  const columns: DataTableColumn<AdminUserListItem>[] = [
+    {
+      id: 'admin',
+      header: 'Administrator',
+      render: (user) => (
+        <>
+          <Link to={userPath(user.userId)} className={linkClass}>
+            {user.fullName ?? user.username}
+          </Link>
+          {user.userId === org.adminUserId ? (
+            <span className="ml-2 text-xs text-muted">Primary</span>
+          ) : null}
+          <div className="font-mono text-xs text-muted [overflow-wrap:anywhere]">{user.email}</div>
+        </>
+      ),
+    },
+    { id: 'status', header: 'Status', hideBelow: 'sm', render: userStatus },
+    {
+      id: 'joined',
+      header: 'Joined',
+      hideBelow: 'md',
+      align: 'end',
+      nowrap: true,
+      muted: true,
+      render: (user) => formatDate(user.createdAt),
+    },
+  ];
+
+  return (
+    <ToggleBlock
+      title="Organization admins"
+      icon="shield"
+      count={admins.data?.total}
+      busy={admins.isFetching}
+    >
+      <div className="grid gap-3">
+        {pendingInviteTo ? (
+          <Callout icon="email" title="Invitation sent">
+            {pendingInviteTo} becomes an organization admin after opening the invitation link.
+          </Callout>
+        ) : null}
+        {admins.isLoading ? (
+          <BlockSkeleton rows={2} />
+        ) : admins.isError ? (
+          <ErrorState compact error={admins.error} onRetry={() => void admins.refetch()} />
+        ) : rows.length === 0 ? (
+          org.adminUserId && org.adminEmail ? (
+            <PropertyList
+              items={[
+                {
+                  label: 'Primary admin',
+                  icon: 'person',
+                  value: (
+                    <Link to={userPath(org.adminUserId)} className="text-brand-600 hover:underline">
+                      {org.adminEmail}
+                    </Link>
+                  ),
+                },
+              ]}
+            />
+          ) : (
+            <EmptyState icon="shield" title="No organization admin" />
+          )
+        ) : (
+          <>
+            <DataTable
+              label="Organization admins"
+              rows={rows}
+              rowKey={(user) => user.userId}
+              columns={columns}
+              busy={admins.isPlaceholderData}
+              onRowClick={(user) => navigate(userPath(user.userId))}
+            />
+            {admins.data && admins.data.totalPages > 1 ? (
+              <Pagination
+                page={admins.data.page}
+                pageSize={admins.data.pageSize}
+                total={admins.data.total}
+                totalPages={admins.data.totalPages}
+                onPageChange={setPage}
+                isLoading={admins.isFetching}
+              />
+            ) : null}
+          </>
+        )}
+        <QuickAdd label={org.adminUserId ? 'Change admin' : 'Assign admin'} onClick={onAssign} />
+      </div>
+    </ToggleBlock>
+  );
+}
+
+/* ─── Classes ──────────────────────────────────────────────────────────── */
+
+type ClassesData = Awaited<ReturnType<typeof adminOrgService.listClasses>>;
+
+function ClassesSection({
+  classesQuery,
+  onPageChange,
+  onOpenClass,
+}: {
+  classesQuery: {
+    data: ClassesData | undefined;
+    isLoading: boolean;
+    isError: boolean;
+    error: Error | null;
+    isPlaceholderData: boolean;
+    refetch: () => unknown;
+  };
+  onPageChange: (page: number) => void;
+  onOpenClass: (classId: number) => void;
+}) {
+  return (
+    <ToggleBlock title="Classes" icon="classes" count={classesQuery.data?.total}>
+      {classesQuery.isLoading ? (
+        <BlockSkeleton rows={4} />
+      ) : classesQuery.isError ? (
+        <ErrorState
+          compact
+          error={classesQuery.error}
+          onRetry={() => void classesQuery.refetch()}
+        />
+      ) : !classesQuery.data || classesQuery.data.data.length === 0 ? (
+        <EmptyState icon="classes" title="No classes provisioned yet" />
+      ) : (
+        <div className="grid gap-3">
+          <DataTable
+            label="Classes"
+            rows={classesQuery.data.data}
+            rowKey={(cls) => cls.classId}
+            busy={classesQuery.isPlaceholderData}
+            onRowClick={(cls) => onOpenClass(cls.classId)}
+            columns={[
+              {
+                id: 'className',
+                header: 'Class',
+                render: (cls) => (
+                  <>
+                    <button
+                      type="button"
+                      className={linkClass}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onOpenClass(cls.classId);
+                      }}
+                    >
+                      {cls.className}
+                    </button>
+                    {cls.description ? (
+                      <div className="text-xs text-muted">{cls.description}</div>
+                    ) : null}
+                  </>
+                ),
+              },
+              {
+                id: 'slug',
+                header: 'Slug',
+                hideBelow: 'xl',
+                muted: true,
+                className: 'font-mono text-xs',
+                render: (cls) => cls.slug,
+              },
+              {
+                id: 'professor',
+                header: 'Professor',
+                hideBelow: 'md',
+                muted: true,
+                render: (cls) => cls.professorName ?? 'Unassigned',
+              },
+              {
+                id: 'capacity',
+                header: 'Roster capacity',
+                nowrap: true,
+                className: 'font-mono text-xs tabular-nums',
+                render: (cls) => `${cls.studentCount} / ${cls.maxStudents}`,
+              },
+              {
+                id: 'createdAt',
+                header: 'Created',
+                hideBelow: 'lg',
+                align: 'end',
+                nowrap: true,
+                muted: true,
+                className: 'text-xs',
+                render: (cls) => formatDate(cls.createdAt),
+              },
+            ]}
+          />
+          <Pagination
+            page={classesQuery.data.page}
+            pageSize={classesQuery.data.pageSize}
+            total={classesQuery.data.total}
+            totalPages={classesQuery.data.totalPages}
+            onPageChange={onPageChange}
+            isLoading={classesQuery.isPlaceholderData}
+          />
+        </div>
+      )}
+    </ToggleBlock>
+  );
+}
+
+/** One class: properties, cohort stats, leaderboard and roster, in a drawer. */
+function ClassDrawer({
+  orgId,
+  classId,
+  fallbackTitle,
+  onClose,
+}: {
+  orgId: number;
+  classId: number;
+  fallbackTitle: string;
+  onClose: () => void;
+}) {
+  const detailQuery = useQuery({
+    queryKey: ['admin', 'org', orgId, 'class', classId],
+    queryFn: () => adminOrgService.getClassDetail(orgId, classId),
+  });
+  const data = detailQuery.data;
+
+  return (
+    <Drawer open onClose={onClose} title={data?.detail.className ?? fallbackTitle} size="lg">
+      {detailQuery.isLoading ? (
+        <BlockSkeleton rows={6} />
+      ) : detailQuery.isError ? (
+        <ErrorState compact error={detailQuery.error} onRetry={() => void detailQuery.refetch()} />
+      ) : data ? (
+        <div className="grid gap-6">
+          <PropertyList
+            items={[
+              {
+                label: 'Professor',
+                icon: 'professors',
+                value: data.professor ? (
+                  <Link
+                    to={userPath(data.professor.userId)}
+                    className="text-brand-600 hover:underline [overflow-wrap:anywhere]"
+                  >
+                    {data.professor.fullName ?? data.professor.email}
+                  </Link>
+                ) : (
+                  <span className="text-muted">Unassigned</span>
+                ),
+              },
+              {
+                label: 'Roster',
+                icon: 'users',
+                value: `${data.detail.studentCount} of ${data.detail.maxStudents} seats filled`,
+              },
+              {
+                label: 'Slug',
+                icon: 'link',
+                value: <span className="font-mono text-xs">/{data.detail.slug}</span>,
+              },
+              { label: 'Created', icon: 'calendar', value: formatDate(data.detail.createdAt) },
+              ...(data.detail.description
+                ? [{ label: 'Description', icon: 'info' as const, value: data.detail.description }]
+                : []),
+            ]}
+          />
+
+          <StatBlocks
+            items={[
+              { label: 'Average progress', value: `${data.analytics.avgProgress}%` },
+              { label: 'Active lab containers', value: data.analytics.activePods },
+              { label: 'Average RAM', value: `${data.analytics.avgRam} GB` },
+              { label: 'Average CPU', value: `${data.analytics.avgCpu} cores` },
+            ]}
+          />
+
+          <section className="grid gap-2">
+            <h3 className="m-0 text-sm font-semibold text-card-foreground">
+              Top performing students
+            </h3>
+            {data.leaderboard.length === 0 ? (
+              <p className="m-0 text-sm text-muted">No student activity recorded yet.</p>
+            ) : (
+              <PagedGrid
+                label="Top performing students"
+                rows={data.leaderboard.map((student, idx) => ({ ...student, rank: idx + 1 }))}
+                rowKey={(student) => student.userId}
+                columns={[
+                  {
+                    id: 'rank',
+                    header: 'Rank',
+                    nowrap: true,
+                    className: 'font-mono text-xs font-bold text-muted',
+                    sortValue: (student) => student.rank,
+                    render: (student) => `#${student.rank}`,
+                  },
+                  {
+                    id: 'learner',
+                    header: 'Learner',
+                    sortValue: (student) => (student.fullName ?? student.email).toLowerCase(),
+                    render: (student) => (
+                      <>
+                        <Link to={userPath(student.userId)} className={linkClass}>
+                          {student.fullName ?? student.email}
+                        </Link>
+                        <div className="font-mono text-xs text-muted">{student.email}</div>
+                      </>
+                    ),
+                  },
+                  {
+                    id: 'modules',
+                    header: 'Modules',
+                    hideBelow: 'md',
+                    align: 'end',
+                    className: 'font-mono text-xs',
+                    sortValue: (student) => student.completedModules,
+                    render: (student) => student.completedModules,
+                  },
+                  {
+                    id: 'labs',
+                    header: 'Labs',
+                    hideBelow: 'md',
+                    align: 'end',
+                    className: 'font-mono text-xs',
+                    sortValue: (student) => student.completedLabs,
+                    render: (student) => student.completedLabs,
+                  },
+                  {
+                    id: 'score',
+                    header: 'Score',
+                    align: 'end',
+                    nowrap: true,
+                    className: 'font-mono text-xs font-bold text-brand-600',
+                    sortValue: (student) => student.totalScore,
+                    render: (student) => `${student.totalScore} pts`,
+                  },
+                ]}
+              />
+            )}
+          </section>
+
+          <section className="grid gap-2">
+            <h3 className="m-0 text-sm font-semibold text-card-foreground">
+              Enrolled students
+              <span className="ml-2 font-normal text-muted">{data.roster.length}</span>
+            </h3>
+            {data.roster.length === 0 ? (
+              <p className="m-0 text-sm text-muted">No students enrolled yet.</p>
+            ) : (
+              <PagedGrid
+                label="Enrolled students"
+                rows={data.roster}
+                rowKey={(st) => st.userId}
+                columns={[
+                  {
+                    id: 'name',
+                    header: 'Student',
+                    sortValue: (st) => (st.fullName ?? st.email).toLowerCase(),
+                    render: (st) => (
+                      <>
+                        <Link to={userPath(st.userId)} className={linkClass}>
+                          {st.fullName ?? st.email}
+                        </Link>
+                        <div className="font-mono text-xs text-muted">{st.email}</div>
+                      </>
+                    ),
+                  },
+                  {
+                    id: 'enrolledAt',
+                    header: 'Enrolled date',
+                    hideBelow: 'sm',
+                    align: 'end',
+                    nowrap: true,
+                    muted: true,
+                    className: 'text-xs',
+                    sortValue: (st) => new Date(st.enrolledAt).getTime(),
+                    render: (st) => formatDate(st.enrolledAt),
+                  },
+                ]}
+              />
+            )}
+          </section>
+        </div>
+      ) : null}
+    </Drawer>
+  );
+}
+
+/* ─── Activity ─────────────────────────────────────────────────────────── */
+
+type OrgAnalytics = Awaited<ReturnType<typeof adminOrgService.getOrgAnalytics>>;
+
+function ActivitySection({
+  analytics,
+  isLoading,
+  error,
+  onRetry,
+}: {
+  analytics: OrgAnalytics | undefined;
+  isLoading: boolean;
+  error: Error | null;
+  onRetry: () => void;
+}) {
+  const maxDau = Math.max(1, analytics?.dau.maxDau ?? 1);
+  return (
+    <ToggleBlock title="Activity, last 14 days" icon="trending" busy={isLoading}>
+      {isLoading ? (
+        <BlockSkeleton rows={4} />
+      ) : error ? (
+        <ErrorState compact error={error} onRetry={onRetry} />
+      ) : analytics ? (
+        <div className="grid gap-6">
+          <PropertyList
+            items={[
+              {
+                label: 'Daily active learners',
+                icon: 'users',
+                value: `${analytics.dau.avgDau} on average, ${analytics.dau.minDau} to ${analytics.dau.maxDau} per day`,
+              },
+              {
+                label: 'Module completions',
+                icon: 'module',
+                value: analytics.progress.totalModuleCompletions.toLocaleString(),
+              },
+              {
+                label: 'Lab completions',
+                icon: 'lab',
+                value: analytics.progress.totalLabCompletions.toLocaleString(),
+              },
+              {
+                label: 'CPU per lab container',
+                icon: 'server',
+                value: `${analytics.compute.avgCpu} cores on average (${analytics.compute.minCpu} to ${analytics.compute.maxCpu})`,
+              },
+              {
+                label: 'RAM per lab container',
+                icon: 'container',
+                value: `${analytics.compute.avgRam} GB on average (${analytics.compute.minRam} to ${analytics.compute.maxRam} GB)`,
+              },
+            ]}
+          />
+          {analytics.dau.dailyTrend.length > 0 ? (
+            <figure className="m-0 grid gap-2">
+              <figcaption className="text-sm text-muted">Daily active learners</figcaption>
+              <div className="admin-org-trend">
+                {analytics.dau.dailyTrend.map((pt) => (
+                  <div key={pt.date} className="flex flex-col items-center">
+                    <div className="flex h-24 w-full items-end justify-center rounded-full bg-secondary/30 p-1">
+                      <div
+                        className="admin-org-trend__bar bg-brand-600"
+                        style={{
+                          height: `${Math.max(8, Math.min(100, (pt.activeUsers / maxDau) * 100))}%`,
+                        }}
+                        title={`${pt.date}: ${pt.activeUsers} active learner(s), ${pt.labCompletions} lab completion(s)`}
+                      />
+                    </div>
+                    <span className="mt-1 font-mono text-xs text-muted">{pt.date}</span>
+                    <span className="text-xs font-bold tabular-nums text-card-foreground">
+                      {pt.activeUsers}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </figure>
+          ) : null}
+        </div>
+      ) : null}
+    </ToggleBlock>
+  );
+}
+
+/* ─── Drawers ──────────────────────────────────────────────────────────── */
+
+function EditOrgDrawer({
+  org,
+  pending,
+  onSave,
+  onClose,
+}: {
+  org: OrgAdminDetailDto;
+  pending: boolean;
+  onSave: (
+    payload: UpdateOrgPayload,
+    helpers: { onSuccess: () => void; onError: (error: Error) => void },
+  ) => void;
+  onClose: () => void;
+}) {
+  const initial = {
+    name: org.name,
+    description: org.description ?? '',
+    website: org.website ?? '',
+    industry: org.industry ?? '',
+    billingEmail: org.billingEmail ?? '',
+  };
+  const [draft, setDraft] = useState(initial);
+  const [nameError, setNameError] = useState<string | undefined>();
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const dirty = (Object.keys(initial) as Array<keyof typeof initial>).some(
+    (key) => draft[key] !== initial[key],
+  );
+
+  const save = () => {
+    if (!draft.name.trim()) {
+      setNameError('Enter an organization name, like Acme University');
+      return;
+    }
+    setNameError(undefined);
+    setSaveError(null);
+    onSave(
+      {
+        name: draft.name.trim(),
+        description: draft.description.trim() || null,
+        website: draft.website.trim() || null,
+        industry: draft.industry.trim() || null,
+        billingEmail: draft.billingEmail.trim() || null,
+      },
+      {
+        onSuccess: () => {
+          toast.success('Organization saved');
+          onClose();
+        },
+        onError: (error) =>
+          setSaveError(getErrorMessage(error, 'The organization was not saved. Try again.')),
+      },
+    );
+  };
+
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      title="Edit organization"
+      dirty={dirty}
+      busy={pending}
+      footer={(requestClose) => (
+        <>
+          <Button variant="secondary" onClick={requestClose} disabled={pending}>
+            Cancel
+          </Button>
+          <Button onClick={save} isLoading={pending} statusLabels={{ loading: 'Saving…' }}>
+            Save changes
+          </Button>
+        </>
+      )}
+    >
+      <div className="grid gap-4">
+        {saveError ? <InlineAlert tone="error">{saveError}</InlineAlert> : null}
+        <Input
+          label="Name"
+          value={draft.name}
+          error={nameError}
+          required
+          onChange={(e) => {
+            setDraft({ ...draft, name: e.target.value });
+            setNameError(undefined);
+          }}
+        />
+        <Input label="URL slug" value={org.slug} readOnly />
+        <Input
+          label="Industry"
+          value={draft.industry}
+          onChange={(e) => setDraft({ ...draft, industry: e.target.value })}
+        />
+        <Input
+          label="Website"
+          value={draft.website}
+          placeholder="https://"
+          onChange={(e) => setDraft({ ...draft, website: e.target.value })}
+        />
+        <Input
+          label="Billing email"
+          type="email"
+          value={draft.billingEmail}
+          onChange={(e) => setDraft({ ...draft, billingEmail: e.target.value })}
+        />
+        <Textarea
+          id="org-admin-desc"
+          label="Description"
+          rows={4}
+          value={draft.description}
+          onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+        />
+      </div>
+    </Drawer>
+  );
+}
 
 type AdminMode = 'search' | 'email';
 
 const ADMIN_MODE_TABS: ReadonlyArray<TabSwitcherItem<AdminMode>> = [
-  { id: 'search', label: 'Select registered user', icon: 'search' },
-  { id: 'email', label: 'Invite via email', icon: 'email' },
+  { id: 'search', label: 'Registered user', icon: 'search' },
+  { id: 'email', label: 'Invite by email', icon: 'email' },
 ];
 
-/** F3 contract §09 SCR-F3-02: editable org detail + admin assignment (ORG-03/04/05). */
-export function OrgDetailForm({
+function AssignAdminDrawer({
   org,
-  onSave,
-  onAssign,
-  onDelete,
-  savePending,
   assignPending,
-  deletePending,
-}: OrgDetailFormProps) {
+  onAssign,
+  onInvited,
+  onClose,
+}: {
+  org: OrgAdminDetailDto;
+  assignPending: boolean;
+  onAssign: (
+    userId: number,
+    helpers: { onSuccess: () => void; onError: (error: Error) => void },
+  ) => void;
+  onInvited: (email: string) => void;
+  onClose: () => void;
+}) {
   const queryClient = useQueryClient();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const locationState = location.state as
-    | {
-        activeTab?: string;
-        selectedClassId?: number;
+  const [mode, setMode] = useState<AdminMode>('search');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [selectedUser, setSelectedUser] = useState<AdminUserListItem | null>(null);
+  const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState<string | undefined>();
+  const [actionError, setActionError] = useState<string | null>(null);
+  const debouncedSearch = useDebounce(search.trim(), 300);
+
+  const usersQuery = usePagedUsers(
+    {
+      page,
+      pageSize: ADMIN_PICKER_PAGE_SIZE,
+      search: debouncedSearch || undefined,
+      isActive: 'true',
+    },
+    mode === 'search',
+  );
+
+  const invite = useMutation({
+    mutationFn: (target: string | number) =>
+      adminOrgService.inviteOrgAdmin(org.organizationId, target),
+    onSuccess: (data) => {
+      void queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.admin.organizationDetail(org.organizationId),
+      });
+      toast.success(`Invitation sent to ${data.email}`);
+      onInvited(data.email);
+      onClose();
+    },
+    onError: (err: Error) =>
+      setActionError(getErrorMessage(err, 'The admin invitation was not sent. Try again.')),
+  });
+
+  const sendInvite = () => {
+    setActionError(null);
+    if (mode === 'search') {
+      if (!selectedUser) {
+        setActionError('Select a user from the list to send an invitation.');
+        return;
       }
-    | undefined;
-
-  const fallbackTab = TAB_IDS.find((tab) => tab === locationState?.activeTab) ?? 'details';
-  const initialClassId = searchParams.get('classId')
-    ? Number(searchParams.get('classId'))
-    : (locationState?.selectedClassId ?? null);
-
-  const [activeTab, setActiveTab] = useUrlState<OrgDetailTab>('tab', TAB_IDS, fallbackTab);
-  const [selectedClassId, setSelectedClassIdState] = useState<number | null>(initialClassId);
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<ButtonStatus>('idle');
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [nameError, setNameError] = useState<string | undefined>(undefined);
-  const [inviteEmailError, setInviteEmailError] = useState<string | undefined>(undefined);
-
-  const setSelectedClassId = (clsId: number | null) => {
-    setSelectedClassIdState(clsId);
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (clsId !== null) {
-          next.set('classId', String(clsId));
-          next.set('tab', 'cohorts');
-        } else {
-          next.delete('classId');
-        }
-        return next;
-      },
-      { replace: true },
-    );
+      invite.mutate(selectedUser.userId);
+      return;
+    }
+    const value = email.trim().toLowerCase();
+    if (!value || !value.includes('@')) {
+      setEmailError('Enter an email address with an "@", like admin@organization.edu');
+      return;
+    }
+    setEmailError(undefined);
+    invite.mutate(value);
   };
 
-  const [name, setName] = useState(org.name);
-  const [description, setDescription] = useState(org.description ?? '');
-  const [website, setWebsite] = useState(org.website ?? '');
-  const [industry, setIndustry] = useState(org.industry ?? '');
-  const [billingEmail, setBillingEmail] = useState(org.billingEmail ?? '');
+  const assignNow = () => {
+    if (!selectedUser) {
+      setActionError('Select a user from the list to assign as organization admin.');
+      return;
+    }
+    setActionError(null);
+    onAssign(selectedUser.userId, {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+        toast.success(
+          `${selectedUser.fullName ?? selectedUser.username} is now organization admin`,
+        );
+        onClose();
+      },
+      onError: (error) =>
+        setActionError(getErrorMessage(error, 'The admin was not assigned. Try again.')),
+    });
+  };
 
-  // Admin selector state
-  const [adminMode, setAdminMode] = useState<AdminMode>('search');
-  const [userSearch, setUserSearch] = useState('');
-  const [adminUserPage, setAdminUserPage] = useState(1);
-  const ADMIN_USERS_PAGE_SIZE = 8;
-  const [selectedUser, setSelectedUser] = useState<AdminUserListItem | null>(null);
-  const [inviteEmailInput, setInviteEmailInput] = useState('');
-  const [pendingInviteSentTo, setPendingInviteSentTo] = useState<string | null>(null);
-  const [adminActionError, setAdminActionError] = useState<string | null>(null);
-  const [inviteStatus, setInviteStatus] = useState<ButtonStatus>('idle');
-  const [assignStatus, setAssignStatus] = useState<ButtonStatus>('idle');
-  const [drawerEmailsError, setDrawerEmailsError] = useState<string | undefined>();
-  const [drawerCsvError, setDrawerCsvError] = useState<string | null>(null);
-  const [drawerInviteError, setDrawerInviteError] = useState<string | null>(null);
+  const busy = invite.isPending || assignPending;
+  const users = usersQuery.data?.data ?? [];
 
-  // Org user invite drawer state
-  const [isInviteDrawerOpen, setIsInviteDrawerOpen] = useState(false);
-  const [drawerRole, setDrawerRole] = useState<'org_student' | 'professor' | 'org_admin'>(
-    'org_student',
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      title={org.adminUserId ? 'Change organization admin' : 'Assign organization admin'}
+      busy={busy}
+      footer={(requestClose) => (
+        <>
+          <Button variant="secondary" onClick={requestClose} disabled={busy}>
+            Cancel
+          </Button>
+          {mode === 'search' ? (
+            <Button
+              variant="secondary"
+              onClick={assignNow}
+              isLoading={assignPending}
+              disabled={!selectedUser || invite.isPending}
+              statusLabels={{ loading: 'Assigning…' }}
+            >
+              Assign now
+            </Button>
+          ) : null}
+          <Button
+            onClick={sendInvite}
+            isLoading={invite.isPending}
+            disabled={assignPending || (mode === 'search' && !selectedUser)}
+            statusLabels={{ loading: 'Sending…' }}
+          >
+            Send invitation
+          </Button>
+        </>
+      )}
+    >
+      <div className="grid gap-4">
+        {org.adminEmail ? (
+          <PropertyList
+            items={[{ label: 'Current admin', icon: 'shield', value: org.adminEmail }]}
+          />
+        ) : null}
+        <TabSwitcher
+          items={ADMIN_MODE_TABS}
+          value={mode}
+          onChange={(next) => {
+            setMode(next);
+            setSelectedUser(null);
+            setActionError(null);
+          }}
+          ariaLabel="Organization admin assignment method"
+          idPrefix="org-admin-mode"
+          size="sm"
+        />
+        {actionError ? <InlineAlert tone="error">{actionError}</InlineAlert> : null}
+
+        <TabPanel idPrefix="org-admin-mode" id="email" active={mode === 'email'}>
+          <Input
+            label="Recipient email address"
+            type="email"
+            placeholder="admin@organization.edu"
+            value={email}
+            error={emailError}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setEmailError(undefined);
+            }}
+          />
+        </TabPanel>
+
+        <TabPanel idPrefix="org-admin-mode" id="search" active={mode === 'search'}>
+          <div className="grid gap-3">
+            <p className="m-0 text-sm text-muted">
+              Send an invitation the user accepts by email, or assign now to skip the email
+              confirmation.
+            </p>
+            <SearchInput
+              label="Search registered users"
+              size="sm"
+              value={search}
+              onValueChange={(value) => {
+                setSearch(value);
+                setPage(1);
+              }}
+            />
+            {usersQuery.isLoading ? (
+              <BlockSkeleton rows={4} />
+            ) : usersQuery.isError ? (
+              <ErrorState
+                compact
+                error={usersQuery.error}
+                onRetry={() => void usersQuery.refetch()}
+              />
+            ) : users.length === 0 ? (
+              <EmptyState icon="search" title="No registered users found" />
+            ) : (
+              <div className="grid">
+                {users.map((u) => {
+                  const isSelected = selectedUser?.userId === u.userId;
+                  return (
+                    <button
+                      key={u.userId}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedUser(isSelected ? null : u)}
+                      className="admin-org-user-row state-layer rounded-md"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-card-foreground">
+                          {u.fullName ?? u.username}
+                        </span>
+                        <span className="block truncate font-mono text-xs text-muted">
+                          {u.email}
+                        </span>
+                      </span>
+                      <Icon
+                        name={isSelected ? 'check-circle' : 'circle'}
+                        size={18}
+                        className={isSelected ? 'text-brand-600' : 'text-muted'}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {usersQuery.data && usersQuery.data.totalPages > 1 ? (
+              <Pagination
+                page={page}
+                pageSize={ADMIN_PICKER_PAGE_SIZE}
+                total={usersQuery.data.total}
+                totalPages={usersQuery.data.totalPages}
+                onPageChange={setPage}
+              />
+            ) : null}
+          </div>
+        </TabPanel>
+      </div>
+    </Drawer>
   );
-  const [drawerEmails, setDrawerEmails] = useState('');
-  const [isDrawerDraggingCsv, setIsDrawerDraggingCsv] = useState(false);
-  const [drawerCsvParsedCount, setDrawerCsvParsedCount] = useState<number | null>(null);
-  const drawerFileInputRef = useRef<HTMLInputElement>(null);
+}
 
-  const handleDownloadSampleCsv = () => {
+const EMAIL_PATTERN = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
+
+function InviteMembersDrawer({ org, onClose }: { org: OrgAdminDetailDto; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [role, setRole] = useState<OrgRole>('org_student');
+  const [emails, setEmails] = useState('');
+  const [emailsError, setEmailsError] = useState<string | undefined>();
+  const [csvError, setCsvError] = useState<string | null>(null);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [csvParsedCount, setCsvParsedCount] = useState<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const inviteMembers = useMutation({
+    mutationFn: (payload: { emails: string[]; role: OrgRole }) =>
+      adminService.inviteUsers({
+        emails: payload.emails,
+        type: 'organization',
+        organizationId: org.organizationId,
+        role: payload.role,
+      }),
+    onSuccess: (res) => {
+      toast.success(`${res.sent} member invitation(s) sent.`);
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['admin', 'org', org.organizationId, 'analytics'],
+      });
+      onClose();
+    },
+    onError: (err: Error) =>
+      setInviteError(getErrorMessage(err, 'The invitations were not sent. Try again.')),
+  });
+
+  const downloadSampleCsv = () => {
     const content =
       'email,role,fullName\n' +
       'student1@example.com,student,Alice Johnson\n' +
@@ -167,1125 +1152,412 @@ export function OrgDetailForm({
     URL.revokeObjectURL(url);
   };
 
-  const handleDrawerCsvFile = async (files: FileList | null) => {
+  const handleCsvFile = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     const file = files[0];
-    setDrawerCsvError(null);
+    setCsvError(null);
     try {
       const text = await file.text();
       const lines = text
         .split(/\r?\n/)
         .map((l) => l.trim())
         .filter(Boolean);
-      const parsedEmails: string[] = [];
-
+      const parsed: string[] = [];
       for (const line of lines) {
         if (/^email\s*,/i.test(line)) continue;
-        const parts = line.split(',');
-        const emailCandidate = parts[0]?.trim();
-        if (
-          emailCandidate &&
-          /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(emailCandidate)
-        ) {
-          parsedEmails.push(emailCandidate.toLowerCase());
+        const candidate = line.split(',')[0]?.trim();
+        if (candidate && EMAIL_PATTERN.test(candidate)) {
+          parsed.push(candidate.toLowerCase());
         } else {
-          const matches = line.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi) || [];
-          for (const m of matches) parsedEmails.push(m.toLowerCase());
+          const matches = line.match(new RegExp(EMAIL_PATTERN.source, 'gi')) ?? [];
+          for (const m of matches) parsed.push(m.toLowerCase());
         }
       }
-
-      const extracted = Array.from(new Set(parsedEmails));
+      const extracted = Array.from(new Set(parsed));
       if (extracted.length === 0) {
-        setDrawerCsvParsedCount(null);
-        setDrawerCsvError(
+        setCsvParsedCount(null);
+        setCsvError(
           `No valid email addresses were found in ${file.name}. Check that the first column holds emails.`,
         );
         return;
       }
-      setDrawerEmails((prev) => {
+      setEmails((prev) => {
         const existing = prev
           .split(/[\n,]+/)
           .map((e) => e.trim().toLowerCase())
           .filter(Boolean);
-        const combined = Array.from(new Set([...existing, ...extracted]));
-        return combined.join('\n');
+        return Array.from(new Set([...existing, ...extracted])).join('\n');
       });
-      setDrawerCsvError(null);
-      setDrawerEmailsError(undefined);
-      setDrawerCsvParsedCount(extracted.length);
+      setEmailsError(undefined);
+      setCsvParsedCount(extracted.length);
     } catch {
-      setDrawerCsvParsedCount(null);
-      setDrawerCsvError(`${file.name} could not be read. Choose a valid CSV file.`);
+      setCsvParsedCount(null);
+      setCsvError(`${file.name} could not be read. Choose a valid CSV file.`);
     }
   };
 
-  const usersQuery = useAdminUsers(
-    {
-      page: adminUserPage,
-      pageSize: ADMIN_USERS_PAGE_SIZE,
-      search: userSearch.trim() || undefined,
-      isActive: 'true',
-    },
-    activeTab === 'leadership',
-  );
-
-  // Fetch classes for this org
-  const classesQuery = useQuery({
-    queryKey: ['admin', 'org', org.organizationId, 'classes'],
-    queryFn: () => adminOrgService.listClasses(org.organizationId),
-    enabled: activeTab === 'cohorts',
-  });
-
-  // Fetch selected class cohort detail
-  const classDetailQuery = useQuery({
-    queryKey: ['admin', 'org', org.organizationId, 'class', selectedClassId],
-    queryFn: () => adminOrgService.getClassDetail(org.organizationId, selectedClassId!),
-    enabled: activeTab === 'cohorts' && selectedClassId !== null,
-  });
-
-  // Fetch analytics for this org
-  const analyticsQuery = useQuery({
-    queryKey: ['admin', 'org', org.organizationId, 'analytics'],
-    queryFn: () => adminOrgService.getOrgAnalytics(org.organizationId),
-    enabled: activeTab === 'analytics',
-  });
-
-  // Admin invitation mutation
-  const inviteAdminMutation = useMutation({
-    mutationFn: (target: string | number) =>
-      adminOrgService.inviteOrgAdmin(org.organizationId, target),
-    onSuccess: (data) => {
-      setInviteStatus('success');
-      setAdminActionError(null);
-      setPendingInviteSentTo(data.email);
-      setSelectedUser(null);
-      setInviteEmailInput('');
-      void queryClient.invalidateQueries({
-        queryKey: ['admin', 'org', String(org.organizationId)],
-      });
-    },
-    onError: (err: { message?: string }) => {
-      setInviteStatus('error');
-      setAdminActionError(err.message ?? 'The admin invitation was not sent. Try again.');
-    },
-  });
-
-  // Member invite mutation
-  const inviteMembersMutation = useMutation({
-    mutationFn: (payload: { emails: string[]; role: 'org_student' | 'professor' | 'org_admin' }) =>
-      adminService.inviteUsers({
-        emails: payload.emails,
-        type: 'organization',
-        organizationId: org.organizationId,
-        role: payload.role,
-      }),
-    onSuccess: (res) => {
-      toast.success(`${res.sent} member invitation(s) sent.`);
-      setDrawerInviteError(null);
-      setIsInviteDrawerOpen(false);
-      setDrawerEmails('');
-      void queryClient.invalidateQueries({
-        queryKey: ['admin', 'org', org.organizationId, 'analytics'],
-      });
-    },
-    onError: (err: { message?: string }) => {
-      setDrawerInviteError(err.message ?? 'The invitations were not sent. Try again.');
-    },
-  });
-
-  const handleSendDrawerInvites = () => {
-    const list = drawerEmails
+  const send = () => {
+    const list = emails
       .split(/[\n,]+/)
       .map((e) => e.trim().toLowerCase())
       .filter((e) => e.length > 0 && e.includes('@'));
-
     if (list.length === 0) {
-      setDrawerEmailsError('Enter at least one email address with an "@", like student@acme.edu');
+      setEmailsError('Enter at least one email address with an "@", like student@acme.edu');
       return;
     }
-    setDrawerEmailsError(undefined);
-    setDrawerInviteError(null);
-
-    inviteMembersMutation.mutate({ emails: list, role: drawerRole });
-  };
-
-  const saveDetails = () => {
-    if (!name.trim()) {
-      setNameError('Enter an organization name, like Acme University');
-      return;
-    }
-    setNameError(undefined);
-    setSaveError(null);
-    onSave(
-      {
-        name: name.trim(),
-        description: description.trim() || null,
-        website: website.trim() || null,
-        industry: industry.trim() || null,
-        billingEmail: billingEmail.trim() || null,
-      },
-      {
-        onSuccess: () => setSaveStatus('success'),
-        onError: (error) => {
-          setSaveStatus('error');
-          setSaveError(getErrorMessage(error, 'The organization was not saved. Try again.'));
-        },
-      },
-    );
-  };
-
-  const handleSendAdminInvite = () => {
-    if (adminMode === 'search') {
-      if (!selectedUser) {
-        setAdminActionError('Select a user from the list to send an invitation.');
-        return;
-      }
-      setAdminActionError(null);
-      setInviteStatus('loading');
-      inviteAdminMutation.mutate(selectedUser.userId);
-    } else {
-      const email = inviteEmailInput.trim().toLowerCase();
-      if (!email || !email.includes('@')) {
-        setInviteEmailError('Enter an email address with an "@", like admin@organization.edu');
-        return;
-      }
-      setInviteEmailError(undefined);
-      setAdminActionError(null);
-      setInviteStatus('loading');
-      inviteAdminMutation.mutate(email);
-    }
-  };
-
-  const assignDirect = () => {
-    if (!selectedUser) {
-      setAdminActionError('Select a user from the list to assign as organization admin.');
-      return;
-    }
-    setAdminActionError(null);
-    setAssignStatus('loading');
-    onAssign(selectedUser.userId, {
-      onSuccess: () => {
-        setAssignStatus('success');
-        setSelectedUser(null);
-        setUserSearch('');
-      },
-      onError: (error) => {
-        setAssignStatus('error');
-        setAdminActionError(error.message ?? 'The admin was not assigned. Try again.');
-      },
-    });
-  };
-
-  const studentRouteState = {
-    fromOrgId: org.organizationId,
-    fromTab: 'cohorts',
-    fromClassId: selectedClassId,
+    setEmailsError(undefined);
+    setInviteError(null);
+    inviteMembers.mutate({ emails: list, role });
   };
 
   return (
-    <div className="space-y-6 w-full min-w-0 max-w-full">
-      <PageHeader
-        title={org.name}
-        backTo={ROUTES.ADMIN_ORGANIZATIONS}
-        actions={
-          <Button
-            variant="primary"
-            size="sm"
-            iconName="plus"
-            onClick={() => setIsInviteDrawerOpen(true)}
-          >
-            Invite members
+    <Drawer
+      open
+      onClose={onClose}
+      title={`Invite to ${org.name}`}
+      size="lg"
+      dirty={emails.trim() !== ''}
+      busy={inviteMembers.isPending}
+      footer={(requestClose) => (
+        <>
+          <Button variant="secondary" onClick={requestClose} disabled={inviteMembers.isPending}>
+            Cancel
           </Button>
-        }
-      />
+          <Button
+            onClick={send}
+            isLoading={inviteMembers.isPending}
+            statusLabels={{ loading: 'Sending invitations…' }}
+          >
+            Send invitations
+          </Button>
+        </>
+      )}
+    >
+      <div className="grid gap-6">
+        <Select
+          id="drawer-org-role"
+          label="Role in organization"
+          value={role}
+          onChange={(e) => setRole(e.target.value as OrgRole)}
+          options={[
+            { value: 'org_student', label: 'Student' },
+            { value: 'professor', label: 'Professor' },
+            { value: 'org_admin', label: 'Organization admin' },
+          ]}
+        />
 
-      <TabSwitcher
-        items={TABS}
-        value={activeTab}
-        onChange={setActiveTab}
-        ariaLabel="Organization sections"
-        idPrefix="org-detail"
-      />
-
-      {/* Tab 1: Organization details */}
-      <TabPanel idPrefix="org-detail" id="details" active={activeTab === 'details'}>
-        <div className="space-y-6">
-          <Card className="space-y-4 p-6">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Input
-                label="Name"
-                value={name}
-                error={nameError}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  setNameError(undefined);
-                }}
-                required
-              />
-              <Input label="URL slug" value={org.slug} readOnly />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Input
-                label="Industry"
-                value={industry}
-                onChange={(e) => setIndustry(e.target.value)}
-              />
-              <Input label="Website" value={website} onChange={(e) => setWebsite(e.target.value)} />
-            </div>
-            <Input
-              label="Billing email"
-              type="email"
-              value={billingEmail}
-              onChange={(e) => setBillingEmail(e.target.value)}
-            />
-            <Textarea
-              id="org-admin-desc"
-              label="Description"
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-            <div className="flex justify-end pt-4">
-              {saveError ? <InlineAlert tone="error">{saveError}</InlineAlert> : null}
-              <Button
-                onClick={saveDetails}
-                status={savePending ? 'loading' : saveStatus}
-                statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
-                onStatusSettled={() => setSaveStatus('idle')}
-              >
-                Save details
-              </Button>
-            </div>
-          </Card>
-
-          <Card className="space-y-4 border-signal/40 bg-signal/5 p-6">
-            <h3 className="text-base font-semibold text-signal">Danger zone</h3>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm font-semibold text-card-foreground">Delete organization</p>
-              <Button variant="danger" size="sm" onClick={() => setIsDeleteOpen(true)}>
-                Delete organization
-              </Button>
-            </div>
-          </Card>
-        </div>
-      </TabPanel>
-
-      {/* Tab 2: Leadership and admins */}
-      <TabPanel idPrefix="org-detail" id="leadership" active={activeTab === 'leadership'}>
-        <div className="space-y-6">
-          <Card className="p-6">
-            <h3 className="text-base font-semibold text-card-foreground">
-              Current organization admin
-            </h3>
-            <div className="mt-3 rounded-md bg-surface p-4">
-              {org.adminUserId && org.adminEmail ? (
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div>
-                    <p className="font-medium text-card-foreground">{org.adminEmail}</p>
-                    <p className="text-xs text-muted">Platform user #{org.adminUserId}</p>
-                  </div>
-                  <span className="text-xs font-medium text-card-foreground">
-                    Active organization admin
-                  </span>
-                </div>
-              ) : (
-                <p className="text-sm text-muted">No organization admin assigned.</p>
-              )}
-            </div>
-
-            {pendingInviteSentTo && (
-              <div className="mt-3 rounded-md bg-surface p-3 text-xs text-card-foreground">
-                <p className="font-semibold">Invitation sent</p>
-                <p className="mt-0.5">
-                  An invitation link was sent to{' '}
-                  <span className="font-mono font-bold">{pendingInviteSentTo}</span>. The user
-                  becomes organization admin after opening the link.
-                </p>
-              </div>
-            )}
-          </Card>
-
-          <Card className="p-6 space-y-4">
-            <h3 className="text-base font-semibold text-card-foreground">
-              {org.adminUserId ? 'Reassign or transfer admin' : 'Assign organization admin'}
-            </h3>
-
-            <TabSwitcher
-              items={ADMIN_MODE_TABS}
-              value={adminMode}
-              onChange={(mode) => {
-                setAdminMode(mode);
-                setSelectedUser(null);
-              }}
-              ariaLabel="Organization admin assignment method"
-              idPrefix="org-admin-mode"
-            />
-
-            <TabPanel idPrefix="org-admin-mode" id="email" active={adminMode === 'email'}>
-              <div className="space-y-4 max-w-xl">
-                <Input
-                  label="Recipient email address"
-                  type="email"
-                  placeholder="admin@organization.edu"
-                  value={inviteEmailInput}
-                  error={inviteEmailError}
-                  onChange={(e) => {
-                    setInviteEmailInput(e.target.value);
-                    setInviteEmailError(undefined);
-                  }}
-                />
-                <Button
-                  variant="primary"
-                  onClick={handleSendAdminInvite}
-                  status={inviteStatus}
-                  statusLabels={{ loading: 'Sending…', success: 'Sent', error: "Couldn't send" }}
-                  onStatusSettled={() => setInviteStatus('idle')}
-                >
-                  Send admin invitation link
-                </Button>
-                {adminActionError ? (
-                  <InlineAlert tone="error">{adminActionError}</InlineAlert>
-                ) : null}
-              </div>
-            </TabPanel>
-
-            <TabPanel idPrefix="org-admin-mode" id="search" active={adminMode === 'search'}>
-              <div className="space-y-4 max-w-xl">
-                {adminActionError ? (
-                  <InlineAlert tone="error">{adminActionError}</InlineAlert>
-                ) : null}
-                {selectedUser && (
-                  <div className="rounded-md bg-surface p-4 space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                      <div>
-                        <p className="font-medium text-card-foreground">
-                          {selectedUser.fullName ?? selectedUser.username}
-                        </p>
-                        <p className="flex flex-wrap items-center gap-3 text-xs text-muted">
-                          <span>@{selectedUser.username}</span>
-                          <span>{selectedUser.email}</span>
-                          <span>User #{selectedUser.userId}</span>
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button variant="ghost" size="sm" onClick={() => setSelectedUser(null)}>
-                          Clear
-                        </Button>
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={handleSendAdminInvite}
-                          status={inviteStatus}
-                          statusLabels={{
-                            loading: 'Sending…',
-                            success: 'Sent',
-                            error: "Couldn't send",
-                          }}
-                          onStatusSettled={() => setInviteStatus('idle')}
-                        >
-                          Send invitation link
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={assignDirect}
-                          status={assignPending ? 'loading' : assignStatus}
-                          statusLabels={{
-                            loading: 'Assigning…',
-                            success: 'Assigned',
-                            error: "Couldn't assign",
-                          }}
-                          onStatusSettled={() => setAssignStatus('idle')}
-                          title="Direct bypass without email confirmation"
-                        >
-                          Direct assign
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <Input
-                  id="admin-filter-input"
-                  label="Filter registered users"
-                  placeholder="Type name, username or email to filter list…"
-                  value={userSearch}
-                  onChange={(e) => {
-                    setUserSearch(e.target.value);
-                    setAdminUserPage(1);
-                  }}
-                />
-
-                <div className="max-h-56 overflow-y-auto rounded-md bg-surface">
-                  {usersQuery.isLoading ? (
-                    <div className="p-3 text-center text-xs text-muted">
-                      Loading registered platform users…
-                    </div>
-                  ) : (usersQuery.data?.data.length ?? 0) === 0 ? (
-                    <div className="p-3 text-center text-xs text-muted">
-                      No registered users found.
-                    </div>
-                  ) : (
-                    usersQuery.data?.data.map((u) => {
-                      const isSelected = selectedUser?.userId === u.userId;
-                      return (
-                        <button
-                          key={u.userId}
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() => setSelectedUser(u)}
-                          className="admin-org-user-row state-layer"
-                        >
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-xs font-mono font-medium text-card-foreground">
-                              {u.fullName ?? u.username}
-                            </span>
-                            <span className="flex min-w-0 items-center gap-3 text-xs font-mono text-muted">
-                              <span className="truncate">@{u.username}</span>
-                              <span className="truncate">{u.email}</span>
-                            </span>
-                          </span>
-                          <span className="flex shrink-0 items-center gap-2.5 text-xs font-mono text-muted">
-                            <span>#{u.userId}</span>
-                            <Icon name={isSelected ? 'check' : 'arrow-right'} size={16} />
-                          </span>
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-
-                {usersQuery.data && usersQuery.data.totalPages > 1 && (
-                  <div className="pt-2">
-                    <Pagination
-                      page={adminUserPage}
-                      pageSize={ADMIN_USERS_PAGE_SIZE}
-                      total={usersQuery.data.total}
-                      totalPages={usersQuery.data.totalPages}
-                      onPageChange={setAdminUserPage}
-                    />
-                  </div>
-                )}
-              </div>
-            </TabPanel>
-          </Card>
-        </div>
-      </TabPanel>
-
-      {/* Tab 3: Workspaces and classes */}
-      <TabPanel idPrefix="org-detail" id="cohorts" active={activeTab === 'cohorts'}>
-        {selectedClassId !== null ? (
-          <div className="space-y-6">
-            {/* Back to classes header */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <Button
-                variant="secondary"
-                size="sm"
-                iconName="arrow-left"
-                onClick={() => setSelectedClassId(null)}
-              >
-                Back to classes
-              </Button>
-              {classDetailQuery.data?.detail && (
-                <span className="flex flex-wrap items-center gap-3 font-mono text-xs text-muted">
-                  <span>Class #{classDetailQuery.data.detail.classId}</span>
-                  <span>{classDetailQuery.data.detail.studentCount} student(s) enrolled</span>
-                </span>
-              )}
-            </div>
-
-            {classDetailQuery.isLoading ? (
-              <p className="py-6 text-sm text-muted">Loading class cohort details and roster…</p>
-            ) : classDetailQuery.isError ? (
-              <ErrorState
-                message={classDetailQuery.error?.message ?? 'Failed to load class details.'}
-                onRetry={() => void classDetailQuery.refetch()}
-              />
-            ) : classDetailQuery.data ? (
-              <>
-                {/* Class header card */}
-                <Card className="p-5 space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                    <div>
-                      <h4 className="text-lg font-bold text-card-foreground">
-                        {classDetailQuery.data.detail.className}
-                      </h4>
-                      <div className="flex flex-wrap items-center gap-2 mt-1">
-                        <span className="font-mono text-xs text-muted">
-                          /{classDetailQuery.data.detail.slug}
-                        </span>
-                        <span className="text-xs text-muted">
-                          Created{' '}
-                          {new Date(classDetailQuery.data.detail.createdAt).toLocaleDateString()}
-                        </span>
-                      </div>
-                      {classDetailQuery.data.detail.description && (
-                        <p className="text-sm text-muted mt-2">
-                          {classDetailQuery.data.detail.description}
-                        </p>
-                      )}
-                    </div>
-                    <div className="text-left sm:text-right shrink-0">
-                      <span className="text-xs text-muted block">Roster capacity</span>
-                      <span className="text-lg font-mono font-bold text-card-foreground">
-                        {classDetailQuery.data.detail.studentCount} /{' '}
-                        {classDetailQuery.data.detail.maxStudents}
-                      </span>
-                    </div>
-                  </div>
-                </Card>
-
-                {/* Assigned professor card */}
-                <Card className="p-5">
-                  <div className="text-xs text-muted font-medium mb-2">Assigned professor</div>
-                  {classDetailQuery.data.professor ? (
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-md bg-surface p-3">
-                      <div>
-                        <p className="font-medium text-card-foreground">
-                          {classDetailQuery.data.professor.fullName ??
-                            classDetailQuery.data.professor.email}
-                        </p>
-                        <p className="flex flex-wrap items-center gap-3 text-xs text-muted font-mono">
-                          <span>{classDetailQuery.data.professor.email}</span>
-                          <span>User #{classDetailQuery.data.professor.userId}</span>
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        iconName="arrow-right"
-                        iconPosition="right"
-                        onClick={() =>
-                          navigate(
-                            ROUTES.ADMIN_USER_DETAIL.replace(
-                              ':userId',
-                              String(classDetailQuery.data?.professor?.userId),
-                            ),
-                            { state: studentRouteState },
-                          )
-                        }
-                        className="text-xs"
-                      >
-                        View professor profile
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="rounded-md bg-surface/50 p-3 text-xs text-muted">
-                      No instructor assigned to this class.
-                    </div>
-                  )}
-                </Card>
-
-                {/* Class telemetry and compute resources */}
-                <div>
-                  <h5 className="text-xs font-medium text-muted mb-2">
-                    Cohort telemetry and compute resources
-                  </h5>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <Card className="p-4">
-                      <span className="text-xs text-muted">Module progression</span>
-                      <p className="mt-1 text-2xl font-bold text-card-foreground">
-                        {classDetailQuery.data.analytics.avgProgress}%
-                      </p>
-                      <div className="mt-2">
-                        <ProgressBar
-                          label="Module progression"
-                          size="sm"
-                          value={Math.min(100, classDetailQuery.data.analytics.avgProgress)}
-                        />
-                      </div>
-                    </Card>
-
-                    <Card className="p-4">
-                      <span className="text-xs text-muted">Active compute pods</span>
-                      <p className="mt-1 text-2xl font-bold text-card-foreground">
-                        {classDetailQuery.data.analytics.activePods}
-                      </p>
-                    </Card>
-
-                    <Card className="p-4">
-                      <span className="text-xs text-muted">RAM consumption</span>
-                      <p className="mt-1 text-2xl font-bold text-card-foreground">
-                        {classDetailQuery.data.analytics.avgRam} GB
-                      </p>
-                    </Card>
-
-                    <Card className="p-4">
-                      <span className="text-xs text-muted">CPU compute load</span>
-                      <p className="mt-1 text-2xl font-bold text-card-foreground">
-                        {classDetailQuery.data.analytics.avgCpu} cores
-                      </p>
-                    </Card>
-                  </div>
-                </div>
-
-                {/* Top performing student leaderboard */}
-                <Card className="p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h5 className="text-sm font-semibold text-card-foreground">
-                      Top performing students
-                    </h5>
-                    <span className="text-xs font-mono text-muted">
-                      {classDetailQuery.data.leaderboard.length} ranked
-                    </span>
-                  </div>
-
-                  {classDetailQuery.data.leaderboard.length === 0 ? (
-                    <p className="text-xs text-muted py-3">No student activities recorded yet.</p>
-                  ) : (
-                    <div className="admin-org-table-wrap">
-                      <table className="admin-org-table">
-                        <thead>
-                          <tr>
-                            <th className="text-left">Rank</th>
-                            <th className="text-left">Learner</th>
-                            <th className="text-center">Modules</th>
-                            <th className="text-center">Labs</th>
-                            <th className="text-right">Score</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {classDetailQuery.data.leaderboard.map((student, idx) => (
-                            <tr key={student.userId}>
-                              <td className="font-mono text-xs font-bold text-muted">#{idx + 1}</td>
-                              <td>
-                                <Link
-                                  to={ROUTES.ADMIN_USER_DETAIL.replace(
-                                    ':userId',
-                                    String(student.userId),
-                                  )}
-                                  state={studentRouteState}
-                                  className="admin-org-row-link"
-                                >
-                                  {student.fullName ?? student.email}
-                                </Link>
-                                <div className="text-xs text-muted font-mono">{student.email}</div>
-                              </td>
-                              <td className="text-center text-xs font-mono">
-                                {student.completedModules}
-                              </td>
-                              <td className="text-center text-xs font-mono">
-                                {student.completedLabs}
-                              </td>
-                              <td className="text-right text-xs font-bold font-mono text-brand-600">
-                                {student.totalScore} pts
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </Card>
-
-                {/* Enrolled students roster */}
-                <Card className="p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h5 className="text-sm font-semibold text-card-foreground">
-                      Enrolled students
-                    </h5>
-                    <span className="text-xs font-mono text-muted">
-                      {classDetailQuery.data.roster.length} enrolled
-                    </span>
-                  </div>
-
-                  {classDetailQuery.data.roster.length === 0 ? (
-                    <p className="text-xs text-muted py-3">No students enrolled yet.</p>
-                  ) : (
-                    <div className="admin-org-table-wrap">
-                      <table className="admin-org-table">
-                        <thead>
-                          <tr>
-                            <th className="text-left">Student name</th>
-                            <th className="text-left">Email</th>
-                            <th className="text-right">Enrolled date</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {classDetailQuery.data.roster.map((st) => (
-                            <tr key={st.userId}>
-                              <td>
-                                <Link
-                                  to={ROUTES.ADMIN_USER_DETAIL.replace(
-                                    ':userId',
-                                    String(st.userId),
-                                  )}
-                                  state={studentRouteState}
-                                  className="admin-org-row-link"
-                                >
-                                  {st.fullName ?? st.email}
-                                </Link>
-                              </td>
-                              <td className="text-xs font-mono text-muted">{st.email}</td>
-                              <td className="text-xs text-muted tabular-nums text-right">
-                                {new Date(st.enrolledAt).toLocaleDateString()}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </Card>
-              </>
-            ) : null}
+        <div className="grid gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="input-label">Import from CSV file</span>
+            <Button variant="ghost" size="sm" iconName="download" onClick={downloadSampleCsv}>
+              Download sample CSV
+            </Button>
           </div>
-        ) : (
-          <Card className="p-6 space-y-4">
-            <h3 className="text-base font-semibold text-card-foreground">
-              Workspaces and class rosters
-            </h3>
-
-            {classesQuery.isLoading ? (
-              <p className="py-6 text-sm text-muted">Loading classes and rosters…</p>
-            ) : classesQuery.isError ? (
-              <ErrorState
-                message={classesQuery.error?.message ?? 'Unable to load classes.'}
-                onRetry={() => void classesQuery.refetch()}
-              />
-            ) : (classesQuery.data?.data.length ?? 0) === 0 ? (
-              <EmptyState title="No classes provisioned yet" />
-            ) : (
-              <div className="admin-org-table-wrap">
-                <table className="admin-org-table">
-                  <thead>
-                    <tr>
-                      <th className="text-left">Class name</th>
-                      <th className="text-left">Slug</th>
-                      <th className="text-left">Professor</th>
-                      <th className="text-left">Roster capacity</th>
-                      <th className="text-right">Created</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {classesQuery.data?.data.map((cls) => (
-                      <tr key={cls.classId}>
-                        <td>
-                          <button
-                            type="button"
-                            className="admin-org-row-link"
-                            onClick={() => setSelectedClassId(cls.classId)}
-                          >
-                            {cls.className}
-                          </button>
-                          {cls.description && (
-                            <div className="text-xs text-muted">{cls.description}</div>
-                          )}
-                        </td>
-                        <td className="font-mono text-xs text-muted">{cls.slug}</td>
-                        <td className="text-muted">{cls.professorName ?? 'Unassigned'}</td>
-                        <td>
-                          <span className="tabular-nums font-mono text-xs">
-                            {cls.studentCount} / {cls.maxStudents}
-                          </span>
-                        </td>
-                        <td className="text-muted text-right text-xs tabular-nums">
-                          {new Date(cls.createdAt).toLocaleDateString()}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
-        )}
-      </TabPanel>
-
-      {/* Tab 4: Organization analytics */}
-      <TabPanel idPrefix="org-detail" id="analytics" active={activeTab === 'analytics'}>
-        <div className="space-y-6">
-          {analyticsQuery.isLoading ? (
-            <p className="py-6 text-sm text-muted">Calculating organization analytics…</p>
-          ) : analyticsQuery.isError ? (
-            <ErrorState
-              message={analyticsQuery.error?.message ?? 'Unable to load analytics.'}
-              onRetry={() => void analyticsQuery.refetch()}
-            />
-          ) : (
-            <>
-              {/* Top row KPI cards */}
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Card className="p-4">
-                  <span className="text-xs text-muted">Revenue and payments</span>
-                  <p className="mt-1 text-2xl font-bold text-card-foreground">
-                    ${analyticsQuery.data?.revenue.totalRevenue.toLocaleString() ?? 0}
-                  </p>
-                  <p className="flex flex-wrap items-center gap-3 text-xs text-muted mt-1">
-                    <span>{analyticsQuery.data?.revenue.paidOrdersCount ?? 0} paid order(s)</span>
-                    <span>{analyticsQuery.data?.revenue.subscriptionPlan} plan</span>
-                  </p>
-                </Card>
-
-                <Card className="p-4">
-                  <span className="text-xs text-muted">Total learners and staff</span>
-                  <p className="mt-1 text-2xl font-bold text-card-foreground">
-                    {analyticsQuery.data?.members.totalMembers ?? 0}
-                  </p>
-                  <p className="flex flex-wrap items-center gap-3 text-xs text-muted mt-1">
-                    <span>{analyticsQuery.data?.members.studentsCount ?? 0} students</span>
-                    <span>{analyticsQuery.data?.members.professorsCount ?? 0} professors</span>
-                    <span>{analyticsQuery.data?.members.adminsCount ?? 0} admins</span>
-                  </p>
-                </Card>
-
-                <Card className="p-4">
-                  <span className="text-xs text-muted">Daily active learners</span>
-                  <p className="mt-1 text-2xl font-bold text-card-foreground">
-                    {analyticsQuery.data?.dau.avgDau ?? 0}
-                  </p>
-                  <p className="flex flex-wrap items-center gap-3 text-xs text-muted mt-1">
-                    <span>Range: {analyticsQuery.data?.dau.minDau ?? 0} min</span>
-                    <span>{analyticsQuery.data?.dau.maxDau ?? 0} peak</span>
-                  </p>
-                </Card>
-
-                <Card className="p-4">
-                  <span className="text-xs text-muted">Active lab containers</span>
-                  <p className="mt-1 text-2xl font-bold text-card-foreground">
-                    {analyticsQuery.data?.compute.activePods ?? 0}
-                  </p>
-                  <p className="flex flex-wrap items-center gap-3 text-xs text-muted mt-1">
-                    <span>Avg RAM: {analyticsQuery.data?.compute.avgRam ?? 0} GB</span>
-                    <span>Avg CPU: {analyticsQuery.data?.compute.avgCpu ?? 0} cores</span>
-                  </p>
-                </Card>
-              </div>
-
-              {/* Curriculum progress and resource consumption */}
-              <div className="grid gap-6 lg:grid-cols-2">
-                <Card className="p-6 space-y-4">
-                  <h3 className="text-sm font-semibold text-card-foreground">
-                    Curriculum and lab progress
-                  </h3>
-                  <div className="space-y-4">
-                    <div>
-                      <div className="flex justify-between text-xs font-medium mb-1">
-                        <span className="text-muted">Module completion rate</span>
-                        <span className="text-card-foreground font-bold">
-                          {analyticsQuery.data?.progress.avgModuleCompletionRate ?? 0}%
-                        </span>
-                      </div>
-                      <ProgressBar
-                        label="Module completion rate"
-                        size="sm"
-                        value={analyticsQuery.data?.progress.avgModuleCompletionRate ?? 0}
-                      />
-                    </div>
-
-                    <div>
-                      <div className="flex justify-between text-xs font-medium mb-1">
-                        <span className="text-muted">Lab progression rate</span>
-                        <span className="text-card-foreground font-bold">
-                          {analyticsQuery.data?.progress.avgLabCompletionRate ?? 0}%
-                        </span>
-                      </div>
-                      <ProgressBar
-                        label="Lab progression rate"
-                        size="sm"
-                        value={analyticsQuery.data?.progress.avgLabCompletionRate ?? 0}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 pt-2">
-                      <div className="rounded-md bg-surface p-3">
-                        <span className="text-xs text-muted">Completed modules</span>
-                        <p className="mt-1 text-lg font-bold text-card-foreground">
-                          {analyticsQuery.data?.progress.totalModuleCompletions ?? 0}
-                        </p>
-                      </div>
-                      <div className="rounded-md bg-surface p-3">
-                        <span className="text-xs text-muted">Completed labs</span>
-                        <p className="mt-1 text-lg font-bold text-card-foreground">
-                          {analyticsQuery.data?.progress.totalLabCompletions ?? 0}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-
-                <Card className="p-6 space-y-4">
-                  <h3 className="text-sm font-semibold text-card-foreground">
-                    Compute resource consumption
-                  </h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="rounded-md bg-surface p-4">
-                      <span className="text-xs font-medium text-muted">RAM consumption</span>
-                      <p className="mt-2 text-xl font-bold text-card-foreground">
-                        {analyticsQuery.data?.compute.avgRam ?? 0} GB{' '}
-                        <span className="text-xs font-normal text-muted">avg</span>
-                      </p>
-                      <p className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted">
-                        <span>Min: {analyticsQuery.data?.compute.minRam ?? 0} GB</span>
-                        <span>Max: {analyticsQuery.data?.compute.maxRam ?? 0} GB</span>
-                      </p>
-                    </div>
-
-                    <div className="rounded-md bg-surface p-4">
-                      <span className="text-xs font-medium text-muted">CPU allocation</span>
-                      <p className="mt-2 text-xl font-bold text-card-foreground">
-                        {analyticsQuery.data?.compute.avgCpu ?? 0}{' '}
-                        <span className="text-xs font-normal text-muted">cores avg</span>
-                      </p>
-                      <p className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted">
-                        <span>Min: {analyticsQuery.data?.compute.minCpu ?? 0}</span>
-                        <span>Max: {analyticsQuery.data?.compute.maxCpu ?? 0} cores</span>
-                      </p>
-                    </div>
-                  </div>
-                </Card>
-              </div>
-
-              {/* 14-day activity trend */}
-              <Card className="p-6">
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                  <h3 className="text-sm font-semibold text-card-foreground">
-                    14-day daily active learners
-                  </h3>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    iconName="plus"
-                    onClick={() => setIsInviteDrawerOpen(true)}
-                  >
-                    Invite more learners
-                  </Button>
-                </div>
-
-                <div className="admin-org-trend">
-                  {analyticsQuery.data?.dau.dailyTrend.map((pt) => (
-                    <div key={pt.date} className="flex flex-col items-center">
-                      <div className="h-24 w-full flex items-end justify-center bg-secondary/30 p-1 rounded-full">
-                        <div
-                          className="admin-org-trend__bar bg-brand-600"
-                          style={{
-                            height: `${Math.max(8, Math.min(100, (pt.activeUsers / Math.max(1, analyticsQuery.data?.dau.maxDau ?? 1)) * 100))}%`,
-                          }}
-                          title={`${pt.date}: ${pt.activeUsers} active learner(s), ${pt.labCompletions} lab completion(s)`}
-                        />
-                      </div>
-                      <span className="mt-1 text-xs font-mono text-muted">{pt.date}</span>
-                      <span className="text-xs font-bold text-card-foreground tabular-nums">
-                        {pt.activeUsers}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            </>
-          )}
-        </div>
-      </TabPanel>
-
-      <Drawer
-        open={isInviteDrawerOpen}
-        onClose={() => setIsInviteDrawerOpen(false)}
-        title={`Invite to ${org.name}`}
-        size="lg"
-        busy={inviteMembersMutation.isPending}
-        footer={(requestClose) => (
-          <>
-            <Button
-              variant="secondary"
-              onClick={requestClose}
-              disabled={inviteMembersMutation.isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleSendDrawerInvites}
-              isLoading={inviteMembersMutation.isPending}
-              statusLabels={{ loading: 'Sending invitations…' }}
-            >
-              Send invitations
-            </Button>
-          </>
-        )}
-      >
-        <div className="space-y-6">
-          <Select
-            id="drawer-org-role"
-            label="Role in organization"
-            value={drawerRole}
-            onChange={(e) =>
-              setDrawerRole(e.target.value as 'org_student' | 'professor' | 'org_admin')
-            }
-            options={[
-              { value: 'org_student', label: 'Student (org_student)' },
-              { value: 'professor', label: 'Professor (professor)' },
-              { value: 'org_admin', label: 'Organization admin (org_admin)' },
-            ]}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            hidden
+            onChange={(e) => void handleCsvFile(e.target.files)}
           />
-
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="input-label">Import from CSV file</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                iconName="download"
-                onClick={handleDownloadSampleCsv}
-              >
-                Download sample CSV template
-              </Button>
-            </div>
-            <input
-              ref={drawerFileInputRef}
-              type="file"
-              accept=".csv,text/csv"
-              hidden
-              onChange={(e) => void handleDrawerCsvFile(e.target.files)}
-            />
-            <button
-              type="button"
-              className="admin-org-dropzone state-layer"
-              data-dragging={isDrawerDraggingCsv || undefined}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setIsDrawerDraggingCsv(true);
-              }}
-              onDragLeave={(e) => {
-                e.preventDefault();
-                setIsDrawerDraggingCsv(false);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                setIsDrawerDraggingCsv(false);
-                void handleDrawerCsvFile(e.dataTransfer.files);
-              }}
-              onClick={() => drawerFileInputRef.current?.click()}
-            >
-              <span className="text-xs font-medium text-card-foreground">
-                Drag and drop a CSV file here, or{' '}
-                <span className="text-brand-600 underline">browse</span>
-              </span>
-              {drawerCsvParsedCount !== null && (
-                <span className="flex items-center justify-center gap-1.5 text-xs font-medium text-card-foreground">
-                  <Icon name="check" size={14} />
-                  Imported {drawerCsvParsedCount} email(s) from CSV
-                </span>
-              )}
-            </button>
-          </div>
-
-          {drawerCsvError ? <InlineAlert tone="error">{drawerCsvError}</InlineAlert> : null}
-
-          <Textarea
-            id="drawer-org-emails"
-            label="Email addresses"
-            error={drawerEmailsError}
-            rows={5}
-            mono
-            placeholder={'student1@acme.edu\nstudent2@acme.edu, professor@acme.edu'}
-            value={drawerEmails}
-            onChange={(e) => {
-              setDrawerEmails(e.target.value);
-              setDrawerEmailsError(undefined);
+          <button
+            type="button"
+            className="admin-org-dropzone state-layer"
+            data-dragging={isDragging || undefined}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
             }}
-          />
-          {drawerInviteError ? <InlineAlert tone="error">{drawerInviteError}</InlineAlert> : null}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              void handleCsvFile(e.dataTransfer.files);
+            }}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <span className="text-xs font-medium text-card-foreground">
+              Drag and drop a CSV file here, or{' '}
+              <span className="text-brand-600 underline">browse</span>
+            </span>
+            {csvParsedCount !== null ? (
+              <span className="flex items-center justify-center gap-1.5 text-xs font-medium text-card-foreground">
+                <Icon name="check" size={14} />
+                Imported {csvParsedCount} email(s) from CSV
+              </span>
+            ) : null}
+          </button>
         </div>
-      </Drawer>
+
+        {csvError ? <InlineAlert tone="error">{csvError}</InlineAlert> : null}
+
+        <Textarea
+          id="drawer-org-emails"
+          label="Email addresses"
+          error={emailsError}
+          rows={5}
+          mono
+          placeholder={'student1@acme.edu\nstudent2@acme.edu, professor@acme.edu'}
+          value={emails}
+          onChange={(e) => {
+            setEmails(e.target.value);
+            setEmailsError(undefined);
+          }}
+        />
+        {inviteError ? <InlineAlert tone="error">{inviteError}</InlineAlert> : null}
+      </div>
+    </Drawer>
+  );
+}
+
+/* ─── Page ─────────────────────────────────────────────────────────────── */
+
+type DrawerId = 'edit' | 'invite' | 'admin';
+
+interface OrgDetailViewProps {
+  org: OrgAdminDetailDto;
+  detail: ReturnType<typeof useAdminOrganizationDetail>;
+}
+
+function OrgDetailView({ org, detail }: OrgDetailViewProps) {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [drawer, setDrawer] = useState<DrawerId | null>(null);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [pendingInviteTo, setPendingInviteTo] = useState<string | null>(null);
+  const [classesPage, setClassesPage] = useState(1);
+
+  const classParam = Number(searchParams.get('classId'));
+  const selectedClassId = Number.isInteger(classParam) && classParam > 0 ? classParam : null;
+
+  const setSelectedClassId = (classId: number | null) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (classId !== null) next.set('classId', String(classId));
+        else next.delete('classId');
+        return next;
+      },
+      { replace: true },
+    );
+
+  const classesQuery = useQuery({
+    queryKey: ['admin', 'org', org.organizationId, 'classes', classesPage],
+    queryFn: () =>
+      adminOrgService.listClasses(org.organizationId, {
+        page: classesPage,
+        pageSize: CLASSES_PAGE_SIZE,
+      }),
+    placeholderData: keepPreviousData,
+  });
+
+  const analyticsQuery = useQuery({
+    queryKey: ['admin', 'org', org.organizationId, 'analytics'],
+    queryFn: () => adminOrgService.getOrgAnalytics(org.organizationId),
+  });
+  const analytics = analyticsQuery.data;
+
+  const unavailable = analyticsQuery.isError ? '—' : 0;
+  const stats = [
+    {
+      label: 'Members',
+      value: analytics?.members.totalMembers ?? unavailable,
+      hint: analytics
+        ? `${analytics.members.studentsCount} students, ${analytics.members.professorsCount} professors, ${analytics.members.adminsCount} admins`
+        : undefined,
+    },
+    {
+      label: 'Classes',
+      value: classesQuery.data?.total ?? (classesQuery.isError ? '—' : 0),
+    },
+    {
+      label: 'Daily active learners',
+      value: analytics?.dau.avgDau ?? unavailable,
+      hint: analytics ? `Average over 14 days, peak ${analytics.dau.maxDau}` : undefined,
+    },
+    {
+      label: 'Running lab containers',
+      value: analytics?.compute.activePods ?? unavailable,
+    },
+    {
+      label: 'Plan',
+      value: analytics?.revenue.subscriptionPlan ?? '—',
+      hint: analytics
+        ? `${analytics.revenue.activeSubscriptions} active subscription(s)`
+        : undefined,
+    },
+    {
+      label: 'Revenue',
+      value: analytics ? `$${analytics.revenue.totalRevenue.toLocaleString()}` : '—',
+      hint: analytics ? `${analytics.revenue.paidOrdersCount} paid order(s)` : undefined,
+    },
+  ];
+
+  const properties: PropertyItem[] = [
+    {
+      label: 'Organization admin',
+      icon: 'shield',
+      value:
+        org.adminUserId && org.adminEmail ? (
+          <Link
+            to={userPath(org.adminUserId)}
+            className="text-brand-600 hover:underline [overflow-wrap:anywhere]"
+          >
+            {org.adminEmail}
+          </Link>
+        ) : (
+          <span className="text-muted">Not assigned</span>
+        ),
+    },
+    {
+      label: 'Verified',
+      icon: 'verified',
+      value: org.isVerified ? 'Verified' : <span className="text-muted">Not verified</span>,
+    },
+    { label: 'Slug', icon: 'link', value: <span className="font-mono text-xs">{org.slug}</span> },
+    {
+      label: 'Industry',
+      icon: 'organization',
+      value: org.industry ?? <span className="text-muted">Not set</span>,
+    },
+    {
+      label: 'Website',
+      icon: 'globe',
+      value: org.website ? (
+        <ExternalLink href={org.website} />
+      ) : (
+        <span className="text-muted">Not set</span>
+      ),
+    },
+    {
+      label: 'Billing email',
+      icon: 'payments',
+      value: org.billingEmail ? (
+        <a
+          href={`mailto:${org.billingEmail}`}
+          className="text-brand-600 hover:underline [overflow-wrap:anywhere]"
+        >
+          {org.billingEmail}
+        </a>
+      ) : (
+        <span className="text-muted">Not set</span>
+      ),
+    },
+    { label: 'Created', icon: 'calendar', value: formatDate(org.createdAt) },
+    ...(org.description
+      ? [{ label: 'Description', icon: 'info' as const, value: org.description }]
+      : []),
+  ];
+
+  const actions: FabAction[] = [
+    {
+      id: 'invite',
+      label: 'Invite members',
+      icon: 'person-add',
+      onClick: () => setDrawer('invite'),
+    },
+    { id: 'edit', label: 'Edit details', icon: 'edit', onClick: () => setDrawer('edit') },
+    {
+      id: 'admin',
+      label: org.adminUserId ? 'Change admin' : 'Assign admin',
+      icon: 'shield',
+      onClick: () => setDrawer('admin'),
+    },
+    {
+      id: 'delete',
+      label: 'Delete organization',
+      icon: 'delete',
+      tone: 'danger',
+      onClick: () => setIsDeleteOpen(true),
+    },
+  ];
+
+  const selectedClassName =
+    classesQuery.data?.data.find((cls) => cls.classId === selectedClassId)?.className ?? 'Class';
+
+  return (
+    <NotionPage>
+      <NotionTitle icon="organization" title={org.name} />
+
+      {!org.adminUserId ? (
+        <Callout
+          icon="warning"
+          tone="warning"
+          title="No organization admin"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setDrawer('admin')}>
+              Assign admin
+            </Button>
+          }
+        >
+          Nobody can manage this organization's members and classes from the organization side until
+          an admin is assigned.
+        </Callout>
+      ) : null}
+
+      <StatBlocks items={stats} loading={analyticsQuery.isLoading} />
+
+      <ToggleBlock title="Details" icon="info">
+        <PropertyList items={properties} />
+      </ToggleBlock>
+
+      <AdminsSection
+        org={org}
+        pendingInviteTo={pendingInviteTo}
+        onAssign={() => setDrawer('admin')}
+      />
+
+      <MembersSection orgId={org.organizationId} onInvite={() => setDrawer('invite')} />
+
+      <ClassesSection
+        classesQuery={classesQuery}
+        onPageChange={setClassesPage}
+        onOpenClass={setSelectedClassId}
+      />
+
+      <ActivitySection
+        analytics={analytics}
+        isLoading={analyticsQuery.isLoading}
+        error={analyticsQuery.error}
+        onRetry={() => void analyticsQuery.refetch()}
+      />
+
+      <Fab actions={actions} label="Organization actions" icon="more-vertical" />
+
+      {selectedClassId !== null ? (
+        <ClassDrawer
+          orgId={org.organizationId}
+          classId={selectedClassId}
+          fallbackTitle={selectedClassName}
+          onClose={() => setSelectedClassId(null)}
+        />
+      ) : null}
+
+      {drawer === 'edit' ? (
+        <EditOrgDrawer
+          org={org}
+          pending={detail.update.isPending}
+          onSave={(payload, helpers) => detail.update.mutate(payload, helpers)}
+          onClose={() => setDrawer(null)}
+        />
+      ) : null}
+
+      {drawer === 'admin' ? (
+        <AssignAdminDrawer
+          org={org}
+          assignPending={detail.assignAdmin.isPending}
+          onAssign={(userId, helpers) => detail.assignAdmin.mutate(userId, helpers)}
+          onInvited={setPendingInviteTo}
+          onClose={() => setDrawer(null)}
+        />
+      ) : null}
+
+      {drawer === 'invite' ? (
+        <InviteMembersDrawer org={org} onClose={() => setDrawer(null)} />
+      ) : null}
 
       <ConfirmDialog
         open={isDeleteOpen}
@@ -1296,71 +1568,48 @@ export function OrgDetailForm({
         confirmText={org.name}
         confirmTextLabel={`Type "${org.name}" to confirm`}
         confirmLabel="Delete organization"
-        isLoading={deletePending}
+        isLoading={detail.remove.isPending}
         statusLabels={{ loading: 'Deleting…', success: 'Deleted', error: "Couldn't delete" }}
         onCancel={() => setIsDeleteOpen(false)}
         onConfirm={() =>
-          new Promise<void>((resolve, reject) =>
-            onDelete({
-              onSuccess: () => {
-                resolve();
-                setIsDeleteOpen(false);
-                navigate(ROUTES.ADMIN_ORGANIZATIONS);
-              },
-              onError: (error) => reject(new Error(error.message ?? '')),
-            }),
-          )
+          detail.remove.mutateAsync(undefined).then((result) => {
+            toast.success(`${result.name} was deleted.`);
+            setIsDeleteOpen(false);
+            navigate(ROUTES.ADMIN_ORGANIZATIONS);
+          })
         }
         onError={(error) =>
           toast.error(getErrorMessage(error, 'Could not delete the organization. Try again.'))
         }
       />
-    </div>
+    </NotionPage>
   );
 }
 
 /** Platform admin org detail page (contract SCR-F3-02). */
 export function AdminOrganizationDetailPage() {
   const { orgId } = useParams<{ orgId: string }>();
-  const { query, update, assignAdmin, remove } = useAdminOrganizationDetail(orgId);
+  const detail = useAdminOrganizationDetail(orgId);
+  const { query } = detail;
 
-  if (query.isLoading || !query.data) {
-    return <DetailFormSkeleton />;
-  }
-
-  if (query.isError) {
+  if (query.isError && !query.data) {
     return (
-      <div>
-        <PageHeader title="Organization" backTo={ROUTES.ADMIN_ORGANIZATIONS} />
+      <NotionPage>
+        <NotionTitle icon="organization" title="Organization" />
         <ErrorState
-          message={query.error?.message ?? 'Unable to load this organization.'}
+          error={query.error}
           onRetry={() => void query.refetch()}
+          retrying={query.isRefetching}
         />
-      </div>
+      </NotionPage>
     );
   }
 
-  const org = query.data;
-  return (
-    <OrgDetailForm
-      key={org.organizationId}
-      org={org}
-      onSave={(payload, helpers) => update.mutate(payload, helpers)}
-      onAssign={(userId, helpers) => assignAdmin.mutate(userId, helpers)}
-      onDelete={(helpers) =>
-        remove.mutate(undefined, {
-          onSuccess: (result) => {
-            toast.success(`${result.name} was deleted.`);
-            helpers.onSuccess();
-          },
-          onError: (error) => helpers.onError({ message: error.message }),
-        })
-      }
-      savePending={update.isPending}
-      assignPending={assignAdmin.isPending}
-      deletePending={remove.isPending}
-    />
-  );
+  if (!query.data) {
+    return <NotionPageSkeleton label="Loading organization" stats={6} sections={4} />;
+  }
+
+  return <OrgDetailView key={query.data.organizationId} org={query.data} detail={detail} />;
 }
 
 export default AdminOrganizationDetailPage;

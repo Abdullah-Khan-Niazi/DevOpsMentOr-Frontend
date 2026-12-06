@@ -1,10 +1,10 @@
 import { PageSkeleton, Skeleton } from '@/shared/components';
 
-/** Organizations table rows (header, filters and card shell stay live). */
+/** Organizations table rows (the title and filters stay live). */
 export function AdminOrganizationsSkeleton() {
   return (
     <PageSkeleton label="Loading organizations">
-      <div className="w-full max-w-full overflow-x-auto">
+      <div className="w-full min-w-0 overflow-hidden">
         <div className="flex items-center justify-between px-3 py-2">
           <Skeleton className="h-3 w-24 rounded-xs" />
           <Skeleton className="h-3 w-12 rounded-xs" />
