@@ -32,3 +32,12 @@ export interface UpdateAnnouncementPayload {
   priority?: AnnouncementPriority;
   expiresAt?: string | null;
 }
+
+/** One page of the admin announcement list. */
+export interface AdminAnnouncementPage {
+  data: AdminAnnouncementDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}

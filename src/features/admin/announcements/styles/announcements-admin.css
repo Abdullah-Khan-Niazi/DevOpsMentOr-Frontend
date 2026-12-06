@@ -30,22 +30,6 @@
   gap: var(--space-3);
 }
 
-.announcements-admin-page__list {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.announcements-admin-page__item-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.announcements-admin-page__item-title {
-  font-weight: 600;
-}
-
 .announcements-admin-page__item-status {
   display: inline-flex;
   align-items: center;
@@ -57,25 +41,4 @@
 
 .announcements-admin-page__item-status[data-published='true'] {
   color: var(--color-success);
-}
-
-.announcements-admin-page__item-content {
-  margin-top: var(--space-2);
-  color: var(--color-text-secondary);
-  line-height: 1.55;
-}
-
-.announcements-admin-page__item-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  margin-top: var(--space-2);
-  color: var(--color-text-tertiary);
-  font-size: var(--text-caption);
-}
-
-.announcements-admin-page__item-actions {
-  display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
 }
