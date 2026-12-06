@@ -3,7 +3,7 @@
  * labs page, the curriculum control panel and the lab spec editor.
  */
 
-import type { LabSpecIssue, LabSpecStatus, LabSpecV2, LabStepCheck, LabStepKind } from './labSpec';
+import type { LabSpecIssue, LabSpecStatus, LabSpecV3 } from './labSpec';
 
 export type AdminLabType = 'pro_lab' | 'sherlock' | 'vip_lab';
 
@@ -29,50 +29,79 @@ export interface AdminLabDto {
   isPremium: boolean;
   estimatedHours: number;
   networkDiagramUrl: string | null;
+  imageId: number | null;
+  imageName: string | null;
+  /** Per-lab overrides; null = the image default. */
+  cpuCores: number | null;
+  ramMb: number | null;
+  hasWalkthrough: boolean;
+  specStatus: LabSpecStatus;
+  taskCount: number;
+  stepCount: number;
+  /** The single readiness definition: valid v3 spec AND image set AND image active. */
+  ready: boolean;
+  usage: AdminLabUsageDto;
   createdAt: string;
   updatedAt: string;
-  specStatus: LabSpecStatus;
-  stepCount: number;
-  usage: AdminLabUsageDto;
 }
 
 export interface AdminLabDetailDto extends AdminLabDto {
-  /** Full spec with secrets (admin only); null when not v2. */
-  spec: LabSpecV2 | null;
+  /** Full spec with secrets (admin only); null when missing or invalid. */
+  spec: LabSpecV3 | null;
   specIssues: LabSpecIssue[];
+  walkthroughMd: string | null;
 }
 
-/** Labs catalog entry (manifest summary; never carries commands, hints or answers). */
-export interface CatalogLabDto {
-  /** `CxxMxxLxx` (the Labs catalog key). */
-  slug: string;
-  courseSlug: string;
-  moduleSlug: string;
-  moduleTitle: string;
-  /** Numeric lab id of the Labs manifest. */
-  manifestLabId: number;
-  title: string;
-  description: string;
-  difficulty: string;
-  category: string;
-  estimatedHours: number;
-  dockerImage: string;
-  stepCount: number;
-  steps: Array<{ id: string; title: string; kind: LabStepKind }>;
-  /** `labs.lab_id` with the same slug, when already imported. */
-  importedLabId: number | null;
-  isUsed: boolean;
+/** `PATCH /admin/labs/:labId` response. */
+export interface AdminLabSaveDto {
+  lab: AdminLabDetailDto;
+  warnings: string[];
+  liveInstances: number;
 }
 
-export interface AdminCheckResultDto {
-  passed: boolean;
-  reason: 'passed' | 'not_passed' | 'timeout';
-  exitCode: number | null;
-  statusCode: number | null;
-  durationMs: number;
-  /** Truncated server side (admin only). */
-  stdout: string;
-  stderr: string;
+/** `GET /admin/labs/:labId/export` (the seed `lab.json` shape plus the walkthrough). */
+export interface AdminLabExportDto {
+  lab: {
+    slug: string;
+    title: string;
+    description: string;
+    difficulty: string;
+    estimatedHours: number;
+    image: string | null;
+    cpuCores?: number;
+    ramMb?: number;
+    spec: LabSpecV3 | null;
+  };
+  walkthroughMd: string | null;
+}
+
+export interface LabImagePort {
+  port: number;
+  label: string;
+}
+
+export interface LabImageDto {
+  imageId: number;
+  name: string;
+  reference: string;
+  toolchain: string;
+  description: string | null;
+  shellUser: 'student' | 'root';
+  exposedPorts: LabImagePort[];
+  requiresSysbox: boolean;
+  defaultCpu: number;
+  defaultRamMb: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LabImageSyncResultDto {
+  total: number;
+  created: number;
+  updated: number;
+  deactivated: number;
+  images: LabImageDto[];
 }
 
 export interface ValidateLabSpecResultDto {
@@ -81,44 +110,50 @@ export interface ValidateLabSpecResultDto {
   warnings: string[];
 }
 
-export interface SaveLabSpecResultDto {
-  lab: AdminLabDetailDto;
-  warnings: string[];
-}
-
-/** `POST /admin/labs/import` body (strict). */
-export interface ImportCatalogLabPayload {
-  slug: string;
-}
-
-/** `POST /admin/labs/import` response; 201 when created, 200 on re-import. */
-export interface ImportCatalogLabResultDto {
-  lab: AdminLabDetailDto;
-  created: boolean;
-}
-
-/** `updateLabSchema` minus `flagValues` / type-specific config. */
-export interface UpdateAdminLabPayload {
-  labName?: string;
-  slug?: string;
+/** `POST /admin/labs` body. `spec` is validated server side (422 `LAB_SPEC_INVALID`). */
+export interface CreateAdminLabPayload {
+  labName: string;
   description?: string | null;
-  difficultyId?: number;
+  difficultyId: number;
   categoryId?: number | null;
-  isPremium?: boolean;
-  estimatedHours?: number;
+  estimatedHours: number;
+  isPremium: boolean;
   networkDiagramUrl?: string | null;
+  imageId?: number | null;
+  cpuCores?: number | null;
+  ramMb?: number | null;
+  walkthroughMd?: string | null;
+  spec?: LabSpecV3;
 }
 
-export type TestCheckPayload =
-  { instanceId: number; stepId: string } | { instanceId: number; check: LabStepCheck };
+/** `PATCH /admin/labs/:labId` body (all fields optional; a partial save sends only what changed). */
+export type UpdateAdminLabPayload = Partial<CreateAdminLabPayload>;
 
-/** The caller's own running lab environment (only the fields the editor needs). */
-export interface AdminTestInstanceDto {
+/** `POST /admin/labs/:labId/test-run` body. */
+export interface TestRunPayload {
+  stepId: string;
+  reset?: boolean;
+}
+
+export interface TestRunServiceDto {
+  port: number;
+  label: string;
+  url: string;
+}
+
+export interface TestRunResultDto {
+  passed: boolean;
+  reason: 'passed' | 'not_passed' | 'timeout';
+  output: string;
+  exitCode: number | null;
+  statusCode: number | null;
+  durationMs: number;
+  ranSetupFor: string[];
+  stepId: string;
   instanceId: number;
-  labId: number;
-  labName?: string;
-  status: 'pending' | 'running' | 'stopped' | 'terminated' | 'error';
-  expiresAt: string | null;
+  fresh: boolean;
+  terminalWsUrl: string;
+  services: TestRunServiceDto[];
 }
 
 /* ── Tracks ──────────────────────────────────────────────────────────── */
