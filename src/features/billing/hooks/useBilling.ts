@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/shared/constants';
 import { billingService } from '../services/billingService';
 import type { AddPaymentMethodPayload, CreateSubscriptionPayload } from '../types';
@@ -11,24 +11,48 @@ export function usePlans() {
   });
 }
 
-export function useCurrentSubscription() {
+/** Pass `enabled: false` for roles that must not call an endpoint. */
+interface QueryToggle {
+  enabled?: boolean;
+}
+
+const orgOverviewKey = QUERY_KEYS.billing.orgOverview;
+
+export function useCurrentSubscription({ enabled = true }: QueryToggle = {}) {
   return useQuery({
     queryKey: QUERY_KEYS.billing.current,
     queryFn: () => billingService.getCurrentSubscription(),
+    enabled,
   });
 }
 
-export function usePaymentMethods() {
+export function usePaymentMethods({ enabled = true }: QueryToggle = {}) {
   return useQuery({
     queryKey: QUERY_KEYS.billing.paymentMethods,
     queryFn: () => billingService.getPaymentMethods(),
+    enabled,
   });
 }
 
-export function useOrders(page = 1, limit = 20) {
+export function useOrders(page = 1, limit = 20, { enabled = true }: QueryToggle = {}) {
   return useQuery({
     queryKey: QUERY_KEYS.billing.orders(page),
     queryFn: () => billingService.getOrders(page, limit),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+export function useOrgBillingOverview(
+  page = 1,
+  pageSize = 10,
+  { enabled = true }: QueryToggle = {},
+) {
+  return useQuery({
+    queryKey: orgOverviewKey(page, pageSize),
+    queryFn: () => billingService.getOrgOverview(page, pageSize),
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
@@ -103,5 +127,11 @@ export function usePortalSession() {
 export function useInvoiceDownload() {
   return useMutation({
     mutationFn: (invoiceId: number) => billingService.getInvoiceDownloadUrl(invoiceId),
+  });
+}
+
+export function useOrgInvoiceDownload() {
+  return useMutation({
+    mutationFn: (invoiceId: number) => billingService.getOrgInvoiceDownloadUrl(invoiceId),
   });
 }
