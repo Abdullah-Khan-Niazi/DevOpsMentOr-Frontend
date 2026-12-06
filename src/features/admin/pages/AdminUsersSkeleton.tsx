@@ -28,16 +28,16 @@ export function AdminUsersSkeleton() {
         <Skeleton className="h-8 w-40 rounded-md" />
         <Skeleton className="h-9 w-36 rounded-md" />
       </div>
-      <div className="w-full rounded-md bg-card p-4 shadow-sm">
-        <div className="mb-4 flex w-full items-center gap-1.5">
-          <Skeleton className="h-9 min-w-0 flex-1 rounded-sm" />
-          <Skeleton className="h-9 w-28 rounded-sm" />
-          <Skeleton className="hidden h-9 w-28 rounded-sm sm:block" />
-          <Skeleton className="hidden h-9 w-28 rounded-sm md:block" />
-          <Skeleton className="h-9 w-28 rounded-sm" />
+      <div className="flex w-full flex-col gap-4">
+        <div className="flex w-full items-center gap-2">
+          <Skeleton className="h-8 min-w-0 flex-1 rounded-sm" />
+          <Skeleton className="h-8 w-28 rounded-sm" />
+          <Skeleton className="hidden h-8 w-28 rounded-sm sm:block" />
+          <Skeleton className="hidden h-8 w-28 rounded-sm md:block" />
+          <Skeleton className="h-8 w-28 rounded-sm" />
         </div>
         <AdminUserTableSkeleton />
-        <div className="mt-4 flex items-center justify-between">
+        <div className="flex items-center justify-between">
           <Skeleton className="h-4 w-36 rounded-xs" />
           <div className="flex items-center gap-1.5">
             <Skeleton className="h-8 w-8 rounded-sm" />

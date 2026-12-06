@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import {
   Button,
-  Card,
+  DataToolbar,
   Drawer,
   ErrorState,
   Icon,
@@ -281,7 +281,7 @@ export function AdminUsersPage() {
   if (isLoading && pristineFilters) return <AdminUsersSkeleton />;
 
   return (
-    <div className="space-y-6 w-full min-w-0 max-w-full">
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
       <PageHeader
         title="Users"
         actions={
@@ -296,11 +296,12 @@ export function AdminUsersPage() {
         }
       />
 
-      <Card>
-        <div className="mb-4 flex w-full flex-wrap items-end gap-3">
+      <div className="flex flex-col gap-4">
+        <DataToolbar>
           <SearchInput
             id="admin-search"
-            className="min-w-0 flex-1 basis-64"
+            size="sm"
+            className="min-w-0 flex-1 basis-56"
             label="Search name, username, email"
             value={draft}
             onValueChange={setDraft}
@@ -308,7 +309,8 @@ export function AdminUsersPage() {
 
           <Select
             id="admin-role"
-            label="Role"
+            aria-label="Role"
+            size="sm"
             inline
             value={filters.role}
             onChange={(e) => applyFilters({ role: e.target.value, page: 1 })}
@@ -324,7 +326,8 @@ export function AdminUsersPage() {
 
           <Select
             id="admin-org"
-            label="Organization"
+            aria-label="Organization"
+            size="sm"
             inline
             value={filters.organizationId ?? ''}
             onChange={(e) =>
@@ -344,7 +347,8 @@ export function AdminUsersPage() {
 
           <Select
             id="admin-country"
-            label="Country"
+            aria-label="Country"
+            size="sm"
             inline
             value={filters.country ?? ''}
             onChange={(e) =>
@@ -361,7 +365,8 @@ export function AdminUsersPage() {
 
           <Select
             id="admin-status"
-            label="Status"
+            aria-label="Status"
+            size="sm"
             inline
             value={filters.status}
             onChange={(e) => applyFilters({ status: e.target.value as StatusFilter, page: 1 })}
@@ -383,7 +388,7 @@ export function AdminUsersPage() {
               Reset
             </Button>
           )}
-        </div>
+        </DataToolbar>
 
         {isError ? (
           <ErrorState error={error} onRetry={() => void refetch()} retrying={isRefetching} />
@@ -401,7 +406,7 @@ export function AdminUsersPage() {
             ) : null}
           </>
         )}
-      </Card>
+      </div>
 
       <Drawer
         open={isInviteOpen}
