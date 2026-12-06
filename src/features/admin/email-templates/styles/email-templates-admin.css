@@ -1,47 +1,6 @@
 /* ─── F8 Admin Email Templates (SCR-F8-13) ─────────────────────────────────── */
 /* Dual-theme tokens only - zero hardcoded hex values. */
 
-.email-templates-admin-page__list {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.email-templates-admin-page__item-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.email-templates-admin-page__item-title {
-  font-weight: 600;
-}
-
-.email-templates-admin-page__item-key {
-  color: var(--color-text-tertiary);
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-}
-
-.email-templates-admin-page__item-subject {
-  margin-top: var(--space-2);
-  color: var(--color-text-secondary);
-  font-size: var(--text-body-s);
-}
-
-.email-templates-admin-page__item-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  margin-top: var(--space-1);
-  color: var(--color-text-tertiary);
-  font-size: var(--text-caption);
-}
-
-.email-templates-admin-page__item-actions {
-  margin-top: var(--space-3);
-}
-
 .email-templates-admin-page__editor {
   display: flex;
   flex-direction: column;
