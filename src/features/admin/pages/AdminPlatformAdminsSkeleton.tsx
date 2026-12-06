@@ -1,4 +1,5 @@
 import { PageSkeleton, Skeleton } from '@/shared/components';
+import { InvitationStatusTableSkeleton } from '../components/InvitationStatusTable';
 
 export function AdminPlatformAdminsSkeleton() {
   return (
@@ -12,16 +13,9 @@ export function AdminPlatformAdminsSkeleton() {
         </div>
         <Skeleton className="h-9 w-36 rounded-md" />
       </div>
-      <div className="space-y-4 rounded-md bg-card p-6 shadow-sm">
+      <div className="flex flex-col gap-2">
         <Skeleton className="h-6 w-48 rounded-sm" />
-        {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="flex items-center justify-between gap-4 py-2">
-            <Skeleton className="h-4 w-32 rounded-xs" />
-            <Skeleton className="h-4 w-44 rounded-xs" />
-            <Skeleton className="hidden h-4 w-36 rounded-xs sm:block" />
-            <Skeleton className="h-7 w-16 rounded-xs" />
-          </div>
-        ))}
+        <InvitationStatusTableSkeleton />
       </div>
     </PageSkeleton>
   );

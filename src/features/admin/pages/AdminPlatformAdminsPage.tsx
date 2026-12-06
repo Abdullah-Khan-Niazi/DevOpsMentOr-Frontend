@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Card, ConfirmDialog, ErrorState, toast } from '@/shared/components';
+import { Card, ConfirmDialog, ErrorState, PageHeader, toast } from '@/shared/components';
 import { useAdminInvites } from '@/features/auth/hooks';
 import type { AdminInvitePayload, PendingAdminInvite } from '@/features/auth/types';
 import { AdminInviteForm } from '../components/AdminInviteForm';
@@ -43,10 +43,8 @@ export default function AdminPlatformAdminsPage() {
   if (list.isLoading) return <AdminPlatformAdminsSkeleton />;
 
   return (
-    <div className="space-y-6 w-full min-w-0 max-w-full">
-      <header className="app-page-header">
-        <h1 className="app-page-header__title">Platform administrators</h1>
-      </header>
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
+      <PageHeader title="Platform administrators" />
 
       <div className="admin-stack">
         <Card className="admin-card">
@@ -66,8 +64,10 @@ export default function AdminPlatformAdminsPage() {
           />
         </Card>
 
-        <Card className="admin-card">
-          <h2 className="admin-card__title">Pending invitations</h2>
+        <section className="flex flex-col gap-2" aria-labelledby="pending-invites-heading">
+          <h2 id="pending-invites-heading" className="text-base font-semibold text-card-foreground">
+            Pending invitations
+          </h2>
           {list.isError ? (
             <ErrorState
               error={list.error}
@@ -83,7 +83,7 @@ export default function AdminPlatformAdminsPage() {
               onRevoke={setRevokeTarget}
             />
           )}
-        </Card>
+        </section>
       </div>
 
       <ConfirmDialog
