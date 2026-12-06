@@ -1,6 +1,8 @@
 import { apiClient } from '@/shared/services';
 import type {
   AdminEventDto,
+  AdminEventListDto,
+  AdminEventListQuery,
   CreateEventPayload,
   EventAttendeeListDto,
   UpdateEventPayload,
@@ -12,6 +14,20 @@ function unwrap<T>(envelope: { data: T }): T {
 
 /** F8 §07 admin event endpoints (OPS-24..26, SCR-F8-10). */
 export const adminEventService = {
+  /** Every event (cancelled included), paginated and filtered. */
+  async listEvents(query: AdminEventListQuery): Promise<AdminEventListDto> {
+    const params = Object.fromEntries(
+      Object.entries(query).filter(([, value]) => value !== undefined && value !== ''),
+    );
+    const { data } = await apiClient.get<{ data: AdminEventListDto }>('/admin/events', { params });
+    return unwrap(data);
+  },
+
+  /** Deletes an event and its registrations. */
+  async deleteEvent(eventId: number): Promise<void> {
+    await apiClient.delete(`/admin/events/${eventId}`);
+  },
+
   /** OPS-24: create an event. */
   async createEvent(payload: CreateEventPayload): Promise<AdminEventDto> {
     const { data } = await apiClient.post<{ data: AdminEventDto }>('/admin/events', payload);

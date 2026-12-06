@@ -56,7 +56,29 @@ export interface CreateEventPayload {
   price?: number;
   registrationDeadline?: string | null;
   bannerUrl?: string | null;
+  isActive?: boolean;
 }
 
 /** OPS-25: partial event update payload. */
 export type UpdateEventPayload = Partial<CreateEventPayload>;
+
+/** `GET /admin/events` filters. */
+export type EventWhen = 'upcoming' | 'past' | 'all';
+export type EventStatusFilter = 'active' | 'cancelled';
+
+export interface AdminEventListQuery {
+  page: number;
+  pageSize: number;
+  eventType?: EventType;
+  when?: EventWhen;
+  status?: EventStatusFilter;
+  search?: string;
+}
+
+export interface AdminEventListDto {
+  data: AdminEventDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
