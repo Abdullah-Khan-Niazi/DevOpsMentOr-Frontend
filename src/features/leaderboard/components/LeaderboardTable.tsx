@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { generatePath, Link } from 'react-router-dom';
-import { Icon, SortableHeader } from '@/shared/components';
+import { DataTable, Icon, type DataTableColumn } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { formatNumber, safeHttpUrl } from '@/shared/utils';
 
@@ -17,9 +17,6 @@ export interface LeaderboardRow {
   rankDelta?: number | null;
   countryCode?: string | null;
 }
-
-type SortColumn = 'rank' | 'name' | 'courses' | 'points' | 'country';
-type SortDirection = 'asc' | 'desc';
 
 interface LeaderboardTableProps {
   rows: LeaderboardRow[];
@@ -97,58 +94,10 @@ export function LeaderboardTable({
   showCourses = true,
   showCountry = true,
 }: LeaderboardTableProps) {
-  const [sortCol, setSortCol] = useState<SortColumn>('rank');
-  const [sortDir, setSortDir] = useState<SortDirection>('asc');
-
-  const handleSort = (col: SortColumn) => {
-    if (sortCol === col) {
-      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortCol(col);
-      setSortDir(col === 'points' || col === 'courses' ? 'desc' : 'asc');
-    }
-  };
-
-  const sortedRows = useMemo(() => {
-    const list = [...rows];
-    list.sort((a, b) => {
-      let valA: string | number = '';
-      let valB: string | number = '';
-
-      switch (sortCol) {
-        case 'rank':
-          valA = a.rank ?? 999999;
-          valB = b.rank ?? 999999;
-          break;
-        case 'name':
-          valA = a.name.toLowerCase();
-          valB = b.name.toLowerCase();
-          break;
-        case 'courses':
-          valA = a.courseCompletionsCount ?? 0;
-          valB = b.courseCompletionsCount ?? 0;
-          break;
-        case 'points':
-          valA = a.points;
-          valB = b.points;
-          break;
-        case 'country':
-          valA = a.countryCode ?? '';
-          valB = b.countryCode ?? '';
-          break;
-      }
-
-      if (valA < valB) return sortDir === 'asc' ? -1 : 1;
-      if (valA > valB) return sortDir === 'asc' ? 1 : -1;
-      return 0;
-    });
-    return list;
-  }, [rows, sortCol, sortDir]);
-
   if (isLoading) {
     return (
-      <div className="leaderboard-table-wrap" aria-hidden="true">
-        <div className="leaderboard-table leaderboard-table--skeleton" />
+      <div aria-hidden="true">
+        <div className="leaderboard-table--skeleton" />
       </div>
     );
   }
@@ -164,105 +113,93 @@ export function LeaderboardTable({
     );
   }
 
+  const columns: DataTableColumn<LeaderboardRow>[] = [
+    {
+      id: 'rank',
+      header: 'Rank',
+      nowrap: true,
+      className: 'leaderboard-table__rank',
+      sortValue: (row) => row.rank ?? 999999,
+      render: (row) => (
+        <>
+          <span>{row.rank !== null ? `#${row.rank}` : '–'}</span>
+          <RankDeltaBadge delta={row.rankDelta} />
+        </>
+      ),
+    },
+    {
+      id: 'name',
+      header: 'Learner',
+      sortValue: (row) => row.name.toLowerCase(),
+      render: (row) => (
+        <span className="leaderboard-table__learner">
+          <LeaderboardAvatar avatarUrl={row.avatarUrl} name={row.name} />
+          <span className="min-w-0">
+            <Link
+              to={generatePath(ROUTES.PROFILE_VIEW, { userId: String(row.userId) })}
+              className="leaderboard-table__name-link"
+            >
+              {row.name}
+            </Link>
+            {row.username ? (
+              <span className="leaderboard-table__username">@{row.username}</span>
+            ) : null}
+            {row.userId === viewerUserId ? (
+              <span className="leaderboard-table__self-label">You</span>
+            ) : null}
+          </span>
+        </span>
+      ),
+    },
+  ];
+  if (showCourses) {
+    columns.push({
+      id: 'courses',
+      header: 'Courses',
+      hideBelow: 'md',
+      align: 'end',
+      muted: true,
+      sortValue: (row) => row.courseCompletionsCount ?? 0,
+      render: (row) =>
+        row.courseCompletionsCount !== undefined && row.courseCompletionsCount !== null
+          ? formatNumber(row.courseCompletionsCount)
+          : '–',
+    });
+  }
+  columns.push({
+    id: 'points',
+    header: 'Points',
+    align: 'end',
+    nowrap: true,
+    className: 'font-semibold',
+    sortValue: (row) => row.points,
+    render: (row) => `${formatNumber(row.points)} XP`,
+  });
+  if (showCountry) {
+    columns.push({
+      id: 'country',
+      header: 'Country',
+      hideBelow: 'sm',
+      muted: true,
+      sortValue: (row) => row.countryCode ?? '',
+      render: (row) =>
+        (row.countryCode ? countryLabels?.get(row.countryCode) : undefined) ??
+        row.countryCode ??
+        '–',
+    });
+  }
+
   return (
-    <div className="leaderboard-table-wrap">
-      <table className="leaderboard-table">
-        <thead>
-          <tr>
-            <SortableHeader<SortColumn>
-              column="rank"
-              activeColumn={sortCol}
-              direction={sortDir}
-              onSort={handleSort}
-              className="leaderboard-table__rank"
-            >
-              Rank
-            </SortableHeader>
-            <SortableHeader<SortColumn>
-              column="name"
-              activeColumn={sortCol}
-              direction={sortDir}
-              onSort={handleSort}
-            >
-              Learner
-            </SortableHeader>
-            {showCourses ? (
-              <SortableHeader<SortColumn>
-                column="courses"
-                activeColumn={sortCol}
-                direction={sortDir}
-                onSort={handleSort}
-                className="leaderboard-table__courses"
-              >
-                Courses
-              </SortableHeader>
-            ) : null}
-            <SortableHeader<SortColumn>
-              column="points"
-              activeColumn={sortCol}
-              direction={sortDir}
-              onSort={handleSort}
-              className="leaderboard-table__num"
-            >
-              Points
-            </SortableHeader>
-            {showCountry ? (
-              <SortableHeader<SortColumn>
-                column="country"
-                activeColumn={sortCol}
-                direction={sortDir}
-                onSort={handleSort}
-                className="leaderboard-table__flag"
-              >
-                Country
-              </SortableHeader>
-            ) : null}
-          </tr>
-        </thead>
-        <tbody className="enter-stagger">
-          {sortedRows.map((row) => {
-            const isViewer = row.userId === viewerUserId;
-            const countryLabel = row.countryCode ? countryLabels?.get(row.countryCode) : undefined;
-            const profileTo = generatePath(ROUTES.PROFILE_VIEW, { userId: String(row.userId) });
-            return (
-              <tr key={row.userId} className={isViewer ? 'leaderboard-table__row--self' : ''}>
-                <td className="leaderboard-table__rank">
-                  <span>{row.rank !== null ? `#${row.rank}` : '–'}</span>
-                  <RankDeltaBadge delta={row.rankDelta} />
-                </td>
-                <td>
-                  <span className="leaderboard-table__learner">
-                    <LeaderboardAvatar avatarUrl={row.avatarUrl} name={row.name} />
-                    <span className="min-w-0 truncate">
-                      <Link to={profileTo} className="leaderboard-table__name-link">
-                        {row.name}
-                      </Link>
-                      {row.username ? (
-                        <span className="leaderboard-table__username">@{row.username}</span>
-                      ) : null}
-                      {isViewer ? <span className="leaderboard-table__self-label">You</span> : null}
-                    </span>
-                  </span>
-                </td>
-                {showCourses ? (
-                  <td className="leaderboard-table__courses">
-                    {row.courseCompletionsCount !== undefined && row.courseCompletionsCount !== null
-                      ? formatNumber(row.courseCompletionsCount)
-                      : '–'}
-                  </td>
-                ) : null}
-                <td className="leaderboard-table__num">{formatNumber(row.points)} XP</td>
-                {showCountry ? (
-                  <td className="leaderboard-table__flag">
-                    {countryLabel ?? row.countryCode ?? '–'}
-                  </td>
-                ) : null}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label="Leaderboard"
+      className="leaderboard-grid"
+      rows={rows}
+      rowKey={(row) => row.userId}
+      columns={columns}
+      rowClassName={(row) =>
+        row.userId === viewerUserId ? 'leaderboard-table__self-row' : undefined
+      }
+    />
   );
 }
 
