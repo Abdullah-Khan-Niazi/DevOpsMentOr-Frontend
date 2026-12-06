@@ -3,17 +3,23 @@ import { useState } from 'react';
 import {
   Button,
   type ButtonStatus,
-  Card,
   Checkbox,
+  DataTable,
+  DataToolbar,
   Drawer,
   EmptyState,
   ErrorState,
   Input,
   InlineAlert,
-  PageHeader,
+  IconButton,
+  Fab,
+  Pagination,
+  SearchInput,
   Select,
   Textarea,
+  type DataTableColumn,
 } from '@/shared/components';
+import { useClientTable } from '@/shared/hooks';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { AdminBadgesSkeleton } from './AdminBadgesSkeleton';
 import { useAdminBadges } from '../hooks/useAdminGamification';
@@ -100,10 +106,8 @@ export function AdminBadgesPage() {
   const [saveStatus, setSaveStatus] = useState<ButtonStatus>('idle');
   const [formError, setFormError] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
-  const [rowResult, setRowResult] = useState<{
-    id: number;
-    status: ButtonStatus;
-  } | null>(null);
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
 
   const openCreate = (): void => {
     setEditing(null);
@@ -170,94 +174,153 @@ export function AdminBadgesPage() {
 
   const toggleHidden = (badge: BadgeDto): void => {
     setRowError(null);
-    setRowResult(null);
     update
       .mutateAsync({ badgeId: badge.badgeId, payload: { isHidden: !badge.isHidden } })
-      .then(() => setRowResult({ id: badge.badgeId, status: 'success' }))
       .catch((err: unknown) => {
-        setRowResult({ id: badge.badgeId, status: 'error' });
         setRowError(
           getErrorMessage(err, `${badge.badgeName} visibility was not changed. Try again.`),
         );
       });
   };
 
+  const needle = search.trim().toLowerCase();
+  const filtersActive = needle !== '' || typeFilter !== '';
+  const allBadges = query.data ?? [];
+  const visibleBadges = allBadges.filter(
+    (badge) =>
+      (needle === '' ||
+        badge.badgeName.toLowerCase().includes(needle) ||
+        badge.slug.toLowerCase().includes(needle)) &&
+      (typeFilter === '' || badge.badgeType === typeFilter),
+  );
+
+  const columns: DataTableColumn<BadgeDto>[] = [
+    {
+      id: 'badgeName',
+      header: 'Badge',
+      sortValue: (badge) => badge.badgeName.toLowerCase(),
+      render: (badge) => (
+        <>
+          <div className="font-medium text-card-foreground">{badge.badgeName}</div>
+          <div className="font-mono text-xs text-muted">/{badge.slug}</div>
+        </>
+      ),
+    },
+    {
+      id: 'badgeType',
+      header: 'Type',
+      hideBelow: 'sm',
+      muted: true,
+      sortValue: (badge) => badge.badgeType,
+      render: (badge) => badge.badgeType,
+    },
+    {
+      id: 'points',
+      header: 'Points',
+      hideBelow: 'md',
+      className: 'tabular-nums',
+      sortValue: (badge) => badge.pointsRequired,
+      render: (badge) => badge.pointsRequired,
+    },
+    {
+      id: 'visibility',
+      header: 'Visibility',
+      hideBelow: 'lg',
+      muted: true,
+      sortValue: (badge) => (badge.isHidden ? 1 : 0),
+      render: (badge) => (badge.isHidden ? 'Hidden' : 'Visible'),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      srOnlyHeader: true,
+      align: 'end',
+      nowrap: true,
+      render: (badge) => (
+        <div className="flex items-center justify-end gap-1">
+          <IconButton
+            icon="edit"
+            label={`Edit ${badge.badgeName}`}
+            onClick={() => openEdit(badge)}
+          />
+          <IconButton
+            icon={badge.isHidden ? 'visibility' : 'visibility-off'}
+            label={badge.isHidden ? `Unhide ${badge.badgeName}` : `Hide ${badge.badgeName}`}
+            isLoading={update.isPending && update.variables?.badgeId === badge.badgeId}
+            disabled={update.isPending}
+            onClick={() => toggleHidden(badge)}
+          />
+        </div>
+      ),
+    },
+  ];
+
+  const table = useClientTable(visibleBadges, columns, { resetKey: `${needle}|${typeFilter}` });
+
   if (query.isLoading) {
     return <AdminBadgesSkeleton />;
   }
 
+  const resetFilters = (): void => {
+    setSearch('');
+    setTypeFilter('');
+  };
+
   return (
-    <div>
-      <PageHeader title="Badges" actions={<Button onClick={openCreate}>New badge</Button>} />
+    <div className="grid gap-4">
+      <Fab actions={[{ id: 'new', label: 'New badge', icon: 'plus', onClick: openCreate }]} />
 
       {query.isError ? (
         <ErrorState
-          message={query.error?.message ?? 'Could not load the badge catalog.'}
+          error={query.error}
           onRetry={() => void query.refetch()}
           retrying={query.isRefetching}
         />
-      ) : (query.data?.length ?? 0) === 0 ? (
+      ) : allBadges.length === 0 ? (
         <EmptyState icon="medal" title="No badges configured" />
       ) : (
-        <Card>
-          <div className="gamification-admin__scroll">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Badge</th>
-                  <th>Type</th>
-                  <th>Points</th>
-                  <th>Visibility</th>
-                  <th aria-label="actions" />
-                </tr>
-              </thead>
-              <tbody>
-                {(query.data ?? []).map((badge) => (
-                  <tr key={badge.badgeId}>
-                    <td>
-                      <strong>{badge.badgeName}</strong>
-                      <span className="admin-table__muted">/{badge.slug}</span>
-                    </td>
-                    <td>{badge.badgeType}</td>
-                    <td>{badge.pointsRequired}</td>
-                    <td>{badge.isHidden ? 'Hidden' : 'Visible'}</td>
-                    <td>
-                      <div className="admin-table__actions">
-                        <Button variant="secondary" size="sm" onClick={() => openEdit(badge)}>
-                          Edit
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => toggleHidden(badge)}
-                          status={
-                            update.isPending && update.variables?.badgeId === badge.badgeId
-                              ? 'loading'
-                              : rowResult?.id === badge.badgeId
-                                ? rowResult.status
-                                : 'idle'
-                          }
-                          statusLabels={{
-                            loading: 'Saving…',
-                            success: 'Saved',
-                            error: "Couldn't save",
-                          }}
-                          onStatusSettled={() => setRowResult(null)}
-                          disabled={update.isPending}
-                        >
-                          {badge.isHidden ? 'Unhide' : 'Hide'}
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <>
+          <DataToolbar>
+            <SearchInput
+              label="Search badges"
+              size="sm"
+              className="min-w-0 flex-1 basis-56"
+              value={search}
+              onValueChange={setSearch}
+            />
+            <Select
+              aria-label="Filter by type"
+              size="sm"
+              inline
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              options={BADGE_TYPES.map((type) => ({ value: type, label: type }))}
+              placeholder="All types"
+            />
+            {filtersActive ? (
+              <Button variant="ghost" size="sm" onClick={resetFilters}>
+                Reset
+              </Button>
+            ) : null}
+          </DataToolbar>
+          {rowError ? <InlineAlert tone="error">{rowError}</InlineAlert> : null}
+          {visibleBadges.length === 0 ? (
+            <EmptyState icon="search" title="No badges match" />
+          ) : (
+            <>
+              <DataTable
+                label="Badges"
+                rows={table.rows}
+                rowKey={(badge) => badge.badgeId}
+                columns={table.columns}
+                sort={table.sort}
+              />
+              <Pagination {...table.pagination} />
+            </>
+          )}
+        </>
       )}
 
-      {rowError ? <InlineAlert tone="error">{rowError}</InlineAlert> : null}
       {draft ? (
         <Drawer
           open

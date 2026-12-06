@@ -3,17 +3,25 @@ import { useState } from 'react';
 import {
   Button,
   type ButtonStatus,
-  Card,
   Checkbox,
+  DataTable,
+  DataToolbar,
   Drawer,
   EmptyState,
   ErrorState,
   Input,
   InlineAlert,
-  PageHeader,
+  IconButton,
+  Fab,
+  Pagination,
+  SearchInput,
   Select,
+  Switch,
   Textarea,
+  type DataTableColumn,
 } from '@/shared/components';
+import { useClientTable } from '@/shared/hooks';
+import type { AchievementDto } from '@/features/achievements/types';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { AdminAchievementsSkeleton } from './AdminAchievementsSkeleton';
 import { useAdminAchievements } from '../hooks/useAdminGamification';
@@ -56,10 +64,8 @@ export function AdminAchievementsPage() {
   const [saveStatus, setSaveStatus] = useState<ButtonStatus>('idle');
   const [formError, setFormError] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
-  const [rowResult, setRowResult] = useState<{
-    id: number;
-    status: ButtonStatus;
-  } | null>(null);
+  const [search, setSearch] = useState('');
+  const [activeFilter, setActiveFilter] = useState('');
 
   const openCreate = (): void => {
     setEditingId(null);
@@ -134,102 +140,155 @@ export function AdminAchievementsPage() {
     const achievement = (query.data ?? []).find((item) => item.achievementId === achievementId);
     if (!achievement) return;
     setRowError(null);
-    setRowResult(null);
     update
       .mutateAsync({ achievementId, payload: { isActive: !achievement.isActive } })
-      .then(() => setRowResult({ id: achievementId, status: 'success' }))
       .catch((err: unknown) => {
-        setRowResult({ id: achievementId, status: 'error' });
         setRowError(getErrorMessage(err, `${achievement.name} was not updated. Try again.`));
       });
   };
+
+  const needle = search.trim().toLowerCase();
+  const filtersActive = needle !== '' || activeFilter !== '';
+  const allAchievements = query.data ?? [];
+  const visibleAchievements = allAchievements.filter(
+    (achievement) =>
+      (needle === '' ||
+        achievement.name.toLowerCase().includes(needle) ||
+        (achievement.description ?? '').toLowerCase().includes(needle)) &&
+      (activeFilter === '' || achievement.isActive === (activeFilter === 'active')),
+  );
+
+  const columns: DataTableColumn<AchievementDto>[] = [
+    {
+      id: 'name',
+      header: 'Achievement',
+      sortValue: (a) => a.name.toLowerCase(),
+      render: (a) => (
+        <>
+          <div className="font-medium text-card-foreground">{a.name}</div>
+          {a.description ? <div className="text-xs text-muted">{a.description}</div> : null}
+        </>
+      ),
+    },
+    {
+      id: 'trigger',
+      header: 'Trigger',
+      hideBelow: 'lg',
+      nowrap: true,
+      muted: true,
+      className: 'font-mono text-xs',
+      sortValue: (a) => a.triggerType ?? '',
+      render: (a) => a.triggerType ?? '-',
+    },
+    {
+      id: 'points',
+      header: 'Points',
+      hideBelow: 'sm',
+      className: 'tabular-nums',
+      sortValue: (a) => a.pointsAwarded,
+      render: (a) => a.pointsAwarded,
+    },
+    {
+      id: 'active',
+      header: 'Active',
+      sortValue: (a) => (a.isActive ? 1 : 0),
+      render: (a) => (
+        <Switch
+          hideLabel
+          label={`Active: ${a.name}`}
+          checked={a.isActive}
+          disabled={update.isPending}
+          isLoading={update.isPending && update.variables?.achievementId === a.achievementId}
+          onCheckedChange={() => toggleActive(a.achievementId)}
+        />
+      ),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      srOnlyHeader: true,
+      align: 'end',
+      render: (a) => (
+        <IconButton
+          icon="edit"
+          label={`Edit ${a.name}`}
+          onClick={() => openEdit(a.achievementId)}
+        />
+      ),
+    },
+  ];
+
+  const table = useClientTable(visibleAchievements, columns, {
+    resetKey: `${needle}|${activeFilter}`,
+  });
 
   if (query.isLoading) {
     return <AdminAchievementsSkeleton />;
   }
 
+  const resetFilters = (): void => {
+    setSearch('');
+    setActiveFilter('');
+  };
+
   return (
-    <div>
-      <PageHeader
-        title="Achievements"
-        actions={<Button onClick={openCreate}>New achievement</Button>}
-      />
+    <div className="grid gap-4">
+      <Fab actions={[{ id: 'new', label: 'New achievement', icon: 'plus', onClick: openCreate }]} />
 
       {query.isError ? (
         <ErrorState
-          message={query.error?.message ?? 'Could not load the achievement catalog.'}
+          error={query.error}
           onRetry={() => void query.refetch()}
           retrying={query.isRefetching}
         />
-      ) : (query.data?.length ?? 0) === 0 ? (
+      ) : allAchievements.length === 0 ? (
         <EmptyState icon="award" title="No achievements configured" />
       ) : (
-        <Card>
-          <div className="gamification-admin__scroll">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Achievement</th>
-                  <th>Trigger</th>
-                  <th>Points</th>
-                  <th>Status</th>
-                  <th aria-label="actions" />
-                </tr>
-              </thead>
-              <tbody>
-                {(query.data ?? []).map((achievement) => (
-                  <tr key={achievement.achievementId}>
-                    <td>
-                      <strong>{achievement.name}</strong>
-                      {achievement.description ? (
-                        <div className="admin-table__muted">{achievement.description}</div>
-                      ) : null}
-                    </td>
-                    <td>{achievement.triggerType ?? '–'}</td>
-                    <td>{achievement.pointsAwarded}</td>
-                    <td>{achievement.isActive ? 'Active' : 'Inactive'}</td>
-                    <td>
-                      <div className="admin-table__actions">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => openEdit(achievement.achievementId)}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => toggleActive(achievement.achievementId)}
-                          status={
-                            update.isPending &&
-                            update.variables?.achievementId === achievement.achievementId
-                              ? 'loading'
-                              : rowResult?.id === achievement.achievementId
-                                ? rowResult.status
-                                : 'idle'
-                          }
-                          statusLabels={{
-                            loading: 'Saving…',
-                            success: 'Saved',
-                            error: "Couldn't save",
-                          }}
-                          onStatusSettled={() => setRowResult(null)}
-                          disabled={update.isPending}
-                        >
-                          {achievement.isActive ? 'Deactivate' : 'Activate'}
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <>
+          <DataToolbar>
+            <SearchInput
+              label="Search achievements"
+              size="sm"
+              className="min-w-0 flex-1 basis-56"
+              value={search}
+              onValueChange={setSearch}
+            />
+            <Select
+              aria-label="Filter by status"
+              size="sm"
+              inline
+              value={activeFilter}
+              onChange={(e) => setActiveFilter(e.target.value)}
+              options={[
+                { value: 'active', label: 'Active' },
+                { value: 'inactive', label: 'Inactive' },
+              ]}
+              placeholder="All statuses"
+            />
+            {filtersActive ? (
+              <Button variant="ghost" size="sm" onClick={resetFilters}>
+                Reset
+              </Button>
+            ) : null}
+          </DataToolbar>
+          {rowError ? <InlineAlert tone="error">{rowError}</InlineAlert> : null}
+          {visibleAchievements.length === 0 ? (
+            <EmptyState icon="search" title="No achievements match" />
+          ) : (
+            <>
+              <DataTable
+                label="Achievements"
+                rows={table.rows}
+                rowKey={(a) => a.achievementId}
+                columns={table.columns}
+                sort={table.sort}
+              />
+              <Pagination {...table.pagination} />
+            </>
+          )}
+        </>
       )}
 
-      {rowError ? <InlineAlert tone="error">{rowError}</InlineAlert> : null}
       {draft ? (
         <Drawer
           open
