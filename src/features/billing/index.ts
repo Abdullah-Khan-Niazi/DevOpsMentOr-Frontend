@@ -1,5 +1,3 @@
-export { CurrentPlanCard } from './components/CurrentPlanCard';
-export { PaymentMethodCard } from './components/PaymentMethodCard';
 export { BillingPage } from './pages/BillingPage';
 export { PaymentMethodsPage } from './pages/PaymentMethodsPage';
 export { BillingHistoryPage } from './pages/BillingHistoryPage';

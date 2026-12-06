@@ -47,6 +47,8 @@ export interface SubscriptionDto {
 export interface CurrentSubscription {
   planType: PlanType;
   subscription: SubscriptionDto | null;
+  /** The caller's organization (org members), whether or not it holds a plan. */
+  organization?: { id: number; name: string } | null;
 }
 
 export interface PaymentMethodDto {
@@ -139,4 +141,25 @@ export interface AddPaymentMethodPayload {
   stripePaymentMethodId: string;
   methodType: 'credit_card' | 'paypal' | 'enterprise_invoice';
   paypalEmail?: string;
+}
+
+/** BIL-23: organization billing overview for org admins. */
+export interface OrgBillingPlan {
+  subscriptionId: number;
+  planName: string;
+  planType: PlanType;
+  status: 'active' | 'canceling';
+  startDate: string;
+  endDate: string | null;
+  renewsAt: string | null;
+  cancelAtPeriodEnd: boolean;
+}
+
+export interface OrgBillingOverview {
+  organization: { id: number; name: string; billingEmail: string | null };
+  plan: OrgBillingPlan | null;
+  seats: { limit: number; used: number; available: number };
+  invoices: { items: OrderDto[]; total: number; page: number; pageSize: number };
+  paymentMethodOnFile: boolean;
+  portalAvailable: boolean;
 }
