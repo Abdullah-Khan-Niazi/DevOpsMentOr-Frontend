@@ -119,11 +119,14 @@ export function usePublicProfile(userId: number, enabled = true) {
 
   const isOwnProfile = meQuery.data?.userId === userId;
 
+  // Refresh once when the page turns out to be the viewer's own profile. Depend on the stable
+  // `refetch`, never on the query result object: that changes after every fetch and looped.
+  const { refetch } = publicProfile;
   useEffect(() => {
     if (isOwnProfile) {
-      void publicProfile.refetch();
+      void refetch();
     }
-  }, [isOwnProfile, publicProfile]);
+  }, [isOwnProfile, refetch]);
 
   return { profile: publicProfile.data, ...publicProfile, isOwnProfile };
 }
