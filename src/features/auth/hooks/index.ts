@@ -9,5 +9,5 @@ export { useForgotPassword, useResetPassword } from './usePasswordReset';
 export { useAdminLogin } from './useAdminLogin';
 export { useAdminInvites } from './useAdminInvites';
 export { useApiTokens } from './useApiTokens';
-export { useLoginHistory } from './useLoginHistory';
+export { useLoginHistory, useLoginHistoryPage } from './useLoginHistory';
 export { use2fa } from './use2fa';
