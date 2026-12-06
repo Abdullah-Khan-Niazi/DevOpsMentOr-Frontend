@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/shared/constants';
 import { adminBillingService } from '../services/adminBillingService';
 import type { AdjustSubscriptionPayload, CreateCouponPayload } from '../types';
@@ -32,34 +32,49 @@ export function useAdminBillingOverview() {
   });
 }
 
-export function useAdminSubscriptions(params: {
-  page: number;
-  limit: number;
-  search?: string;
-  planType?: string;
-}) {
+export function useAdminSubscriptions(
+  params: {
+    page: number;
+    limit: number;
+    search?: string;
+    planType?: string;
+  },
+  enabled = true,
+) {
   return useQuery({
     queryKey: QUERY_KEYS.adminBilling.subscriptions(subscriptionsKey(params)),
     queryFn: () => adminBillingService.getSubscriptions(params),
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
-export function useAdminOrders(params: {
-  page: number;
-  limit: number;
-  search?: string;
-  status?: string;
-}) {
+export function useAdminOrders(
+  params: {
+    page: number;
+    limit: number;
+    search?: string;
+    status?: string;
+  },
+  enabled = true,
+) {
   return useQuery({
     queryKey: QUERY_KEYS.adminBilling.orders(ordersKey(params)),
     queryFn: () => adminBillingService.getOrders(params),
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
-export function useAdminCoupons(params: { page: number; limit: number; search?: string }) {
+export function useAdminCoupons(
+  params: { page: number; limit: number; search?: string },
+  enabled = true,
+) {
   return useQuery({
     queryKey: QUERY_KEYS.adminBilling.coupons(couponsKey(params)),
     queryFn: () => adminBillingService.getCoupons(params),
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
