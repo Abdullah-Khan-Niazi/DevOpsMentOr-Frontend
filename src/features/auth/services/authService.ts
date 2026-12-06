@@ -11,6 +11,7 @@ import type {
   ForgotPasswordPayload,
   LoginCredentials,
   LoginHistoryEntry,
+  LoginHistoryPage,
   LoginResponse,
   MeResponse,
   MessageResponse,
@@ -156,6 +157,13 @@ export const authService = {
 
   async getLoginHistory(): Promise<LoginHistoryEntry[]> {
     const { data } = await apiClient.get<AuthEnvelope<LoginHistoryEntry[]>>('/auth/login-history');
+    return data.data;
+  },
+
+  async getLoginHistoryPage(page: number, pageSize = 20): Promise<LoginHistoryPage> {
+    const { data } = await apiClient.get<AuthEnvelope<LoginHistoryPage>>('/auth/login-history', {
+      params: { page, pageSize },
+    });
     return data.data;
   },
 };
