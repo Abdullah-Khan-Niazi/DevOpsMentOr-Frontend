@@ -74,6 +74,15 @@ export {
   AuthPageSkeleton,
   type SkeletonProps,
 } from './Skeleton';
+export {
+  DataTable,
+  DataToolbar,
+  type DataTableBreakpoint,
+  type DataTableColumn,
+  type DataTableProps,
+  type DataTableSort,
+} from './DataTable';
+export { Fab, type FabAction, type FabProps } from './Fab';
 export { PageHeader, type BreadcrumbItem, type PageHeaderProps } from './PageHeader';
 export { AppShell, AdminShell, AppChrome, buildNavItems, type AppNavItem } from './Layout';
 export { Pagination, type PaginationProps } from './Pagination';
