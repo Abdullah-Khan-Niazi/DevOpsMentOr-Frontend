@@ -22,6 +22,8 @@ import type {
   SubmitQuizAnswerPayload,
   TerminalStageDto,
   TerminalStagePayload,
+  OrgStudentProgressPageDto,
+  OrgStudentProgressParams,
 } from '../types';
 
 function unwrap<T>(envelope: { data: T }): T {
@@ -215,6 +217,19 @@ export const progressService = {
     const { data } = await apiClient.get<{ data: OrgStudentProgressDto[] }>(
       `/progress/org/${orgId}/students`,
       staffParams({}, courseId),
+    );
+    return unwrap(data);
+  },
+
+  /** F5-API-11, one page (server-side search, sort and paging). */
+  async getOrgStudentsPage(
+    orgId: number,
+    params: OrgStudentProgressParams,
+    courseId?: number,
+  ): Promise<OrgStudentProgressPageDto> {
+    const { data } = await apiClient.get<{ data: OrgStudentProgressPageDto }>(
+      `/progress/org/${orgId}/students`,
+      { params: { ...params, courseId } },
     );
     return unwrap(data);
   },
