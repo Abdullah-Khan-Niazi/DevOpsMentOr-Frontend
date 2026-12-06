@@ -1,4 +1,10 @@
-import { TabPanel, TabSwitcher, type TabSwitcherItem } from '@/shared/components';
+import {
+  NotionPage,
+  NotionTitle,
+  TabPanel,
+  TabSwitcher,
+  type TabSwitcherItem,
+} from '@/shared/components';
 import { useUrlState } from '@/shared/hooks';
 import { AdminGamificationPage } from './AdminGamificationPage';
 import AdminBadgesPage from './AdminBadgesPage';
@@ -18,13 +24,15 @@ const TAB_ITEMS: ReadonlyArray<TabSwitcherItem<GamificationTab>> = [
 /**
  * Single gamification surface (nav consolidation): overview, badges,
  * achievements and seasons are tabs of one page instead of four nav entries.
- * The tab is URL-driven so deep links keep working.
+ * The tab is URL-driven so deep links keep working. Each tab owns its create
+ * action (a floating button) and its create/edit drawer.
  */
 export default function AdminGamificationHubPage() {
   const [activeTab, setActiveTab] = useUrlState<GamificationTab>('tab', TAB_IDS, 'overview');
 
   return (
-    <div className="space-y-6">
+    <NotionPage>
+      <NotionTitle icon="trophy" title="Gamification" />
       <TabSwitcher
         items={TAB_ITEMS}
         value={activeTab}
@@ -33,7 +41,7 @@ export default function AdminGamificationHubPage() {
         idPrefix="gamification"
       />
       <TabPanel idPrefix="gamification" id="overview" active={activeTab === 'overview'}>
-        <AdminGamificationPage />
+        <AdminGamificationPage onOpenSection={setActiveTab} />
       </TabPanel>
       <TabPanel idPrefix="gamification" id="badges" active={activeTab === 'badges'}>
         <AdminBadgesPage />
@@ -44,6 +52,6 @@ export default function AdminGamificationHubPage() {
       <TabPanel idPrefix="gamification" id="seasons" active={activeTab === 'seasons'}>
         <AdminSeasonsPage />
       </TabPanel>
-    </div>
+    </NotionPage>
   );
 }

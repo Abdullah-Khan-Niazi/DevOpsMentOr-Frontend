@@ -1,20 +1,34 @@
-import '../styles/gamification-admin.css';
 import { useState } from 'react';
 import {
   Button,
-  Card,
   ConfirmDialog,
+  Drawer,
   Input,
   InlineAlert,
-  PageHeader,
+  PropertyList,
+  StatBlocks,
+  ToggleBlock,
   toast,
 } from '@/shared/components';
 import { getErrorMessage } from '@/shared/services/apiError';
 import {
   useAdjustPoints,
+  useAdminAchievements,
+  useAdminBadges,
+  useAdminSeasons,
   useInvalidateCertificate,
   useRecomputeLeaderboard,
 } from '../hooks/useAdminGamification';
+
+export type GamificationSection = 'badges' | 'achievements' | 'seasons';
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
 
 interface AdjustDraft {
   targetUserId: string;
@@ -50,11 +64,21 @@ function validateAdjustDraft(draft: AdjustDraft): AdjustErrors {
   return errors;
 }
 
-/** SCR-F7-06: admin gamification dashboard - manual adjustments and oversight. */
-export function AdminGamificationPage() {
+/** SCR-F7-06: admin gamification overview: catalogue totals, the live season and corrections. */
+export function AdminGamificationPage({
+  onOpenSection,
+}: {
+  onOpenSection?: (section: GamificationSection) => void;
+} = {}) {
+  // Captured once per mount: live/next season classification needs a stable clock during render.
+  const [now] = useState(() => Date.now());
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [invalidateOpen, setInvalidateOpen] = useState(false);
+  const badges = useAdminBadges().query;
+  const achievements = useAdminAchievements().query;
+  const seasons = useAdminSeasons().query;
   const [draft, setDraft] = useState<AdjustDraft>(EMPTY_DRAFT);
   const [adjustErrors, setAdjustErrors] = useState<AdjustErrors>({});
-  const [adjustNotice, setAdjustNotice] = useState<string | null>(null);
   const [confirmAdjust, setConfirmAdjust] = useState(false);
   const [invalidateId, setInvalidateId] = useState('');
   const [invalidateError, setInvalidateError] = useState<string | undefined>(undefined);
@@ -69,7 +93,6 @@ export function AdminGamificationPage() {
     const errors = validateAdjustDraft(draft);
     setAdjustErrors(errors);
     if (Object.keys(errors).length > 0) return;
-    setAdjustNotice(null);
     setConfirmAdjust(true);
   };
 
@@ -82,8 +105,9 @@ export function AdminGamificationPage() {
       })
       .then((result) => {
         setConfirmAdjust(false);
+        setAdjustOpen(false);
         setDraft(EMPTY_DRAFT);
-        setAdjustNotice(`Adjustment applied. New balance: ${result.newBalance} pts.`);
+        toast.success(`Adjustment applied. New balance: ${result.newBalance} pts.`);
       });
 
   const reviewInvalidate = (): void => {
@@ -99,6 +123,7 @@ export function AdminGamificationPage() {
   const invalidateNow = (): Promise<void> =>
     invalidate.mutateAsync(Number(invalidateId)).then(() => {
       setConfirmInvalidate(false);
+      setInvalidateOpen(false);
       setInvalidateId('');
       toast.success('Certificate invalidated.');
     });
@@ -117,13 +142,116 @@ export function AdminGamificationPage() {
       ? `${adjustAmount > 0 ? 'Add' : 'Remove'} ${Math.abs(adjustAmount)} points ${adjustAmount > 0 ? 'to' : 'from'} user ${draft.targetUserId}.`
       : '';
 
-  return (
-    <div>
-      <PageHeader title="Gamification" />
+  const allSeasons = seasons.data ?? [];
+  const liveSeason = allSeasons.find(
+    (season) =>
+      season.isActive &&
+      new Date(season.startDate).getTime() <= now &&
+      new Date(season.endDate).getTime() >= now,
+  );
+  const nextSeason = allSeasons
+    .filter((season) => season.isActive && new Date(season.startDate).getTime() > now)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+  const badgeRows = badges.data ?? [];
+  const achievementRows = achievements.data ?? [];
 
-      <div className="gamification-admin__grid">
-        <Card className="gamification-admin__card">
-          <h2 className="gamification-admin__title">Adjust points</h2>
+  return (
+    <div className="grid gap-8">
+      <StatBlocks
+        loading={badges.isLoading || achievements.isLoading || seasons.isLoading}
+        items={[
+          {
+            label: 'Badges',
+            value: badgeRows.length,
+            hint: `${badgeRows.filter((b) => b.isHidden).length} hidden`,
+            onClick: onOpenSection ? () => onOpenSection('badges') : undefined,
+          },
+          {
+            label: 'Achievements',
+            value: achievementRows.length,
+            hint: `${achievementRows.filter((a) => a.isActive).length} active`,
+            onClick: onOpenSection ? () => onOpenSection('achievements') : undefined,
+          },
+          {
+            label: 'Current season',
+            value: liveSeason ? liveSeason.seasonName : 'None',
+            hint: liveSeason
+              ? `Ends ${formatDate(liveSeason.endDate)}`
+              : nextSeason
+                ? `${nextSeason.seasonName} starts ${formatDate(nextSeason.startDate)}`
+                : 'No season scheduled',
+            tone: liveSeason ? 'neutral' : 'warning',
+            onClick: onOpenSection ? () => onOpenSection('seasons') : undefined,
+          },
+        ]}
+      />
+
+      <ToggleBlock title="Corrections" icon="edit">
+        <PropertyList
+          items={[
+            {
+              label: 'Adjust points',
+              icon: 'star',
+              value: (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-muted">
+                    Add or remove points for one learner. Every change is a permanent ledger entry.
+                  </span>
+                  <Button variant="secondary" size="sm" onClick={() => setAdjustOpen(true)}>
+                    Adjust points
+                  </Button>
+                </div>
+              ),
+            },
+            {
+              label: 'Invalidate certificate',
+              icon: 'verified',
+              value: (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-muted">
+                    Mark an issued certificate as invalid. Verification keeps working but reports it
+                    as invalid.
+                  </span>
+                  <Button variant="secondary" size="sm" onClick={() => setInvalidateOpen(true)}>
+                    Invalidate
+                  </Button>
+                </div>
+              ),
+            },
+            {
+              label: 'Recompute leaderboard',
+              icon: 'leaderboard',
+              value: (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-muted">
+                    Rebuild global standings from the points ledger now instead of waiting for the
+                    scheduled run.
+                  </span>
+                  <Button variant="secondary" size="sm" onClick={() => setConfirmRecompute(true)}>
+                    Recompute
+                  </Button>
+                </div>
+              ),
+            },
+          ]}
+        />
+      </ToggleBlock>
+
+      <Drawer
+        open={adjustOpen}
+        onClose={() => setAdjustOpen(false)}
+        title="Adjust points"
+        dirty={JSON.stringify(draft) !== JSON.stringify(EMPTY_DRAFT)}
+        footer={(requestClose) => (
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={requestClose}>
+              Cancel
+            </Button>
+            <Button onClick={reviewAdjustment}>Review adjustment</Button>
+          </div>
+        )}
+      >
+        <div className="grid gap-4">
           <InlineAlert tone="warning">
             Corrections are ledger entries, so every adjustment is permanent.
           </InlineAlert>
@@ -132,6 +260,7 @@ export function AdminGamificationPage() {
             name="targetUserId"
             type="number"
             placeholder="42"
+            hint="The number in the user's admin page address, /admin/users/42."
             value={draft.targetUserId}
             error={adjustErrors.targetUserId}
             onChange={(e) => {
@@ -152,9 +281,9 @@ export function AdminGamificationPage() {
             }}
           />
           <Input
-            label="Description"
+            label="Reason"
             name="description"
-            placeholder="Reason for the adjustment"
+            placeholder="Why the balance changes"
             value={draft.description}
             error={adjustErrors.description}
             onChange={(e) => {
@@ -162,42 +291,38 @@ export function AdminGamificationPage() {
               setAdjustErrors((prev) => ({ ...prev, description: undefined }));
             }}
           />
-          {adjustNotice ? <InlineAlert tone="success">{adjustNotice}</InlineAlert> : null}
-          <div className="gamification-admin__actions">
-            <Button onClick={reviewAdjustment}>Apply adjustment</Button>
-          </div>
-        </Card>
+        </div>
+      </Drawer>
 
-        <Card className="gamification-admin__card">
-          <h2 className="gamification-admin__title">Invalidate certificate</h2>
-          <Input
-            label="Certificate ID"
-            name="certId"
-            type="number"
-            placeholder="12"
-            value={invalidateId}
-            error={invalidateError}
-            onChange={(e) => {
-              setInvalidateId(e.target.value);
-              setInvalidateError(undefined);
-            }}
-          />
-          <div className="gamification-admin__actions">
+      <Drawer
+        open={invalidateOpen}
+        onClose={() => setInvalidateOpen(false)}
+        title="Invalidate a certificate"
+        dirty={invalidateId !== ''}
+        footer={(requestClose) => (
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={requestClose}>
+              Cancel
+            </Button>
             <Button variant="danger" onClick={reviewInvalidate}>
               Invalidate certificate
             </Button>
           </div>
-        </Card>
-
-        <Card className="gamification-admin__card">
-          <h2 className="gamification-admin__title">Recompute leaderboard</h2>
-          <div className="gamification-admin__actions">
-            <Button variant="secondary" onClick={() => setConfirmRecompute(true)}>
-              Recompute now
-            </Button>
-          </div>
-        </Card>
-      </div>
+        )}
+      >
+        <Input
+          label="Certificate ID"
+          name="certId"
+          type="number"
+          placeholder="12"
+          value={invalidateId}
+          error={invalidateError}
+          onChange={(e) => {
+            setInvalidateId(e.target.value);
+            setInvalidateError(undefined);
+          }}
+        />
+      </Drawer>
 
       <ConfirmDialog
         open={confirmAdjust}

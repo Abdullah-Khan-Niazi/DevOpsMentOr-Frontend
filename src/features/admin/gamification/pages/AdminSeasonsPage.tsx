@@ -3,16 +3,25 @@ import { useState } from 'react';
 import {
   Button,
   type ButtonStatus,
-  Card,
   Checkbox,
+  DataTable,
+  DataToolbar,
   Drawer,
   EmptyState,
   ErrorState,
   Input,
   InlineAlert,
-  PageHeader,
+  IconButton,
+  Fab,
+  Pagination,
+  SearchInput,
+  Select,
+  Switch,
   Textarea,
+  type DataTableColumn,
 } from '@/shared/components';
+import { useClientTable } from '@/shared/hooks';
+import type { SeasonDto } from '@/features/leaderboard/types';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { requiredMessage } from '@/shared/validation';
 import { AdminSeasonsSkeleton } from './AdminSeasonsSkeleton';
@@ -76,10 +85,8 @@ export function AdminSeasonsPage() {
   const [saveStatus, setSaveStatus] = useState<ButtonStatus>('idle');
   const [formError, setFormError] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
-  const [rowResult, setRowResult] = useState<{
-    id: number;
-    status: ButtonStatus;
-  } | null>(null);
+  const [search, setSearch] = useState('');
+  const [activeFilter, setActiveFilter] = useState('');
 
   const openCreate = (): void => {
     setEditingId(null);
@@ -153,12 +160,9 @@ export function AdminSeasonsPage() {
     const season = (query.data ?? []).find((item) => item.seasonId === seasonId);
     if (!season) return;
     setRowError(null);
-    setRowResult(null);
     update
       .mutateAsync({ seasonId, payload: { isActive: !season.isActive } })
-      .then(() => setRowResult({ id: seasonId, status: 'success' }))
       .catch((err: unknown) => {
-        setRowResult({ id: seasonId, status: 'error' });
         setRowError(getErrorMessage(err, `${season.seasonName} was not updated. Try again.`));
       });
   };
@@ -191,87 +195,146 @@ export function AdminSeasonsPage() {
     );
   };
 
+  const needle = search.trim().toLowerCase();
+  const filtersActive = needle !== '' || activeFilter !== '';
+  const allSeasons = query.data ?? [];
+  const visibleSeasons = allSeasons.filter(
+    (season) =>
+      (needle === '' || season.seasonName.toLowerCase().includes(needle)) &&
+      (activeFilter === '' || season.isActive === (activeFilter === 'active')),
+  );
+
+  const columns: DataTableColumn<SeasonDto>[] = [
+    {
+      id: 'seasonName',
+      header: 'Season',
+      sortValue: (season) => season.seasonName.toLowerCase(),
+      render: (season) => (
+        <>
+          <div className="font-medium text-card-foreground">{season.seasonName}</div>
+          <div className="font-mono text-xs text-muted">Season {season.seasonNumber}</div>
+        </>
+      ),
+    },
+    {
+      id: 'startDate',
+      header: 'Start',
+      hideBelow: 'md',
+      nowrap: true,
+      muted: true,
+      sortValue: (season) => season.startDate,
+      render: (season) => season.startDate,
+    },
+    {
+      id: 'endDate',
+      header: 'End',
+      hideBelow: 'md',
+      nowrap: true,
+      muted: true,
+      sortValue: (season) => season.endDate,
+      render: (season) => season.endDate,
+    },
+    {
+      id: 'active',
+      header: 'Active',
+      sortValue: (season) => (season.isActive ? 1 : 0),
+      render: (season) => (
+        <Switch
+          hideLabel
+          label={`Active: ${season.seasonName}`}
+          checked={season.isActive}
+          disabled={update.isPending}
+          isLoading={update.isPending && update.variables?.seasonId === season.seasonId}
+          onCheckedChange={() => toggleActive(season.seasonId)}
+        />
+      ),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      srOnlyHeader: true,
+      align: 'end',
+      render: (season) => (
+        <IconButton
+          icon="edit"
+          label={`Edit ${season.seasonName}`}
+          onClick={() => openEdit(season.seasonId)}
+        />
+      ),
+    },
+  ];
+
+  const table = useClientTable(visibleSeasons, columns, {
+    resetKey: `${needle}|${activeFilter}`,
+  });
+
   if (query.isLoading) {
     return <AdminSeasonsSkeleton />;
   }
 
+  const resetFilters = (): void => {
+    setSearch('');
+    setActiveFilter('');
+  };
+
   return (
-    <div>
-      <PageHeader title="Seasons" actions={<Button onClick={openCreate}>New season</Button>} />
+    <div className="grid gap-4">
+      <Fab actions={[{ id: 'new', label: 'New season', icon: 'plus', onClick: openCreate }]} />
 
       {query.isError ? (
         <ErrorState
-          message={query.error?.message ?? 'Could not load seasons.'}
+          error={query.error}
           onRetry={() => void query.refetch()}
           retrying={query.isRefetching}
         />
-      ) : (query.data?.length ?? 0) === 0 ? (
+      ) : allSeasons.length === 0 ? (
         <EmptyState icon="calendar" title="No seasons yet" />
       ) : (
-        <Card>
-          <div className="gamification-admin__scroll">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Season</th>
-                  <th>Number</th>
-                  <th>Start</th>
-                  <th>End</th>
-                  <th>Status</th>
-                  <th aria-label="actions" />
-                </tr>
-              </thead>
-              <tbody>
-                {(query.data ?? []).map((season) => (
-                  <tr key={season.seasonId}>
-                    <td>
-                      <strong>{season.seasonName}</strong>
-                    </td>
-                    <td>{season.seasonNumber}</td>
-                    <td>{season.startDate}</td>
-                    <td>{season.endDate}</td>
-                    <td>{season.isActive ? 'Active' : 'Inactive'}</td>
-                    <td>
-                      <div className="admin-table__actions">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => openEdit(season.seasonId)}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => toggleActive(season.seasonId)}
-                          status={
-                            update.isPending && update.variables?.seasonId === season.seasonId
-                              ? 'loading'
-                              : rowResult?.id === season.seasonId
-                                ? rowResult.status
-                                : 'idle'
-                          }
-                          statusLabels={{
-                            loading: 'Saving…',
-                            success: 'Saved',
-                            error: "Couldn't save",
-                          }}
-                          onStatusSettled={() => setRowResult(null)}
-                          disabled={update.isPending}
-                        >
-                          {season.isActive ? 'Deactivate' : 'Activate'}
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <>
+          <DataToolbar>
+            <SearchInput
+              label="Search seasons"
+              size="sm"
+              className="min-w-0 flex-1 basis-56"
+              value={search}
+              onValueChange={setSearch}
+            />
+            <Select
+              aria-label="Filter by status"
+              size="sm"
+              inline
+              value={activeFilter}
+              onChange={(e) => setActiveFilter(e.target.value)}
+              options={[
+                { value: 'active', label: 'Active' },
+                { value: 'inactive', label: 'Inactive' },
+              ]}
+              placeholder="All statuses"
+            />
+            {filtersActive ? (
+              <Button variant="ghost" size="sm" onClick={resetFilters}>
+                Reset
+              </Button>
+            ) : null}
+          </DataToolbar>
+          {rowError ? <InlineAlert tone="error">{rowError}</InlineAlert> : null}
+          {visibleSeasons.length === 0 ? (
+            <EmptyState icon="search" title="No seasons match" />
+          ) : (
+            <>
+              <DataTable
+                label="Seasons"
+                rows={table.rows}
+                rowKey={(season) => season.seasonId}
+                columns={table.columns}
+                sort={table.sort}
+              />
+              <Pagination {...table.pagination} />
+            </>
+          )}
+        </>
       )}
 
-      {rowError ? <InlineAlert tone="error">{rowError}</InlineAlert> : null}
       {draft ? (
         <Drawer
           open
