@@ -7,6 +7,9 @@ import type {
   AdminReportListDto,
 } from '../types';
 
+/** Rows per page for every moderation queue (the API calls it `limit`). */
+export const MODERATION_PAGE_SIZE = 20;
+
 function unwrap<T>(envelope: { data: T }): T {
   return envelope.data;
 }
@@ -19,7 +22,7 @@ export const adminModerationService = {
     page = 1,
   ): Promise<AdminReviewListDto> {
     const { data } = await apiClient.get<{ data: AdminReviewListDto }>('/admin/reviews', {
-      params: { status, page, limit: 25 },
+      params: { status, page, limit: MODERATION_PAGE_SIZE },
     });
     return unwrap(data);
   },
@@ -40,7 +43,7 @@ export const adminModerationService = {
   /** Additive: list comments for moderation (browse surface for pin/hide). */
   async listComments(page = 1): Promise<AdminCommentListDto> {
     const { data } = await apiClient.get<{ data: AdminCommentListDto }>('/admin/comments', {
-      params: { page, limit: 25 },
+      params: { page, limit: MODERATION_PAGE_SIZE },
     });
     return unwrap(data);
   },
@@ -67,7 +70,7 @@ export const adminModerationService = {
     page = 1,
   ): Promise<AdminReportListDto> {
     const { data } = await apiClient.get<{ data: AdminReportListDto }>('/admin/reports', {
-      params: { status, page, limit: 25 },
+      params: { status, page, limit: MODERATION_PAGE_SIZE },
     });
     return unwrap(data);
   },

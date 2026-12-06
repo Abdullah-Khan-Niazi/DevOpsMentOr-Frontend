@@ -7,45 +7,6 @@
   gap: var(--space-6);
 }
 
-.moderation-admin-page__list {
-  display: grid;
-  gap: var(--space-4);
-}
-
 .moderation-admin-page__sub-tabs {
   margin-bottom: var(--space-2);
-}
-
-.moderation-item__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.moderation-item__author {
-  font-weight: 600;
-}
-
-.moderation-item__meta {
-  margin-top: var(--space-2);
-  color: var(--color-text-tertiary);
-  font-size: var(--text-caption);
-}
-
-.moderation-item__title {
-  margin-top: var(--space-2);
-  font-weight: 600;
-}
-
-.moderation-item__content {
-  margin-top: var(--space-1);
-  color: var(--color-text-secondary);
-  line-height: 1.55;
-}
-
-.moderation-item__actions {
-  display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
 }

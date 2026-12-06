@@ -1,1 +1,1 @@
-export { adminModerationService } from './adminModerationService';
+export { adminModerationService, MODERATION_PAGE_SIZE } from './adminModerationService';
