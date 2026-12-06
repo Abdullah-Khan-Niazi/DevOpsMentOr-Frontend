@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, EmptyState, ErrorState } from '@/shared/components';
-import { ERROR_CODES } from '@/shared/constants/errorCodes';
-import { hasCode } from '@/shared/services/apiError';
+import { Button, ErrorState } from '@/shared/components';
 import { safeHttpUrl } from '@/shared/utils';
 import { StagedLoader } from './StagedLoader';
 
@@ -16,7 +14,7 @@ export interface SlidesPanelProps {
   /** True while the Slides tab is showing; a new URL is only adopted while it is hidden. */
   active: boolean;
   loading: boolean;
-  /** Query error; `SLIDES_NOT_FOUND` renders the empty state, anything else the error state. */
+  /** Query error, shown as the error state. The tab only exists when the lab has a deck. */
   error: unknown | null;
   onRetry: () => void;
 }
@@ -56,14 +54,6 @@ export function SlidesPanel({ url, active: _active, loading, error, onRetry }: S
     const timer = window.setTimeout(() => setTimedOutUrl(frameUrl), SLIDES_LOAD_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
   }, [pending, frameUrl, attempt]);
-
-  if (hasCode(error, ERROR_CODES.SLIDES_NOT_FOUND)) {
-    return (
-      <div className="flex min-h-0 flex-1 items-center justify-center">
-        <EmptyState icon="slides" title="No slides for this course" />
-      </div>
-    );
-  }
 
   if (error !== null && error !== undefined && !frameUrl) {
     return (

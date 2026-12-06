@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import type { LearnerLabStepDto } from '@/features/labs/types';
+import type { LabResourcesDto, LearnerLabStepDto } from '@/features/labs/types';
 import { Button, Icon, TabSwitcher, type TabSwitcherItem } from '@/shared/components';
 import { cn } from '@/shared/utils';
 import { useSlides, useWalkthrough } from '../../hooks/useLabSteps';
 import type { useLabEnvironment } from '../../hooks/useLabEnvironment';
+import { BrowserFrame } from './BrowserFrame';
 import { EnvironmentPanel, type EnvironmentPanelState } from './EnvironmentPanel';
 import { EnvironmentToolbar } from './EnvironmentToolbar';
 import { SlidesPanel } from './SlidesPanel';
@@ -16,18 +17,20 @@ const ENV_CHECK_STAGES = [
   'Almost ready',
 ] as const;
 
-type EnvironmentTab = 'terminal' | 'slides' | 'walkthrough';
+const TERMINAL_TAB = 'terminal';
+const SLIDES_TAB = 'slides';
+const WALKTHROUGH_TAB = 'walkthrough';
+const BROWSER_TAB_PREFIX = 'browser:';
 
-const TABS: ReadonlyArray<TabSwitcherItem<EnvironmentTab>> = [
-  { id: 'terminal', label: 'Terminal', icon: 'terminal' },
-  { id: 'slides', label: 'Slides', icon: 'slides' },
-  { id: 'walkthrough', label: 'Walkthrough', icon: 'walkthrough' },
-];
+/** Tab ids: `terminal`, `browser:<port>` (one per lab service), `slides`, `walkthrough`. */
+type EnvironmentTab = string;
 
 export interface EnvironmentPaneProps {
   labId: number;
   itemId?: number | null;
   env: ReturnType<typeof useLabEnvironment>;
+  /** Resources of the lab: the Slides tab shows only with a deck, the Walkthrough tab only with one. */
+  resources?: LabResourcesDto | null;
   panelState: EnvironmentPanelState;
   expired: boolean;
   steps?: LearnerLabStepDto[];
@@ -59,6 +62,7 @@ export interface EnvironmentPaneProps {
 export function EnvironmentPane({
   labId,
   env,
+  resources = null,
   panelState,
   expired,
   steps = [],
@@ -81,18 +85,40 @@ export function EnvironmentPane({
   onOpenConflict,
   showInlineToolbar = false,
 }: EnvironmentPaneProps) {
-  const [tab, setTab] = useState<EnvironmentTab>('terminal');
-
-  // Keep Slides and Walkthrough mounted once first opened so switching tabs never resets state.
-  const [slidesOpened, setSlidesOpened] = useState(false);
-  if (tab === 'slides' && !slidesOpened) setSlidesOpened(true);
-  const [walkthroughOpened, setWalkthroughOpened] = useState(false);
-  if (tab === 'walkthrough' && !walkthroughOpened) setWalkthroughOpened(true);
-
-  const slides = useSlides(labId, slidesOpened);
-  const walkthrough = useWalkthrough(labId, walkthroughOpened);
-
   const instance = env.instance;
+  const services = instance?.services ?? [];
+  const deck = resources?.deck ?? null;
+  const hasWalkthrough = resources?.hasWalkthrough === true;
+
+  // Data-driven tabs: Terminal, one Browser tab per lab service, Slides (deck), Walkthrough.
+  const tabs: ReadonlyArray<TabSwitcherItem<EnvironmentTab>> = [
+    { id: TERMINAL_TAB, label: 'Terminal', icon: 'terminal' },
+    ...services.map((service) => ({
+      id: `${BROWSER_TAB_PREFIX}${service.port}`,
+      label: service.label || `Port ${service.port}`,
+      icon: 'globe' as const,
+      title: `Browser: ${service.label || `port ${service.port}`}`,
+    })),
+    ...(deck ? [{ id: SLIDES_TAB, label: deck.title, icon: 'slides' as const }] : []),
+    ...(hasWalkthrough
+      ? [{ id: WALKTHROUGH_TAB, label: 'Walkthrough', icon: 'walkthrough' as const }]
+      : []),
+  ];
+
+  const [selectedTab, setTab] = useState<EnvironmentTab>(TERMINAL_TAB);
+  // A tab that no longer exists (service gone, instance ended) falls back to Terminal.
+  const tab = tabs.some((item) => item.id === selectedTab) ? selectedTab : TERMINAL_TAB;
+
+  // Tabs stay mounted once first opened so switching never resets their state.
+  const [openedTabs, setOpenedTabs] = useState<ReadonlySet<EnvironmentTab>>(() => new Set());
+  const selectTab = (next: EnvironmentTab) => {
+    setTab(next);
+    setOpenedTabs((previous) => (previous.has(next) ? previous : new Set(previous).add(next)));
+  };
+
+  const slides = useSlides(labId, deck !== null && openedTabs.has(SLIDES_TAB));
+  const walkthrough = useWalkthrough(labId, hasWalkthrough && openedTabs.has(WALKTHROUGH_TAB));
+
   const showToolbar =
     showInlineToolbar &&
     instance !== null &&
@@ -102,6 +128,14 @@ export function EnvironmentPane({
   const passedCount = steps.filter((step) => step.status === 'passed').length;
   const allPassed = steps.length > 0 && passedCount === steps.length;
   const showTaskCheck = !completed && shownStep?.kind === 'task' && onRunCheck !== undefined;
+
+  const layerClass = (active: boolean) =>
+    cn(
+      'absolute inset-0 flex min-h-0 flex-col [transition:opacity_var(--motion-fade),visibility_var(--motion-fade)]',
+      active
+        ? 'visible z-10 opacity-100 pointer-events-auto'
+        : 'invisible z-0 opacity-0 pointer-events-none',
+    );
 
   const terminalLayer = env.isLoading ? (
     <div
@@ -159,9 +193,9 @@ export function EnvironmentPane({
           ) : null}
 
           <TabSwitcher
-            items={TABS}
+            items={tabs}
             value={tab}
-            onChange={setTab}
+            onChange={selectTab}
             ariaLabel="Environment views"
             className="tab-switcher--dark"
           />
@@ -261,31 +295,25 @@ export function EnvironmentPane({
 
       {/* Persistent Layered Panels */}
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div
-          aria-hidden={tab !== 'terminal'}
-          className={cn(
-            'absolute inset-0 flex min-h-0 flex-col [transition:opacity_var(--motion-fade),visibility_var(--motion-fade)]',
-            tab === 'terminal'
-              ? 'visible z-10 opacity-100 pointer-events-auto'
-              : 'invisible z-0 opacity-0 pointer-events-none',
-          )}
-        >
+        <div aria-hidden={tab !== TERMINAL_TAB} className={layerClass(tab === TERMINAL_TAB)}>
           {terminalLayer}
         </div>
 
-        {slidesOpened ? (
-          <div
-            aria-hidden={tab !== 'slides'}
-            className={cn(
-              'absolute inset-0 flex min-h-0 flex-col [transition:opacity_var(--motion-fade),visibility_var(--motion-fade)]',
-              tab === 'slides'
-                ? 'visible z-10 opacity-100 pointer-events-auto'
-                : 'invisible z-0 opacity-0 pointer-events-none',
-            )}
-          >
+        {services.map((service) => {
+          const id = `${BROWSER_TAB_PREFIX}${service.port}`;
+          if (!openedTabs.has(id)) return null;
+          return (
+            <div key={id} aria-hidden={tab !== id} className={layerClass(tab === id)}>
+              <BrowserFrame url={service.url} label={service.label || `port ${service.port}`} />
+            </div>
+          );
+        })}
+
+        {deck && openedTabs.has(SLIDES_TAB) ? (
+          <div aria-hidden={tab !== SLIDES_TAB} className={layerClass(tab === SLIDES_TAB)}>
             <SlidesPanel
               url={slides.data?.url ?? null}
-              active={tab === 'slides'}
+              active={tab === SLIDES_TAB}
               loading={slides.isLoading || (slides.isFetching && !slides.data)}
               error={slides.error}
               onRetry={() => void slides.refetch()}
@@ -293,15 +321,10 @@ export function EnvironmentPane({
           </div>
         ) : null}
 
-        {walkthroughOpened ? (
+        {hasWalkthrough && openedTabs.has(WALKTHROUGH_TAB) ? (
           <div
-            aria-hidden={tab !== 'walkthrough'}
-            className={cn(
-              'absolute inset-0 flex min-h-0 flex-col [transition:opacity_var(--motion-fade),visibility_var(--motion-fade)]',
-              tab === 'walkthrough'
-                ? 'visible z-10 opacity-100 pointer-events-auto'
-                : 'invisible z-0 opacity-0 pointer-events-none',
-            )}
+            aria-hidden={tab !== WALKTHROUGH_TAB}
+            className={layerClass(tab === WALKTHROUGH_TAB)}
           >
             <WalkthroughPanel
               markdown={walkthrough.data?.markdown ?? null}
