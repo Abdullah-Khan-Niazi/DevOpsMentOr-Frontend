@@ -210,6 +210,15 @@ export interface LoginHistoryEntry {
   userAgent: string | null;
 }
 
+/** One page of `GET /auth/login-history?page=…`. */
+export interface LoginHistoryPage {
+  data: LoginHistoryEntry[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
 /* ─── Store ──────────────────────────────────────────────────────────────── */
 
 export interface AuthState {
