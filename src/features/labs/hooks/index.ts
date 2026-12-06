@@ -15,7 +15,6 @@ export {
 export {
   useActiveInstance,
   useAdminLabInstances,
-  useAdminLabs,
   useAdminTracks,
   useExtendInstance,
   useLabCatalog,
@@ -29,3 +28,4 @@ export {
   useTracks,
   useVpnConfig,
 } from './useLabs';
+export { useAdminLabs, useAdminLab, useLabImages } from './useAdminLabs';
