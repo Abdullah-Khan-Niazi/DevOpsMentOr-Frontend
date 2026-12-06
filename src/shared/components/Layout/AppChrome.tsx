@@ -24,7 +24,8 @@ import { buildNavItems, type AppNavItem } from './navigation';
 import {
   isPlatformAdmin as isPlatformAdminUser,
   resolveWorkspaceKind,
-  workspaceHome,
+  activeRoleHome,
+  resolveActiveRole,
 } from './workspaceContext';
 import './AppChrome.css';
 
@@ -100,7 +101,7 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
   const { data: announcements } = usePublishedAnnouncements();
   const permissions = new Set(user?.permissions ?? []);
   const canSeeNotifications = permissions.has('notifications:inbox:read');
-  const canSeeGamification = permissions.has('gamification:profile:read');
+  const holdsGamification = permissions.has('gamification:profile:read');
 
   const roles = new Set(user?.roles ?? []);
   const platformAdmin = isPlatformAdminUser(user);
@@ -112,7 +113,12 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
   const activeContext = resolveWorkspaceKind(location.pathname, user);
   const showTopbarNav = activeContext === 'personal' || activeContext === 'class';
   const showSidebarNav = !showTopbarNav;
-  const resolvedLogoTo = logoTo ?? workspaceHome(activeContext);
+  const activeRole = resolveActiveRole(activeContext, user);
+  const resolvedLogoTo = logoTo ?? activeRoleHome(activeRole);
+  // XP, streaks and achievement toasts are learner concepts: staff never see them, even when
+  // their role technically carries the permission.
+  const canSeeGamification =
+    holdsGamification && (activeRole === 'individual_learner' || activeRole === 'org_student');
 
   useAchievementWatcher(canSeeGamification);
 
@@ -147,7 +153,7 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
   const profileFirstName = profileName.split(/\s+/)[0] ?? profileName;
   const profileTo = user?.userId
     ? ROUTES.PROFILE_VIEW.replace(':userId', String(user.userId))
-    : ROUTES.PROFILE_EDIT;
+    : `${ROUTES.SETTINGS}?section=profile`;
 
   // Scope nav items to active context
   const currentNavItems = navItems ?? buildNavItems(user, activeContext);
@@ -417,6 +423,15 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
                 </span>
                 <span className="app-chrome__profile-name">{profileName}</span>
               </Link>
+              <Link
+                to={ROUTES.SETTINGS}
+                onClick={() => setMobileMenuOpen(false)}
+                className="app-chrome__logout state-layer"
+                aria-label="Account settings"
+                title="Account settings"
+              >
+                <Icon name="settings" className="app-chrome__logout-icon" />
+              </Link>
               <button
                 type="button"
                 className="app-chrome__logout state-layer"
@@ -529,6 +544,16 @@ export function AppChrome({ navItems, logoTo, children }: AppChromeProps) {
               ) : null}
             </Link>
 
+            {isSidebarOpen && (
+              <Link
+                to={ROUTES.SETTINGS}
+                className="app-chrome__logout state-layer"
+                aria-label="Account settings"
+                title="Account settings"
+              >
+                <Icon name="settings" className="app-chrome__logout-icon" />
+              </Link>
+            )}
             {isSidebarOpen && (
               <button
                 type="button"

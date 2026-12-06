@@ -36,7 +36,7 @@ export function PageHeader({ title, breadcrumbs, backTo, onBack, actions }: Page
       : undefined);
 
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0 flex items-center gap-2.5">
         {onBack ? (
           <IconButton
@@ -56,7 +56,7 @@ export function PageHeader({ title, breadcrumbs, backTo, onBack, actions }: Page
           {resolvedTitle}
         </h1>
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="ms-auto flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
 }

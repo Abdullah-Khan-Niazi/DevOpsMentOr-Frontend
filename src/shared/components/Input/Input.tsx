@@ -8,8 +8,10 @@ import { useFieldFeedback, type FieldValidator } from '@/shared/components/Field
 import { cn, mergeRefs } from '@/shared/utils';
 import './Input.css';
 
-export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   label?: string;
+  /** `sm` is 32px tall to sit in toolbars next to SearchInput and Select `size="sm"`. */
+  size?: 'sm' | 'md';
   /** Error message from the form library or the server. Wins over `validate`. */
   error?: string;
   /** Short field hint (format, limits). Replaced by the error message while invalid. */
@@ -36,6 +38,7 @@ export function Input({
   showCount,
   softMaxLength,
   showSuccess = true,
+  size = 'md',
   className,
   id,
   ref,
@@ -62,7 +65,7 @@ export function Input({
     [props['aria-describedby'], field.describedBy].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className="input-root">
+    <div className={cn('input-root', size === 'sm' && 'input-root--sm')}>
       <FieldLabel
         htmlFor={field.fieldId}
         label={label}

@@ -1,5 +1,5 @@
 export { NotificationInboxPage } from './pages/NotificationInboxPage';
-export { NotificationPreferencesPage } from './pages/NotificationPreferencesPage';
+export { NotificationPreferencesSection } from './components/NotificationPreferencesSection';
 export { AnnouncementsPage } from './pages/AnnouncementsPage';
 export { NotificationBell } from './components/NotificationBell';
 export { AnnouncementBanner } from './components/AnnouncementBanner';

@@ -356,7 +356,8 @@ body {
   --about-ribbon-1: #3fae7a;
   --about-ribbon-2: #c4504e;
   --about-ribbon-3: #4f84c7;
-  --gutter: clamp(1.5rem, 4vw, 4rem);
+  --gutter: clamp(1.5rem, 4vw, 4rem); /* public site side gutter */
+  --gutter-app: clamp(0.75rem, 0.5rem + 1.25vw, 1.75rem); /* signed-in shell: content fills the viewport */
 
   --z-base: 0;
   --z-raised: 10;

@@ -1,14 +1,12 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Collapsible, DisclosureChevron } from '@/shared/components/Collapsible';
+import { DataTable, type DataTableBreakpoint } from '@/shared/components/DataTable';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { ErrorState } from '@/shared/components/ErrorState';
 import { Icon, type IconName } from '@/shared/components/Icon';
 import { Skeleton } from '@/shared/components/Skeleton';
-import {
-  SortableHeader,
-  type SortDirection,
-} from '@/shared/components/SortableHeader/SortableHeader';
+import { type SortDirection } from '@/shared/components/SortableHeader/SortableHeader';
 import { TabSwitcher, type TabSwitcherItem } from '@/shared/components/TabSwitcher';
 import { useCountUp } from '@/shared/hooks';
 import { cn } from '@/shared/utils';
@@ -43,16 +41,16 @@ export interface NotionTitleProps {
   actions?: ReactNode;
 }
 
-/** Page icon in a soft square, big title and a one-line description. */
+/** One header row: plain inline page icon (no border or fill), title, then right-aligned actions. */
 export function NotionTitle({ icon, title, description, actions }: NotionTitleProps) {
   return (
     <header className="notion-title">
-      <span className="notion-title__icon" aria-hidden="true">
-        <Icon name={icon} size={30} />
-      </span>
       <div className="notion-title__row">
+        <span className="notion-title__icon" aria-hidden="true">
+          <Icon name={icon} size={28} />
+        </span>
         <h1 className="notion-title__heading">{title}</h1>
-        {actions}
+        {actions ? <div className="notion-title__actions">{actions}</div> : null}
       </div>
       {description ? <p className="notion-title__description">{description}</p> : null}
     </header>
@@ -179,6 +177,10 @@ export interface StatBlockItem {
   href?: string;
   /** Makes the stat a button. Ignored when `href` is set. */
   onClick?: () => void;
+  /** Secondary detail under the label, for example a breakdown. */
+  hint?: ReactNode;
+  /** Colors the value when the figure needs attention. */
+  tone?: 'neutral' | 'warning' | 'danger';
 }
 
 function StatValue({ value }: { value: ReactNode }) {
@@ -210,6 +212,7 @@ export function StatBlocks({
                 <Icon name="arrow-right" size={14} className="notion-stat__arrow" />
               ) : null}
             </span>
+            {item.hint ? <span className="notion-stat__hint">{item.hint}</span> : null}
           </>
         );
         if (item.href && !loading) {
@@ -219,6 +222,7 @@ export function StatBlocks({
               to={item.href}
               className="notion-stat state-layer"
               data-interactive="true"
+              data-tone={item.tone}
             >
               {body}
             </Link>
@@ -231,6 +235,7 @@ export function StatBlocks({
               type="button"
               className="notion-stat state-layer"
               data-interactive="true"
+              data-tone={item.tone}
               onClick={item.onClick}
             >
               {body}
@@ -238,7 +243,7 @@ export function StatBlocks({
           );
         }
         return (
-          <div key={item.label} className="notion-stat">
+          <div key={item.label} className="notion-stat" data-tone={item.tone}>
             {body}
           </div>
         );
@@ -330,6 +335,40 @@ export function BlockSkeleton({ rows = 3 }: { rows?: number }) {
   );
 }
 
+/** Loading shape of a Notion page: header row, a stat row and toggle sections. No cards. */
+export function NotionPageSkeleton({
+  label,
+  stats = 4,
+  sections = 3,
+}: {
+  label: string;
+  stats?: number;
+  sections?: number;
+}) {
+  return (
+    <div className="notion-page" role="status" aria-label={label} aria-busy="true">
+      <div className="flex items-center gap-3">
+        <Skeleton width="1.75rem" height="1.75rem" />
+        <Skeleton width="16rem" height="2.25rem" />
+      </div>
+      <div className="notion-stats">
+        {Array.from({ length: stats }, (_, i) => (
+          <div key={i} className="grid gap-2">
+            <Skeleton width="5rem" height="2rem" />
+            <Skeleton width="9rem" height="0.875rem" />
+          </div>
+        ))}
+      </div>
+      {Array.from({ length: sections }, (_, i) => (
+        <div key={i} className="grid gap-3">
+          <Skeleton width="12rem" height="1.5rem" />
+          <BlockSkeleton rows={4} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /* ─── DatabaseView ─────────────────────────────────────────────────────── */
 
 export interface DatabaseColumn<R> {
@@ -339,6 +378,8 @@ export interface DatabaseColumn<R> {
   /** Presence makes the column sortable. */
   sortValue?: (row: R) => string | number | null;
   alignEnd?: boolean;
+  /** Hidden below this breakpoint (the grid never scrolls inside itself). */
+  hideBelow?: DataTableBreakpoint;
 }
 
 export interface DatabaseBoard<R> {
@@ -348,7 +389,8 @@ export interface DatabaseBoard<R> {
 }
 
 export interface DatabaseViewProps<R> {
-  title: string;
+  /** Omit when a surrounding section heading already names the table. */
+  title?: string;
   icon?: IconName;
   rows: ReadonlyArray<R>;
   rowKey: (row: R) => string | number;
@@ -424,21 +466,25 @@ export function DatabaseView<R>({
 
   return (
     <section className={cn('notion-db', className)} aria-busy={loading || undefined}>
-      <div className="notion-db__bar">
-        <h2 className="notion-db__title">
-          {icon ? <Icon name={icon} size={22} /> : null}
-          {title}
-        </h2>
-        {board ? (
-          <TabSwitcher
-            items={VIEW_TABS}
-            value={view}
-            onChange={setView}
-            ariaLabel={`${title} view`}
-            size="sm"
-          />
-        ) : null}
-      </div>
+      {title || board ? (
+        <div className="notion-db__bar">
+          {title ? (
+            <h2 className="notion-db__title">
+              {icon ? <Icon name={icon} size={22} /> : null}
+              {title}
+            </h2>
+          ) : null}
+          {board ? (
+            <TabSwitcher
+              items={VIEW_TABS}
+              value={view}
+              onChange={setView}
+              ariaLabel={`${title ?? 'Table'} view`}
+              size="sm"
+            />
+          ) : null}
+        </div>
+      ) : null}
 
       {loading ? (
         <BlockSkeleton rows={4} />
@@ -447,70 +493,21 @@ export function DatabaseView<R>({
       ) : sorted.length === 0 ? (
         <EmptyState title={emptyTitle} message={emptyMessage} />
       ) : activeView === 'table' ? (
-        <div className="notion-db__scroll">
-          <table className="notion-db__table">
-            <thead>
-              <tr>
-                {columns.map((column) =>
-                  column.sortValue ? (
-                    <SortableHeader
-                      key={column.id}
-                      column={column.id}
-                      activeColumn={sortColumn}
-                      direction={direction}
-                      onSort={onSort}
-                      className={column.alignEnd ? 'notion-db__cell-end' : undefined}
-                    >
-                      {column.header}
-                    </SortableHeader>
-                  ) : (
-                    <th
-                      key={column.id}
-                      className={column.alignEnd ? 'notion-db__cell-end' : undefined}
-                    >
-                      {column.header}
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((row) => (
-                <tr
-                  key={rowKey(row)}
-                  className="notion-db__row"
-                  data-clickable={onRowClick ? 'true' : undefined}
-                  tabIndex={onRowClick ? 0 : undefined}
-                  onClick={
-                    onRowClick
-                      ? (event) => {
-                          if ((event.target as Element).closest('a, button')) return;
-                          onRowClick(row);
-                        }
-                      : undefined
-                  }
-                  onKeyDown={
-                    onRowClick
-                      ? (event) => {
-                          if (event.target === event.currentTarget && event.key === 'Enter')
-                            onRowClick(row);
-                        }
-                      : undefined
-                  }
-                >
-                  {columns.map((column) => (
-                    <td
-                      key={column.id}
-                      className={column.alignEnd ? 'notion-db__cell-end' : undefined}
-                    >
-                      {column.render(row)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label={title ?? emptyTitle}
+          rows={sorted}
+          rowKey={rowKey}
+          onRowClick={onRowClick}
+          sort={{ column: sortColumn, direction, onSort }}
+          columns={columns.map((column) => ({
+            id: column.id,
+            header: column.header,
+            render: column.render,
+            sortable: column.sortValue !== undefined,
+            align: column.alignEnd ? 'end' : 'start',
+            hideBelow: column.hideBelow,
+          }))}
+        />
       ) : board ? (
         <div className="notion-board">
           {board.columns.map((column) => {

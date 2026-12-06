@@ -446,70 +446,41 @@ export function TableSkeleton({ rows = 6, columns = 4 }: { rows?: number; column
 
 /** Table Page Full Skeleton: header, filter toolbar, 8-row table, pagination */
 export function TablePageSkeleton() {
+  // Mirrors the list layout (PageHeader, DataToolbar, DataTable, Pagination): no card shells,
+  // so nothing jumps when the data arrives.
   return (
     <div
-      className="skeleton-page space-y-6 w-full min-w-0 max-w-full"
+      className="skeleton-page flex w-full min-w-0 flex-col gap-4"
       aria-label="Loading data table"
       role="status"
     >
-      {/* Page Header */}
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between pb-2">
-        <Skeleton className="h-8 w-56 md:w-64 rounded-md" />
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-9 w-32 rounded-md" />
-        </div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <Skeleton className="h-8 w-56 rounded-md" />
+        <Skeleton className="h-8 w-28 rounded-md" />
       </div>
-
-      {/* Filter / Search Bar */}
-      <div className="rounded-md bg-card p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-3 w-full sm:w-auto flex-1 max-w-md">
-          <Skeleton className="h-9 w-full rounded-sm" />
-        </div>
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-          <Skeleton className="h-9 w-28 rounded-sm" />
-          <Skeleton className="h-9 w-28 rounded-sm" />
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Skeleton className="h-8 min-w-0 flex-1 basis-56 rounded-sm" />
+        <Skeleton className="h-8 w-32 rounded-sm" />
+        <Skeleton className="h-8 w-32 rounded-sm" />
       </div>
-
-      {/* Full Data Table */}
-      <div className="rounded-md bg-card shadow-sm overflow-hidden">
-        {/* Table Header Row */}
-        <div className="flex items-center justify-between px-6 py-3.5 bg-surface/50">
-          <Skeleton className="h-4 w-32 rounded-xs" />
-          <Skeleton className="h-4 w-28 rounded-xs hidden md:block" />
-          <Skeleton className="h-4 w-24 rounded-xs hidden lg:block" />
-          <Skeleton className="h-4 w-20 rounded-xs" />
-          <Skeleton className="h-4 w-16 rounded-xs" />
+      <div className="flex flex-col">
+        <div className="flex items-center gap-6 px-3 py-2">
+          <Skeleton className="h-3 w-24 rounded-xs" />
+          <Skeleton className="hidden h-3 w-20 rounded-xs md:block" />
+          <Skeleton className="hidden h-3 w-20 rounded-xs lg:block" />
+          <Skeleton className="ms-auto h-3 w-16 rounded-xs" />
         </div>
-
-        {/* 8 Table Rows */}
-        <div>
-          {Array.from({ length: 8 }, (_, i) => (
-            <div key={i} className="flex items-center justify-between px-6 py-3.5">
-              <div className="flex items-center gap-3 w-1/3">
-                <Skeleton variant="circular" className="h-8 w-8 shrink-0" />
-                <div className="space-y-1.5 flex-1">
-                  <Skeleton className="h-4 w-32 rounded-xs" />
-                  <Skeleton className="h-3 w-44 rounded-xs" />
-                </div>
-              </div>
-              <Skeleton className="h-4 w-28 rounded-xs hidden md:block" />
-              <Skeleton className="h-4 w-24 rounded-xs hidden lg:block" />
-              <Skeleton className="h-5 w-20 rounded-xs" />
-              <Skeleton className="h-7 w-20 rounded-xs" />
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} className="flex items-center gap-6 px-3 py-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <Skeleton className="h-4 w-48 max-w-full rounded-xs" />
+              <Skeleton className="h-3 w-32 max-w-full rounded-xs" />
             </div>
-          ))}
-        </div>
-
-        {/* Pagination Footer */}
-        <div className="flex items-center justify-between px-6 py-3 bg-card">
-          <Skeleton className="h-4 w-36 rounded-xs" />
-          <div className="flex items-center gap-1.5">
-            <Skeleton className="h-8 w-8 rounded-sm" />
-            <Skeleton className="h-8 w-8 rounded-sm" />
-            <Skeleton className="h-8 w-8 rounded-sm" />
+            <Skeleton className="hidden h-4 w-24 rounded-xs md:block" />
+            <Skeleton className="hidden h-4 w-24 rounded-xs lg:block" />
+            <Skeleton className="h-4 w-20 rounded-xs" />
           </div>
-        </div>
+        ))}
       </div>
     </div>
   );

@@ -1,0 +1,97 @@
+/* Platform data grid (Admin Labs look). No card, no inner scroll viewer: the table is
+   always the width of its container, cells wrap, and low-priority columns hide on narrow
+   screens through `data-table__hide-*`. Breakpoints match Tailwind sm/md/lg/xl. */
+.data-table {
+  width: 100%;
+  table-layout: auto;
+  border-collapse: collapse;
+  text-align: start;
+  font-size: var(--text-body-s);
+}
+.data-table[aria-busy='true'] tbody {
+  opacity: 0.55;
+  transition: opacity var(--motion-fade);
+}
+
+.data-table__head {
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  text-align: start;
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+
+.data-table__cell {
+  padding: calc(var(--space-2) * 1.25) var(--space-3);
+  vertical-align: middle;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.data-table__cell--end {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.data-table__cell--nowrap {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.data-table__cell--muted {
+  color: var(--color-muted);
+}
+
+.data-table__row {
+  transition: background-color var(--motion-color);
+}
+.data-table__row:hover {
+  background-color: var(--surface-hover);
+}
+.data-table__row[data-selected='true'] {
+  background-color: var(--surface-selected);
+}
+.data-table__row[data-selected='true']:hover {
+  background-color: var(--surface-selected-hover);
+}
+.data-table__row[data-clickable='true'] {
+  cursor: pointer;
+}
+.data-table__row:focus-visible {
+  outline: none;
+  background-color: var(--surface-focus);
+}
+
+.data-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+@media (max-width: 639px) {
+  .data-table__hide-sm {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .data-table__hide-md {
+    display: none;
+  }
+  .data-table__cell,
+  .data-table__head {
+    padding-inline: var(--space-2);
+  }
+}
+@media (max-width: 1023px) {
+  .data-table__hide-lg {
+    display: none;
+  }
+}
+@media (max-width: 1279px) {
+  .data-table__hide-xl {
+    display: none;
+  }
+}

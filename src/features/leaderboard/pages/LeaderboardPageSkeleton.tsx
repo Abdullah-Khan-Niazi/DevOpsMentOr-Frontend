@@ -3,8 +3,8 @@ import { PageSkeleton, Skeleton } from '@/shared/components';
 /** Ranked table body: rank, learner, points and country columns (mirrors LeaderboardTable). */
 export function LeaderboardTableSkeleton() {
   return (
-    <div className="leaderboard-table-wrap" aria-hidden="true">
-      <div className="flex flex-col gap-4 p-4">
+    <div aria-hidden="true">
+      <div className="flex flex-col gap-4 px-3 py-4">
         {Array.from({ length: 8 }, (_, index) => (
           <div
             key={index}

@@ -2,12 +2,10 @@ import '../styles/notifications.css';
 import { useMemo, useState } from 'react';
 import {
   Button,
-  Card,
   Checkbox,
   ErrorState,
   InlineAlert,
   LoadingState,
-  PageHeader,
   type ButtonStatus,
 } from '@/shared/components';
 
@@ -35,7 +33,7 @@ function channelKey(type: NotificationType, channel: Channel): string {
   return `${type}:${channel}`;
 }
 
-export function NotificationPreferencesPage() {
+export function NotificationPreferencesSection() {
   const { data, isLoading, isError, refetch, isRefetching } = useNotificationPreferences();
   const updatePreference = useUpdateNotificationPreference();
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
@@ -133,11 +131,9 @@ export function NotificationPreferencesPage() {
 
   return (
     <div className="preferences-page">
-      <PageHeader title="Notification preferences" />
-
       <div className="preferences-page__list enter-stagger">
         {rows.map(({ preference, dirty, emailEnabled, pushEnabled, inAppEnabled }) => (
-          <Card key={preference.type} className="preferences-page__row">
+          <section data-settings-block key={preference.type} className="preferences-page__row">
             <div className="preferences-page__row-head">
               <h3 className="preferences-page__type">{preference.type}</h3>
               {dirty ? <span className="preferences-page__dirty">Unsaved</span> : null}
@@ -177,11 +173,11 @@ export function NotificationPreferencesPage() {
             >
               Save
             </Button>
-          </Card>
+          </section>
         ))}
       </div>
     </div>
   );
 }
 
-export default NotificationPreferencesPage;
+export default NotificationPreferencesSection;

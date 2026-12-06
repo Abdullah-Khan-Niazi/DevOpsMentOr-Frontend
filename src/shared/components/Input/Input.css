@@ -239,3 +239,11 @@ select.filter-input {
   cursor: pointer;
   padding-right: 1.5rem !important;
 }
+
+/* Toolbar size: matches SearchInput and Select `size="sm"`. */
+.input-root--sm .input-field {
+  height: 2rem;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: var(--text-body-s);
+}

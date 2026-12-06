@@ -43,6 +43,57 @@ export function isOrgStudent(user: AuthUser | null): boolean {
   return (user?.roles ?? []).includes('org_student');
 }
 
+/**
+ * Shared pages (account, billing, notifications, community, profile) belong to no single
+ * workspace: they render inside whichever workspace the user came from, so a professor opening
+ * Settings keeps the professor shell and nav instead of dropping into the learner top bar.
+ */
+const NEUTRAL_PREFIXES = [
+  '/settings',
+  '/notifications',
+  '/announcements',
+  '/events',
+  '/leaderboard',
+  '/achievements',
+  '/profile',
+] as const;
+
+export function isNeutralPath(pathname: string): boolean {
+  return NEUTRAL_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+const LAST_WORKSPACE_KEY = 'workspace:last';
+
+/** Per-tab memory of the last real workspace (sessionStorage: another tab never changes it). */
+function readLastWorkspace(): WorkspaceKind | null {
+  try {
+    const value = sessionStorage.getItem(LAST_WORKSPACE_KEY);
+    return value === 'personal' || value === 'org' || value === 'class' || value === 'platform'
+      ? value
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberWorkspace(kind: WorkspaceKind): void {
+  try {
+    sessionStorage.setItem(LAST_WORKSPACE_KEY, kind);
+  } catch {
+    // Private mode: neutral pages fall back to the role default.
+  }
+}
+
+/** Users who hold staff roles but no learner role have no personal learning workspace. */
+function isStaffOnly(user: AuthUser | null): boolean {
+  const roles = user?.roles ?? [];
+  const staff = roles.includes('org_admin') || roles.includes('professor');
+  const learner = roles.includes('org_student') || roles.includes('individual_learner');
+  return staff && !learner;
+}
+
 /** Derive the active workspace from the route the user is actually on. */
 export function resolveWorkspaceKind(pathname: string, user: AuthUser | null): WorkspaceKind {
   // Platform administrators only have the platform surface.
@@ -50,22 +101,65 @@ export function resolveWorkspaceKind(pathname: string, user: AuthUser | null): W
     return 'platform';
   }
 
+  if (isNeutralPath(pathname)) {
+    const last = readLastWorkspace();
+    if (last && last !== 'platform') return last;
+    return isStaffOnly(user) ? 'org' : 'personal';
+  }
+
+  let kind: WorkspaceKind;
   if (
     isOrgStudent(user) &&
     (pathname === ROUTES.STUDENT_MY_CLASS || pathname.startsWith('/student/'))
   ) {
-    return 'class';
+    kind = 'class';
+  } else if (pathname.startsWith('/org') || pathname.startsWith('/professor')) {
+    kind = 'org';
+  } else if (pathname.startsWith('/admin')) {
+    kind = 'platform';
+  } else {
+    kind = isStaffOnly(user) && pathname === ROUTES.DASHBOARD ? 'org' : 'personal';
   }
+  rememberWorkspace(kind);
+  return kind;
+}
 
-  if (pathname.startsWith('/org') || pathname.startsWith('/professor')) {
-    return 'org';
+export type ActiveRole =
+  'platform_admin' | 'org_admin' | 'professor' | 'org_student' | 'individual_learner';
+
+/**
+ * The role the user is acting as right now: the workspace they are in, narrowed by the roles
+ * they hold. Shared pages read this (via `useActiveRole`) to decide what to show. It is a view
+ * choice only; every API still authorizes on its own.
+ */
+export function resolveActiveRole(kind: WorkspaceKind, user: AuthUser | null): ActiveRole {
+  const roles = new Set(user?.roles ?? []);
+  if (kind === 'platform' || isPlatformAdmin(user)) return 'platform_admin';
+  if (kind === 'org') {
+    if (roles.has('org_admin')) return 'org_admin';
+    if (roles.has('professor')) return 'professor';
   }
-
-  if (pathname.startsWith('/admin')) {
-    return 'platform';
+  if (kind === 'class' || roles.has('org_student')) {
+    if (!roles.has('individual_learner') || kind === 'class') return 'org_student';
   }
+  if (roles.has('individual_learner')) return 'individual_learner';
+  if (roles.has('org_admin')) return 'org_admin';
+  if (roles.has('professor')) return 'professor';
+  return 'individual_learner';
+}
 
-  return 'personal';
+/** Landing page for each active role. */
+export function activeRoleHome(role: ActiveRole): string {
+  switch (role) {
+    case 'platform_admin':
+      return ROUTES.ADMIN_DASHBOARD;
+    case 'org_admin':
+      return ROUTES.ORG_DASHBOARD;
+    case 'professor':
+      return ROUTES.PROFESSOR_DASHBOARD;
+    default:
+      return ROUTES.DASHBOARD;
+  }
 }
 
 /** Canonical home route for a workspace. */

@@ -33,6 +33,7 @@ export const QUERY_KEYS = {
     dashboard: ['admin', 'dashboard'] as const,
     auditLogs: (params: string) => ['admin', 'audit-logs', params] as const,
     systemSettings: ['admin', 'system-settings'] as const,
+    platformAdmins: ['admin', 'platform-admins'] as const,
     organizations: (params: string) => ['admin', 'organizations', params] as const,
     organizationDetail: (orgId: string | number) =>
       ['admin', 'organizations', String(orgId)] as const,
@@ -151,16 +152,29 @@ export const QUERY_KEYS = {
     slides: (labId: number) => ['labs', String(labId), 'slides'] as const,
   },
   adminLabs: {
-    labs: (params: string) => ['admin', 'labs', params] as const,
     tracks: (params: string) => ['admin', 'tracks', params] as const,
     instances: (params: string) => ['admin', 'lab-instances', params] as const,
     /** Prefix of every instances query (`['admin', 'lab-instances']`); invalidate after end/delete. */
     instancesRoot: ['admin', 'lab-instances'] as const,
     list: ['admin', 'labs', 'list'] as const,
     detail: (labId: number) => ['admin', 'labs', 'detail', String(labId)] as const,
-    catalog: (unusedOnly: boolean) => ['admin', 'labs', 'catalog', String(unusedOnly)] as const,
+    images: ['admin', 'lab-images'] as const,
     trackList: ['admin', 'tracks', 'list'] as const,
     track: (trackId: number) => ['admin', 'tracks', 'detail', String(trackId)] as const,
+  },
+  /** Admin R2 media library (`/admin/media`). Prefix `all` to refresh every view. */
+  media: {
+    all: ['admin', 'media'] as const,
+    folder: (prefix: string) => ['admin', 'media', 'folder', prefix] as const,
+    search: (params: string) => ['admin', 'media', 'search', params] as const,
+    usage: (fileId: number) => ['admin', 'media', 'usage', String(fileId)] as const,
+    previewUrl: (fileId: number) => ['admin', 'media', 'preview-url', String(fileId)] as const,
+  },
+  /** Decks, videos and attachments attached to a course, module or lab. */
+  contentResources: {
+    all: ['admin', 'content-resources'] as const,
+    owner: (ownerType: string, ownerId: number) =>
+      ['admin', 'content-resources', ownerType, String(ownerId)] as const,
   },
   // ─── F7 achievements, gamification & certification ───────────────────────
   gamification: {
@@ -218,7 +232,8 @@ export const QUERY_KEYS = {
   },
   adminEvents: {
     listPrefix: ['admin', 'events'] as const,
-    attendees: (eventId: number) => ['admin', 'events', String(eventId), 'attendees'] as const,
+    attendees: (eventId: number, page = 1) =>
+      ['admin', 'events', String(eventId), 'attendees', String(page)] as const,
   },
   adminModeration: {
     reviews: (status: string, page: number) =>
@@ -241,6 +256,7 @@ export const QUERY_KEYS = {
     overview: ['admin', 'analytics', 'overview'] as const,
     activity: (days: number) => ['admin', 'analytics', 'activity', String(days)] as const,
     detailed: ['admin', 'analytics', 'detailed'] as const,
+    observability: (range: string) => ['admin', 'analytics', 'observability', range] as const,
   },
   // ─── F9 billing, subscriptions & payment methods ───────────────────────
   billing: {
@@ -250,6 +266,8 @@ export const QUERY_KEYS = {
     orders: (page: number) => ['billing', 'orders', String(page)] as const,
     invoices: (page: number) => ['billing', 'invoices', String(page)] as const,
     portalSession: ['billing', 'portal-session'] as const,
+    orgOverview: (page: number, pageSize: number) =>
+      ['billing', 'org-overview', String(page), String(pageSize)] as const,
   },
   adminBilling: {
     overview: ['admin', 'billing', 'overview'] as const,

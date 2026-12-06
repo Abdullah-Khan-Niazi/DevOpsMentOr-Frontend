@@ -9,6 +9,7 @@ export {
   CommandHint,
   BlockList,
   BlockSkeleton,
+  NotionPageSkeleton,
   DatabaseView,
   type NotionPageProps,
   type NotionTitleProps,

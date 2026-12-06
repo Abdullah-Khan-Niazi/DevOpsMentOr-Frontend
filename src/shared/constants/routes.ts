@@ -20,6 +20,8 @@ export const ROUTES = {
   PROFILE_VIEW: '/profile/:userId',
   ADMIN_LOGIN: '/admin/login',
   ADMIN_PLATFORM_ADMINS: '/admin/platform-admins',
+  /** Platform admins and the role/permission matrix (`?tab=admins|roles`). */
+  ADMIN_ACCESS: '/admin/access',
   ADMIN_ACCEPT_INVITE: '/admin/accept-invite',
   ADMIN_USERS: '/admin/users',
   ADMIN_USER_DETAIL: '/admin/users/:userId',
@@ -92,6 +94,7 @@ export const ROUTES = {
   NOTIFICATION_PREFERENCES: '/settings/notifications',
   ANNOUNCEMENTS: '/announcements',
   EVENTS: '/events',
+  EVENT_DETAIL: '/events/:eventId',
   ADMIN_ANNOUNCEMENTS: '/admin/announcements',
   ADMIN_EVENTS: '/admin/events',
   ADMIN_MODERATION: '/admin/moderation',

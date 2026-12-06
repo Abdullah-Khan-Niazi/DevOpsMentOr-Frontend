@@ -21,6 +21,8 @@ import { LabWorkspacePageSkeleton } from '@/features/labs/pages/LabWorkspacePage
 import { QuizPageSkeleton } from '@/features/progress/pages/QuizPageSkeleton';
 import { OrgCurriculumPageSkeleton } from '@/features/org/pages/OrgCurriculumPageSkeleton';
 import { PermissionRouteGuard } from '@/shared/guards';
+import { StaffHomeRedirect } from './StaffHomeRedirect';
+import { ClassProgressRedirect } from './ClassProgressRedirect';
 import { ROUTES } from '@/shared/constants';
 import HomePage from '@/pages/site/HomePage';
 import { SiteShell } from '@/pages/site/components/SiteShell';
@@ -52,22 +54,16 @@ const ForgotPasswordPage = lazy(() => import('@/features/auth/pages/ForgotPasswo
 const ResetPasswordPage = lazy(() => import('@/features/auth/pages/ResetPasswordPage'));
 const AuthCompletePage = lazy(() => import('@/features/auth/pages/AuthCompletePage'));
 const AdminAcceptInvitePage = lazy(() => import('@/features/admin/pages/AdminAcceptInvitePage'));
-const AdminPlatformAdminsPage = lazy(
-  () => import('@/features/admin/pages/AdminPlatformAdminsPage'),
-);
 const DashboardPage = lazy(() => import('@/features/dashboard/pages/DashboardPage'));
-const UsersPage = lazy(() => import('@/features/users/pages/UsersPage'));
-const RolesPage = lazy(() => import('@/features/roles/pages/RolesPage'));
-const ReportsPage = lazy(() => import('@/features/reports/pages/ReportsPage'));
 const SettingsPage = lazy(() => import('@/features/settings/pages/SettingsPage'));
-const SecurityPage = lazy(() => import('@/features/settings/pages/SecurityPage'));
-const LoginHistoryPage = lazy(() => import('@/features/settings/pages/LoginHistoryPage'));
-const ApiTokensPage = lazy(() => import('@/features/settings/pages/ApiTokensPage'));
-const PreferencesPage = lazy(() => import('@/features/settings/pages/PreferencesPage'));
-const EditProfilePage = lazy(() => import('@/features/profile/pages/EditProfilePage'));
 const PublicProfilePage = lazy(() => import('@/features/profile/pages/PublicProfilePage'));
 const AdminUsersPage = lazy(() => import('@/features/admin/pages/AdminUsersPage'));
 const AdminUserDetailPage = lazy(() => import('@/features/admin/pages/AdminUserDetailPage'));
+const AdminAccessPage = lazy(() => import('@/features/admin/pages/AdminAccessPage'));
+const AdminModerationHubPage = lazy(
+  () => import('@/features/admin/moderation/pages/AdminModerationHubPage'),
+);
+const AdminLabsHubPage = lazy(() => import('@/features/labs/pages/AdminLabsHubPage'));
 const AdminDashboardPage = lazy(() => import('@/features/admin/pages/AdminDashboardPage'));
 const AdminAuditLogsPage = lazy(() => import('@/features/admin/pages/AdminAuditLogsPage'));
 const AdminSettingsPage = lazy(() => import('@/features/admin/pages/AdminSettingsPage'));
@@ -102,23 +98,15 @@ const LearnModulePage = lazy(() => import('@/features/curriculum/pages/LearnModu
 const LearnLessonPage = lazy(() => import('@/features/curriculum/pages/LearnLessonPage'));
 // ─── F5 learning experience & progress tracking ─────────────────────────────
 const QuizPage = lazy(() => import('@/features/progress/pages/QuizPage'));
-const ProfessorClassProgressPage = lazy(
-  () => import('@/features/progress/pages/ProfessorClassProgressPage'),
-);
 const OrgStudentsProgressPage = lazy(
   () => import('@/features/progress/pages/OrgStudentsProgressPage'),
 );
 const AdminUserProgressPage = lazy(() => import('@/features/progress/pages/AdminUserProgressPage'));
 // ─── F6 labs, execution engine & AI Mentor ────────────────────────────────
 const LearnLabPage = lazy(() => import('@/features/labs/pages/LearnLabPage'));
-const VpnSettingsPage = lazy(() => import('@/features/labs/pages/VpnSettingsPage'));
 // ─── F9 billing (learner portal) and pricing checkout ─────────────────
 const BillingPage = lazy(() => import('@/features/billing/pages/BillingPage'));
-const PaymentMethodsPage = lazy(() => import('@/features/billing/pages/PaymentMethodsPage'));
-const BillingHistoryPage = lazy(() => import('@/features/billing/pages/BillingHistoryPage'));
 const AdminBillingPage = lazy(() => import('@/features/admin/billing/pages/AdminBillingPage'));
-const AdminLabsPage = lazy(() => import('@/features/labs/pages/AdminLabsPage'));
-const AdminLabInstancesPage = lazy(() => import('@/features/labs/pages/AdminLabInstancesPage'));
 // ─── F7 achievements, gamification & certification ─────────────────────────
 const AchievementsPage = lazy(() => import('@/features/achievements/pages/AchievementsPage'));
 const LeaderboardPage = lazy(() => import('@/features/leaderboard/pages/LeaderboardPage'));
@@ -138,19 +126,12 @@ const AdminGamificationHubPage = lazy(
 const NotificationInboxPage = lazy(
   () => import('@/features/notifications/pages/NotificationInboxPage'),
 );
-const NotificationPreferencesPage = lazy(
-  () => import('@/features/notifications/pages/NotificationPreferencesPage'),
-);
 const AnnouncementsPage = lazy(() => import('@/features/notifications/pages/AnnouncementsPage'));
 const EventsPage = lazy(() => import('@/features/operations/pages/EventsPage'));
 const AdminAnnouncementsPage = lazy(
   () => import('@/features/admin/announcements/pages/AdminAnnouncementsPage'),
 );
 const AdminEventsPage = lazy(() => import('@/features/admin/events/pages/AdminEventsPage'));
-const AdminModerationPage = lazy(
-  () => import('@/features/admin/moderation/pages/AdminModerationPage'),
-);
-const AdminReportsPage = lazy(() => import('@/features/admin/moderation/pages/AdminReportsPage'));
 const AdminEmailTemplatesPage = lazy(
   () => import('@/features/admin/email-templates/pages/AdminEmailTemplatesPage'),
 );
@@ -297,9 +278,11 @@ export function AppRoutes() {
         <Route
           path={ROUTES.LEADERBOARD}
           element={
-            <LazyPage label="Loading leaderboard">
-              <LeaderboardPage />
-            </LazyPage>
+            <StaffHomeRedirect to={ROUTES.LEADERBOARD_COHORT}>
+              <LazyPage label="Loading leaderboard">
+                <LeaderboardPage />
+              </LazyPage>
+            </StaffHomeRedirect>
           }
         />
         <Route
@@ -328,44 +311,33 @@ export function AppRoutes() {
             </LazyPage>
           }
         />
+        <Route
+          path={ROUTES.EVENT_DETAIL}
+          element={
+            <LazyPage label="Loading events">
+              <EventsPage />
+            </LazyPage>
+          }
+        />
         <Route element={<ProtectedRoute />}>
           <Route
             path={ROUTES.DASHBOARD}
             element={
-              <LazyPage skeleton={<DashboardPageSkeleton />}>
-                <DashboardPage />
-              </LazyPage>
-            }
-          />
-          <Route
-            path={ROUTES.USERS}
-            element={
-              <PermissionRouteGuard permission="platform.admin.access">
-                <LazyPage skeleton={<TablePageSkeleton />}>
-                  <UsersPage />
+              <StaffHomeRedirect>
+                <LazyPage skeleton={<DashboardPageSkeleton />}>
+                  <DashboardPage />
                 </LazyPage>
-              </PermissionRouteGuard>
+              </StaffHomeRedirect>
             }
           />
+          <Route path={ROUTES.USERS} element={<Navigate to={ROUTES.ADMIN_USERS} replace />} />
           <Route
             path={ROUTES.ROLES}
-            element={
-              <PermissionRouteGuard permission="platform.admin.access">
-                <LazyPage skeleton={<TablePageSkeleton />}>
-                  <RolesPage />
-                </LazyPage>
-              </PermissionRouteGuard>
-            }
+            element={<Navigate to={`${ROUTES.ADMIN_ACCESS}?tab=roles`} replace />}
           />
           <Route
             path={ROUTES.REPORTS}
-            element={
-              <PermissionRouteGuard permission="platform.admin.access">
-                <LazyPage skeleton={<TablePageSkeleton />}>
-                  <ReportsPage />
-                </LazyPage>
-              </PermissionRouteGuard>
-            }
+            element={<Navigate to={`${ROUTES.ADMIN_MODERATION}?view=reports`} replace />}
           />
           <Route
             path={ROUTES.SETTINGS}
@@ -377,43 +349,23 @@ export function AppRoutes() {
           />
           <Route
             path={ROUTES.PREFERENCES}
-            element={
-              <LazyPage skeleton={<DetailFormSkeleton />}>
-                <PreferencesPage />
-              </LazyPage>
-            }
+            element={<Navigate to={`${ROUTES.SETTINGS}?section=preferences`} replace />}
           />
           <Route
             path={ROUTES.SECURITY}
-            element={
-              <LazyPage skeleton={<DetailFormSkeleton />}>
-                <SecurityPage />
-              </LazyPage>
-            }
+            element={<Navigate to={`${ROUTES.SETTINGS}?section=security`} replace />}
           />
           <Route
             path={ROUTES.LOGIN_HISTORY}
-            element={
-              <LazyPage skeleton={<TablePageSkeleton />}>
-                <LoginHistoryPage />
-              </LazyPage>
-            }
+            element={<Navigate to={`${ROUTES.SETTINGS}?section=security`} replace />}
           />
           <Route
             path={ROUTES.API_TOKENS}
-            element={
-              <LazyPage skeleton={<TablePageSkeleton />}>
-                <ApiTokensPage />
-              </LazyPage>
-            }
+            element={<Navigate to={`${ROUTES.SETTINGS}?section=api-tokens`} replace />}
           />
           <Route
             path={ROUTES.PROFILE_EDIT}
-            element={
-              <LazyPage skeleton={<DetailFormSkeleton />}>
-                <EditProfilePage />
-              </LazyPage>
-            }
+            element={<Navigate to={`${ROUTES.SETTINGS}?section=profile`} replace />}
           />
           <Route
             path={ROUTES.STUDENT_MY_CLASS}
@@ -488,16 +440,7 @@ export function AppRoutes() {
             }
           />
           {/* ─── F5 professor class analytics (AppShell, permission-gated) ─ */}
-          <Route
-            path={ROUTES.PROFESSOR_CLASS_PROGRESS}
-            element={
-              <PermissionRouteGuard permission="progress.class.read">
-                <LazyPage skeleton={<TablePageSkeleton />}>
-                  <ProfessorClassProgressPage />
-                </LazyPage>
-              </PermissionRouteGuard>
-            }
-          />
+          <Route path={ROUTES.PROFESSOR_CLASS_PROGRESS} element={<ClassProgressRedirect />} />
           {/* ─── F6 labs catalog & tracks deprecated — redirected to unified learner curriculum ── */}
           <Route path={ROUTES.LABS} element={<Navigate to={ROUTES.LEARN} replace />} />
           <Route path={ROUTES.LAB_DETAIL} element={<LegacyLabRedirect />} />
@@ -506,13 +449,7 @@ export function AppRoutes() {
           <Route path={ROUTES.TRACK_DETAIL} element={<Navigate to={ROUTES.LEARN} replace />} />
           <Route
             path={ROUTES.VPN_SETTINGS}
-            element={
-              <PermissionRouteGuard permission="labs:instance:read">
-                <LazyPage label="Loading VPN settings">
-                  <VpnSettingsPage />
-                </LazyPage>
-              </PermissionRouteGuard>
-            }
+            element={<Navigate to={`${ROUTES.SETTINGS}?section=vpn`} replace />}
           />
           {/* ─── F7 learner achievements (AppShell, permission-gated) ──── */}
           <Route
@@ -556,44 +493,24 @@ export function AppRoutes() {
           {/* ─── F8 notification preferences (AppShell, permission-gated) ── */}
           <Route
             path={ROUTES.NOTIFICATION_PREFERENCES}
-            element={
-              <PermissionRouteGuard permission="notifications:preferences:write">
-                <LazyPage label="Loading notification settings">
-                  <NotificationPreferencesPage />
-                </LazyPage>
-              </PermissionRouteGuard>
-            }
+            element={<Navigate to={`${ROUTES.SETTINGS}?section=notifications`} replace />}
           />
           {/* ─── F9 billing hub (AppShell, permission-gated) ────────────── */}
           <Route
             path={ROUTES.BILLING}
             element={
-              <PermissionRouteGuard permission="billing:subscription:read">
-                <LazyPage label="Loading your billing details">
-                  <BillingPage />
-                </LazyPage>
-              </PermissionRouteGuard>
+              <LazyPage label="Loading your billing details">
+                <BillingPage />
+              </LazyPage>
             }
           />
           <Route
             path={ROUTES.BILLING_PAYMENT_METHODS}
-            element={
-              <PermissionRouteGuard permission="billing:paymentmethod:manage">
-                <LazyPage label="Loading your payment methods">
-                  <PaymentMethodsPage />
-                </LazyPage>
-              </PermissionRouteGuard>
-            }
+            element={<Navigate to={`${ROUTES.BILLING}?section=payment-methods`} replace />}
           />
           <Route
             path={ROUTES.BILLING_HISTORY}
-            element={
-              <PermissionRouteGuard permission="billing:order:read">
-                <LazyPage label="Loading your billing history">
-                  <BillingHistoryPage />
-                </LazyPage>
-              </PermissionRouteGuard>
-            }
+            element={<Navigate to={`${ROUTES.BILLING}?section=history`} replace />}
           />
         </Route>
       </Route>
@@ -730,7 +647,19 @@ export function AppRoutes() {
           <PermissionRouteGuard permission="platform.content.moderate">
             <AdminShell>
               <LazyPage skeleton={<TablePageSkeleton />}>
-                <AdminModerationPage />
+                <AdminModerationHubPage />
+              </LazyPage>
+            </AdminShell>
+          </PermissionRouteGuard>
+        }
+      />
+      <Route
+        path={ROUTES.ADMIN_ACCESS}
+        element={
+          <PermissionRouteGuard permission="platform.admin.invite">
+            <AdminShell>
+              <LazyPage skeleton={<TablePageSkeleton />}>
+                <AdminAccessPage />
               </LazyPage>
             </AdminShell>
           </PermissionRouteGuard>
@@ -739,15 +668,7 @@ export function AppRoutes() {
       {/* ─── F8 admin report queue (AdminShell, permission-gated) ───── */}
       <Route
         path={ROUTES.ADMIN_REPORTS}
-        element={
-          <PermissionRouteGuard permission="platform.content.moderate">
-            <AdminShell>
-              <LazyPage skeleton={<TablePageSkeleton />}>
-                <AdminReportsPage />
-              </LazyPage>
-            </AdminShell>
-          </PermissionRouteGuard>
-        }
+        element={<Navigate to={`${ROUTES.ADMIN_MODERATION}?view=reports`} replace />}
       />
       {/* ─── F8 admin email templates (AdminShell, permission-gated) ── */}
       <Route
@@ -803,24 +724,16 @@ export function AppRoutes() {
       />
       <Route
         path={ROUTES.ADMIN_PLATFORM_ADMINS}
-        element={
-          <PermissionRouteGuard permission="platform.admin.invite">
-            <AdminShell>
-              <LazyPage skeleton={<TablePageSkeleton />}>
-                <AdminPlatformAdminsPage />
-              </LazyPage>
-            </AdminShell>
-          </PermissionRouteGuard>
-        }
+        element={<Navigate to={ROUTES.ADMIN_ACCESS} replace />}
       />
       {/* ─── F6 labs admin (AdminShell, permission-gated) ──────────────── */}
       <Route
         path={ROUTES.ADMIN_LABS}
         element={
-          <PermissionRouteGuard permission="platform.labs.manage">
+          <PermissionRouteGuard permission={['platform.labs.manage', 'platform.labs.admin']}>
             <AdminShell>
               <LazyPage skeleton={<TablePageSkeleton />}>
-                <AdminLabsPage />
+                <AdminLabsHubPage />
               </LazyPage>
             </AdminShell>
           </PermissionRouteGuard>
@@ -832,15 +745,7 @@ export function AppRoutes() {
       />
       <Route
         path={ROUTES.ADMIN_LAB_INSTANCES}
-        element={
-          <PermissionRouteGuard permission="platform.labs.admin">
-            <AdminShell>
-              <LazyPage skeleton={<TablePageSkeleton />}>
-                <AdminLabInstancesPage />
-              </LazyPage>
-            </AdminShell>
-          </PermissionRouteGuard>
-        }
+        element={<Navigate to={`${ROUTES.ADMIN_LABS}?view=instances`} replace />}
       />
 
       {/* ─── F3 platform-admin organization management (AdminShell) ─────── */}
