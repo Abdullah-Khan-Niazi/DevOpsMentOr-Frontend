@@ -16,7 +16,16 @@ import type { AuthUser } from '@/features/auth/types';
 // `context` is derived from the current URL (see workspaceContext.ts). It
 // scopes the menu to the workspace being viewed; it never grants access.
 
-export type NavSection = 'Workspace' | 'Administration';
+export type NavSection =
+  | 'Workspace'
+  | 'Overview'
+  | 'People'
+  | 'Learning'
+  | 'Community'
+  | 'Platform'
+  | 'Organization'
+  | 'Teaching'
+  | 'Administration';
 
 export interface AppNavItem {
   to: string;
@@ -29,6 +38,10 @@ function hasAny(permissions: Set<string>, names: string[]): boolean {
   return names.some((name) => permissions.has(name));
 }
 
+/**
+ * Account settings are not a nav entry for staff: they live behind the gear in the sidebar
+ * footer next to the profile, so the sidebar never shows two "Settings" items.
+ */
 export function buildNavItems(
   user: AuthUser | null,
   context: 'personal' | 'org' | 'class' | 'platform' = 'personal',
@@ -40,245 +53,188 @@ export function buildNavItems(
   const items: AppNavItem[] = [];
   const isPlatformAdmin = roles.has('platform_admin') || permissions.has('platform.admin.access');
   const isOrgStudent = roles.has('org_student');
+  const add = (item: AppNavItem, when = true) => {
+    if (when) items.push(item);
+  };
 
-  // ─── Platform Administration ──────────────────────────────────────────────
-  // Platform admins only ever see the platform surface. No personal or org
-  // navigation leaks into their shell.
+  // ─── Platform administration ──────────────────────────────────────────────
   if (context === 'platform' || isPlatformAdmin) {
     if (!isPlatformAdmin) return [];
 
-    items.push(
-      {
-        to: ROUTES.ADMIN_DASHBOARD,
-        label: 'Dashboard',
-        icon: 'dashboard',
-        section: 'Administration',
-      },
-      {
-        to: ROUTES.ADMIN_ANALYTICS,
-        label: 'Analytics',
-        icon: 'chart',
-        section: 'Administration',
-      },
-      { to: ROUTES.ADMIN_USERS, label: 'Users', icon: 'users', section: 'Administration' },
+    add({ to: ROUTES.ADMIN_DASHBOARD, label: 'Dashboard', icon: 'dashboard', section: 'Overview' });
+    add(
+      { to: ROUTES.ADMIN_ANALYTICS, label: 'Analytics', icon: 'chart', section: 'Overview' },
+      permissions.has('platform.analytics.read'),
+    );
+
+    add(
+      { to: ROUTES.ADMIN_USERS, label: 'Users', icon: 'users', section: 'People' },
+      permissions.has('platform.users.read'),
+    );
+    add(
       {
         to: ROUTES.ADMIN_ORGANIZATIONS,
         label: 'Organizations',
         icon: 'organization',
-        section: 'Administration',
+        section: 'People',
       },
+      permissions.has('platform.organizations.read'),
+    );
+    add(
       {
-        to: ROUTES.ADMIN_SETTINGS,
-        label: 'Settings',
-        icon: 'settings',
-        section: 'Administration',
-      },
-      {
-        to: ROUTES.ADMIN_AUDIT_LOGS,
-        label: 'Audit logs',
-        icon: 'audit-logs',
-        section: 'Administration',
-      },
-      {
-        to: ROUTES.ADMIN_PLATFORM_ADMINS,
-        label: 'Platform admins',
+        to: ROUTES.ADMIN_ACCESS,
+        label: 'Admins & roles',
         icon: 'platform-admins',
-        section: 'Administration',
+        section: 'People',
       },
-      {
-        to: ROUTES.ADMIN_CURRICULUM,
-        label: 'Curriculum',
-        icon: 'curriculum',
-        section: 'Administration',
-      },
+      permissions.has('platform.admin.invite'),
     );
 
-    if (permissions.has('platform.labs.manage')) {
-      items.push({ to: ROUTES.ADMIN_LABS, label: 'Labs', icon: 'lab', section: 'Administration' });
-    }
-    if (permissions.has('platform.labs.admin')) {
-      items.push({
-        to: ROUTES.ADMIN_LAB_INSTANCES,
-        label: 'Lab instances',
-        icon: 'classes',
-        section: 'Administration',
-      });
-    }
-    if (permissions.has('platform.gamification.manage')) {
-      // One nav entry; badges/achievements/seasons are URL-driven tabs.
-      items.push({
-        to: ROUTES.ADMIN_GAMIFICATION,
-        label: 'Gamification',
-        icon: 'award',
-        section: 'Administration',
-      });
-    }
-    if (permissions.has('platform.content.moderate')) {
-      items.push(
-        {
-          to: ROUTES.ADMIN_ANNOUNCEMENTS,
-          label: 'Announcements',
-          icon: 'megaphone',
-          section: 'Administration',
-        },
-        {
-          to: ROUTES.ADMIN_MODERATION,
-          label: 'Moderation',
-          icon: 'flag',
-          section: 'Administration',
-        },
-        {
-          to: ROUTES.ADMIN_REPORTS,
-          label: 'Report queue',
-          icon: 'reports',
-          section: 'Administration',
-        },
-      );
-    }
-    if (permissions.has('platform.admin.access')) {
-      items.push(
-        { to: ROUTES.ADMIN_EVENTS, label: 'Events', icon: 'calendar', section: 'Administration' },
-        {
-          to: ROUTES.ADMIN_EMAIL_TEMPLATES,
-          label: 'Email templates',
-          icon: 'email',
-          section: 'Administration',
-        },
-        { to: ROUTES.ADMIN_FILES, label: 'Files', icon: 'file', section: 'Administration' },
-      );
-    }
-    if (permissions.has('platform.billing.manage')) {
-      items.push({
-        to: ROUTES.ADMIN_BILLING,
-        label: 'Billing',
-        icon: 'card',
-        section: 'Administration',
-      });
-    }
-    items.push({
-      to: ROUTES.SETTINGS,
-      label: 'Account settings',
-      icon: 'settings',
-      section: 'Administration',
-    });
+    add(
+      { to: ROUTES.ADMIN_CURRICULUM, label: 'Curriculum', icon: 'curriculum', section: 'Learning' },
+      permissions.has('platform.curriculum.manage'),
+    );
+    add(
+      { to: ROUTES.ADMIN_LABS, label: 'Labs', icon: 'lab', section: 'Learning' },
+      hasAny(permissions, ['platform.labs.manage', 'platform.labs.admin']),
+    );
+    add(
+      { to: ROUTES.ADMIN_GAMIFICATION, label: 'Gamification', icon: 'award', section: 'Learning' },
+      permissions.has('platform.gamification.manage'),
+    );
+
+    add(
+      {
+        to: ROUTES.ADMIN_ANNOUNCEMENTS,
+        label: 'Announcements',
+        icon: 'megaphone',
+        section: 'Community',
+      },
+      permissions.has('platform.content.moderate'),
+    );
+    add(
+      { to: ROUTES.ADMIN_EVENTS, label: 'Events', icon: 'calendar', section: 'Community' },
+      permissions.has('platform.admin.access'),
+    );
+    add(
+      { to: ROUTES.ADMIN_MODERATION, label: 'Moderation', icon: 'flag', section: 'Community' },
+      permissions.has('platform.content.moderate'),
+    );
+
+    add(
+      { to: ROUTES.ADMIN_BILLING, label: 'Billing', icon: 'card', section: 'Platform' },
+      permissions.has('platform.billing.manage'),
+    );
+    add(
+      {
+        to: ROUTES.ADMIN_EMAIL_TEMPLATES,
+        label: 'Email templates',
+        icon: 'email',
+        section: 'Platform',
+      },
+      permissions.has('platform.admin.access'),
+    );
+    add(
+      { to: ROUTES.ADMIN_FILES, label: 'Files', icon: 'file', section: 'Platform' },
+      permissions.has('platform.admin.access'),
+    );
+    add(
+      { to: ROUTES.ADMIN_AUDIT_LOGS, label: 'Audit logs', icon: 'audit-logs', section: 'Platform' },
+      permissions.has('platform.admin.access'),
+    );
+    add(
+      {
+        to: ROUTES.ADMIN_SETTINGS,
+        label: 'Platform settings',
+        icon: 'settings',
+        section: 'Platform',
+      },
+      permissions.has('platform.settings.manage'),
+    );
     return items;
   }
 
-  // ─── Organization Administration & Management ─────────────────────────────
+  // ─── Organization admin ───────────────────────────────────────────────────
   if (context === 'org' && roles.has('org_admin')) {
-    if (hasAny(permissions, ['org:manage', 'org:read'])) {
-      items.push({
+    add(
+      {
         to: ROUTES.ORG_DASHBOARD,
         label: 'Overview',
         icon: 'organization',
-        section: 'Workspace',
-      });
-    }
-    if (permissions.has('org:classes:manage')) {
-      items.push({
-        to: ROUTES.ORG_CLASSES,
-        label: 'Cohorts',
-        icon: 'classes',
-        section: 'Workspace',
-      });
-    }
-    if (
-      hasAny(permissions, ['org:professors:invite', 'org:students:invite', 'class:students:read'])
-    ) {
-      items.push({
-        to: ROUTES.ORG_PROFESSORS,
-        label: 'Students & Professors',
-        icon: 'professors',
-        section: 'Workspace',
-      });
-    }
-    if (permissions.has('progress.org.read')) {
-      items.push({
+        section: 'Organization',
+      },
+      hasAny(permissions, ['org:manage', 'org:read']),
+    );
+    add(
+      { to: ROUTES.ORG_CLASSES, label: 'Cohorts', icon: 'classes', section: 'Organization' },
+      permissions.has('org:classes:manage'),
+    );
+    add(
+      { to: ROUTES.ORG_PROFESSORS, label: 'Students & professors', icon: 'professors', section: 'Organization' },
+      hasAny(permissions, ['org:professors:invite', 'org:students:invite', 'class:students:read']),
+    );
+    add(
+      {
         to: ROUTES.ORG_STUDENTS_PROGRESS,
         label: 'Student progress',
         icon: 'reports',
-        section: 'Workspace',
-      });
-    }
-    if (permissions.has('org:manage')) {
-      items.push({
+        section: 'Organization',
+      },
+      permissions.has('progress.org.read'),
+    );
+    add(
+      {
+        to: ROUTES.LEADERBOARD_COHORT,
+        label: 'Leaderboard',
+        icon: 'leaderboard',
+        section: 'Organization',
+      },
+      hasAny(permissions, ['gamification:class:read', 'gamification:org:read']),
+    );
+    add(
+      { to: ROUTES.ORG_CURRICULUM, label: 'Curriculum', icon: 'curriculum', section: 'Teaching' },
+      hasAny(permissions, ['curriculum.read', 'curriculum:read']),
+    );
+    add(
+      { to: ROUTES.BILLING, label: 'Billing & seats', icon: 'card', section: 'Administration' },
+      permissions.has('billing:org:manage'),
+    );
+    add(
+      {
         to: ROUTES.ORG_SETTINGS,
-        label: 'Settings',
+        label: 'Organization settings',
         icon: 'settings',
-        section: 'Workspace',
-      });
-    }
-    if (permissions.has('billing:org:manage')) {
-      items.push({
-        to: ROUTES.BILLING,
-        label: 'Billing & seats',
-        icon: 'card',
-        section: 'Workspace',
-      });
-    }
-    if (permissions.has('curriculum.read')) {
-      items.push({
-        // Context-aware: staff stay in the org workspace instead of being
-        // silently teleported to the personal /learn shell.
-        to: ROUTES.ORG_CURRICULUM,
-        label: 'Curriculum',
-        icon: 'curriculum',
-        section: 'Workspace',
-      });
-    }
-    if (permissions.has('gamification:profile:read')) {
-      items.push({
-        to: ROUTES.ACHIEVEMENTS,
-        label: 'Achievements',
-        icon: 'award',
-        section: 'Workspace',
-      });
-    }
-    items.push({
-      to: ROUTES.LEADERBOARD,
-      label: 'Leaderboard',
-      icon: 'leaderboard',
-      section: 'Workspace',
-    });
-    items.push({
-      to: ROUTES.SETTINGS,
-      label: 'Account settings',
-      icon: 'settings',
-      section: 'Workspace',
-    });
+        section: 'Administration',
+      },
+      permissions.has('org:manage'),
+    );
     return items;
   }
 
-  // ─── Professor / Faculty ──────────────────────────────────────────────────
+  // ─── Professor ────────────────────────────────────────────────────────────
   if (context === 'org' && roles.has('professor')) {
-    items.push({
-      to: ROUTES.ORG_DASHBOARD,
+    add({
+      to: ROUTES.PROFESSOR_DASHBOARD,
       label: 'Dashboard',
       icon: 'dashboard',
-      section: 'Workspace',
+      section: 'Teaching',
     });
-    items.push({
-      to: ROUTES.ORG_CLASSES,
-      label: 'My cohorts',
-      icon: 'classes',
-      section: 'Workspace',
-    });
-    if (permissions.has('curriculum.read')) {
-      items.push({
-        // Context-aware: staff stay in the org workspace instead of being
-        // silently teleported to the personal /learn shell.
-        to: ROUTES.ORG_CURRICULUM,
-        label: 'Curriculum',
-        icon: 'curriculum',
-        section: 'Workspace',
-      });
-    }
-    items.push({
-      to: ROUTES.SETTINGS,
-      label: 'Settings',
-      icon: 'settings',
-      section: 'Workspace',
-    });
+    add({ to: ROUTES.ORG_CLASSES, label: 'My cohorts', icon: 'classes', section: 'Teaching' });
+    add(
+      {
+        to: ROUTES.LEADERBOARD_COHORT,
+        label: 'Leaderboard',
+        icon: 'leaderboard',
+        section: 'Teaching',
+      },
+      hasAny(permissions, ['gamification:class:read', 'gamification:org:read']),
+    );
+    add(
+      { to: ROUTES.ORG_CURRICULUM, label: 'Curriculum', icon: 'curriculum', section: 'Teaching' },
+      hasAny(permissions, ['curriculum.read', 'curriculum:read']),
+    );
+    // Shows which organization covers the professor's access (no payments).
+    add({ to: ROUTES.BILLING, label: 'Billing', icon: 'card', section: 'Teaching' });
     return items;
   }
 
@@ -331,14 +287,8 @@ export function buildNavItems(
       icon: 'settings',
       section: 'Workspace',
     });
-    if (permissions.has('billing:subscription:read')) {
-      items.push({
-        to: ROUTES.BILLING,
-        label: 'Billing',
-        icon: 'card',
-        section: 'Workspace',
-      });
-    }
+    // Org students see which organization provides their access; learners manage their plan.
+    items.push({ to: ROUTES.BILLING, label: 'Billing', icon: 'card', section: 'Workspace' });
     return items;
   }
 
