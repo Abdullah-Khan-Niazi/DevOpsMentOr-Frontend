@@ -1,20 +1,22 @@
 import { apiClient, LONG_REQUEST_TIMEOUT_MS } from '@/shared/services';
 import type {
-  AdminCheckResultDto,
   AdminLabDetailDto,
   AdminLabDto,
+  AdminLabExportDto,
+  AdminLabSaveDto,
   AdminTrackDetailDto,
   AdminTrackDto,
-  CatalogLabDto,
+  CreateAdminLabPayload,
   CreateTrackPayload,
-  ImportCatalogLabResultDto,
-  SaveLabSpecResultDto,
-  TestCheckPayload,
+  LabImageDto,
+  LabImageSyncResultDto,
+  TestRunPayload,
+  TestRunResultDto,
   UpdateAdminLabPayload,
   UpdateTrackPayload,
   ValidateLabSpecResultDto,
 } from '../types/admin';
-import type { LabSpecV2 } from '../types/labSpec';
+import type { LabSpecV3 } from '../types/labSpec';
 
 function unwrap<T>(envelope: { data: T }): T {
   return envelope.data;
@@ -23,41 +25,13 @@ function unwrap<T>(envelope: { data: T }): T {
 const LABS_BASE = '/admin/labs';
 const TRACKS_BASE = '/admin/tracks';
 
-/** Staff lab library (C§6.2 labs) and track (C§6.2 tracks) API. */
+/** Staff lab library, lab images and track API. */
 export const adminLabsService = {
   /* ── Labs ────────────────────────────────────────────────────────── */
 
   async list(): Promise<AdminLabDto[]> {
     const { data } = await apiClient.get<{ data: { labs: AdminLabDto[] } }>(LABS_BASE);
     return unwrap(data).labs;
-  },
-
-  /** Labs catalog entries; `unusedOnly` hides slugs already imported. */
-  async catalog(unusedOnly = false): Promise<CatalogLabDto[]> {
-    const { data } = await apiClient.get<{ data: { labs: CatalogLabDto[] } }>(
-      `${LABS_BASE}/catalog`,
-      { params: { unusedOnly: String(unusedOnly) } },
-    );
-    return unwrap(data).labs;
-  },
-
-  /** Imports a lab from the Labs catalog (new lab 201, re-import 200). */
-  async importFromCatalog(slug: string): Promise<ImportCatalogLabResultDto> {
-    const { data } = await apiClient.post<{ data: ImportCatalogLabResultDto }>(
-      '/admin/labs/import',
-      { slug },
-    );
-    return unwrap(data);
-  },
-
-  /** Live editor validation; the server never answers 422 for this call. */
-  async validateSpec(spec: unknown, signal?: AbortSignal): Promise<ValidateLabSpecResultDto> {
-    const { data } = await apiClient.post<{ data: ValidateLabSpecResultDto }>(
-      `${LABS_BASE}/spec/validate`,
-      { spec },
-      { signal },
-    );
-    return unwrap(data);
   },
 
   async get(labId: number): Promise<AdminLabDetailDto> {
@@ -67,24 +41,39 @@ export const adminLabsService = {
     return unwrap(data).lab;
   },
 
-  async update(labId: number, payload: UpdateAdminLabPayload): Promise<AdminLabDto> {
-    const { data } = await apiClient.patch<{ data: { lab: AdminLabDto } }>(
-      `${LABS_BASE}/${labId}`,
-      payload,
-    );
+  async create(payload: CreateAdminLabPayload): Promise<AdminLabDetailDto> {
+    const { data } = await apiClient.post<{ data: { lab: AdminLabDetailDto } }>(LABS_BASE, payload);
     return unwrap(data).lab;
   },
 
-  /** Replaces the lab's v2 step spec; 422 `LAB_SPEC_INVALID` carries the issues. */
-  async saveSpec(labId: number, spec: LabSpecV2): Promise<SaveLabSpecResultDto> {
-    const { data } = await apiClient.put<{ data: SaveLabSpecResultDto }>(
-      `${LABS_BASE}/${labId}/spec`,
-      { spec },
+  /**
+   * Partial update (details, image, sizing, walkthrough and spec in one request). With live
+   * instances the server answers 409 `LAB_IN_USE` (`errors[0].liveInstances`) unless `confirm`.
+   */
+  async update(
+    labId: number,
+    payload: UpdateAdminLabPayload,
+    confirm = false,
+  ): Promise<AdminLabSaveDto> {
+    const { data } = await apiClient.patch<{ data: AdminLabSaveDto }>(
+      `${LABS_BASE}/${labId}`,
+      payload,
+      { params: confirm ? { confirm: 1 } : undefined },
     );
     return unwrap(data);
   },
 
-  /** Activating requires a valid spec and a catalog image for the slug. */
+  /** Live editor validation; the server never answers 422 for this call. */
+  async validateSpec(spec: LabSpecV3, signal?: AbortSignal): Promise<ValidateLabSpecResultDto> {
+    const { data } = await apiClient.post<{ data: ValidateLabSpecResultDto }>(
+      `${LABS_BASE}/spec/validate`,
+      { spec },
+      { signal },
+    );
+    return unwrap(data);
+  },
+
+  /** Activating needs a ready lab (409 `LAB_NOT_READY`). */
   async setActive(labId: number, isActive: boolean): Promise<void> {
     await apiClient.patch(`${LABS_BASE}/${labId}/publish`, { isActive });
   },
@@ -93,14 +82,45 @@ export const adminLabsService = {
     await apiClient.delete(`${LABS_BASE}/${labId}`);
   },
 
-  /** Runs one check against a running instance; can take as long as the check timeout. */
-  async testCheck(labId: number, payload: TestCheckPayload): Promise<AdminCheckResultDto> {
-    const { data } = await apiClient.post<{ data: { result: AdminCheckResultDto } }>(
-      `${LABS_BASE}/${labId}/test-check`,
+  async duplicate(labId: number): Promise<AdminLabDetailDto> {
+    const { data } = await apiClient.post<{ data: { lab: AdminLabDetailDto } }>(
+      `${LABS_BASE}/${labId}/duplicate`,
+    );
+    return unwrap(data).lab;
+  },
+
+  async exportLab(labId: number): Promise<AdminLabExportDto> {
+    const { data } = await apiClient.get<{ data: AdminLabExportDto }>(
+      `${LABS_BASE}/${labId}/export`,
+    );
+    return unwrap(data);
+  },
+
+  /** Runs the saved spec up to one step in the admin's own environment; can take a while. */
+  async testRun(labId: number, payload: TestRunPayload): Promise<TestRunResultDto> {
+    const { data } = await apiClient.post<{ data: TestRunResultDto }>(
+      `${LABS_BASE}/${labId}/test-run`,
       payload,
       { timeout: LONG_REQUEST_TIMEOUT_MS },
     );
-    return unwrap(data).result;
+    return unwrap(data);
+  },
+
+  /* ── Lab images ──────────────────────────────────────────────────── */
+
+  async listImages(): Promise<LabImageDto[]> {
+    const { data } = await apiClient.get<{ data: LabImageDto[] }>('/admin/lab-images');
+    return unwrap(data);
+  },
+
+  /** Rescans the toolchain images; slow when many images are present. */
+  async syncImages(): Promise<LabImageSyncResultDto> {
+    const { data } = await apiClient.post<{ data: LabImageSyncResultDto }>(
+      '/admin/lab-images/sync',
+      undefined,
+      { timeout: LONG_REQUEST_TIMEOUT_MS },
+    );
+    return unwrap(data);
   },
 
   /* ── Tracks ──────────────────────────────────────────────────────── */

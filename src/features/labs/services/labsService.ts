@@ -4,10 +4,7 @@ import { getAccessToken } from '@/shared/services/authSession';
 import type {
   ActiveInstanceDto,
   AdminInstancesResponseDto,
-  AdminLabDto,
   AdminTrackDto,
-  CreateLabPayload,
-  CreateTrackPayload,
   ExtendInstanceDto,
   HintRevealResultDto,
   LabDetailDto,
@@ -201,50 +198,9 @@ export const labsService = {
 
   /* ── Admin (LAB-16..LAB-22) ─────────────────────────────────────────── */
 
-  async adminListLabs(): Promise<AdminLabDto[]> {
-    const { data } = await apiClient.get<{ data: { labs: AdminLabDto[] } }>('/admin/labs');
-    return unwrap(data).labs;
-  },
-
-  async adminCreateLab(payload: CreateLabPayload): Promise<AdminLabDto> {
-    const { data } = await apiClient.post<{ data: { lab: AdminLabDto } }>('/admin/labs', payload);
-    return unwrap(data).lab;
-  },
-
-  async adminUpdateLab(labId: number, payload: Partial<CreateLabPayload>): Promise<AdminLabDto> {
-    const { data } = await apiClient.patch<{ data: { lab: AdminLabDto } }>(
-      `/admin/labs/${labId}`,
-      payload,
-    );
-    return unwrap(data).lab;
-  },
-
-  async adminPublishLab(labId: number, isActive: boolean): Promise<void> {
-    await apiClient.patch(`/admin/labs/${labId}/publish`, { isActive });
-  },
-
   async adminListTracks(): Promise<AdminTrackDto[]> {
     const { data } = await apiClient.get<{ data: { tracks: AdminTrackDto[] } }>('/admin/tracks');
     return unwrap(data).tracks;
-  },
-
-  async adminCreateTrack(payload: CreateTrackPayload): Promise<AdminTrackDto> {
-    const { data } = await apiClient.post<{ data: { track: AdminTrackDto } }>(
-      '/admin/tracks',
-      payload,
-    );
-    return unwrap(data).track;
-  },
-
-  async adminUpdateTrack(
-    trackId: number,
-    payload: Partial<CreateTrackPayload>,
-  ): Promise<AdminTrackDto> {
-    const { data } = await apiClient.patch<{ data: { track: AdminTrackDto } }>(
-      `/admin/tracks/${trackId}`,
-      payload,
-    );
-    return unwrap(data).track;
   },
 
   async adminListInstances(params: {
