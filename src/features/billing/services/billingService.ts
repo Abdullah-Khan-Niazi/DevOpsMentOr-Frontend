@@ -8,6 +8,7 @@ import type {
   CurrentSubscription,
   InvoiceDto,
   OrderDto,
+  OrgBillingOverview,
   Paginated,
   PaymentMethodDto,
   PlanCatalog,
@@ -113,6 +114,22 @@ export const billingService = {
   async getInvoiceDownloadUrl(invoiceId: number): Promise<string> {
     const { data } = await apiClient.get<{ data: { signedUrl: string } }>(
       `/billing/invoices/${invoiceId}/download`,
+    );
+    return unwrap(data).signedUrl;
+  },
+
+  /** BIL-23: caller's organization plan, seats and invoices (org admins). */
+  async getOrgOverview(page = 1, pageSize = 10): Promise<OrgBillingOverview> {
+    const { data } = await apiClient.get<{ data: OrgBillingOverview }>('/billing/org/overview', {
+      params: { page, pageSize },
+    });
+    return unwrap(data);
+  },
+
+  /** BIL-24: signed download URL for an invoice of the caller's organization. */
+  async getOrgInvoiceDownloadUrl(invoiceId: number): Promise<string> {
+    const { data } = await apiClient.get<{ data: { signedUrl: string } }>(
+      `/billing/org/invoices/${invoiceId}/download`,
     );
     return unwrap(data).signedUrl;
   },
