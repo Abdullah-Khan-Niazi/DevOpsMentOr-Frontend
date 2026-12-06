@@ -44,7 +44,11 @@ export function ProfileHeader({ profile, isOwn }: ProfileHeaderProps) {
           )}
 
           {isOwn ? (
-            <Button variant="secondary" size="sm" onClick={() => navigate(ROUTES.PROFILE_EDIT)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate(`${ROUTES.SETTINGS}?section=profile`)}
+            >
               Edit profile
             </Button>
           ) : null}

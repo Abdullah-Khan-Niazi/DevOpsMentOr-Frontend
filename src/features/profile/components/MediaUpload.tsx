@@ -84,7 +84,7 @@ export function MediaUpload({ avatarUrl, coverPhotoUrl }: MediaUploadProps) {
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <div className="rounded-lg border border-border bg-card p-4">
+      <div className="min-w-0">
         <h3 className="mb-2 text-sm font-semibold text-card-foreground">Profile picture</h3>
         {currentAvatar ? (
           <img
@@ -136,7 +136,7 @@ export function MediaUpload({ avatarUrl, coverPhotoUrl }: MediaUploadProps) {
         ) : null}
       </div>
 
-      <div className="rounded-lg border border-border bg-card p-4">
+      <div className="min-w-0">
         <h3 className="mb-2 text-sm font-semibold text-card-foreground">Cover photo</h3>
         {currentCover ? (
           <img
