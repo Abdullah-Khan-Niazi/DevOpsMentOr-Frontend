@@ -15,3 +15,5 @@ export { useStages } from './useStages';
 export { useDwellSteps, type DwellStepsOptions } from './useDwellSteps';
 export { usePointerTilt, type PointerTiltOptions } from './usePointerTilt';
 export { useProximityWobble, type ProximityWobbleOptions } from './useProximityWobble';
+export { useClientTable, type ClientTable, type ClientTablePagination } from './useClientTable';
+export { useActiveRole, type ActiveRoleState } from './useActiveRole';
