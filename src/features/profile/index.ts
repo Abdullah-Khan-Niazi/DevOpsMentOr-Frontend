@@ -1,4 +1,4 @@
-export { default as EditProfilePage } from './pages/EditProfilePage';
+export { ProfileSection } from './components/ProfileSection';
 export { default as PublicProfilePage } from './pages/PublicProfilePage';
 export { profileService } from './services/profileService';
 export type {
