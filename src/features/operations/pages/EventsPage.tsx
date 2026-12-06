@@ -1,5 +1,6 @@
 import '../styles/operations.css';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import {
   Checkbox,
   EmptyState,
@@ -37,7 +38,11 @@ export function EventsPage() {
   const user = useAuthStore((state) => state.user);
   const [page, setPage] = useState(1);
   const [eventType, setEventType] = useState<EventType | 'all'>('all');
-  const [upcomingOnly, setUpcomingOnly] = useState(true);
+  // `/events/:eventId` (notification links) opens the list with that event highlighted; past
+  // events are included so a link to one never lands on an empty filter.
+  const { eventId: linkedParam } = useParams();
+  const linkedEventId = linkedParam ? Number(linkedParam) : null;
+  const [upcomingOnly, setUpcomingOnly] = useState(linkedEventId === null);
   const [rowError, setRowError] = useState<{ eventId: number; message: string } | null>(null);
   const { data, isLoading, isError, refetch, isRefetching, isPlaceholderData } = useEvents(
     page,
@@ -89,6 +94,11 @@ export function EventsPage() {
     (event) => eventType === 'all' || event.eventType === eventType,
   );
 
+  useEffect(() => {
+    if (linkedEventId === null || !filtered?.length) return;
+    document.getElementById(`event-${linkedEventId}`)?.scrollIntoView({ block: 'center' });
+  }, [linkedEventId, filtered]);
+
   if (isLoading) return <EventsSkeleton />;
 
   return (
@@ -134,15 +144,20 @@ export function EventsPage() {
         >
           <div className="events-page__grid enter-stagger">
             {filtered.map((event) => (
-              <EventCard
+              <div
                 key={event.eventId}
-                event={event}
-                onRegister={handleRegister}
-                onCancel={handleCancel}
-                isPending={pendingEventId === event.eventId}
-                isSignedIn={Boolean(user)}
-                error={rowError?.eventId === event.eventId ? rowError.message : null}
-              />
+                id={`event-${event.eventId}`}
+                className={event.eventId === linkedEventId ? 'events-page__linked' : undefined}
+              >
+                <EventCard
+                  event={event}
+                  onRegister={handleRegister}
+                  onCancel={handleCancel}
+                  isPending={pendingEventId === event.eventId}
+                  isSignedIn={Boolean(user)}
+                  error={rowError?.eventId === event.eventId ? rowError.message : null}
+                />
+              </div>
             ))}
           </div>
           <Pagination
