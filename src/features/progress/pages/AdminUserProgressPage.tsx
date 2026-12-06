@@ -1,18 +1,23 @@
 import { useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Card,
-  DetailFormSkeleton,
+  DataTable,
   ErrorState,
-  PageHeader,
+  NotionPage,
+  NotionPageSkeleton,
+  NotionTitle,
   Pagination,
+  PropertyList,
   Select,
+  StatBlocks,
+  ToggleBlock,
+  type DataTableColumn,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { ActivityLogTable } from '../components/ActivityLogTable';
-import { CourseProgressCard } from '../components/CourseProgressCard';
 import { ModuleBreakdownTable } from '../components/ModuleBreakdownTable';
 import { useAdminUserProgress } from '../hooks';
+import type { QuizAttemptDto } from '../types';
 
 const PAGE_SIZE = 20;
 
@@ -21,6 +26,68 @@ function readCourseId(raw: string | null): number | null {
   const value = Number(raw);
   return raw !== null && Number.isInteger(value) && value > 0 ? value : null;
 }
+
+function formatDateTime(value: string | null): string {
+  if (!value) return '-';
+  return new Date(value).toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatDuration(seconds: number | null): string {
+  if (seconds === null) return '-';
+  const minutes = Math.floor(seconds / 60);
+  return minutes > 0 ? `${minutes} min ${seconds % 60} s` : `${seconds} s`;
+}
+
+const QUIZ_COLUMNS: DataTableColumn<QuizAttemptDto>[] = [
+  {
+    id: 'attempt',
+    header: 'Attempt',
+    sortValue: (a) => a.attemptNumber,
+    render: (a) => `#${a.attemptNumber}`,
+  },
+  {
+    id: 'score',
+    header: 'Score',
+    align: 'end',
+    sortValue: (a) => a.score,
+    render: (a) => <span className="tabular-nums">{a.score}%</span>,
+  },
+  {
+    id: 'result',
+    header: 'Result',
+    sortValue: (a) => (a.isPassed ? 1 : 0),
+    render: (a) =>
+      a.isPassed ? (
+        <span className="text-success">Passed</span>
+      ) : (
+        <span className="text-signal">Failed</span>
+      ),
+  },
+  {
+    id: 'time',
+    header: 'Time taken',
+    hideBelow: 'md',
+    align: 'end',
+    muted: true,
+    render: (a) => formatDuration(a.timeTakenSeconds),
+  },
+  {
+    id: 'startedAt',
+    header: 'Started',
+    hideBelow: 'sm',
+    align: 'end',
+    nowrap: true,
+    muted: true,
+    sortValue: (a) => new Date(a.startedAt).getTime(),
+    render: (a) => formatDateTime(a.startedAt),
+  },
+];
 
 /** SCR-F5-05: platform-admin full progress view for one user (F5-API-12). */
 export function AdminUserProgressPage() {
@@ -37,9 +104,10 @@ export function AdminUserProgressPage() {
   const totalPages = Math.max(1, Math.ceil(activity.length / PAGE_SIZE));
 
   const courseOptions = data?.courseOptions ?? [];
-  const selectedCourseId = courseId ?? courseOptions[0]?.courseId ?? null;
+  const selectedCourseId = courseId ?? data?.course?.courseId ?? courseOptions[0]?.courseId ?? null;
 
   function selectCourse(next: number) {
+    setPage(1);
     setSearchParams(
       (current) => {
         const params = new URLSearchParams(current);
@@ -50,94 +118,133 @@ export function AdminUserProgressPage() {
     );
   }
 
-  const courseSelect =
-    courseOptions.length > 1 ? (
-      <Select
-        label="Course"
-        value={selectedCourseId ?? ''}
-        onChange={(event) => selectCourse(Number(event.target.value))}
-        options={courseOptions.map((option) => ({
-          value: String(option.courseId),
-          label: option.title,
-        }))}
-      />
-    ) : null;
-
   if (query.isLoading) {
-    return <DetailFormSkeleton />;
+    return <NotionPageSkeleton label="Loading user progress" stats={4} sections={3} />;
   }
 
-  if (query.isError) {
+  if (query.isError || !data) {
     return (
-      <div>
-        <PageHeader title="User progress" />
+      <NotionPage>
+        <NotionTitle icon="chart" title="User progress" />
         <ErrorState
           message={query.error?.message ?? 'Unable to load user progress.'}
           onRetry={() => void query.refetch()}
+          retrying={query.isRefetching}
         />
-      </div>
+      </NotionPage>
     );
   }
 
-  const { user } = query.data ?? { user: { userId: 0, fullName: null, username: '', email: '' } };
-  const isLoading = query.isLoading;
+  const { user, course, modules, quizAttempts } = data;
+  const name = user.fullName ?? user.username;
+  const completedModules = modules.filter((module) => module.isCompleted).length;
+  const passed = quizAttempts.filter((attempt) => attempt.isPassed).length;
+  const bestScore = quizAttempts.reduce((best, attempt) => Math.max(best, attempt.score), 0);
 
   return (
-    <div>
-      <PageHeader
-        title={user.fullName ?? user.username ?? 'User Progress'}
-        backTo={ROUTES.ADMIN_USERS}
-        actions={courseSelect}
+    <NotionPage>
+      <NotionTitle
+        icon="chart"
+        title={`${name}: progress`}
+        actions={
+          courseOptions.length > 1 ? (
+            <Select
+              aria-label="Course"
+              size="sm"
+              inline
+              value={selectedCourseId ?? ''}
+              onChange={(event) => selectCourse(Number(event.target.value))}
+              options={courseOptions.map((option) => ({
+                value: String(option.courseId),
+                label: option.title,
+              }))}
+            />
+          ) : null
+        }
       />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <CourseProgressCard course={data?.course ?? null} isLoading={isLoading} />
-        <Card className="p-5">
-          <h2 className="text-sm font-semibold text-card-foreground">Quiz attempts</h2>
-          {isLoading ? (
-            <div className="mt-3 space-y-2">
-              <div className="h-3 w-2/3 rounded bg-border" />
-              <div className="h-3 w-1/2 rounded bg-border" />
-            </div>
-          ) : (data?.quizAttempts.length ?? 0) === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">No quiz attempts yet.</p>
-          ) : (
-            <ul className="enter-stagger mt-4 space-y-2">
-              {(data?.quizAttempts ?? []).map((attempt) => (
-                <li
-                  key={attempt.attemptId}
-                  className="flex items-baseline justify-between gap-3 text-sm"
-                >
-                  <span className="text-card-foreground">Attempt #{attempt.attemptNumber}</span>
-                  <span className="shrink-0 tabular-nums text-muted-foreground">
-                    {attempt.score}%, {attempt.isPassed ? 'Passed' : 'Failed'}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+      <StatBlocks
+        items={[
+          {
+            label: 'Course progress',
+            value: course ? `${Math.round(course.progressPercentage)}%` : '-',
+            hint: course?.isCompleted ? 'Completed' : undefined,
+          },
+          {
+            label: 'Lessons completed',
+            value: course ? `${course.completedLessonCount} / ${course.totalLessons}` : '-',
+          },
+          {
+            label: 'Modules completed',
+            value: modules.length ? `${completedModules} / ${modules.length}` : '-',
+          },
+          {
+            label: 'Quiz attempts',
+            value: quizAttempts.length,
+            hint: quizAttempts.length ? `${passed} passed · best ${bestScore}%` : undefined,
+          },
+        ]}
+      />
 
-      <Card className="mt-6 p-5">
-        <h2 className="mb-3 text-sm font-semibold text-card-foreground">Module breakdown</h2>
-        <ModuleBreakdownTable modules={data?.modules ?? []} isLoading={isLoading} />
-      </Card>
+      <PropertyList
+        items={[
+          {
+            label: 'Learner',
+            icon: 'person',
+            value: (
+              <Link
+                to={ROUTES.ADMIN_USER_DETAIL.replace(':userId', String(user.userId))}
+                className="text-brand-600 hover:underline"
+              >
+                {name}
+              </Link>
+            ),
+          },
+          {
+            label: 'Email',
+            icon: 'email',
+            value: <span className="[overflow-wrap:anywhere]">{user.email}</span>,
+          },
+          {
+            label: 'Course',
+            icon: 'course',
+            value: course?.courseTitle ?? <span className="text-muted">No course started</span>,
+          },
+        ]}
+      />
 
-      <Card className="mt-6 p-5">
-        <h2 className="mb-3 text-sm font-semibold text-card-foreground">Activity log</h2>
-        <ActivityLogTable items={pagedActivity} isLoading={isLoading} />
-        {!isLoading ? (
-          <Pagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={activity.length}
-            totalPages={totalPages}
-            onPageChange={setPage}
+      <ToggleBlock title="Module breakdown" icon="module" count={modules.length}>
+        <ModuleBreakdownTable modules={modules} isLoading={false} />
+      </ToggleBlock>
+
+      <ToggleBlock title="Quiz attempts" icon="quiz" count={quizAttempts.length}>
+        {quizAttempts.length === 0 ? (
+          <p className="m-0 text-sm text-muted">No quiz attempts yet.</p>
+        ) : (
+          <DataTable
+            label="Quiz attempts"
+            rows={quizAttempts}
+            rowKey={(attempt) => attempt.attemptId}
+            columns={QUIZ_COLUMNS}
           />
-        ) : null}
-      </Card>
-    </div>
+        )}
+      </ToggleBlock>
+
+      <ToggleBlock title="Activity log" icon="history" count={activity.length}>
+        <div className="grid gap-3">
+          <ActivityLogTable items={pagedActivity} isLoading={false} />
+          {activity.length > PAGE_SIZE ? (
+            <Pagination
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={activity.length}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
+          ) : null}
+        </div>
+      </ToggleBlock>
+    </NotionPage>
   );
 }
 

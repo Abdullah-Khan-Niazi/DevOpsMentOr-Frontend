@@ -1,11 +1,25 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Card, ErrorState, PageHeader, Pagination, TablePageSkeleton } from '@/shared/components';
+import {
+  Button,
+  DataToolbar,
+  ErrorState,
+  PageHeader,
+  PageSkeleton,
+  Pagination,
+  SearchInput,
+  Skeleton,
+} from '@/shared/components';
+import { useDebounce } from '@/shared/hooks';
 import { useMyOrg } from '@/features/org/hooks';
-import { StudentProgressTable, type SortKey } from '../components/StudentProgressTable';
-import { useOrgStudents } from '../hooks';
+import {
+  StudentProgressTable,
+  StudentProgressTableSkeleton,
+  type SortKey,
+} from '../components/StudentProgressTable';
+import { useOrgStudentsPage } from '../hooks';
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 20;
 
 /** Positive integer from `?courseId=`, or null when absent or invalid. */
 function readCourseId(raw: string | null): number | null {
@@ -13,71 +27,55 @@ function readCourseId(raw: string | null): number | null {
   return raw !== null && Number.isInteger(value) && value > 0 ? value : null;
 }
 
-function sortStudents<
-  T extends {
-    fullName: string | null;
-    progressPercentage: number;
-    labsCompleted: number;
-    lastActiveAt: string | null;
-  },
->(students: T[], sort: SortKey): T[] {
-  const sorted = [...students];
-  const direction = sort.direction === 'asc' ? 1 : -1;
-  sorted.sort((a, b) => {
-    if (sort.column === 'fullName') {
-      return (
-        (a.fullName ?? 'Unnamed student').localeCompare(b.fullName ?? 'Unnamed student') * direction
-      );
-    }
-    if (sort.column === 'lastActiveAt') {
-      const av = a.lastActiveAt ? new Date(a.lastActiveAt).getTime() : -1;
-      const bv = b.lastActiveAt ? new Date(b.lastActiveAt).getTime() : -1;
-      return (av - bv) * direction;
-    }
-    if (sort.column === 'status') {
-      const av = a.progressPercentage >= 100 ? 1 : 0;
-      const bv = b.progressPercentage >= 100 ? 1 : 0;
-      return (av - bv) * direction;
-    }
-    return (a[sort.column] - b[sort.column]) * direction;
-  });
-  return sorted;
+function OrgStudentsProgressSkeleton() {
+  return (
+    <PageSkeleton label="Loading student progress">
+      <Skeleton className="h-8 w-56 rounded-md" />
+      <Skeleton className="h-8 w-full rounded-sm" />
+      <StudentProgressTableSkeleton rows={8} />
+    </PageSkeleton>
+  );
 }
 
-/** SCR-F5-04: org-admin aggregate student analytics (F5-API-11). */
+/** SCR-F5-04: org-admin aggregate student analytics (F5-API-11), paged on the server. */
 export function OrgStudentsProgressPage() {
   const org = useMyOrg();
   const orgId = org.query.data?.organizationId ?? null;
   const [searchParams] = useSearchParams();
   const courseId = readCourseId(searchParams.get('courseId'));
 
-  const [sort, setSort] = useState<SortKey>({
-    column: 'fullName',
-    direction: 'asc',
-  });
+  const [sort, setSort] = useState<SortKey>({ column: 'fullName', direction: 'asc' });
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search.trim(), 350);
+  const [lastSearch, setLastSearch] = useState('');
+  if (lastSearch !== debouncedSearch) {
+    setLastSearch(debouncedSearch);
+    setPage(1);
+  }
 
-  const studentsQuery = useOrgStudents(orgId, orgId !== null, courseId);
-  const students = useMemo(() => studentsQuery.data ?? [], [studentsQuery.data]);
-
-  const sortedStudents = useMemo(() => sortStudents(students, sort), [students, sort]);
-  const pagedStudents = sortedStudents.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const totalPages = Math.max(1, Math.ceil(sortedStudents.length / PAGE_SIZE));
+  const studentsQuery = useOrgStudentsPage(
+    orgId,
+    {
+      page,
+      pageSize: PAGE_SIZE,
+      search: debouncedSearch || undefined,
+      sortBy: sort.column,
+      sortDir: sort.direction,
+    },
+    courseId,
+  );
 
   if (org.query.isLoading || studentsQuery.isLoading) {
-    return <TablePageSkeleton />;
+    return <OrgStudentsProgressSkeleton />;
   }
 
   if (org.query.isError || studentsQuery.isError) {
     return (
-      <div>
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
         <PageHeader title="Student progress" />
         <ErrorState
-          message={
-            org.query.error?.message ??
-            studentsQuery.error?.message ??
-            'Unable to load student progress.'
-          }
+          error={org.query.error ?? studentsQuery.error}
           onRetry={() => {
             void org.query.refetch();
             void studentsQuery.refetch();
@@ -87,25 +85,47 @@ export function OrgStudentsProgressPage() {
     );
   }
 
+  const data = studentsQuery.data;
+
   return (
-    <div>
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
       <PageHeader title="Student progress" />
 
-      <Card className="p-5">
-        <StudentProgressTable
-          students={pagedStudents}
-          isLoading={studentsQuery.isLoading}
-          sort={sort}
-          onSortChange={setSort}
+      <DataToolbar>
+        <SearchInput
+          label="Search student name or email"
+          size="sm"
+          className="min-w-0 flex-1 basis-56"
+          value={search}
+          onValueChange={setSearch}
         />
+        {search ? (
+          <Button variant="ghost" size="sm" onClick={() => setSearch('')}>
+            Reset
+          </Button>
+        ) : null}
+      </DataToolbar>
+
+      <StudentProgressTable
+        students={data?.data ?? []}
+        isLoading={false}
+        sort={sort}
+        onSortChange={(next) => {
+          setSort(next);
+          setPage(1);
+        }}
+        busy={studentsQuery.isPlaceholderData}
+      />
+      {data ? (
         <Pagination
-          page={page}
-          pageSize={PAGE_SIZE}
-          total={sortedStudents.length}
-          totalPages={totalPages}
+          page={data.page}
+          pageSize={data.pageSize}
+          total={data.total}
+          totalPages={data.totalPages}
           onPageChange={setPage}
+          isLoading={studentsQuery.isPlaceholderData}
         />
-      </Card>
+      ) : null}
     </div>
   );
 }
