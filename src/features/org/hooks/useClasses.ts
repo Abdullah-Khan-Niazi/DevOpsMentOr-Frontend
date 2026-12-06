@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/shared/constants';
 import { classService, type CreateClassPayload } from '../services';
 
@@ -11,6 +11,7 @@ export function useOrgClasses(
     queryKey: [...QUERY_KEYS.org.classes, queryKey],
     queryFn: () => classService.listClasses(params),
     enabled,
+    placeholderData: keepPreviousData,
     retry: false,
   });
 }
@@ -62,6 +63,7 @@ export function useClassRoster(
     queryKey: [...QUERY_KEYS.org.roster(classId), queryKey],
     queryFn: () => classService.getRoster(classId, params),
     enabled: enabled && Boolean(classId),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -75,6 +77,7 @@ export function useClassInvitations(
     queryKey: [...QUERY_KEYS.org.invitations(classId), queryKey],
     queryFn: () => classService.listInvitations(classId, params),
     enabled: enabled && Boolean(classId),
+    placeholderData: keepPreviousData,
   });
 }
 

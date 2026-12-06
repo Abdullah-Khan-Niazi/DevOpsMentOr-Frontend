@@ -4,6 +4,7 @@ export {
   useSwitchOrg,
   useOrgProfessors,
   useOrgUsers,
+  useOrgUsersPage,
   useOrgUserDetail,
   useMyOrgAnalytics,
 } from './useOrg';

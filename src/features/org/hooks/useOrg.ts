@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { OrgUserListParams } from '../types';
 import { QUERY_KEYS } from '@/shared/constants';
 import { refreshAuthSession } from '@/features/auth/utils/refreshAuthSession';
 import { orgService, type CreateOrgPayload, type UpdateMyOrgPayload } from '../services';
@@ -88,6 +89,15 @@ export function useOrgUsers(enabled = true) {
     queryKey: QUERY_KEYS.org.users,
     queryFn: () => orgService.listOrgUsers(),
     enabled,
+  });
+}
+
+/** One page of the org member directory (server-side paging, filters and sort). */
+export function useOrgUsersPage(params: OrgUserListParams) {
+  return useQuery({
+    queryKey: [...QUERY_KEYS.org.users, 'page', JSON.stringify(params)] as const,
+    queryFn: () => orgService.listOrgUsersPage(params),
+    placeholderData: keepPreviousData,
   });
 }
 
