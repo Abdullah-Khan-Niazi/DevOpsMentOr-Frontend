@@ -1,190 +1,93 @@
-import { useState, useMemo } from 'react';
-import { EmptyState, Icon, Skeleton, SortableHeader } from '@/shared/components';
+import { DataTable, EmptyState, Icon, Skeleton, type DataTableColumn } from '@/shared/components';
 import type { ModuleProgressSummary } from '../types';
 import { ProgressBar } from '@/shared/components/ProgressBar';
-
-type SortColumn = 'moduleTitle' | 'completed' | 'progressPercentage' | 'status';
-type SortDirection = 'asc' | 'desc';
 
 interface ModuleBreakdownTableProps {
   modules: ModuleProgressSummary[];
   isLoading: boolean;
 }
 
+const columns: DataTableColumn<ModuleProgressSummary>[] = [
+  {
+    id: 'moduleTitle',
+    header: 'Module',
+    className: 'font-medium',
+    sortValue: (m) => m.moduleTitle.toLowerCase(),
+    render: (m) => m.moduleTitle,
+  },
+  {
+    id: 'completed',
+    header: 'Completed',
+    hideBelow: 'md',
+    nowrap: true,
+    muted: true,
+    className: 'font-mono tabular-nums',
+    sortValue: (m) => m.completedLessons,
+    render: (m) => `${m.completedLessons}/${m.totalLessons}`,
+  },
+  {
+    id: 'progressPercentage',
+    header: 'Progress',
+    sortValue: (m) => m.progressPercentage,
+    render: (m) => (
+      <div className="flex items-center gap-2">
+        <div className="hidden w-32 sm:block">
+          <ProgressBar value={m.progressPercentage} label={`${m.moduleTitle} progress`} size="sm" />
+        </div>
+        <span className="shrink-0 font-mono text-xs tabular-nums text-muted">
+          {m.progressPercentage}%
+        </span>
+      </div>
+    ),
+  },
+  {
+    id: 'status',
+    header: 'Status',
+    hideBelow: 'sm',
+    nowrap: true,
+    className: 'font-mono text-xs',
+    sortValue: (m) => (m.isCompleted ? 1 : 0),
+    render: (m) => (
+      <span className="inline-flex items-center gap-1.5 text-muted">
+        <Icon
+          name={m.isCompleted ? 'check-circle' : 'pending'}
+          size={16}
+          className={m.isCompleted ? 'text-success' : 'text-muted'}
+        />
+        {m.isCompleted ? 'Completed' : 'In progress'}
+      </span>
+    ),
+  },
+];
+
 /** SCR-F5-05: module-by-module completion breakdown with column sorting. */
 export function ModuleBreakdownTable({ modules, isLoading }: ModuleBreakdownTableProps) {
-  const [sortCol, setSortCol] = useState<SortColumn>('moduleTitle');
-  const [sortDir, setSortDir] = useState<SortDirection>('asc');
-
-  const handleSort = (col: SortColumn) => {
-    if (sortCol === col) {
-      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortCol(col);
-      setSortDir('asc');
-    }
-  };
-
-  const sortedModules = useMemo(() => {
-    const list = [...modules];
-    list.sort((a, b) => {
-      let valA: string | number = '';
-      let valB: string | number = '';
-
-      switch (sortCol) {
-        case 'moduleTitle':
-          valA = a.moduleTitle.toLowerCase();
-          valB = b.moduleTitle.toLowerCase();
-          break;
-        case 'completed':
-          valA = a.completedLessons;
-          valB = b.completedLessons;
-          break;
-        case 'progressPercentage':
-          valA = a.progressPercentage;
-          valB = b.progressPercentage;
-          break;
-        case 'status':
-          valA = a.isCompleted ? 1 : 0;
-          valB = b.isCompleted ? 1 : 0;
-          break;
-      }
-
-      if (valA < valB) return sortDir === 'asc' ? -1 : 1;
-      if (valA > valB) return sortDir === 'asc' ? 1 : -1;
-      return 0;
-    });
-    return list;
-  }, [modules, sortCol, sortDir]);
-
   if (isLoading) {
     return (
-      <div
-        className="w-full max-w-full overflow-x-auto"
-        role="status"
-        aria-label="Loading module breakdown"
-      >
-        <table className="w-full text-left text-sm" aria-hidden="true">
-          <thead>
-            <tr className="text-xs text-muted">
-              <th className="px-3 py-2 font-medium">Module</th>
-              <th className="px-3 py-2 font-medium">Completed</th>
-              <th className="px-3 py-2 font-medium">Progress</th>
-              <th className="px-3 py-2 font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody className="enter-stagger">
-            {Array.from({ length: 3 }, (_, index) => (
-              <tr key={index}>
-                <td className="px-3 py-3">
-                  <Skeleton className="h-3 w-1/2 rounded-xs" />
-                </td>
-                <td className="px-3 py-3">
-                  <Skeleton className="h-3 w-10 rounded-xs" />
-                </td>
-                <td className="px-3 py-3">
-                  <div className="flex items-center gap-2">
-                    <Skeleton className="h-2 w-32 rounded-full" />
-                    <Skeleton className="h-3 w-8 rounded-xs" />
-                  </div>
-                </td>
-                <td className="px-3 py-3">
-                  <Skeleton className="h-3 w-14 rounded-xs" />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="w-full" role="status" aria-label="Loading module breakdown">
+        {Array.from({ length: 3 }, (_, index) => (
+          <div key={index} className="flex items-center justify-between gap-4 px-3 py-3">
+            <Skeleton className="h-3 w-1/3 rounded-xs" />
+            <Skeleton className="hidden h-3 w-10 rounded-xs md:block" />
+            <Skeleton className="h-2 w-32 rounded-full" />
+            <Skeleton className="hidden h-3 w-14 rounded-xs sm:block" />
+          </div>
+        ))}
       </div>
     );
   }
 
   if (modules.length === 0) {
-    return <EmptyState title="No progress recorded." icon="module" />;
+    return <EmptyState title="No progress recorded" icon="module" />;
   }
 
   return (
-    <div className="w-full max-w-full overflow-x-auto">
-      <table className="w-full text-left text-sm border-collapse">
-        <thead>
-          <tr className="text-xs text-muted">
-            <SortableHeader<SortColumn>
-              column="moduleTitle"
-              activeColumn={sortCol}
-              direction={sortDir}
-              onSort={handleSort}
-              className="px-3 py-2 font-medium"
-            >
-              Module
-            </SortableHeader>
-            <SortableHeader<SortColumn>
-              column="completed"
-              activeColumn={sortCol}
-              direction={sortDir}
-              onSort={handleSort}
-              className="px-3 py-2 font-medium"
-            >
-              Completed
-            </SortableHeader>
-            <SortableHeader<SortColumn>
-              column="progressPercentage"
-              activeColumn={sortCol}
-              direction={sortDir}
-              onSort={handleSort}
-              className="px-3 py-2 font-medium"
-            >
-              Progress
-            </SortableHeader>
-            <SortableHeader<SortColumn>
-              column="status"
-              activeColumn={sortCol}
-              direction={sortDir}
-              onSort={handleSort}
-              className="px-3 py-2 font-medium"
-            >
-              Status
-            </SortableHeader>
-          </tr>
-        </thead>
-        <tbody className="enter-stagger">
-          {sortedModules.map((module) => (
-            <tr
-              key={module.moduleId}
-              className="[transition:background-color_var(--motion-color)] hover:bg-(--surface-hover)"
-            >
-              <td className="px-3 py-2.5 font-medium text-card-foreground">{module.moduleTitle}</td>
-              <td className="px-3 py-2.5 tabular-nums text-muted font-mono">
-                {module.completedLessons}/{module.totalLessons}
-              </td>
-              <td className="px-3 py-2.5">
-                <div className="flex items-center gap-2">
-                  <div className="w-32">
-                    <ProgressBar
-                      value={module.progressPercentage}
-                      label={`${module.moduleTitle} progress`}
-                      size="sm"
-                    />
-                  </div>
-                  <span className="shrink-0 tabular-nums text-xs font-mono text-muted">
-                    {module.progressPercentage}%
-                  </span>
-                </div>
-              </td>
-              <td className="px-3 py-2.5 text-xs font-mono">
-                <span className="inline-flex items-center gap-1.5 text-muted">
-                  <Icon
-                    name={module.isCompleted ? 'check-circle' : 'pending'}
-                    size={16}
-                    className={module.isCompleted ? 'text-success' : 'text-muted'}
-                  />
-                  {module.isCompleted ? 'Completed' : 'In progress'}
-                </span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label="Module breakdown"
+      rows={modules}
+      rowKey={(m) => m.moduleId}
+      columns={columns}
+    />
   );
 }
 

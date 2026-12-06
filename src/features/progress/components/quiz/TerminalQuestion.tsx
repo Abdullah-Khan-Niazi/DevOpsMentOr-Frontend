@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useLabEnvironment } from '@/features/labs/hooks/useLabEnvironment';
 import {
   EnvironmentPanel,
   type EnvironmentPanelState,
 } from '@/features/labs/components/workspace/EnvironmentPanel';
-import type { ActiveInstanceDto } from '@/features/labs/types';
+import { useActiveInstance, useTerminateInstance } from '@/features/labs/hooks/useLabs';
+import type { LabInstanceStatus } from '@/features/labs/types';
 import { useStageTerminal } from '@/features/progress/hooks/useQuiz';
-import type { LearnerQuizQuestionDto } from '@/features/progress/types';
+import type { LearnerQuizQuestionDto, TerminalStageDto } from '@/features/progress/types';
 import { Button, EmptyState, ErrorState, Skeleton } from '@/shared/components';
 import { ERROR_CODES, ROUTES } from '@/shared/constants';
 import { hasCode, LONG_REQUEST_TIMEOUT_MS } from '@/shared/services';
@@ -46,8 +46,8 @@ function PreparingEnvironment() {
 }
 
 /** Maps the learner's instance status onto the presentational environment pane states. */
-function environmentStateOf(instance: ActiveInstanceDto): EnvironmentPanelState {
-  switch (instance.status) {
+function environmentStateOf(status: LabInstanceStatus): EnvironmentPanelState {
+  switch (status) {
     case 'pending':
       return 'pending';
     case 'running':
@@ -76,23 +76,35 @@ export function TerminalQuestion({
   restageToken,
 }: TerminalQuestionProps) {
   const terminal = question.terminal;
-  const environment = useLabEnvironment(terminal?.labId ?? 0);
+  // Quiz terminals are image instances (one per attempt), not lab instances: the stage response
+  // is their source of truth for status and terminal URL. The lab active-instance read is used
+  // only to detect a lab environment that blocks staging.
+  const activeQuery = useActiveInstance(terminal !== null);
+  const terminate = useTerminateInstance();
   const stage = useStageTerminal(attemptId);
   const stageMutate = stage.mutate;
   const stageIsPending = stage.isPending;
   const [stageRun, setStageRun] = useState(0);
   const [stageTimedOut, setStageTimedOut] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const firedKey = useRef<string | null>(null);
 
   const questionId = question.questionId;
   const answered = question.response !== null;
   const staged = terminal?.staged ?? null;
-  const instance = environment.instance;
-  const ready = staged !== null && instance !== null && instance.instanceId === staged.instanceId;
-  const otherInstance = environment.otherInstance;
-  const activeLoading = environment.isLoading;
+  // Only the stage result of this question counts (the hook is shared when the runner moves on).
+  const environment: TerminalStageDto | null =
+    stage.data && stage.variables?.questionId === questionId ? stage.data : null;
+  const ready = environment !== null;
+  const activeInstance = activeQuery.data ?? null;
+  const otherInstance =
+    activeInstance !== null &&
+    activeInstance.instanceId !== (environment?.instanceId ?? staged?.instanceId)
+      ? activeInstance
+      : null;
+  const activeLoading = activeQuery.isLoading;
   const isCheck = terminal?.mode === 'check';
-  const checkReady = ready && instance?.status === 'running';
+  const checkReady = ready && environment.status === 'running';
 
   const startStage = useCallback(() => {
     setStageTimedOut(false);
@@ -134,22 +146,22 @@ export function TerminalQuestion({
   const accessDenied = hasCode(stageError, ERROR_CODES.LAB_ACCESS_DENIED);
 
   const retryEnvironment = () => {
-    if (!instance || instance.status === 'error') {
+    if (environment === null || environment.status === 'error') {
       startStage();
       return;
     }
-    environment.refetch();
-    environment.reconnect();
+    void activeQuery.refetch();
+    setReloadKey((value) => value + 1);
   };
 
   const endOther = () => {
-    if (otherInstance) environment.end(otherInstance.instanceId);
+    if (otherInstance) terminate.mutate(otherInstance.instanceId);
   };
 
-  const panel = (state: EnvironmentPanelState) => (
+  const panel = (state: EnvironmentPanelState, terminalWsUrl: string | null = null) => (
     <EnvironmentPanel
       state={state}
-      instance={instance}
+      instance={state === 'none' || state === 'pending' ? null : { terminalWsUrl }}
       error={null}
       onStart={startStage}
       onRestart={startStage}
@@ -157,7 +169,7 @@ export function TerminalQuestion({
       startPending={stageIsPending}
       otherActive={otherInstance ? { labName: otherInstance.labName } : null}
       onEndOther={endOther}
-      reloadKey={environment.reconnectKey}
+      reloadKey={reloadKey}
     />
   );
 
@@ -176,8 +188,8 @@ export function TerminalQuestion({
         />
       </Centered>
     );
-  } else if (ready && instance) {
-    pane = panel(environmentStateOf(instance));
+  } else if (environment) {
+    pane = panel(environmentStateOf(environment.status), environment.terminalWsUrl);
   } else if (timedOut) {
     pane = (
       <Centered>
@@ -200,7 +212,7 @@ export function TerminalQuestion({
         <EmptyState icon="terminal" title="No lab environment for this question" />
       </Centered>
     );
-  } else if (staged && !instance) {
+  } else if (staged) {
     pane = panel('pending');
   } else {
     // No environment yet, or another lab's is active: the panel offers Start or End-other.
