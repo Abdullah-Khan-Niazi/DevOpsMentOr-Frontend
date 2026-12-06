@@ -880,6 +880,7 @@ export function LearnLabPage() {
             labId={labId}
             itemId={itemId}
             env={env}
+            resources={stepState?.resources ?? detail.data?.resources ?? null}
             panelState={panelState}
             expired={expired}
             steps={stepState?.steps ?? []}
