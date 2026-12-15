@@ -4,6 +4,8 @@ import { Button } from '@/shared/components/Button';
 import { Icon } from '@/shared/components/Icon';
 import { ROUTES } from '@/shared/constants';
 import { SiteLogo } from '@/shared/components/Logo';
+import { useAuthStore } from '@/features/auth/stores/authStore';
+import { getDefaultRouteForUser } from '@/features/auth/utils/rbac';
 import {
   UnderlineIndicator,
   usePendingNavTarget,
@@ -36,6 +38,10 @@ export function SiteHeader() {
   const ticking = useRef(false);
   const navRef = useRef<HTMLElement>(null);
   const [pending, setPending] = usePendingNavTarget();
+  const user = useAuthStore((state) => state.user);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  // A signed-in visitor gets a way back into the app instead of "Log in" / "Start free".
+  const appHome = isAuthenticated ? getDefaultRouteForUser(user) : null;
 
   const isRouteItem = (href: string) =>
     href === ROUTES.HOME
@@ -148,12 +154,20 @@ export function SiteHeader() {
 
         {/* Auth CTAs */}
         <div className="site-header__actions">
-          <Button href={ROUTES.LOGIN} variant="ghost" size="sm">
-            Log in
-          </Button>
-          <Button href={ROUTES.SIGNUP} variant="primary" size="sm">
-            Start free
-          </Button>
+          {appHome ? (
+            <Button href={appHome} variant="primary" size="sm">
+              Open dashboard
+            </Button>
+          ) : (
+            <>
+              <Button href={ROUTES.LOGIN} variant="ghost" size="sm">
+                Log in
+              </Button>
+              <Button href={ROUTES.SIGNUP} variant="primary" size="sm">
+                Start free
+              </Button>
+            </>
+          )}
         </div>
 
         {/* Mobile menu toggle */}
@@ -208,24 +222,38 @@ export function SiteHeader() {
             </div>
           </nav>
           <div className="site-mobile-menu__footer flex flex-col gap-2">
-            <Button
-              href={ROUTES.LOGIN}
-              variant="ghost"
-              className="w-full justify-center"
-              size="md"
-              onClick={closeMobile}
-            >
-              Log in
-            </Button>
-            <Button
-              href={ROUTES.SIGNUP}
-              variant="primary"
-              className="w-full justify-center"
-              size="md"
-              onClick={closeMobile}
-            >
-              Start free
-            </Button>
+            {appHome ? (
+              <Button
+                href={appHome}
+                variant="primary"
+                className="w-full justify-center"
+                size="md"
+                onClick={closeMobile}
+              >
+                Open dashboard
+              </Button>
+            ) : (
+              <>
+                <Button
+                  href={ROUTES.LOGIN}
+                  variant="ghost"
+                  className="w-full justify-center"
+                  size="md"
+                  onClick={closeMobile}
+                >
+                  Log in
+                </Button>
+                <Button
+                  href={ROUTES.SIGNUP}
+                  variant="primary"
+                  className="w-full justify-center"
+                  size="md"
+                  onClick={closeMobile}
+                >
+                  Start free
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>

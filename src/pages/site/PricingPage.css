@@ -1,4 +1,4 @@
-/* Pricing page: plan cards, comparison table, organizations block, FAQ. */
+/* Pricing page: plan cards, product proof, comparison table, organizations block, billing FAQ. */
 
 .prc-page {
   display: flex;
@@ -65,13 +65,13 @@
   transform: translateY(-0.125rem);
 }
 
-/* Recommended plan: inverted ink surface, scaled and elevated. No badge. */
+/* Recommended plan: inverted ink surface and a deeper shadow. No badge and no scale: a scaled card
+   blurs its text and makes its button a different size from the other plans' buttons. */
 .prc-plan--raised {
   background-color: var(--ink);
   border-color: var(--ink);
   color: var(--pearl-100);
   box-shadow: var(--shadow-lg);
-  transform: scale(1.04);
   z-index: 1;
 }
 
@@ -79,7 +79,7 @@
 .prc-plan--raised:focus-within {
   background-color: var(--ink-soft);
   border-color: var(--ink-soft);
-  transform: scale(1.05);
+  box-shadow: var(--shadow-lg);
 }
 
 .prc-plan__name {
@@ -88,6 +88,23 @@
   font-size: var(--text-heading-m);
   font-weight: 400;
   color: inherit;
+}
+
+.prc-plan__blurb {
+  margin: 0;
+  min-height: 3em;
+  font-family: var(--font-body);
+  font-size: var(--text-body-m);
+  line-height: var(--leading-normal);
+  color: color-mix(in oklch, currentColor 72%, transparent);
+}
+
+.prc-plan__note {
+  margin: calc(var(--space-2) * -1) 0 var(--space-2);
+  min-height: 1.5em;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: color-mix(in oklch, currentColor 64%, transparent);
 }
 
 .prc-plan__price {
@@ -102,7 +119,7 @@
 .prc-plan__cycle {
   font-family: var(--font-body);
   font-size: var(--text-body-m);
-  opacity: 0.72;
+  color: color-mix(in oklch, currentColor 72%, transparent);
 }
 
 .prc-plan__features {
@@ -119,8 +136,32 @@
   color: inherit;
 }
 
+.prc-plan__features li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.prc-plan__features li svg {
+  flex: none;
+  margin-top: 0.2em;
+  opacity: 0.8;
+}
+
+.prc-assure {
+  margin: var(--space-8) 0 0;
+  font-family: var(--font-body);
+  font-size: var(--text-body-m);
+  color: var(--color-text-secondary);
+}
+
 .prc-plan__cta {
   margin-top: var(--space-4);
+}
+
+/* Every pricing call to action: 44px minimum touch target (the shared md button is 42px). */
+.prc-btn {
+  min-height: 2.75rem;
 }
 
 .prc-btn-full {
@@ -128,9 +169,71 @@
   justify-content: center;
 }
 
+/* ── Product proof: the real lab, and what each part is for ──────────────── */
+.prc-proof {
+  padding: var(--space-24) 0;
+}
+
+.prc-proof__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--space-16);
+  align-items: center;
+}
+
+.prc-proof__copy .ssp-title {
+  margin-bottom: var(--space-8);
+}
+
+.prc-proof__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin: 0;
+}
+
+.prc-proof__list dt {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-display);
+  font-size: var(--text-heading-m);
+  color: var(--text-primary);
+}
+
+.prc-proof__list dd {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-body-m);
+  line-height: var(--leading-normal);
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 959px) {
+  .prc-proof__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-10);
+  }
+}
+
 /* ── Comparison table: zebra rows, hover, no row lines ───────────────────── */
 .prc-table-section {
   padding: var(--space-24) 0;
+}
+
+.prc-table-skeleton {
+  height: 22rem;
+  border-radius: var(--radius-md);
+}
+
+.prc-yes {
+  color: var(--text-primary);
+}
+
+.prc-no {
+  color: var(--color-text-tertiary);
+}
+
+.prc-table td {
+  color: var(--text-primary);
 }
 
 .prc-table-wrap {
@@ -176,6 +279,58 @@
   background-color: var(--pearl-300);
 }
 
+/* Phones: no sideways scrolling. Each feature becomes a block: the feature name, then one
+   "Plan  value" line per plan (the plan name comes from the cell's data-label). */
+@media (max-width: 639px) {
+  .prc-table {
+    min-width: 0;
+  }
+
+  .prc-table thead {
+    position: absolute;
+    width: 0.0625rem;
+    height: 0.0625rem;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .prc-table,
+  .prc-table tbody,
+  .prc-table tr,
+  .prc-table th,
+  .prc-table td {
+    display: block;
+  }
+
+  .prc-table th,
+  .prc-table td {
+    padding: var(--space-1) var(--space-4);
+  }
+
+  .prc-table tbody th {
+    padding-top: var(--space-4);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .prc-table tbody td {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    overflow-wrap: anywhere;
+  }
+
+  .prc-table tbody td:last-child {
+    padding-bottom: var(--space-4);
+  }
+
+  .prc-table tbody td::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--color-text-secondary);
+  }
+}
+
 .prc-sr {
   position: absolute;
   width: 0.0625rem;
@@ -191,23 +346,28 @@
 }
 
 .prc-org {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--space-16);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-8);
-  padding: var(--space-12);
-  background-color: var(--paper-dim);
-  border-radius: var(--radius-md);
-  transition: box-shadow var(--motion-color);
 }
 
-.prc-org:hover {
-  box-shadow: var(--shadow-sm);
+@media (max-width: 959px) {
+  .prc-org {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-10);
+  }
+}
+
+.prc-org__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
 }
 
 .prc-org__copy {
-  max-width: 38rem;
+  max-width: 34rem;
 }
 
 .prc-org__title {
@@ -224,26 +384,6 @@
   padding: var(--space-24) 0;
 }
 
-.prc-faq-categories {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-12);
-}
-
-.prc-faq-category-block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.prc-faq-category-label {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  font-weight: 400;
-  color: var(--color-text-tertiary);
-}
-
 .prc-faq-footer-text {
   margin: var(--space-12) 0 0;
   font-family: var(--font-body);
@@ -257,11 +397,5 @@
   .prc-plan:focus-within {
     transition: none;
     transform: none;
-  }
-  .prc-plan--raised,
-  .prc-plan--raised:hover,
-  .prc-plan--raised:focus-within {
-    transition: none;
-    transform: scale(1.04);
   }
 }

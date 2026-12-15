@@ -3,6 +3,8 @@ import { ROUTES } from '@/shared/constants';
 import { SiteLogo } from '@/shared/components/Logo';
 import { Button } from '@/shared/components/Button';
 import { Starfield } from '@/shared/components/Starfield';
+import { useAuthStore } from '@/features/auth/stores/authStore';
+import { getDefaultRouteForUser } from '@/features/auth/utils/rbac';
 import './SiteFooter.css';
 
 interface FooterLink {
@@ -44,6 +46,9 @@ const legalLinks: FooterLink[] = [
 
 export function SiteFooter() {
   const { pathname } = useLocation();
+  const user = useAuthStore((state) => state.user);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const appHome = isAuthenticated ? getDefaultRouteForUser(user) : null;
   const current = (to: string) => (pathname === to ? ('page' as const) : undefined);
 
   const scrollTop = () => {
@@ -76,12 +81,20 @@ export function SiteFooter() {
         <div className="site-footer__cta glass-liquid">
           <p className="site-footer__headline">Learn DevOps by running real infrastructure.</p>
           <div className="site-footer__actions">
-            <Button href={ROUTES.SIGNUP} variant="primary" size="lg">
-              Start free
-            </Button>
-            <Button href={ROUTES.LOGIN} variant="secondary" size="lg">
-              Log in
-            </Button>
+            {appHome ? (
+              <Button href={appHome} variant="primary" size="lg">
+                Open dashboard
+              </Button>
+            ) : (
+              <>
+                <Button href={ROUTES.SIGNUP} variant="primary" size="lg">
+                  Start free
+                </Button>
+                <Button href={ROUTES.LOGIN} variant="secondary" size="lg">
+                  Log in
+                </Button>
+              </>
+            )}
           </div>
         </div>
 

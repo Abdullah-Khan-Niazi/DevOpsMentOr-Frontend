@@ -48,15 +48,15 @@
 }
 
 .site-accordion__trigger:hover {
-  background-color: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+  background-color: color-mix(in oklch, var(--color-text-primary) 4%, transparent);
 }
 
 .site-accordion__trigger:active {
-  background-color: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+  background-color: color-mix(in oklch, var(--color-text-primary) 8%, transparent);
 }
 
 .site-accordion__item--expanded .site-accordion__trigger:hover {
-  background-color: color-mix(in srgb, var(--color-accent-500) 8%, transparent);
+  background-color: color-mix(in oklch, var(--color-accent-500) 8%, transparent);
 }
 
 .site-accordion__trigger:focus-visible {

@@ -44,8 +44,8 @@
 /* Soft shape behind: a tilted tinted slab that peeks out above-left of the frame. */
 .pshot__shape {
   border-radius: var(--radius-lg);
-  background-color: color-mix(in srgb, var(--ink) 7%, var(--paper-dim));
-  border: 0.0625rem solid color-mix(in srgb, var(--ink) 8%, transparent);
+  background-color: color-mix(in oklch, var(--ink) 7%, var(--paper-dim));
+  border: 0.0625rem solid color-mix(in oklch, var(--ink) 8%, transparent);
   rotate: -3deg;
   scale: 0.94;
   translate: -3% -4%;
@@ -205,8 +205,8 @@
 .pshot--lift:hover .pshot__main,
 .pshot--lift:focus-within .pshot__main {
   box-shadow:
-    0 1.5rem 3.5rem color-mix(in srgb, var(--ink) 20%, transparent),
-    0 0.5rem 1rem color-mix(in srgb, var(--ink) 8%, transparent);
+    0 1.5rem 3.5rem color-mix(in oklch, var(--ink) 20%, transparent),
+    0 0.5rem 1rem color-mix(in oklch, var(--ink) 8%, transparent);
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {

@@ -14,7 +14,7 @@
 }
 
 .notfound-page {
-  min-height: 70vh;
+  min-height: 70svh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -41,6 +41,20 @@
   line-height: var(--leading-snug);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.notfound-line {
+  display: grid;
+}
+
+.notfound-line__reserve,
+.notfound-line__live {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.notfound-line__reserve {
+  visibility: hidden;
 }
 
 .notfound-line + .notfound-line {

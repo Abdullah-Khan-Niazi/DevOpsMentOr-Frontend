@@ -103,7 +103,7 @@
 
 .dc-ref-row:hover,
 .dc-ref-row:focus-within {
-  background-color: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+  background-color: color-mix(in oklch, var(--color-text-primary) 4%, transparent);
   translate: 0.25rem 0;
 }
 

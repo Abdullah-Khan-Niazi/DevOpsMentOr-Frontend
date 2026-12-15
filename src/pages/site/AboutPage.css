@@ -4,8 +4,8 @@
 .abt-root {
   --abt-bg: var(--ink-deep);
   --abt-text: var(--pearl-100);
-  --abt-muted: color-mix(in srgb, var(--pearl-100) 68%, transparent);
-  --abt-soft: color-mix(in srgb, var(--pearl-100) 10%, transparent);
+  --abt-muted: color-mix(in oklch, var(--pearl-100) 68%, transparent);
+  --abt-soft: color-mix(in oklch, var(--pearl-100) 10%, transparent);
   position: relative;
   color: var(--abt-text);
   overflow-x: clip;
@@ -51,7 +51,7 @@
 .abt-root .btn--secondary {
   background-color: transparent;
   color: var(--pearl-100);
-  border-color: color-mix(in srgb, var(--pearl-100) 36%, transparent);
+  border-color: color-mix(in oklch, var(--pearl-100) 36%, transparent);
 }
 .abt-root .btn--secondary:hover:not(:disabled, [aria-busy='true']) {
   border-color: var(--pearl-100);
@@ -97,7 +97,7 @@ html.lenis body {
 
 .abt-cast__stage {
   position: relative;
-  height: 100vh;
+  height: 100svh;
   height: 100dvh; /* full viewport, no header offset: the site header hides while pinned */
   overflow: hidden;
   contain: paint;
@@ -125,59 +125,52 @@ html.lenis body {
   pointer-events: none;
 }
 
-/* Light streak: horizontal line at mid height behind the people, with a moving bright head */
-.abt-cast__streak {
+/* Ribbons, matched to the cast-roll reference. Soft ones are fat blurred swooshes with tapered ends
+   (green and red); the whip is a thin white curve that is drawn on. See RibbonSet in AboutPage.tsx. */
+.abt-cast__ribbons {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 0;
+  inset: 0;
   z-index: 1;
   pointer-events: none;
 }
-.abt-streak__line {
+.abt-ribbon {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: -0.0625rem;
-  height: 0.125rem;
-  background: linear-gradient(90deg, transparent, var(--rib) 12%, var(--rib) 88%, transparent);
-  box-shadow: 0 0 1rem var(--rib);
-  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: 0; /* the film brings each one in */
+  mix-blend-mode: screen;
 }
-.abt-streak__comet {
-  position: absolute;
-  left: 0;
-  top: -0.125rem;
-  width: 45vw;
-  height: 0.25rem;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--rib) 75%, transparent) 65%,
-    color-mix(in srgb, var(--rib) 35%, var(--pearl-100))
-  );
-  filter: drop-shadow(0 0 0.6rem var(--rib));
-  opacity: 0;
+.abt-ribbon path {
+  fill: none;
+  stroke-linecap: round;
 }
-.abt-streak__comet::before {
-  /* soft glow trail around the line */
-  content: '';
-  position: absolute;
-  inset: -1.25rem 0;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rib) 35%, transparent));
-  filter: blur(1rem);
+.abt-rg {
+  stop-color: var(--rib);
 }
-.abt-streak__comet::after {
-  /* bright head */
-  content: '';
-  position: absolute;
-  right: 0;
-  top: 50%;
-  width: 5rem;
-  height: 5rem;
-  translate: 50% -50%;
-  background: radial-gradient(closest-side, var(--pearl-100), var(--rib) 40%, transparent);
+.abt-rg--off {
+  stop-opacity: 0;
+}
+.abt-ribbon__wide {
+  stroke-width: 70;
+  opacity: 0.38;
+}
+.abt-ribbon__body {
+  stroke-width: 30;
+  opacity: 0.8;
+}
+.abt-ribbon__core {
+  stroke-width: 9;
+  opacity: 0.9;
+}
+.abt-ribbon__whip {
+  stroke: var(--rib);
+  stroke-width: 3;
+}
+.abt-ribbon__whip--glow {
+  stroke-width: 12;
+  opacity: 0.55;
 }
 
 /* Portraits */
@@ -190,13 +183,15 @@ html.lenis body {
   --blur: 0;
   --gray: 0;
   --bright: 1;
+  --w: min(46vw, 80svh);
+  --w: min(46vw, 80dvh);
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(46vw, 80vh);
-  width: min(46vw, 80dvh);
+  /* Centred with left/top, not a CSS translate: GSAP owns the transform and would fold a
+     percentage translate into pixels at the width it measured when the film was built. */
+  top: calc(50% - var(--w) / 2);
+  left: calc(50% - var(--w) / 2);
+  width: var(--w);
   aspect-ratio: 1;
-  translate: -50% -50%;
   opacity: 0; /* the film brings each member in */
   will-change: transform, opacity;
   pointer-events: none;
@@ -204,7 +199,9 @@ html.lenis body {
 .is-final .abt-m {
   pointer-events: auto;
 }
-.is-final .abt-m:is(:hover, :focus-within) {
+/* Lineup focus: the focused person grows a little and overlays the others; everyone else is greyed
+   out and inactive. Works for hover, keyboard focus and tap. */
+.is-final .abt-m[data-focused] {
   z-index: 40 !important;
 }
 
@@ -213,11 +210,15 @@ html.lenis body {
   margin: 0;
   width: 100%;
   height: 100%;
-  transition: transform var(--duration-base) var(--ease-apple-out);
+  transition: transform var(--duration-slow) var(--ease-apple-out);
   outline: none;
+  cursor: default;
 }
-.is-final .abt-m__frame:is(:hover, :focus-visible) {
-  transform: scale(1.04);
+.is-final .abt-m[data-focused] .abt-m__frame {
+  transform: scale(1.26);
+}
+.is-final .abt-m[data-dim] .abt-m__frame {
+  transform: scale(0.92);
 }
 
 .abt-m__img {
@@ -228,66 +229,74 @@ html.lenis body {
   user-select: none;
   filter: blur(calc(var(--blur) * 1px)) grayscale(var(--gray)) brightness(var(--bright));
   /* Vignette: the photo melts into the stage, no hard edges. Mask colour is irrelevant, only alpha. */
-  mask-image: radial-gradient(ellipse 60% 62% at 50% 46%, var(--ink) 40%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 60% 62% at 50% 46%, var(--ink) 40%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 46%, var(--ink) 38%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 46%, var(--ink) 38%, transparent 100%);
 }
 .is-final .abt-m__img {
-  transition: filter var(--duration-base) var(--ease-apple-out);
+  transition: filter var(--duration-slow) var(--ease-apple-out);
 }
-.is-final .abt-m__frame:is(:hover, :focus-visible) .abt-m__img {
+.is-final .abt-m[data-focused] .abt-m__img {
   filter: none;
 }
-
-.abt-m__caption {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 4%;
-  text-align: center;
-  font-size: var(--text-base, 1rem);
-  color: var(--abt-muted);
-  opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-standard);
-}
-.is-final .abt-m__caption {
-  opacity: 1;
-}
-.is-final .abt-m__frame:is(:hover, :focus-visible) .abt-m__caption {
-  opacity: 0;
+.is-final .abt-m[data-dim] .abt-m__img {
+  filter: grayscale(1) brightness(0.32);
 }
 
-/* Bio card, lineup only */
-.abt-m__card {
+/* Lineup labels: real-size text under each portrait, fading in with the lineup */
+.abt-cast__labels {
   position: absolute;
-  left: 50%;
-  bottom: 6%;
-  translate: -50% 0.5rem;
-  width: 90%;
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-4);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--ink-deep) 82%, transparent);
-  backdrop-filter: blur(0.5rem);
-  color: var(--abt-text);
-  opacity: 0;
+  inset: 0;
+  z-index: 45;
   pointer-events: none;
+}
+.abt-lu {
+  --lineup-gap: 32vw;
+  --portrait: min(46vw, 80dvh);
+  position: absolute;
+  left: calc(50% + (var(--i) - 1) * var(--lineup-gap));
+  top: calc(50% + var(--portrait) * 0.27);
+  width: calc(var(--lineup-gap) - 2vw);
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
   transition:
-    opacity var(--duration-fast) var(--ease-standard),
-    translate var(--duration-base) var(--ease-apple-out);
+    opacity var(--duration-slow) var(--ease-apple-out),
+    translate var(--duration-slow) var(--ease-apple-out);
 }
-.abt-m__card-name {
-  font-size: 1.25rem;
+.is-final .abt-lu {
+  opacity: 0.85;
 }
-.abt-m__card-role,
-.abt-m__card-bio {
+.is-final .abt-lu[data-focused] {
+  opacity: 1;
+  translate: -50% calc(var(--portrait) * 0.075);
+}
+.is-final .abt-lu[data-dim] {
+  opacity: 0.3;
+}
+.abt-lu__name {
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 1.5vw, 1.375rem);
+  font-weight: 500;
+  line-height: 1.15;
+}
+.abt-lu__role {
   color: var(--abt-muted);
   font-size: 0.9rem;
-  line-height: 1.45;
+  line-height: 1.4;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition:
+    opacity var(--duration-slow) var(--ease-apple-out),
+    max-height var(--duration-slow) var(--ease-apple-out);
 }
-.is-final .abt-m__frame:is(:hover, :focus-visible) .abt-m__card {
+.abt-lu[data-focused] .abt-lu__role {
+  max-height: 5rem;
   opacity: 1;
-  translate: -50% 0;
 }
 
 /* Name label: small, beside the hero's chest. Tracking collapse, underline and role are timeline
@@ -327,6 +336,9 @@ html.lenis body {
   background: var(--rib);
   transform-origin: left center;
   transform: scaleX(0);
+}
+.abt-n__role:empty {
+  display: none;
 }
 .abt-n__role {
   margin: 0;
@@ -391,7 +403,7 @@ html.lenis body {
   border-radius: var(--radius-xs, 0.125rem);
 }
 .abt-rail__seg::before {
-  background: color-mix(in srgb, var(--pearl-100) 18%, transparent);
+  background: color-mix(in oklch, var(--pearl-100) 18%, transparent);
 }
 .abt-rail__fill {
   background: var(--pearl-100);
@@ -424,8 +436,8 @@ html.lenis body {
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
   gap: var(--space-10);
 }
-.abt-stack--screens .abt-stack__item {
-  min-height: 85vh;
+.abt-stack__item {
+  min-height: 85svh;
   min-height: 85svh;
   align-content: center;
 }
@@ -563,4 +575,72 @@ html.lenis body {
   .abt-stack__item {
     transform: none;
   }
+}
+
+/* Counters: tabular figures so the count-up never changes the layout. */
+.abt-n__count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ═══ Narrow screens: same film, portrait stage ═══════════════════════════════
+   The hero is centred in the upper part of the stage (GSAP lifts it), its name sits underneath. */
+@media (max-width: 47.99rem) {
+  .abt-m {
+    --w: min(74vw, 40svh);
+    --w: min(74vw, 40dvh);
+  }
+  .abt-n,
+  .abt-n[data-side] {
+    top: 58%;
+    left: 0;
+    right: 0;
+    width: auto;
+    padding-inline: var(--gutter-site);
+    justify-items: center;
+    text-align: center;
+  }
+  .abt-n__rule {
+    width: 6rem;
+    transform-origin: center;
+  }
+  .abt-n__role {
+    font-size: var(--text-base, 1rem);
+  }
+  .abt-n__bio {
+    font-size: 0.9rem;
+    max-width: 28rem;
+  }
+  .abt-n__work {
+    display: none;
+  }
+  .abt-lu {
+    --lineup-gap: 30vw;
+    --portrait: min(74vw, 40dvh);
+    top: calc(50% + var(--portrait) * 0.2);
+    width: 29vw;
+  }
+  .abt-lu__name {
+    font-size: 0.8rem;
+  }
+  .abt-lu__role {
+    font-size: 0.72rem;
+  }
+  .abt-lu[data-focused] {
+    width: 44vw;
+  }
+  .is-final .abt-m[data-focused] .abt-m__frame {
+    transform: scale(1.5);
+  }
+}
+
+/* Per-member accent: first green, second white, third red. Set in CSS (not only inline) because
+   GSAP's cleanup clears inline styles. */
+.abt-cast :is(.abt-m, .abt-n, .abt-ribbon):nth-child(3n + 1) {
+  --rib: var(--about-ribbon-1);
+}
+.abt-cast :is(.abt-m, .abt-n, .abt-ribbon):nth-child(3n + 2) {
+  --rib: var(--pearl-100);
+}
+.abt-cast :is(.abt-m, .abt-n, .abt-ribbon):nth-child(3n + 3) {
+  --rib: var(--about-ribbon-2);
 }

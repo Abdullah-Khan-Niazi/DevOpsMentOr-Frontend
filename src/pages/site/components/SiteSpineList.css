@@ -14,11 +14,8 @@
   bottom: var(--space-4);
   left: 0;
   width: 0.125rem;
-  background-color: color-mix(
-    in srgb,
-    var(--color-accent-500) 30%,
-    transparent
-  ); /* §5.8.2 spine at 30% accent, themes via token */
+  background-color: color-mix(in oklch,
+    var(--color-accent-500) 30%, transparent); /* §5.8.2 spine at 30% accent, themes via token */
 }
 
 /* Individual row, separated by spacing only */

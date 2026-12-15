@@ -3,7 +3,7 @@
 /* globals.css body/html rules that the app-internal shell depends on.        */
 
 .site-root {
-  min-height: 100vh;
+  min-height: 100svh;
   min-height: 100dvh;
   /* Fixed header height; <main> pads by this so content never hides under it. */
   --site-header-height: 4rem;

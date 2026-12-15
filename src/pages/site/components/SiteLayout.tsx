@@ -1,6 +1,7 @@
 import { useContext, type ReactNode } from 'react';
 import { SiteHeader } from './SiteHeader';
 import { SiteFooter } from './SiteFooter';
+import { SkipLink, MAIN_CONTENT_ID } from '@/shared/components/SkipLink';
 import { SiteShellContext } from './siteShellContext';
 import '../styles/site.css';
 
@@ -18,7 +19,9 @@ export function SiteLayout({ children, showFooter = true }: SiteLayoutProps) {
   if (inShell) {
     return (
       <>
-        <main className="site-main">{children}</main>
+        <main id={MAIN_CONTENT_ID} tabIndex={-1} className="site-main">
+          {children}
+        </main>
         {showFooter && <SiteFooter />}
       </>
     );
@@ -26,10 +29,13 @@ export function SiteLayout({ children, showFooter = true }: SiteLayoutProps) {
   return (
     // .site-root: overrides #root overflow:hidden, sets bg-void, sets font-body
     <div className="site-root">
+      <SkipLink />
       <SiteHeader />
 
       {/* Main content, padded below the fixed header */}
-      <main className="site-main">{children}</main>
+      <main id={MAIN_CONTENT_ID} tabIndex={-1} className="site-main">
+        {children}
+      </main>
 
       {showFooter && <SiteFooter />}
     </div>
