@@ -1,4 +1,5 @@
 import type { CourseProgressDto } from '../types';
+import { Truncate } from '@/shared/components';
 import { ProgressBar } from '@/shared/components/ProgressBar';
 
 interface CourseProgressCardProps {
@@ -7,14 +8,15 @@ interface CourseProgressCardProps {
 }
 
 /**
- * SCR-F5-01 widget: course-level completion ring + counts. The ring is a
- * real SVG arc driven by the percentage (stroke-dashoffset), not a static
- * circle, and the same value is repeated via aria-valuenow on the bar.
+ * SCR-F5-01 widget: course-level completion ring + counts, as a flat section (no card).
+ * The ring is a real SVG arc driven by the percentage (stroke-dashoffset), and the same value is
+ * repeated via aria-valuenow on the bar. With no course or no lessons it shows an empty state
+ * instead of "0 of 0 lessons".
  */
 export function CourseProgressCard({ course, isLoading }: CourseProgressCardProps) {
   if (isLoading) {
     return (
-      <div className="space-y-3 rounded-md border border-border bg-card p-5">
+      <div className="space-y-3">
         <div className="h-4 w-1/2 rounded-sm bg-border" />
         <div className="mx-auto h-20 w-20 rounded-full bg-border" />
         <div className="h-2 w-full rounded-sm bg-border" />
@@ -22,13 +24,25 @@ export function CourseProgressCard({ course, isLoading }: CourseProgressCardProp
     );
   }
 
-  const percentage = course?.progressPercentage ?? 0;
+  if (!course || course.totalLessons === 0) {
+    return (
+      <section>
+        <h2 className="text-sm font-semibold text-card-foreground">Course progress</h2>
+        <p className="mt-2 text-sm text-muted">
+          No course assigned yet. Progress appears once a course with lessons is assigned to this
+          cohort.
+        </p>
+      </section>
+    );
+  }
+
+  const percentage = course.progressPercentage;
   const radius = 36;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - percentage / 100);
 
   return (
-    <div className="rounded-md border border-border bg-card p-5">
+    <section>
       <h2 className="text-sm font-semibold text-card-foreground">Course progress</h2>
       <div className="mt-4 flex items-center gap-4">
         <div className="relative h-20 w-20 shrink-0">
@@ -58,18 +72,18 @@ export function CourseProgressCard({ course, isLoading }: CourseProgressCardProp
           </span>
         </div>
         <div className="min-w-0 grow">
-          <p className="truncate text-sm font-medium text-card-foreground">
-            {course?.courseTitle ?? 'DevOps Mentor'}
-          </p>
+          <Truncate as="p" className="text-sm font-medium text-card-foreground">
+            {course.courseTitle}
+          </Truncate>
           <p className="mt-1 text-xs text-muted-foreground">
-            {course?.completedLessonCount ?? 0} of {course?.totalLessons ?? 0} lessons completed
+            {course.completedLessonCount} of {course.totalLessons} lessons completed
           </p>
           <div className="mt-3">
             <ProgressBar value={percentage} label="Course progress" size="sm" />
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 

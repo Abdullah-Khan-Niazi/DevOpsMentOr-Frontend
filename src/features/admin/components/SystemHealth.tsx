@@ -43,7 +43,7 @@ function formatUptime(seconds: number): string {
   const minutes = Math.floor((seconds % 3600) / 60);
   if (days > 0) return `${days}d ${hours}h`;
   if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
+  return minutes > 0 ? `${minutes}m` : 'under 1m';
 }
 
 const pct = (value: number) => `${Math.round(value)}%`;
@@ -107,18 +107,20 @@ export function SystemHealth({
           detail: `${(host.usedMemoryMb / 1024).toFixed(1)} of ${(host.totalMemoryMb / 1024).toFixed(1)} GB`,
         },
         { label: 'API heap', value: `${Math.round(host.heapUsedMb)} MB` },
-        { label: 'Uptime', value: formatUptime(host.uptimeSeconds) },
+        { label: 'Host uptime', value: formatUptime(host.uptimeSeconds) },
       ]
     : [];
 
   const serviceRows: HealthRow[] = [
     ...(telemetry
       ? [
-          {
-            label: 'API success rate',
-            value: pct(telemetry.responseSuccessRate),
-            detail: `${Math.round(telemetry.avgLatencyMs)} ms average latency`,
-          },
+          (telemetry.requestsObserved ?? 1) > 0
+            ? {
+                label: 'API success rate',
+                value: `${telemetry.responseSuccessRate < 100 ? telemetry.responseSuccessRate.toFixed(2) : '100'}%`,
+                detail: `${Math.round(telemetry.avgLatencyMs)} ms median latency, last 24 h`,
+              }
+            : { label: 'API success rate', value: 'No traffic yet', detail: 'Last 24 h' },
         ]
       : []),
     ...(request
@@ -126,7 +128,7 @@ export function SystemHealth({
           {
             label: 'Requests',
             value: `${request.avgRequestsPerMinute.toFixed(1)}/min`,
-            detail: `${request.dailyRequests.toLocaleString()} today`,
+            detail: `${request.hourlyRequests.toLocaleString()} in the last hour`,
           },
         ]
       : []),
@@ -165,7 +167,13 @@ export function SystemHealth({
           value: `${pwnbox.totalActiveCpuCores} cores, ${pwnbox.totalActiveRamGb} GB`,
           detail: `${(pwnbox.consumedRamGb ?? 0).toFixed(2)} GB actually used`,
         },
-        { label: 'Average session', value: `${Math.round(pwnbox.avgDurationMinutes)} min` },
+        {
+          label: 'Average session',
+          value:
+            pwnbox.avgDurationMinutes > 0
+              ? `${Math.round(pwnbox.avgDurationMinutes)} min`
+              : 'No sessions yet',
+        },
         ...(session
           ? [
               {
@@ -186,7 +194,7 @@ export function SystemHealth({
           {status.label}
           {host || telemetry ? (
             <span className="font-normal text-muted">
-              Up {formatUptime(host?.uptimeSeconds || telemetry?.uptimeSeconds || 0)}
+              API up {formatUptime(telemetry?.uptimeSeconds ?? host?.uptimeSeconds ?? 0)}
             </span>
           ) : null}
         </p>

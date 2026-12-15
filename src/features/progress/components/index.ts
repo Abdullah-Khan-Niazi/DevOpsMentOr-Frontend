@@ -5,4 +5,10 @@ export { ModuleBreakdownTable } from './ModuleBreakdownTable';
 export { ModuleProgressList } from './ModuleProgressList';
 export { ModuleProgressSummaryRow } from './ModuleProgressSummaryRow';
 export { RecentActivityFeed } from './RecentActivityFeed';
-export { StudentProgressTable, type SortKey } from './StudentProgressTable';
+export {
+  StudentProgressTable,
+  studentStatus,
+  studentStatusRank,
+  type SortKey,
+  type StudentStatus,
+} from './StudentProgressTable';

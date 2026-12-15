@@ -47,6 +47,7 @@ export interface AchievementDto {
   description: string | null;
   pointsAwarded: number;
   triggerType: string | null;
+  triggerValue?: Record<string, unknown> | null;
   isActive: boolean;
   createdAt: string;
 }

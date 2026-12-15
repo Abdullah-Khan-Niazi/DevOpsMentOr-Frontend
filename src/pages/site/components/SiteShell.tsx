@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import { PageTransitionProvider } from '@/shared/motion/transitions/PageTransitionProvider';
+import { SkipLink } from '@/shared/components/SkipLink';
 import { SiteHeader } from './SiteHeader';
 import { SiteShellContext } from './siteShellContext';
 import '../styles/site.css';
@@ -22,6 +23,7 @@ export function SiteShell() {
     <SiteShellContext.Provider value>
       <PageTransitionProvider>
         <div className="site-root">
+          <SkipLink />
           <SiteHeader />
           <Outlet />
         </div>

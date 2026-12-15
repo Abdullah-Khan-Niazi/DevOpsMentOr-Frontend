@@ -77,11 +77,18 @@ export default function NotFoundPage() {
                     : '';
               return (
                 <p key={i} className={`notfound-line notfound-line--${line.kind}`}>
-                  {line.prompt && <span className="notfound-prompt">{line.prompt} </span>}
-                  <span>{visible}</span>
-                  {!reduced && i === activeLine && !done && (
-                    <span className="notfound-cursor" aria-hidden="true" />
-                  )}
+                  {/* The full line, invisible: reserves its final height so typing never shifts layout. */}
+                  <span className="notfound-line__reserve" aria-hidden="true">
+                    {line.prompt ? `${line.prompt} ` : ''}
+                    {line.text}
+                  </span>
+                  <span className="notfound-line__live">
+                    {line.prompt && <span className="notfound-prompt">{line.prompt} </span>}
+                    <span>{visible}</span>
+                    {!reduced && i === activeLine && !done && (
+                      <span className="notfound-cursor" aria-hidden="true" />
+                    )}
+                  </span>
                 </p>
               );
             })}

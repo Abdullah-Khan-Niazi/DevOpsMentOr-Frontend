@@ -8,6 +8,8 @@ interface OtpInputGroupProps {
   onChange: (value: string) => void;
   length?: number;
   disabled?: boolean;
+  /** A request is in flight: cells stay focusable (no focus loss) but ignore edits. */
+  busy?: boolean;
   autoFocus?: boolean;
   'aria-label'?: string;
 }
@@ -19,6 +21,7 @@ export function OtpInputGroup({
   onChange,
   length = 6,
   disabled = false,
+  busy = false,
   autoFocus = false,
   'aria-label': ariaLabel = 'One-time code',
 }: OtpInputGroupProps) {
@@ -44,6 +47,7 @@ export function OtpInputGroup({
   };
 
   const handleChange = (index: number, raw: string) => {
+    if (busy) return;
     // Strip non-digits; take only the last character typed (handles browsers
     // that fire onChange with the full composited value).
     const digit = raw.replace(/\D/g, '');
@@ -64,6 +68,10 @@ export function OtpInputGroup({
   };
 
   const handleKeyDown = (index: number, event: KeyboardEvent<HTMLInputElement>) => {
+    if (busy && (event.key === 'Backspace' || event.key === 'Delete')) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'Backspace') {
       if (digits[index]) {
         // Clear the current cell first.
@@ -87,6 +95,7 @@ export function OtpInputGroup({
 
   const handlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
     event.preventDefault();
+    if (busy) return;
     const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, length);
     if (!pasted) return;
     onChange(pasted.padEnd(length, '').slice(0, length).trimEnd());
@@ -95,7 +104,12 @@ export function OtpInputGroup({
   };
 
   return (
-    <div className="otp-input-group" role="group" aria-label={ariaLabel}>
+    <div
+      className="otp-input-group"
+      role="group"
+      aria-label={ariaLabel}
+      aria-busy={busy || undefined}
+    >
       {digits.map((digit, index) => (
         <input
           key={index}
@@ -115,6 +129,7 @@ export function OtpInputGroup({
           onKeyDown={(event) => handleKeyDown(index, event)}
           onPaste={handlePaste}
           disabled={disabled}
+          readOnly={busy}
           aria-label={`Digit ${index + 1}`}
           aria-invalid="false"
         />

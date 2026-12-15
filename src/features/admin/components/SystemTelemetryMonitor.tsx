@@ -1,5 +1,12 @@
 import { useState, useMemo, type ReactNode } from 'react';
 import {
+  axisTitle,
+  evenTickInterval,
+  gridWithoutMeasuring,
+  xAxisTick,
+  yAxisTick,
+} from '../analytics/utils/chartAxis';
+import {
   LineChart,
   Line,
   XAxis,
@@ -793,60 +800,43 @@ export function SystemTelemetryMonitor({
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData} margin={{ top: 15, right: 35, left: 15, bottom: 5 }}>
                   <CartesianGrid
+                    {...gridWithoutMeasuring}
+                    yAxisId="left"
                     strokeDasharray="3 3"
                     stroke="var(--color-border-subtle)"
                     vertical={false}
                   />
                   <XAxis
+                    interval={evenTickInterval(chartData.length)}
                     dataKey="time"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={xAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                   />
                   <YAxis
+                    interval={0}
                     yAxisId="left"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={yAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                     domain={[0, 100]}
                     unit="%"
                     allowDecimals={false}
-                    label={{
-                      value: 'Saturation (%)',
-                      angle: -90,
-                      position: 'insideLeft',
-                      offset: 12,
-                      style: {
-                        fill: 'var(--color-text-tertiary)',
-                        fontSize: 10,
-                        fontFamily: 'monospace',
-                        textAnchor: 'middle',
-                      },
-                    }}
+                    label={axisTitle('Saturation (%)', 'left')}
                   />
                   <YAxis
+                    interval={0}
                     yAxisId="right"
                     orientation="right"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={yAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                     domain={[0, 'auto']}
                     allowDecimals={false}
-                    label={{
-                      value: 'Containers / Traffic',
-                      angle: 90,
-                      position: 'insideRight',
-                      offset: 12,
-                      style: {
-                        fill: 'var(--color-text-tertiary)',
-                        fontSize: 10,
-                        fontFamily: 'monospace',
-                        textAnchor: 'middle',
-                      },
-                    }}
+                    label={axisTitle('Containers / Traffic', 'right')}
                   />
                   <Tooltip
                     content={({ active, payload, label }) => {
@@ -888,6 +878,7 @@ export function SystemTelemetryMonitor({
                   />
                   {seriesToggles.overview_cpu && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="left"
                       type="monotone"
                       dataKey="cpuLoadPercent"
@@ -904,6 +895,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.overview_memory && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="left"
                       type="monotone"
                       dataKey="memoryPercent"
@@ -920,6 +912,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.overview_containers && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="right"
                       type="monotone"
                       dataKey="allocatedContainers"
@@ -936,6 +929,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.overview_requests && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="right"
                       type="monotone"
                       dataKey="requestsPerMinute"
@@ -1015,59 +1009,42 @@ export function SystemTelemetryMonitor({
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData} margin={{ top: 15, right: 35, left: 15, bottom: 5 }}>
                   <CartesianGrid
+                    {...gridWithoutMeasuring}
+                    yAxisId="left"
                     strokeDasharray="3 3"
                     stroke="var(--color-border-subtle)"
                     vertical={false}
                   />
                   <XAxis
+                    interval={evenTickInterval(chartData.length)}
                     dataKey="time"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={xAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                   />
                   <YAxis
+                    interval={0}
                     yAxisId="left"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={yAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                     domain={[0, 'auto']}
                     allowDecimals={true}
-                    label={{
-                      value: 'Pods / Alloc (GB & Cores)',
-                      angle: -90,
-                      position: 'insideLeft',
-                      offset: 12,
-                      style: {
-                        fill: 'var(--color-text-tertiary)',
-                        fontSize: 10,
-                        fontFamily: 'monospace',
-                        textAnchor: 'middle',
-                      },
-                    }}
+                    label={axisTitle('Pods / Alloc (GB & Cores)', 'left')}
                   />
                   <YAxis
+                    interval={0}
                     yAxisId="right"
                     orientation="right"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={yAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                     domain={[0, 'auto']}
                     allowDecimals={true}
-                    label={{
-                      value: 'Consumed RAM (MB) / CPU (%)',
-                      angle: 90,
-                      position: 'insideRight',
-                      offset: 12,
-                      style: {
-                        fill: 'var(--color-text-tertiary)',
-                        fontSize: 10,
-                        fontFamily: 'monospace',
-                        textAnchor: 'middle',
-                      },
-                    }}
+                    label={axisTitle('Consumed RAM (MB) / CPU (%)', 'right')}
                   />
                   <Tooltip
                     content={({ active, payload, label }) => {
@@ -1123,6 +1100,7 @@ export function SystemTelemetryMonitor({
                   />
                   {seriesToggles.compute_containers && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="left"
                       type="monotone"
                       dataKey="allocatedContainers"
@@ -1139,6 +1117,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.compute_pending && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="left"
                       type="monotone"
                       dataKey="pendingPods"
@@ -1156,6 +1135,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.compute_ramGb && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="left"
                       type="monotone"
                       dataKey="allocatedRamGb"
@@ -1172,6 +1152,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.compute_consumedRamGb && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="right"
                       type="monotone"
                       dataKey="consumedRamMb"
@@ -1188,6 +1169,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.compute_cores && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="left"
                       type="monotone"
                       dataKey="allocatedCpuCores"
@@ -1204,6 +1186,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.compute_consumedCores && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="right"
                       type="monotone"
                       dataKey="consumedCpuPercent"
@@ -1275,60 +1258,43 @@ export function SystemTelemetryMonitor({
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData} margin={{ top: 15, right: 35, left: 15, bottom: 5 }}>
                   <CartesianGrid
+                    {...gridWithoutMeasuring}
+                    yAxisId="left"
                     strokeDasharray="3 3"
                     stroke="var(--color-border-subtle)"
                     vertical={false}
                   />
                   <XAxis
+                    interval={evenTickInterval(chartData.length)}
                     dataKey="time"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={xAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                   />
                   <YAxis
+                    interval={0}
                     yAxisId="left"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={yAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                     domain={[0, 100]}
                     unit="%"
                     allowDecimals={false}
-                    label={{
-                      value: 'Saturation (%)',
-                      angle: -90,
-                      position: 'insideLeft',
-                      offset: 12,
-                      style: {
-                        fill: 'var(--color-text-tertiary)',
-                        fontSize: 10,
-                        fontFamily: 'monospace',
-                        textAnchor: 'middle',
-                      },
-                    }}
+                    label={axisTitle('Saturation (%)', 'left')}
                   />
                   <YAxis
+                    interval={0}
                     yAxisId="right"
                     orientation="right"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={yAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                     domain={[0, 'auto']}
                     allowDecimals={false}
-                    label={{
-                      value: 'RAM (MB)',
-                      angle: 90,
-                      position: 'insideRight',
-                      offset: 12,
-                      style: {
-                        fill: 'var(--color-text-tertiary)',
-                        fontSize: 10,
-                        fontFamily: 'monospace',
-                        textAnchor: 'middle',
-                      },
-                    }}
+                    label={axisTitle('RAM (MB)', 'right')}
                   />
                   <Tooltip
                     content={({ active, payload, label }) => {
@@ -1368,6 +1334,7 @@ export function SystemTelemetryMonitor({
                   />
                   {seriesToggles.hardware_cpu && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="left"
                       type="monotone"
                       dataKey="cpuLoadPercent"
@@ -1384,6 +1351,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.hardware_cpuMax && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="left"
                       type="monotone"
                       dataKey="cpuMax"
@@ -1401,6 +1369,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.hardware_memory && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="left"
                       type="monotone"
                       dataKey="memoryPercent"
@@ -1417,6 +1386,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.hardware_memMb && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="right"
                       type="monotone"
                       dataKey="memoryUsedMb"
@@ -1433,6 +1403,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.hardware_heapMb && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="right"
                       type="monotone"
                       dataKey="heapUsedMb"
@@ -1497,60 +1468,43 @@ export function SystemTelemetryMonitor({
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData} margin={{ top: 15, right: 35, left: 15, bottom: 5 }}>
                   <CartesianGrid
+                    {...gridWithoutMeasuring}
+                    yAxisId="left"
                     strokeDasharray="3 3"
                     stroke="var(--color-border-subtle)"
                     vertical={false}
                   />
                   <XAxis
+                    interval={evenTickInterval(chartData.length)}
                     dataKey="time"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={xAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                   />
                   <YAxis
+                    interval={0}
                     yAxisId="left"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={yAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                     domain={[0, 100]}
                     unit="%"
                     allowDecimals={false}
-                    label={{
-                      value: 'Cache (%)',
-                      angle: -90,
-                      position: 'insideLeft',
-                      offset: 12,
-                      style: {
-                        fill: 'var(--color-text-tertiary)',
-                        fontSize: 10,
-                        fontFamily: 'monospace',
-                        textAnchor: 'middle',
-                      },
-                    }}
+                    label={axisTitle('Cache (%)', 'left')}
                   />
                   <YAxis
+                    interval={0}
                     yAxisId="right"
                     orientation="right"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={yAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                     domain={[0, 'auto']}
                     allowDecimals={false}
-                    label={{
-                      value: 'Queries & Tokens',
-                      angle: 90,
-                      position: 'insideRight',
-                      offset: 12,
-                      style: {
-                        fill: 'var(--color-text-tertiary)',
-                        fontSize: 10,
-                        fontFamily: 'monospace',
-                        textAnchor: 'middle',
-                      },
-                    }}
+                    label={axisTitle('Queries & Tokens', 'right')}
                   />
                   <Tooltip
                     content={({ active, payload, label }) => {
@@ -1586,6 +1540,7 @@ export function SystemTelemetryMonitor({
                   />
                   {seriesToggles.infra_cacheMem && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="left"
                       type="monotone"
                       dataKey="cacheMemoryPercent"
@@ -1602,6 +1557,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.infra_hitRatio && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="left"
                       type="monotone"
                       dataKey="cacheHitRatio"
@@ -1618,6 +1574,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.infra_dbQueries && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="right"
                       type="monotone"
                       dataKey="dbQueries"
@@ -1634,6 +1591,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.infra_aiTokens && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="right"
                       type="monotone"
                       dataKey="aiTokens"
@@ -1697,59 +1655,42 @@ export function SystemTelemetryMonitor({
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData} margin={{ top: 15, right: 35, left: 15, bottom: 5 }}>
                   <CartesianGrid
+                    {...gridWithoutMeasuring}
+                    yAxisId="left"
                     strokeDasharray="3 3"
                     stroke="var(--color-border-subtle)"
                     vertical={false}
                   />
                   <XAxis
+                    interval={evenTickInterval(chartData.length)}
                     dataKey="time"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={xAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                   />
                   <YAxis
+                    interval={0}
                     yAxisId="left"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={yAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                     domain={[0, 'auto']}
                     allowDecimals={false}
-                    label={{
-                      value: 'Requests / min',
-                      angle: -90,
-                      position: 'insideLeft',
-                      offset: 12,
-                      style: {
-                        fill: 'var(--color-text-tertiary)',
-                        fontSize: 10,
-                        fontFamily: 'monospace',
-                        textAnchor: 'middle',
-                      },
-                    }}
+                    label={axisTitle('Requests / min', 'left')}
                   />
                   <YAxis
+                    interval={0}
                     yAxisId="right"
                     orientation="right"
                     stroke="var(--color-text-tertiary)"
-                    tick={{ fontSize: 10, fontFamily: 'monospace' }}
+                    tick={yAxisTick}
                     tickLine={false}
                     axisLine={{ stroke: 'var(--color-border-default)' }}
                     domain={[0, 'auto']}
                     allowDecimals={false}
-                    label={{
-                      value: 'Learners / Sessions',
-                      angle: 90,
-                      position: 'insideRight',
-                      offset: 12,
-                      style: {
-                        fill: 'var(--color-text-tertiary)',
-                        fontSize: 10,
-                        fontFamily: 'monospace',
-                        textAnchor: 'middle',
-                      },
-                    }}
+                    label={axisTitle('Learners / Sessions', 'right')}
                   />
                   <Tooltip
                     content={({ active, payload, label }) => {
@@ -1791,6 +1732,7 @@ export function SystemTelemetryMonitor({
                   />
                   {seriesToggles.traffic_reqAvg && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="left"
                       type="monotone"
                       dataKey="requestsPerMinute"
@@ -1807,6 +1749,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.traffic_reqMax && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="left"
                       type="monotone"
                       dataKey="requestsMax"
@@ -1824,6 +1767,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.traffic_learners && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="right"
                       type="monotone"
                       dataKey="activeLearners"
@@ -1840,6 +1784,7 @@ export function SystemTelemetryMonitor({
                   )}
                   {seriesToggles.traffic_sessions && (
                     <Line
+                      isAnimationActive={false}
                       yAxisId="right"
                       type="monotone"
                       dataKey="activeSessions"

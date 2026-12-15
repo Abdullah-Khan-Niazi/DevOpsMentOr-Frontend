@@ -1,4 +1,5 @@
 import type { ModuleProgressSummary } from '../types';
+import { Truncate } from '@/shared/components';
 import { ProgressBar } from '@/shared/components/ProgressBar';
 
 interface ModuleProgressListProps {
@@ -35,9 +36,9 @@ export function ModuleProgressList({ modules, isLoading }: ModuleProgressListPro
         {modules.map((module) => (
           <li key={module.moduleId}>
             <div className="mb-1.5 flex items-baseline justify-between gap-3">
-              <span className="truncate text-sm font-medium text-card-foreground">
+              <Truncate className="text-sm font-medium text-card-foreground">
                 {module.moduleTitle}
-              </span>
+              </Truncate>
               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                 {module.completedLessons}/{module.totalLessons}
               </span>

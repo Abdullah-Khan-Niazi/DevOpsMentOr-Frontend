@@ -1,5 +1,6 @@
 import { ROUTES } from '@/shared/constants';
 import type { AuthUser } from '@/features/auth/types';
+import { getDefaultRouteForUser } from '@/features/auth/utils/rbac';
 
 /**
  * Workspace context is derived from the URL, never from localStorage.
@@ -188,4 +189,13 @@ export function hasMultipleWorkspaces(options: {
 }): boolean {
   const destinations = 1 + (options.isStaff && options.hasOrg ? 1 : 0) + (options.hasClass ? 1 : 0);
   return destinations > 1 || options.canCreateOrg || options.canJoinClass;
+}
+
+/** The workspace a user lands in by default; used to pin the shell when the URL is not a real route. */
+export function workspaceForUser(user: AuthUser | null): WorkspaceKind {
+  const home = getDefaultRouteForUser(user);
+  if (home === ROUTES.ADMIN_DASHBOARD) return 'platform';
+  if (home === ROUTES.ORG_DASHBOARD || home === ROUTES.PROFESSOR_DASHBOARD) return 'org';
+  if (home === ROUTES.STUDENT_MY_CLASS) return 'class';
+  return 'personal';
 }

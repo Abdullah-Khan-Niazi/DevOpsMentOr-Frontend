@@ -2,7 +2,10 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { OrgUserListParams } from '../types';
 import { QUERY_KEYS } from '@/shared/constants';
 import { refreshAuthSession } from '@/features/auth/utils/refreshAuthSession';
+import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useOptimisticMutation } from '@/shared/hooks';
 import { orgService, type CreateOrgPayload, type UpdateMyOrgPayload } from '../services';
+import type { MyOrgDto } from '../types';
 
 export function useCreateOrg() {
   const queryClient = useQueryClient();
@@ -21,11 +24,13 @@ export function useCreateOrg() {
 
 /** Multi-org: all active memberships for the signed-in user. */
 export function useMyMemberships(enabled = true) {
+  // The shell mounts above the auth guard: never call the API before there is a session.
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   return useQuery({
     queryKey: QUERY_KEYS.org.memberships,
     queryFn: () => orgService.listMyMemberships(),
     retry: false,
-    enabled,
+    enabled: enabled && isAuthenticated,
   });
 }
 
@@ -47,7 +52,6 @@ export function useSwitchOrg() {
 }
 
 export function useMyOrg(enabled = true) {
-  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: QUERY_KEYS.org.me,
     queryFn: () => orgService.getMyOrg(),
@@ -55,14 +59,20 @@ export function useMyOrg(enabled = true) {
     enabled,
   });
 
-  const update = useMutation({
-    mutationFn: (payload: UpdateMyOrgPayload) => orgService.updateMyOrg(payload),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.me }),
+  // Optimistic: saved values show at once and roll back on failure. The form shows the server
+  // error inline, so the hook's own error toast is off.
+  const update = useOptimisticMutation<UpdateMyOrgPayload, MyOrgDto, MyOrgDto>({
+    mutationFn: (payload) => orgService.updateMyOrg(payload),
+    queryKey: QUERY_KEYS.org.me,
+    apply: (old, payload) => old && { ...old, ...payload },
+    errorMessage: false,
   });
 
-  const setEmailDomain = useMutation({
-    mutationFn: (emailDomain: string | null) => orgService.setEmailDomain(emailDomain),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.org.me }),
+  const setEmailDomain = useOptimisticMutation<string | null, { domain: string | null }, MyOrgDto>({
+    mutationFn: (emailDomain) => orgService.setEmailDomain(emailDomain),
+    queryKey: QUERY_KEYS.org.me,
+    apply: (old, emailDomain) => old && { ...old, emailDomain },
+    errorMessage: false,
   });
 
   return { query, update, setEmailDomain };

@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 import { EmptyState, TabSwitcher } from '@/shared/components';
 import { TELEMETRY_TOKENS, SURFACE_TOKENS } from '@/shared/constants';
+import { evenTickInterval, gridWithoutMeasuring, xAxisTick, yAxisTick } from '../utils/chartAxis';
 import '../styles/analytics-admin.css';
 
 export interface ActivityTrendPoint {
@@ -93,7 +94,7 @@ export function ActivityLineChart({
           type="button"
           aria-pressed={visibleSeries.activeUsers}
           onClick={() => setVisibleSeries((prev) => ({ ...prev, activeUsers: !prev.activeUsers }))}
-          className="state-layer analytics-legend-toggle inline-flex items-center gap-1.5 rounded-sm px-2 py-1 cursor-pointer"
+          className="state-layer analytics-legend-toggle inline-flex items-center gap-1.5 rounded-sm px-2 py-1 cursor-pointer pointer-coarse:min-h-11"
         >
           <span
             className="analytics-legend-toggle__swatch w-2 h-2 rounded-full inline-block shrink-0"
@@ -108,7 +109,7 @@ export function ActivityLineChart({
           type="button"
           aria-pressed={visibleSeries.newSignups}
           onClick={() => setVisibleSeries((prev) => ({ ...prev, newSignups: !prev.newSignups }))}
-          className="state-layer analytics-legend-toggle inline-flex items-center gap-1.5 rounded-sm px-2 py-1 cursor-pointer"
+          className="state-layer analytics-legend-toggle inline-flex items-center gap-1.5 rounded-sm px-2 py-1 cursor-pointer pointer-coarse:min-h-11"
         >
           <span
             className="analytics-legend-toggle__swatch w-2 h-2 rounded-full inline-block shrink-0"
@@ -129,7 +130,7 @@ export function ActivityLineChart({
                 courseCompletions: !prev.courseCompletions,
               }))
             }
-            className="state-layer analytics-legend-toggle inline-flex items-center gap-1.5 rounded-sm px-2 py-1 cursor-pointer"
+            className="state-layer analytics-legend-toggle inline-flex items-center gap-1.5 rounded-sm px-2 py-1 cursor-pointer pointer-coarse:min-h-11"
           >
             <span
               className="analytics-legend-toggle__swatch w-2 h-2 rounded-full inline-block shrink-0"
@@ -148,20 +149,23 @@ export function ActivityLineChart({
           <LineChart data={data} margin={{ top: 10, right: 15, left: -20, bottom: 0 }}>
             {/* LED Matrix Dotted Grid Lines */}
             <CartesianGrid
+              {...gridWithoutMeasuring}
               strokeDasharray="1 3"
               stroke="var(--color-border-subtle)"
               vertical={false}
             />
             <XAxis
+              interval={evenTickInterval(data.length)}
               dataKey="date"
               stroke="var(--color-text-tertiary)"
-              tick={{ fontSize: 10, fontFamily: 'monospace' }}
+              tick={xAxisTick}
               tickLine={false}
               axisLine={{ stroke: 'var(--color-border-default)' }}
             />
             <YAxis
+              interval={0}
               stroke="var(--color-text-tertiary)"
-              tick={{ fontSize: 10, fontFamily: 'monospace' }}
+              tick={yAxisTick}
               tickLine={false}
               axisLine={{ stroke: 'var(--color-border-default)' }}
               domain={[0, Math.ceil(maxVal * 1.15)]}
@@ -201,6 +205,7 @@ export function ActivityLineChart({
 
             {visibleSeries.activeUsers && (
               <Line
+                isAnimationActive={false}
                 type="monotone"
                 dataKey="activeUsers"
                 name="Active Learners"
@@ -223,6 +228,7 @@ export function ActivityLineChart({
 
             {visibleSeries.newSignups && (
               <Line
+                isAnimationActive={false}
                 type="monotone"
                 dataKey="newSignups"
                 name="New Signups"
@@ -246,6 +252,7 @@ export function ActivityLineChart({
             {visibleSeries.courseCompletions &&
               data.some((d) => d.courseCompletions !== undefined) && (
                 <Line
+                  isAnimationActive={false}
                   type="monotone"
                   dataKey="courseCompletions"
                   name="Completions"

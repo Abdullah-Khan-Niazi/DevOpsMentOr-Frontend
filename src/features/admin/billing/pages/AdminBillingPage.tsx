@@ -1,3 +1,4 @@
+import { formatDate, formatDisplayName } from '@/shared/utils';
 import { useState } from 'react';
 import {
   Button,
@@ -25,7 +26,8 @@ import {
   type TabSwitcherItem,
   toast,
 } from '@/shared/components';
-import { useDebounce, useUrlState } from '@/shared/hooks';
+import { ROUTES } from '@/shared/constants';
+import { mutationStatus, useDebounce, useUrlState } from '@/shared/hooks';
 import {
   useAdminBillingOverview,
   useAdminCoupons,
@@ -35,6 +37,8 @@ import {
   useCreateCoupon,
   useRefundOrder,
   useToggleCoupon,
+  useUpdateCoupon,
+  useDeleteCoupon,
 } from '../hooks/useAdminBilling';
 import type { AdminCouponRow, AdminOrderRow, AdminSubscriptionRow, PlanType } from '../types';
 import { getErrorMessage } from '@/shared/services/apiError';
@@ -68,17 +72,6 @@ function formatMoney(value: number, currency: string): string {
   return `${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
 }
 
-function formatDate(iso: string | null): string {
-  if (!iso) {
-    return '-';
-  }
-  return new Date(iso).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
 const PAGE_SIZE = 20;
 
 function userLabel(row: { userEmail: string; userFullName: string | null; userId: number }) {
@@ -100,13 +93,19 @@ interface AdjustDraft {
   isActive: boolean;
 }
 
-function CouponCreateForm({ onClose }: { onClose: () => void }) {
-  const create = useCreateCoupon();
-  const [code, setCode] = useState('');
-  const [discountType, setDiscountType] = useState<'percentage' | 'fixed_amount'>('percentage');
-  const [discountValue, setDiscountValue] = useState('');
-  const [maxUses, setMaxUses] = useState('1');
+function CouponForm({ onClose, coupon }: { onClose: () => void; coupon?: AdminCouponRow }) {
+  const editing = coupon !== undefined;
+  const createCoupon = useCreateCoupon();
+  const updateCoupon = useUpdateCoupon();
+  const create = editing ? updateCoupon : createCoupon;
+  const [code, setCode] = useState(coupon?.code ?? '');
+  const [discountType, setDiscountType] = useState<'percentage' | 'fixed_amount'>(
+    coupon?.discountType ?? 'percentage',
+  );
+  const [discountValue, setDiscountValue] = useState(coupon ? String(coupon.discountValue) : '');
+  const [maxUses, setMaxUses] = useState(coupon ? String(coupon.maxUses) : '1');
   const [expiresAt, setExpiresAt] = useState(() => {
+    if (coupon) return coupon.expiresAt.slice(0, 10);
     const date = new Date();
     date.setDate(date.getDate() + 30);
     return date.toISOString().slice(0, 10);
@@ -134,23 +133,25 @@ function CouponCreateForm({ onClose }: { onClose: () => void }) {
     } else if (discountType === 'percentage' && value > 100) {
       nextErrors.discountValue = 'Percentage must be 100 or less, like 25';
     }
-    if (!expiresAt || new Date(`${expiresAt}T23:59:59.999Z`) <= new Date()) {
+    if (!expiresAt || (!editing && new Date(`${expiresAt}T23:59:59.999Z`) <= new Date())) {
       nextErrors.expiresAt = 'Choose a date after today';
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
-    create.mutate(
-      {
-        code: normalizedCode,
-        discountType,
-        discountValue: value,
-        maxUses: Number.isFinite(max) && max >= 1 ? Math.floor(max) : undefined,
-        expiresAt: new Date(`${expiresAt}T23:59:59.999Z`).toISOString(),
-      },
-      {
-        onSuccess: () => onClose(),
-      },
-    );
+    const fields = {
+      discountType,
+      discountValue: value,
+      maxUses: Number.isFinite(max) && max >= 1 ? Math.floor(max) : undefined,
+      expiresAt: new Date(`${expiresAt}T23:59:59.999Z`).toISOString(),
+    };
+    if (coupon) {
+      updateCoupon.mutate(
+        { couponId: coupon.couponId, payload: fields },
+        { onSuccess: () => onClose() },
+      );
+    } else {
+      createCoupon.mutate({ code: normalizedCode, ...fields }, { onSuccess: () => onClose() });
+    }
   };
 
   return (
@@ -158,6 +159,8 @@ function CouponCreateForm({ onClose }: { onClose: () => void }) {
       <Input
         label="Code"
         value={code}
+        readOnly={editing}
+        hint={editing ? 'The code cannot change once a coupon exists.' : undefined}
         error={errors.code}
         onChange={(e) => {
           setCode(e.target.value);
@@ -199,7 +202,7 @@ function CouponCreateForm({ onClose }: { onClose: () => void }) {
           setExpiresAt(e.target.value);
           setErrors((prev) => ({ ...prev, expiresAt: undefined }));
         }}
-        min={new Date().toISOString().slice(0, 10)}
+        min={editing ? undefined : new Date().toISOString().slice(0, 10)}
       />
       <div className="admin-billing__form-actions">
         <Button variant="ghost" size="sm" onClick={onClose} disabled={create.isPending}>
@@ -209,14 +212,14 @@ function CouponCreateForm({ onClose }: { onClose: () => void }) {
           size="sm"
           onClick={submit}
           status={create.isPending ? 'loading' : 'idle'}
-          statusLabels={{ loading: 'Creating…' }}
+          statusLabels={{ loading: editing ? 'Saving…' : 'Creating…' }}
         >
-          Create
+          {editing ? 'Save' : 'Create'}
         </Button>
       </div>
       {create.isError ? (
         <InlineAlert tone="error">
-          {getErrorMessage(create.error, 'The coupon was not created. Try again.')}
+          {getErrorMessage(create.error, 'The coupon was not saved. Try again.')}
         </InlineAlert>
       ) : null}
     </div>
@@ -259,6 +262,9 @@ export function AdminBillingPage() {
   const failedOrders = useAdminOrders({ page: 1, limit: 1, status: 'failed' });
   const adjust = useAdjustSubscription();
   const toggleCoupon = useToggleCoupon();
+  const deleteCoupon = useDeleteCoupon();
+  const [editingCoupon, setEditingCoupon] = useState<AdminCouponRow | null>(null);
+  const [deletingCoupon, setDeletingCoupon] = useState<AdminCouponRow | null>(null);
   const refund = useRefundOrder();
 
   const active = tab === 'subscriptions' ? subscriptions : tab === 'orders' ? orders : coupons;
@@ -284,7 +290,7 @@ export function AdminBillingPage() {
       hideBelow: 'xl',
       muted: true,
       sortValue: (row) => (row.organizationName ?? '').toLowerCase(),
-      render: (row) => row.organizationName ?? '-',
+      render: (row) => (row.organizationName ? formatDisplayName(row.organizationName) : '-'),
     },
     {
       id: 'autoRenew',
@@ -433,18 +439,38 @@ export function AdminBillingPage() {
           hideLabel
           label={`Active: ${row.code}`}
           checked={row.isActive}
-          disabled={toggleCoupon.isPending}
-          isLoading={toggleCoupon.isPending && toggleCoupon.variables.couponId === row.couponId}
+          status={
+            toggleCoupon.variables?.couponId === row.couponId
+              ? mutationStatus(toggleCoupon)
+              : 'idle'
+          }
           onCheckedChange={(next) =>
-            toggleCoupon.mutate(
-              { couponId: row.couponId, isActive: next },
-              {
-                onError: (error) =>
-                  toast.error(getErrorMessage(error, `${row.code} was not updated. Try again.`)),
-              },
-            )
+            toggleCoupon.mutate({ couponId: row.couponId, isActive: next })
           }
         />
+      ),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      srOnlyHeader: true,
+      align: 'end',
+      nowrap: true,
+      render: (row) => (
+        <div className="flex items-center justify-end gap-1">
+          <IconButton
+            icon="edit"
+            label={`Edit ${row.code}`}
+            onClick={() => setEditingCoupon(row)}
+          />
+          {row.usedCount === 0 ? (
+            <IconButton
+              icon="delete"
+              label={`Delete ${row.code}`}
+              onClick={() => setDeletingCoupon(row)}
+            />
+          ) : null}
+        </div>
       ),
     },
   ];
@@ -525,9 +551,14 @@ export function AdminBillingPage() {
         icon="payments"
         title="Billing"
         actions={
-          <Button variant="primary" size="sm" iconName="plus" onClick={() => setCouponOpen(true)}>
-            New coupon
-          </Button>
+          <>
+            <Button variant="secondary" size="sm" iconName="layers" href={ROUTES.ADMIN_PLANS}>
+              Plans
+            </Button>
+            <Button variant="primary" size="sm" iconName="plus" onClick={() => setCouponOpen(true)}>
+              New coupon
+            </Button>
+          </>
         }
       />
 
@@ -563,19 +594,18 @@ export function AdminBillingPage() {
         ]}
       />
 
-      <TabSwitcher
-        items={TAB_ITEMS}
-        value={tab}
-        onChange={(next) => {
-          setTab(next);
-          setPage(1);
-          resetFilters();
-        }}
-        ariaLabel="Billing sections"
-        idPrefix="billing"
-      />
-
       <DataToolbar>
+        <TabSwitcher
+          items={TAB_ITEMS}
+          value={tab}
+          onChange={(next) => {
+            setTab(next);
+            setPage(1);
+            resetFilters();
+          }}
+          ariaLabel="Billing sections"
+          idPrefix="billing"
+        />
         <SearchInput
           label={
             tab === 'coupons'
@@ -737,9 +767,35 @@ export function AdminBillingPage() {
 
       {couponOpen ? (
         <Drawer open title="New coupon" onClose={() => setCouponOpen(false)}>
-          <CouponCreateForm onClose={() => setCouponOpen(false)} />
+          <CouponForm onClose={() => setCouponOpen(false)} />
         </Drawer>
       ) : null}
+
+      {editingCoupon ? (
+        <Drawer open title={`Edit ${editingCoupon.code}`} onClose={() => setEditingCoupon(null)}>
+          <CouponForm coupon={editingCoupon} onClose={() => setEditingCoupon(null)} />
+        </Drawer>
+      ) : null}
+
+      <ConfirmDialog
+        open={deletingCoupon !== null}
+        tone="danger"
+        title={deletingCoupon ? `Delete ${deletingCoupon.code}?` : 'Delete coupon?'}
+        message="The coupon is removed for good."
+        consequence="Only coupons that were never redeemed can be deleted. To stop using a redeemed coupon, switch it off instead."
+        confirmLabel="Delete coupon"
+        statusLabels={{ loading: 'Deleting…', success: 'Deleted', error: "Couldn't delete" }}
+        onCancel={() => setDeletingCoupon(null)}
+        onConfirm={() =>
+          deleteCoupon.mutateAsync(deletingCoupon?.couponId ?? 0).then(() => {
+            setDeletingCoupon(null);
+            toast.success('Coupon deleted.');
+          })
+        }
+        onError={(error) =>
+          toast.error(getErrorMessage(error, 'The coupon was not deleted. Try again.'))
+        }
+      />
 
       <ConfirmDialog
         open={refunding !== null}

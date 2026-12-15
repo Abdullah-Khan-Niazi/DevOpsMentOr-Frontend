@@ -17,6 +17,7 @@ import { usePortalLauncher } from '../hooks/usePortalLauncher';
 import type { OrgBillingOverview } from '../types';
 import { BillingSections, type BillingSection } from './BillingSections';
 import { OrderHistoryTable } from './OrderHistoryTable';
+import { formatDisplayName, pluralize } from '@/shared/utils';
 import { formatDate, PLAN_LABELS } from './billingFormat';
 
 const INVOICES_PAGE_SIZE = 10;
@@ -140,9 +141,15 @@ export function OrgAdminBilling({
       ? 'warning'
       : 'neutral';
 
+  const renewalDate = plan ? (plan.renewsAt ?? plan.endDate) : null;
+
   const planItems: PropertyItem[] = plan
     ? [
-        { label: 'Organization', icon: 'organization', value: overview.organization.name },
+        {
+          label: 'Organization',
+          icon: 'organization',
+          value: formatDisplayName(overview.organization.name),
+        },
         { label: 'Plan', icon: 'card', value: plan.planName || PLAN_LABELS[plan.planType] },
         {
           label: 'Status',
@@ -154,7 +161,13 @@ export function OrgAdminBilling({
           ? [{ label: 'Renews on', icon: 'calendar' as const, value: formatDate(plan.renewsAt) }]
           : []),
       ]
-    : [{ label: 'Organization', icon: 'organization', value: overview.organization.name }];
+    : [
+        {
+          label: 'Organization',
+          icon: 'organization',
+          value: formatDisplayName(overview.organization.name),
+        },
+      ];
 
   const planPanel = (
     <>
@@ -165,7 +178,7 @@ export function OrgAdminBilling({
           title={overLimit ? 'Seat limit exceeded' : 'Seats are almost full'}
         >
           {overLimit
-            ? `${seats.used} members use ${seats.limit} seats. Premium content is blocked for members until the count is back within the limit.`
+            ? `${pluralize(seats.used, 'member', 'members')} use ${pluralize(seats.limit, 'seat', 'seats')}. Premium content is blocked for members until the count is back within the limit.`
             : `${usedPercent}% of seats are in use. Add seats before inviting more members.`}
         </Callout>
       ) : null}
@@ -173,11 +186,21 @@ export function OrgAdminBilling({
       <StatBlocks
         items={[
           { label: 'Seats used', value: seats.used, tone: seatTone, hint: 'Active members' },
-          { label: 'Seat limit', value: plan ? seats.limit : '-' },
-          { label: 'Available', value: plan ? seats.available : '-' },
+          {
+            label: 'Seat limit',
+            value: plan ? seats.limit : 'Not set',
+            hint: plan ? undefined : 'Free plan',
+            valueStyle: plan ? 'figure' : 'text',
+          },
+          {
+            label: 'Available',
+            value: plan ? seats.available : 'Not set',
+            valueStyle: plan ? 'figure' : 'text',
+          },
           {
             label: plan?.cancelAtPeriodEnd ? 'Ends on' : 'Renews on',
-            value: plan ? formatDate(plan.renewsAt ?? plan.endDate) : '-',
+            value: renewalDate ? formatDate(renewalDate) : 'No renewal date',
+            valueStyle: 'text',
           },
         ]}
       />

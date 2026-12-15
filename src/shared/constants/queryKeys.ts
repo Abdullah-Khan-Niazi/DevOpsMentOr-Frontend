@@ -241,8 +241,8 @@ export const QUERY_KEYS = {
     reviewsPrefix: ['admin', 'moderation', 'reviews'] as const,
     comments: (page: number) => ['admin', 'moderation', 'comments', String(page)] as const,
     commentsPrefix: ['admin', 'moderation', 'comments'] as const,
-    reports: (status: string, page: number) =>
-      ['admin', 'moderation', 'reports', status, String(page)] as const,
+    reports: (status: string, page: number, scope: string = 'platform') =>
+      ['admin', 'moderation', 'reports', status, String(page), scope] as const,
     reportsPrefix: ['admin', 'moderation', 'reports'] as const,
   },
   adminEmailTemplates: {

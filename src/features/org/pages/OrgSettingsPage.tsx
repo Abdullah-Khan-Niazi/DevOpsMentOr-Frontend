@@ -133,7 +133,10 @@ function OrgSettingsForm({
             label: 'Seats and plan',
             icon: 'card',
             value: (
-              <Link to={ROUTES.BILLING} className="font-medium underline underline-offset-2">
+              <Link
+                to={ROUTES.BILLING}
+                className="inline-block py-1 font-medium underline underline-offset-2"
+              >
                 Billing & seats
               </Link>
             ),
@@ -240,8 +243,18 @@ export function OrgSettingsPage() {
     <OrgSettingsForm
       key={query.data.organizationId}
       org={query.data}
-      onSaveWithHelpers={(payload, helpers) => update.mutate(payload, helpers)}
-      onSaveDomain={(domain, helpers) => setEmailDomain.mutate(domain, helpers)}
+      onSaveWithHelpers={(payload, helpers) =>
+        update.mutate(payload, {
+          onSuccess: helpers.onSuccess,
+          onError: (error) => helpers.onError(error as { message?: string }),
+        })
+      }
+      onSaveDomain={(domain, helpers) =>
+        setEmailDomain.mutate(domain, {
+          onSuccess: helpers.onSuccess,
+          onError: (error) => helpers.onError(error as { message?: string }),
+        })
+      }
       savePending={update.isPending}
       domainPending={setEmailDomain.isPending}
     />

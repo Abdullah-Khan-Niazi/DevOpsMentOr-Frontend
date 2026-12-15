@@ -71,6 +71,8 @@ export interface AdjustSubscriptionPayload {
   endDate?: string;
 }
 
+export type UpdateCouponPayload = Partial<Omit<CreateCouponPayload, 'code'>>;
+
 export interface CreateCouponPayload {
   code: string;
   description?: string;
@@ -80,3 +82,48 @@ export interface CreateCouponPayload {
   expiresAt?: string;
   isActive?: boolean;
 }
+
+/** One row of the plan catalog as platform admins see it (the public catalog omits the Stripe ids). */
+export interface AdminPlanRow {
+  planId: number;
+  planType: PlanType;
+  displayName: string;
+  description: string | null;
+  monthlyPriceUsd: number;
+  annualPriceUsd: number;
+  seatLimit: number;
+  features: {
+    premiumLabsAccess: boolean;
+    premiumCoursesAccess: boolean;
+    labTtlHours: number;
+    labExtensionAllowed: boolean;
+    aiMentorAccess: boolean;
+    certificatesIncluded: boolean;
+    downloadableResources: boolean;
+    prioritySupport: boolean;
+  };
+  stripePriceIdMonthly: string | null;
+  stripePriceIdAnnual: string | null;
+  isActive: boolean;
+  isPublic: boolean;
+  sortOrder: number;
+  activeSubscriptions: number;
+  updatedAt: string;
+}
+
+export type UpdatePlanPayload = Partial<
+  Pick<
+    AdminPlanRow,
+    | 'displayName'
+    | 'description'
+    | 'monthlyPriceUsd'
+    | 'annualPriceUsd'
+    | 'seatLimit'
+    | 'stripePriceIdMonthly'
+    | 'stripePriceIdAnnual'
+    | 'isActive'
+    | 'isPublic'
+    | 'sortOrder'
+  > &
+    AdminPlanRow['features']
+>;

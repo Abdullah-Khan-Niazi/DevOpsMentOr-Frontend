@@ -1,4 +1,6 @@
 import { useId, type ButtonHTMLAttributes, type Ref } from 'react';
+import { StatusIcon } from '@/shared/components/StatusIcon';
+import { useStatusDisplay, type ActionStatus } from '@/shared/hooks/useStatusDisplay';
 import { cn } from '@/shared/utils';
 import { FieldError } from './FieldError';
 import './Field.css';
@@ -14,6 +16,8 @@ export interface SwitchProps extends Omit<
   /** Hide the visible label but keep it as the accessible name. */
   hideLabel?: boolean;
   isLoading?: boolean;
+  /** Transient state of the save: the thumb shows a loader (>= 300ms), a drawn check or a cross. Wins over `isLoading`. */
+  status?: ActionStatus;
   /** Announced (screen readers only) while `isLoading`. */
   loadingLabel?: string;
   error?: string;
@@ -28,6 +32,7 @@ export function Switch({
   label,
   hideLabel = false,
   isLoading = false,
+  status,
   loadingLabel = 'Saving…',
   error,
   size = 'md',
@@ -41,7 +46,9 @@ export function Switch({
   const switchId = id ?? generatedId;
   const labelId = `${switchId}-label`;
   const errorId = `${switchId}-error`;
-  const inactive = disabled || isLoading;
+  const display = useStatusDisplay(status ?? (isLoading ? 'loading' : 'idle'));
+  const busy = display === 'loading';
+  const inactive = disabled || busy;
 
   return (
     <div className={cn('inline-flex flex-col gap-1', className)}>
@@ -59,16 +66,23 @@ export function Switch({
           role="switch"
           aria-checked={checked}
           aria-labelledby={label ? labelId : undefined}
-          aria-busy={isLoading || undefined}
+          aria-busy={busy || undefined}
+          aria-disabled={busy || undefined}
+          data-status={display === 'idle' ? undefined : display}
           aria-invalid={Boolean(error) || undefined}
           aria-errormessage={error ? errorId : undefined}
-          disabled={inactive}
+          disabled={disabled}
           className="field-switch__track"
-          onClick={() => onCheckedChange(!checked)}
           {...props}
+          // Busy keeps focus (aria-disabled, not disabled) and ignores the toggle.
+          onClick={() => {
+            if (!busy) onCheckedChange(!checked);
+          }}
         >
           <span className="field-switch__thumb" aria-hidden="true">
-            {isLoading ? <span className="spin-ring" /> : null}
+            {display !== 'idle' ? (
+              <StatusIcon status={display} className="field-switch__status" />
+            ) : null}
           </span>
         </button>
         {label ? (
@@ -82,11 +96,9 @@ export function Switch({
             {label}
           </span>
         ) : null}
-        {isLoading ? (
-          <span className="sr-only" role="status">
-            {loadingLabel}
-          </span>
-        ) : null}
+        <span className="sr-only" role="status" aria-live="polite">
+          {busy ? loadingLabel : ''}
+        </span>
       </span>
       <FieldError id={errorId} message={error} />
     </div>

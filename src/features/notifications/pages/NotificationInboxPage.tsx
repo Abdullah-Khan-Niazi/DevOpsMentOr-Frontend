@@ -4,7 +4,7 @@ import {
   Button,
   EmptyState,
   ErrorState,
-  PageHeader,
+  NotionTitle,
   Pagination,
   toast,
   type ButtonStatus,
@@ -74,8 +74,9 @@ export function NotificationInboxPage() {
   if (isLoading && !data) return <NotificationInboxSkeleton />;
 
   return (
-    <div className="notifications-page">
-      <PageHeader
+    <div className="notifications-page space-y-6">
+      <NotionTitle
+        icon="bell"
         title="Notifications"
         actions={
           <Button
@@ -85,7 +86,7 @@ export function NotificationInboxPage() {
             status={markAllStatus}
             statusLabels={{ loading: 'Marking…', success: 'All read', error: "Couldn't mark" }}
             onStatusSettled={() => setMarkAllStatus('idle')}
-            disabled={isLoading || markAllRead.isPending || (data?.unreadCount ?? 0) === 0}
+            disabled={isLoading || ((data?.unreadCount ?? 0) === 0 && markAllStatus === 'idle')}
           >
             Mark all read
           </Button>

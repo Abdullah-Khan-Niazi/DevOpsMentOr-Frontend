@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/shared/utils';
 import {
   DataTable,
   EmptyState,
@@ -20,9 +21,7 @@ interface InvitationStatusTableProps {
 }
 
 function formatExpiry(iso: string): string {
-  const expiresAt = new Date(iso);
-  if (Number.isNaN(expiresAt.getTime())) return iso;
-  return expiresAt.toLocaleString();
+  return formatDateTime(iso, iso);
 }
 
 export function InvitationStatusTableSkeleton({ rows = 4 }: { rows?: number }) {

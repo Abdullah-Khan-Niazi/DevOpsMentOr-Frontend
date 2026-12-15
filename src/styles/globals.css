@@ -1,10 +1,35 @@
 @import 'tailwindcss';
 
+/* ─── Font fallbacks with metric overrides (no layout shift on font swap) ─────────────────
+   Geist (display=swap) is not available on first paint. `Geist Fallback` is a local system
+   face scaled to Geist's advance widths and vertical metrics (measured: avg advance
+   47.29 vs Arial 46.15 -> size-adjust 102.48%; ascent 101 / descent 30 per 100 -> divided by
+   the size-adjust), so the swap changes glyph shapes but not line breaks or box heights.
+   `JetBrains Mono Fallback` does the same for the mono stack (advance 0.6em on both). */
+@font-face {
+  font-family: 'Geist Fallback';
+  src: local('Arial'), local('Helvetica Neue'), local('Helvetica'), local('Liberation Sans');
+  size-adjust: 102.48%;
+  ascent-override: 98.55%;
+  descent-override: 29.27%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Fallback';
+  src: local('Courier New'), local('Menlo'), local('Liberation Mono');
+  size-adjust: 100%;
+  ascent-override: 102%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
 @theme {
   --font-sans: 'Geist', 'Geist Fallback', system-ui, -apple-system, sans-serif;
   --font-display: 'Geist', 'Geist Fallback', system-ui, -apple-system, sans-serif;
   --font-body: 'Geist', 'Geist Fallback', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
+  --font-mono:
+    'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, 'SFMono-Regular', monospace;
 
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
@@ -54,10 +79,10 @@
   --color-signal: var(--accent-signal);
   --color-success: var(--accent);
   --color-check-success: var(--accent-success);
-  --color-error: #b83232;
+  --color-error: oklch(52.33% 0.171 25.35);
   --color-danger: var(--color-error);
   --color-warning: var(--accent-warn);
-  --color-info: #2a628f;
+  --color-info: oklch(48.04% 0.0935 245.8);
   --color-input: var(--paper-line);
   --color-ring: var(--ink);
 
@@ -72,27 +97,79 @@
   --radius-full: 9999px;
 
   /* Single source of truth for elevation (rem). Legacy :root duplicates removed. */
-  --shadow-xs: 0 0.0625rem 0.125rem rgba(20, 20, 15, 0.04);
+  --shadow-xs: 0 0.0625rem 0.125rem oklch(18.93% 0.0098 107.3 / 4%);
   --shadow-sm:
-    0 0.0625rem 0.1875rem rgba(20, 20, 15, 0.06), 0 0.0625rem 0.125rem rgba(20, 20, 15, 0.04);
+    0 0.0625rem 0.1875rem oklch(18.93% 0.0098 107.3 / 6%),
+    0 0.0625rem 0.125rem oklch(18.93% 0.0098 107.3 / 4%);
   --shadow-md:
-    0 0.25rem 0.375rem -0.0625rem rgba(20, 20, 15, 0.07),
-    0 0.125rem 0.25rem -0.125rem rgba(20, 20, 15, 0.05);
+    0 0.25rem 0.375rem -0.0625rem oklch(18.93% 0.0098 107.3 / 7%),
+    0 0.125rem 0.25rem -0.125rem oklch(18.93% 0.0098 107.3 / 5%);
   --shadow-lg:
-    0 0.625rem 0.9375rem -0.1875rem rgba(20, 20, 15, 0.08),
-    0 0.25rem 0.375rem -0.25rem rgba(20, 20, 15, 0.04);
+    0 0.625rem 0.9375rem -0.1875rem oklch(18.93% 0.0098 107.3 / 8%),
+    0 0.25rem 0.375rem -0.25rem oklch(18.93% 0.0098 107.3 / 4%);
   --shadow-xl:
-    0 1.25rem 1.5625rem -0.3125rem rgba(20, 20, 15, 0.1),
-    0 0.5rem 0.625rem -0.375rem rgba(20, 20, 15, 0.04);
-  --shadow-accent-glow: 0 0 0 0.0625rem var(--ink), 0 0.25rem 0.75rem rgba(20, 20, 15, 0.12);
+    0 1.25rem 1.5625rem -0.3125rem oklch(18.93% 0.0098 107.3 / 10%),
+    0 0.5rem 0.625rem -0.375rem oklch(18.93% 0.0098 107.3 / 4%);
+  --shadow-accent-glow:
+    0 0 0 0.0625rem var(--ink), 0 0.25rem 0.75rem oklch(18.93% 0.0098 107.3 / 12%);
 }
 
-/* Off-scale micro typography used by dense admin surfaces. Declared inline so the
-   generated text-micro / text-caption utilities keep these exact sizes: the legacy
-   unlayered :root --text-caption token (0.75rem) stays untouched for CSS consumers. */
+/* ─── Typography scale: size + paired leading + tracking, one source ──────────────────────
+   Every Tailwind `text-*` utility now carries its own line-height and letter-spacing, so a
+   size never ships without its pair. Leading: UI/small 1.4-1.45, body 1.55, headings 1.3-1.4,
+   display 1.1-1.2. Tracking tightens with size (display -0.02..-0.03em) and stays 0 on body.
+   Minimum UI size is 12px (0.75rem): below that Geist's x-height (0.53em) drops under ~6px. */
+@theme {
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.4;
+  --text-xs--letter-spacing: 0.005em;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-sm--letter-spacing: 0em;
+  --text-base: 1rem;
+  --text-base--line-height: 1.55;
+  --text-base--letter-spacing: 0em;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5;
+  --text-lg--letter-spacing: -0.005em;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.4;
+  --text-xl--letter-spacing: -0.01em;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.3;
+  --text-2xl--letter-spacing: -0.015em;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 1.2;
+  --text-3xl--letter-spacing: -0.02em;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 1.15;
+  --text-4xl--letter-spacing: -0.025em;
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 1.1;
+  --text-5xl--letter-spacing: -0.03em;
+  --text-6xl: 3.75rem;
+  --text-6xl--line-height: 1.1;
+  --text-6xl--letter-spacing: -0.03em;
+  --text-7xl: 4.5rem;
+  --text-7xl--line-height: 1.1;
+  --text-7xl--letter-spacing: -0.03em;
+  --text-8xl: 6rem;
+  --text-8xl--line-height: 1.05;
+  --text-8xl--letter-spacing: -0.03em;
+  --text-9xl: 8rem;
+  --text-9xl--line-height: 1.05;
+  --text-9xl--letter-spacing: -0.03em;
+}
+
+/* Off-scale micro typography used by dense admin surfaces. Declared inline so the generated
+   text-micro / text-caption utilities keep these exact sizes. Both are floored at 12px. */
 @theme inline {
-  --text-micro: 0.625rem;
-  --text-caption: 0.6875rem;
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1.35;
+  --text-micro--letter-spacing: 0.02em;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.4;
+  --text-caption--letter-spacing: 0.01em;
 }
 
 html {
@@ -203,41 +280,59 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Selection: one readable highlight everywhere (light fill, ink text), including on dark surfaces. */
+::selection {
+  background-color: var(--selection-bg);
+  color: var(--selection-fg);
+  -webkit-text-fill-color: var(--selection-fg);
+}
+
 /* ─── Contract v8 Design Tokens (Single Light Theme) ───────────────────────── */
 :root {
   /* ---- Paper / light surfaces ---- */
-  --paper: #faf9f6; /* primary page background: warm off-white, not clinical */
-  --paper-dim: #f1efe9; /* secondary surface, one step down */
-  --paper-line: #e2dfd5; /* hairline borders / dividers on paper */
-  --paper-line-strong: #cec9bd; /* emphasized hairline: hover borders on paper */
+  --paper: oklch(98.2% 0.0041 91.45); /* primary page background: warm off-white, not clinical */
+  --paper-dim: oklch(95.2% 0.0083 91.48); /* secondary surface, one step down */
+  --paper-line: oklch(90.32% 0.0138 92.99); /* hairline borders / dividers on paper */
+  --paper-line-strong: oklch(83.66% 0.0173 88.01); /* emphasized hairline: hover borders on paper */
 
   /* ---- Pearl white: the button/card "white" family, not the page background ---- */
-  --pearl-100: #fdfcfa; /* lightest pearl, near-white but not pure */
-  --pearl-200: #f3f1ec;
-  --pearl-300: #e7e4dc;
+  --pearl-100: oklch(99.13% 0.0029 84.56); /* lightest pearl, near-white but not pure */
+  --pearl-200: oklch(95.83% 0.007 88.64);
+  --pearl-300: oklch(91.9% 0.0112 89.73);
 
   /* ---- Frosted glass surface tokens ---- */
-  --surface-glass: color-mix(in srgb, var(--paper) 72%, transparent);
-  --surface-glass-border: color-mix(in srgb, var(--paper-line) 72%, transparent);
+  --surface-glass: color-mix(in oklch, var(--paper) 72%, transparent);
+  --surface-glass-border: color-mix(in oklch, var(--paper-line) 72%, transparent);
   --blur-glass: blur(1rem) saturate(160%);
 
   /* ---- Ink / pearl black: the primary color family, never pure #000 ---- */
-  --ink: #14140f; /* pearl black: PRIMARY color, replaces the old accent-green role */
-  --ink-soft: #232320; /* secondary ink, one step lighter */
-  --ink-faint: #3a3a35; /* tertiary ink, for de-emphasized dark text/icons */
-  --warp-star: #dbe6ff; /* hyperspace streak tint: cool blue-white, page transition only */
-  --ink-deep: #0c0c09; /* pressed state: deepest step of the ink ramp */
+  --ink: oklch(
+    18.93% 0.0098 107.3
+  ); /* pearl black: PRIMARY color, replaces the old accent-green role */
+  --ink-soft: oklch(25.5% 0.0055 106.78); /* secondary ink, one step lighter */
+  --ink-faint: oklch(34.67% 0.0085 106.83); /* tertiary ink, for de-emphasized dark text/icons */
+  --warp-star: oklch(
+    92.43% 0.0361 266.7
+  ); /* hyperspace streak tint: cool blue-white, page transition only */
+  --ink-deep: oklch(15.31% 0.0063 107.12); /* pressed state: deepest step of the ink ramp */
 
   /* ---- Neutral text scale ---- */
   --text-primary: var(--ink);
-  --text-secondary: #5b5b54;
-  --text-tertiary: #8a897f;
+  --text-secondary: oklch(46.89% 0.011 106.82);
+  --text-tertiary: oklch(
+    49.36% 0.0124 106.85
+  ); /* AA (4.5:1+) on paper, pearl and the pearl-300 and pressed ink-tint fills; the old #8a897f was 3.3:1 */
+  --control-border: oklch(
+    61.09% 0.0163 102.64
+  ); /* form control boundary (input, select, checkbox, switch): 3.5:1+ on paper and pearl (WCAG 1.4.11) */
 
   /* ---- Functional accent: Paper & Ink primary color family ---- */
   --accent: var(--ink); /* ink: primary accent, replaces legacy green role */
-  --accent-signal: #d71921; /* NothingOS red: live signal & pulse dots only */
-  --accent-success: #16a34a; /* green: passed check & objective verification */
-  --accent-warn: #9c5b12; /* muted amber: pending/retry states only */
+  --accent-signal: oklch(56.07% 0.2177 26.79); /* NothingOS red: live signal & pulse dots only */
+  --accent-success: oklch(
+    52.73% 0.1371 150.07
+  ); /* green: passed check & objective verification; AA as text on paper (4.8:1) and under pearl text (5:1); was #16a34a at 3.1:1 */
+  --accent-warn: oklch(53.44% 0.1163 61.78); /* muted amber: pending/retry states only */
   --accent-icon: var(--ink); /* selected icon glyph colour (filled + accent) */
 
   /* ---- Skeleton shimmer: base and sweep highlight (paper family) ---- */
@@ -245,37 +340,38 @@ body {
   --skeleton-highlight: var(--pearl-100); /* lighter than the base so the sweep reads on paper */
 
   /* ---- Danger action ramp (red family, derives from --accent-signal) ---- */
-  --signal-300: #eb343c; /* danger hover highlight */
-  --signal-400: #e02830; /* danger base top */
-  --signal-600: #c9141c; /* danger base bottom */
-  --signal-800: #b81018; /* danger hover bottom */
-  --signal-900: #a60e15; /* danger pressed */
+  --signal-300: oklch(61.56% 0.2175 24.52); /* danger hover highlight */
+  --signal-400: oklch(58.65% 0.2165 25.46); /* danger base top */
+  --signal-600: oklch(53.19% 0.2082 26.97); /* danger base bottom */
+  --signal-800: oklch(49.74% 0.1955 26.99); /* danger hover bottom */
+  --signal-900: oklch(46.12% 0.1808 26.96); /* danger pressed */
 
   /* ---- Telemetry & Observability Design Tokens ---- */
-  --telemetry-host-cpu: #d71921;
-  --telemetry-cpu-max-spike: #fb7185;
-  --telemetry-host-ram: #2563eb;
-  --telemetry-used-ram: #8b5cf6;
-  --telemetry-process-heap: #06b6d4;
-  --telemetry-active-pods: #0d9488;
-  --telemetry-queued-pods: #d97706;
-  --telemetry-allocated-cores: #38bdf8;
-  --telemetry-consumed-ram: #10b981;
-  --telemetry-consumed-cores: #f59e0b;
-  --telemetry-redis-memory: #e11d48;
-  --telemetry-cache-hit-ratio: #0d9488;
-  --telemetry-mysql-queries: #2563eb;
-  --telemetry-ai-tokens: #a855f7;
-  --telemetry-web-requests: #ec4899;
-  --telemetry-active-learners: #0d9488;
-  --telemetry-active-sessions: #a855f7;
-  --telemetry-new-signups: #2563eb;
-  --telemetry-completions: #d97706;
+  --telemetry-host-cpu: oklch(56.07% 0.2177 26.79);
+  --telemetry-cpu-max-spike: oklch(71.92% 0.169 13.43);
+  --telemetry-host-ram: oklch(54.61% 0.2152 262.88);
+  --telemetry-used-ram: oklch(60.56% 0.2189 292.72);
+  --telemetry-process-heap: oklch(71.48% 0.1257 215.22);
+  --telemetry-active-pods: oklch(60.02% 0.1038 184.7);
+  --telemetry-queued-pods: oklch(66.58% 0.1574 58.32);
+  --telemetry-allocated-cores: oklch(75.35% 0.139 232.66);
+  --telemetry-consumed-ram: oklch(69.59% 0.1491 162.48);
+  --telemetry-consumed-cores: oklch(76.86% 0.1647 70.08);
+  --telemetry-redis-memory: oklch(58.58% 0.222 17.58);
+  --telemetry-cache-hit-ratio: oklch(60.02% 0.1038 184.7);
+  --telemetry-mysql-queries: oklch(54.61% 0.2152 262.88);
+  --telemetry-ai-tokens: oklch(62.68% 0.2325 303.9);
+  --telemetry-web-requests: oklch(65.59% 0.2118 354.31);
+  --telemetry-active-learners: oklch(60.02% 0.1038 184.7);
+  --telemetry-active-sessions: oklch(62.68% 0.2325 303.9);
+  --telemetry-new-signups: oklch(54.61% 0.2152 262.88);
+  --telemetry-completions: oklch(66.58% 0.1574 58.32);
 
   /* ---- Fonts ---- */
   --font-display: 'Geist', 'Geist Fallback', system-ui, -apple-system, sans-serif;
   --font-body: 'Geist', 'Geist Fallback', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
+  --font-mono:
+    'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, 'SFMono-Regular', monospace;
 
   /* ---- Radius & elevation: defined once in @theme (rem) ---- */
 
@@ -316,6 +412,28 @@ body {
   --tracking-tight: -0.02em;
   --tracking-normal: 0;
   --tracking-wide: 0.04em;
+  --tracking-display: -0.025em; /* display + h1-h2: optical tightening at large sizes */
+  --tracking-heading: -0.015em; /* h3-h4 / card titles */
+  --tracking-caps: 0.05em; /* uppercase and mono micro-labels: open up small caps (0.04-0.06em) */
+
+  /* Reading measure: body copy never runs wider than this (60-72ch). */
+  --measure: 68ch;
+  --measure-narrow: 52ch; /* empty states, toasts, dialog copy */
+
+  /* Hit areas (WCAG 2.5.8 / 2.5.5): 24px minimum on fine pointers, 44px on coarse. `.hit-area`
+     grows the clickable box with a pseudo-element, so nothing changes visually. */
+  --hit-min: 1.5rem;
+
+  /* Safe areas (notch, home indicator, rounded corners). `viewport-fit=cover` is set in index.html. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  /* Interaction origin (px, viewport space): updated on every pointer / key activation by
+     shared/motion/origin.ts, read by overlays to scale out of the control that opened them. */
+  --origin-x: 50vw;
+  --origin-y: 50vh;
 
   /* Backward compatibility aliases */
   --color-bg-void: var(--paper);
@@ -343,21 +461,25 @@ body {
   --color-text-link: var(--ink);
 
   --color-success: var(--accent);
-  --color-error: #b83232;
+  --color-error: oklch(52.33% 0.171 25.35);
   --color-danger: var(--color-error);
   --color-warning: var(--accent-warn);
-  --color-info: #2a628f;
+  --color-info: oklch(48.04% 0.0935 245.8);
 
   --container-max: 90rem;
   --container-content: 75rem; /* site page content width (homepage section 2) */
   --gutter-site: clamp(1.25rem, 2.5vw, 2rem); /* site page side gutter */
 
   /* About page cast-roll light ribbons: one subtle hue per team member (dark stage only) */
-  --about-ribbon-1: #3fae7a;
-  --about-ribbon-2: #c4504e;
-  --about-ribbon-3: #4f84c7;
+  --about-ribbon-1: oklch(67.39% 0.1276 159.46);
+  --about-ribbon-2: oklch(58.27% 0.1495 23.86);
+  --about-ribbon-3: oklch(60.66% 0.1174 255.06);
   --gutter: clamp(1.5rem, 4vw, 4rem); /* public site side gutter */
-  --gutter-app: clamp(0.75rem, 0.5rem + 1.25vw, 1.75rem); /* signed-in shell: content fills the viewport */
+  --gutter-app: clamp(
+    0.75rem,
+    0.5rem + 1.25vw,
+    1.75rem
+  ); /* signed-in shell: content fills the viewport */
 
   --z-base: 0;
   --z-raised: 10;
@@ -378,9 +500,26 @@ body {
   --z-reveal: 150; /* particle-reveal canvas: above page content, below the top bar */
 
   /* Focus ring (logged-in UI and overlays) */
+  /* The ring is an OUTLINE (2px, 2px offset): it is never transitioned (appears on the same frame as the focus),
+     cannot be overridden by a variant's box-shadow (hover / pressed / disabled elevation), is not clipped by the
+     element's own overflow, and survives forced-colors. Use:
+       outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset);
+     (longhands must be read where they are used so `.surface-dark` can swap the colour). Ink on paper is 17:1;
+     pearl on ink is 17:1; danger red on paper is 5:1+. The box-shadow `--focus-ring*` tokens below remain for legacy
+     feature CSS. */
+  --focus-ring-width: 0.125rem;
+  --focus-ring-offset: 0.125rem;
   --focus-ring-color: var(--ink);
+  --focus-ring-color-danger: var(--signal-600);
   --focus-ring: 0 0 0 0.125rem var(--paper), 0 0 0 0.25rem var(--focus-ring-color);
   --focus-ring-danger: 0 0 0 0.125rem var(--paper), 0 0 0 0.25rem var(--signal-600);
+  /* Dark surfaces (ink fills, terminal bars, dark CTAs): an ink ring vanishes there, so the ring is pearl. */
+  --focus-ring-on-dark: 0 0 0 0.125rem var(--ink-deep), 0 0 0 0.25rem var(--pearl-100);
+  /* Text selection: light highlight + ink text, readable on every surface including ink fills. */
+  --selection-bg: oklch(87.14% 0.0385 251.94);
+  --selection-fg: var(--ink);
+  /* Muted text on dark surfaces (pearl at 72% on ink: 7:1+). */
+  --content-on-dark-muted: color-mix(in oklch, var(--pearl-100) 72%, transparent);
 
   /* Motion */
   --ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
@@ -399,6 +538,15 @@ body {
   --ease-apple: cubic-bezier(0.32, 0.72, 0, 1); /* sheets, drawers, page enter */
   --ease-apple-out: cubic-bezier(0.25, 1, 0.5, 1); /* content reveal */
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Named curves (use these before inventing one): enter = expo-out (fast start, long settle),
+     exit = ease-in (accelerates away, never lingers), move = expo in-out (A -> B on screen). */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-expo: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out-expo: cubic-bezier(0.87, 0, 0.13, 1);
+  --duration-enter: 280ms;
+  --duration-exit: 160ms; /* exits are ~60% of the matching enter */
+  --stagger-cap: 8; /* children beyond this share the last delay (see .stagger) */
 
   /* ═══ Motion system: Material 3 Expressive physics (precomputed springs) ═══════
      spatial  = position / size / shape (may overshoot in the expressive variants)
@@ -729,7 +877,7 @@ body {
   --motion-state: var(--motion-effects-fast-duration) var(--motion-effects-fast); /* state-layer opacity */
   --motion-fade: var(--motion-effects-default-duration) var(--motion-effects-default); /* opacity / fade-through */
   --motion-reveal: var(--motion-effects-slow-duration) var(--motion-effects-slow); /* blur-in, scroll reveal opacity + blur */
-  --motion-reduced: 120ms linear; /* prefers-reduced-motion: short opacity fades only */
+  --motion-reduced: 80ms linear; /* prefers-reduced-motion: short (<=100ms) opacity fades only, no travel */
   --stagger-step: 40ms; /* delay between staggered siblings */
 
   /* ---- Legacy spring aliases (kept so existing call sites keep working) ---- */
@@ -743,7 +891,7 @@ body {
   --duration-micro: 140ms;
   --duration-page: 320ms;
   --duration-drawer: 360ms;
-  --press-scale: 0.96;
+  --press-scale: 0.98; /* pressed scale: subtle, interruptible (spring-back on release) */
   --lift-y: -0.0625rem;
 
   /* ═══ State system (Material 3 state layers) ═══════════════════════════════════
@@ -758,41 +906,41 @@ body {
   --state-selected-hover: 0.14; /* selected + hover */
   --state-selected-focus: 0.16; /* selected + keyboard focus */
   --state-selected-pressed: 0.2; /* selected + pressed */
-  --state-disabled-content: 0.38; /* text / icon alpha when disabled */
+  --state-disabled-content: 0.5; /* text / icon alpha when disabled: keeps disabled labels at 3:1+ on the 12% container */
   --state-disabled-container: 0.12; /* fill / border alpha when disabled */
 
   /* The same steps as ready-made fills, for surfaces that cannot host a ::before
      (inputs, table rows, list rows). Ink on transparent, so they work on any surface. */
-  --surface-hover: color-mix(in srgb, var(--ink) calc(var(--state-hover) * 100%), transparent);
-  --surface-focus: color-mix(in srgb, var(--ink) calc(var(--state-focus) * 100%), transparent);
-  --surface-pressed: color-mix(in srgb, var(--ink) calc(var(--state-pressed) * 100%), transparent);
+  --surface-hover: color-mix(in oklch, var(--ink) calc(var(--state-hover) * 100%), transparent);
+  --surface-focus: color-mix(in oklch, var(--ink) calc(var(--state-focus) * 100%), transparent);
+  --surface-pressed: color-mix(in oklch, var(--ink) calc(var(--state-pressed) * 100%), transparent);
   --surface-selected: color-mix(
-    in srgb,
+    in oklch,
     var(--ink) calc(var(--state-selected) * 100%),
     transparent
   );
   --surface-selected-hover: color-mix(
-    in srgb,
+    in oklch,
     var(--ink) calc(var(--state-selected-hover) * 100%),
     transparent
   );
   --surface-selected-pressed: color-mix(
-    in srgb,
+    in oklch,
     var(--ink) calc(var(--state-selected-pressed) * 100%),
     transparent
   );
   --surface-selected-focus: color-mix(
-    in srgb,
+    in oklch,
     var(--ink) calc(var(--state-selected-focus) * 100%),
     transparent
   );
   --surface-disabled: color-mix(
-    in srgb,
+    in oklch,
     var(--ink) calc(var(--state-disabled-container) * 100%),
     transparent
   );
   --content-disabled: color-mix(
-    in srgb,
+    in oklch,
     var(--ink) calc(var(--state-disabled-content) * 100%),
     transparent
   );
@@ -819,9 +967,23 @@ body {
   /* Focus parity: one ring for every interactive element in the app and overlays. */
   :where(.app-chrome, .overlay-root)
     :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
     border-radius: var(--radius-sm);
+  }
+
+  /* Dark surface scope: descendants use the pearl focus ring (an ink ring is invisible on ink). */
+  .surface-dark,
+  .auth-context,
+  .dash-mentor-card,
+  .tab-switcher--dark,
+  .md-code,
+  .md--inverse,
+  .prc-plan--raised,
+  html[data-site-header-dark] .site-header {
+    --focus-ring: var(--focus-ring-on-dark);
+    --focus-ring-color: var(--pearl-100);
+    --focus-ring-color-danger: var(--pearl-100);
   }
 
   /* Cursor contract: disabled never responds (no hover, no press) and says so; busy says "wait". */
@@ -1016,50 +1178,46 @@ body {
     animation-delay: calc(var(--i, 0) * var(--stagger-step));
   }
 
-  /* Staggered list / grid: put on the parent; each child enters 40ms after the previous.
-     First 12 children are indexed in CSS; set an inline `--i` on a child to override. */
-  .enter-stagger > * {
+  /* ═══ Stagger ═══════════════════════════════════════════════════════════════════
+     `.stagger` (alias `.enter-stagger`) on a list / grid / menu parent: each child rises + fades
+     in, 40ms after the previous (animation-delay = --i * --stagger-step). The index is capped
+     at --stagger-cap (8): later children share the last delay so a page never waits on item 30.
+     Lists with more than 24 children skip the entrance entirely (it would read as lag).
+     Set an inline `--i` on a child to override its position. Reduced motion: 80ms fade, no delay. */
+  :is(.stagger, .enter-stagger) > * {
     animation:
       enter-rise var(--motion-page) backwards,
       fade-in var(--motion-fade) backwards;
     animation-delay: calc(var(--i, 0) * var(--stagger-step));
   }
 
-  .enter-stagger > :nth-child(1) {
+  :is(.stagger, .enter-stagger) > :nth-child(1) {
     --i: 0;
   }
-  .enter-stagger > :nth-child(2) {
+  :is(.stagger, .enter-stagger) > :nth-child(2) {
     --i: 1;
   }
-  .enter-stagger > :nth-child(3) {
+  :is(.stagger, .enter-stagger) > :nth-child(3) {
     --i: 2;
   }
-  .enter-stagger > :nth-child(4) {
+  :is(.stagger, .enter-stagger) > :nth-child(4) {
     --i: 3;
   }
-  .enter-stagger > :nth-child(5) {
+  :is(.stagger, .enter-stagger) > :nth-child(5) {
     --i: 4;
   }
-  .enter-stagger > :nth-child(6) {
+  :is(.stagger, .enter-stagger) > :nth-child(6) {
     --i: 5;
   }
-  .enter-stagger > :nth-child(7) {
+  :is(.stagger, .enter-stagger) > :nth-child(7) {
     --i: 6;
   }
-  .enter-stagger > :nth-child(8) {
+  :is(.stagger, .enter-stagger) > :nth-child(n + 8) {
     --i: 7;
   }
-  .enter-stagger > :nth-child(9) {
-    --i: 8;
-  }
-  .enter-stagger > :nth-child(10) {
-    --i: 9;
-  }
-  .enter-stagger > :nth-child(11) {
-    --i: 10;
-  }
-  .enter-stagger > :nth-child(n + 12) {
-    --i: 11;
+
+  :is(.stagger, .enter-stagger):has(> :nth-child(25)) > * {
+    animation: none;
   }
 
   /* Fade-through (unrelated content swap): outgoing fades quickly, incoming fades and
@@ -1156,38 +1314,26 @@ body {
     translate: 0 0.25rem;
   }
 
-  /* Height animation without measuring. Modern browsers animate `height: auto` through
-     `interpolate-size`; the grid-rows (0fr -> 1fr) technique is the fallback. */
+  /* Height animation without measuring: grid rows 0fr -> 1fr (+ opacity). A transition, so it
+     retargets from the current height when toggled mid-flight (interruptible). The inner box
+     needs `min-height: 0; overflow: hidden`; closed content is also `inert` (Collapsible). */
   .collapsible {
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows var(--motion-expand);
+    opacity: 0;
+    transition:
+      grid-template-rows var(--motion-expand),
+      opacity var(--motion-fade);
   }
 
   .collapsible[data-open='true'] {
     grid-template-rows: 1fr;
+    opacity: 1;
   }
 
   .collapsible > * {
     overflow: hidden;
     min-height: 0;
-  }
-
-  @supports (interpolate-size: allow-keywords) {
-    .collapsible {
-      display: block;
-      height: 0;
-      overflow: clip;
-      opacity: 0;
-      transition:
-        height var(--motion-expand),
-        opacity var(--motion-fade);
-    }
-
-    .collapsible[data-open='true'] {
-      height: auto;
-      opacity: 1;
-    }
   }
 
   /* Skeleton shimmer: a lighter band sweeping across the paper-dim base. */
@@ -1204,10 +1350,6 @@ body {
 
   .flash-new {
     animation: flash-new 1.2s var(--ease-standard) both;
-  }
-
-  .prose-measure {
-    max-width: 72ch;
   }
 
   /* Ring spinner (no SVG): inherits the current text color. */
@@ -1232,7 +1374,7 @@ body {
     visibility: hidden;
     position: absolute;
     left: 50%;
-    top: calc(100% + 0.375rem);
+    top: 100%;
     z-index: var(--z-tooltip);
     padding: 0.3125rem 0.625rem;
     border-radius: var(--radius-sm);
@@ -1243,29 +1385,65 @@ body {
     font-weight: 500;
     line-height: 1.2;
     white-space: nowrap;
-    pointer-events: none;
+    /* Hoverable (WCAG 1.4.13): the pointer can move onto the tooltip without it closing. The
+       transparent top border bridges the gap to the control and is part of the hover area. */
+    pointer-events: auto;
+    border-top: 0.375rem solid transparent;
+    background-clip: padding-box;
     opacity: 0;
     transform: translate(-50%, -0.125rem);
+    transform-origin: 50% 0; /* grows from the control edge it points at */
+    scale: 0.94;
     /* `visibility` flips at the end of the fade-out, so the tooltip exits as well as enters. */
     transition:
       opacity var(--motion-fade),
       transform var(--motion-lift),
+      scale var(--motion-lift),
       visibility var(--motion-fade);
     transition-delay: 0ms;
   }
 
   .has-tooltip[data-tooltip-side='top']::after {
     top: auto;
-    bottom: calc(100% + 0.375rem);
+    bottom: 100%;
+    border-top-width: 0;
+    border-bottom: 0.375rem solid transparent;
     transform: translate(-50%, 0.125rem);
+    transform-origin: 50% 100%;
+  }
+
+  /* Right-aligned tooltip for controls at the right edge of the viewport. */
+  .has-tooltip[data-tooltip-align='end']::after {
+    left: auto;
+    right: 0;
+    transform: translate(0, -0.125rem);
+    transform-origin: 100% 0;
+  }
+
+  .has-tooltip[data-tooltip-align='end'][data-tooltip-side='top']::after {
+    transform: translate(0, 0.125rem);
+    transform-origin: 100% 100%;
+  }
+
+  .has-tooltip[data-tooltip-align='end'][data-tooltip]:hover::after,
+  .has-tooltip[data-tooltip-align='end'][data-tooltip]:focus-visible::after {
+    transform: translate(0, 0);
   }
 
   .has-tooltip[data-tooltip]:hover::after,
   .has-tooltip[data-tooltip]:focus-visible::after {
     visibility: visible;
     opacity: 1;
+    scale: 1;
     transform: translate(-50%, 0);
     transition-delay: 400ms;
+  }
+
+  /* Esc dismissed this tooltip (useTooltipDismiss); it returns on the next hover or focus. */
+  [data-tooltip][data-tooltip-dismissed]::after {
+    visibility: hidden !important;
+    opacity: 0 !important;
+    transition: none !important;
   }
 
   /* ─── Layered Multi-Shade Primary-Ink DevOps Domain Artwork ───────────────── */
@@ -1305,7 +1483,7 @@ body {
   }
 
   .devops-art--tone-2 {
-    background-color: color-mix(in srgb, var(--ink) 86%, var(--pearl-300));
+    background-color: oklch(31.22% 0.0095 103.32); /* ink 86% over pearl-300 */
   }
 
   .devops-art--tone-3 {
@@ -1313,7 +1491,7 @@ body {
   }
 
   .devops-art--tone-4 {
-    background-color: color-mix(in srgb, var(--ink-soft) 78%, var(--paper-line-strong));
+    background-color: oklch(39.93% 0.0083 96.58); /* ink-soft 78% over paper-line-strong */
   }
 
   .devops-art__layer {
@@ -1327,20 +1505,20 @@ body {
     inset: -32% -26% auto auto;
     width: 112%;
     height: 112%;
-    background-color: color-mix(in srgb, var(--ink-faint) 52%, transparent);
+    background-color: color-mix(in oklch, var(--ink-faint) 52%, transparent);
   }
 
   .devops-art__layer--mid {
     inset: auto auto -38% -28%;
     width: 96%;
     height: 96%;
-    background-color: color-mix(in srgb, var(--pearl-100) 11%, transparent);
+    background-color: color-mix(in oklch, var(--pearl-100) 11%, transparent);
   }
 
   .devops-art__layer--inner {
     inset: 14%;
-    border: 0.0625rem dashed color-mix(in srgb, var(--pearl-100) 22%, transparent);
-    background-color: color-mix(in srgb, var(--ink) 28%, transparent);
+    border: 0.0625rem dashed color-mix(in oklch, var(--pearl-100) 22%, transparent);
+    background-color: color-mix(in oklch, var(--ink) 28%, transparent);
   }
 
   .devops-art__glyph {
@@ -1364,7 +1542,7 @@ body {
     width: 1.375rem;
     height: 1.375rem;
     border-radius: var(--radius-full);
-    background-color: color-mix(in srgb, var(--pearl-100) 16%, transparent);
+    background-color: color-mix(in oklch, var(--pearl-100) 16%, transparent);
     color: var(--pearl-200);
   }
 
@@ -1374,6 +1552,386 @@ body {
 
   .motion-lift:hover .devops-art__layer--outer {
     transform: translate(-0.1875rem, 0.1875rem) scale(1.04);
+  }
+}
+
+/* ═══ Design-system foundation (see src/styles/DESIGN-RULES.md) ═══════════════════════════════
+   Global-by-default rules for typography, numerals, wrapping, truncation, hit areas, affordance
+   and layout stability. Kept in cascade layers so Tailwind utilities (`tracking-*`, `text-*`,
+   `leading-*`) still win over any default declared here. */
+@layer base {
+  html {
+    /* Leading: body 1.55 (utilities like text-sm carry their own paired leading). */
+    line-height: var(--leading-normal);
+    font-kerning: normal;
+    font-optical-sizing: auto;
+    font-variant-ligatures: common-ligatures contextual;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* No flash of tap highlight; no 300ms double-tap-zoom delay on controls. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Mono labels are sized to Geist's x-height (0.53em): JetBrains Mono (0.55em) and the Courier
+     fallback would otherwise read larger than the Geist text next to them at the same font-size. */
+  code,
+  kbd,
+  samp,
+  pre,
+  .font-mono {
+    font-size-adjust: 0.53;
+    font-variant-ligatures: none;
+  }
+
+  /* Headings: balanced lines (no one-word widow), tight display tracking, legibility rendering
+     (cheap here: headings are short). `text-*` utilities override tracking per size. */
+  :where(h1, h2) {
+    letter-spacing: var(--tracking-display);
+    text-rendering: optimizeLegibility;
+  }
+  :where(h3, h4, h5, h6) {
+    letter-spacing: var(--tracking-heading);
+    text-rendering: optimizeLegibility;
+  }
+  :where(
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    legend,
+    caption,
+    figcaption,
+    summary,
+    th,
+    label,
+    [role='status'],
+    [role='alert'],
+    [role='tooltip'],
+    [role='tab']
+  ) {
+    text-wrap: balance;
+  }
+  :where(p, li, dd, blockquote) {
+    text-wrap: pretty;
+  }
+
+  /* Small caps / mono labels: open tracking. A tracking-* utility on the element wins. */
+  :where(.uppercase) {
+    letter-spacing: var(--tracking-caps);
+  }
+
+  /* Numerals that change or must align never jitter: table cells, timers, counters. */
+  :where(
+    td,
+    th,
+    time,
+    output,
+    progress,
+    meter,
+    [role='cell'],
+    [role='gridcell'],
+    [role='columnheader'],
+    [role='timer'],
+    [data-numeric]
+  ) {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Affordance: Tailwind 4 preflight leaves buttons on the default cursor. */
+  :where(
+    button,
+    [role='button'],
+    [role='tab'],
+    [role='switch'],
+    [role='menuitem'],
+    summary,
+    select
+  ):not(:disabled, [aria-disabled='true']),
+  :where(
+    label[for],
+    input[type='checkbox'],
+    input[type='radio'],
+    input[type='range'],
+    input[type='file']
+  ):not(:disabled) {
+    cursor: pointer;
+  }
+  :where(
+    a,
+    button,
+    [role='button'],
+    [role='tab'],
+    [role='switch'],
+    input,
+    select,
+    textarea,
+    summary,
+    label
+  ) {
+    touch-action: manipulation;
+  }
+  [data-drag-handle] {
+    cursor: grab;
+    touch-action: none;
+  }
+  [data-drag-handle]:active,
+  [data-dragging='true'] [data-drag-handle] {
+    cursor: grabbing;
+  }
+  /* Read-only is still readable, selectable and focusable (text cursor, no dimming); disabled is not. */
+  :where(input, textarea):read-only:not(
+      :disabled,
+      [type='checkbox'],
+      [type='radio'],
+      [type='range'],
+      [type='file'],
+      [type='button'],
+      [type='submit']
+    ) {
+    cursor: text;
+  }
+
+  /* Inline links in running text are underlined (colour alone is not an affordance, WCAG 1.4.1). */
+  :where(p, li, dd, blockquote, figcaption, td) > a[href]:not([class]),
+  .prose a[href]:not([class]) {
+    text-decoration-line: underline;
+    text-decoration-thickness: 0.06em;
+    text-underline-offset: 0.2em;
+    text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
+    transition: text-decoration-color var(--motion-color);
+  }
+  :where(p, li, dd, blockquote, figcaption, td) > a[href]:not([class]):hover,
+  .prose a[href]:not([class]):hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+@layer components {
+  /* ─── Numerals ─────────────────────────────────────────────────────────────────────────── */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  .tnum-zero {
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+
+  /* ─── Reading text: measure, wrap, hyphenation, hanging punctuation ─────────────────────────
+     `.prose` caps running text at --measure (68ch). Apply to markdown output, descriptions,
+     instructions, legal copy, empty-state copy. `.prose-measure` is the same cap without the rest. */
+  .prose,
+  .prose-measure {
+    max-inline-size: var(--measure);
+    overflow-wrap: break-word;
+  }
+  .prose :where(p, li, dd, blockquote) {
+    text-wrap: pretty;
+    hyphens: auto;
+    hyphenate-limit-chars: 6 3 3;
+  }
+  .prose :where(h1, h2, h3, h4, h5, h6) {
+    text-wrap: balance;
+    hyphens: manual;
+  }
+  .prose :where(code, pre, kbd, samp, a) {
+    hyphens: none;
+  }
+  @supports (hanging-punctuation: first) {
+    .prose :where(p, blockquote, li) {
+      hanging-punctuation: first allow-end last;
+    }
+  }
+  /* Short centred copy (empty states, toasts, dialog lead-ins). */
+  .measure-narrow {
+    max-inline-size: var(--measure-narrow);
+    margin-inline: auto;
+    text-wrap: balance;
+  }
+
+  /* User-generated strings (names, titles, URLs, emails): never overflow the container. */
+  .ugc {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    hyphens: none;
+  }
+
+  /* ─── Truncation (see shared/components/Truncate) ──────────────────────────────────────────
+     `.truncate-line`: one line with an ellipsis; sits in a flex / grid child (min-width: 0).
+     `.clamp`: N lines (--clamp-lines) then an ellipsis. `.mid-ellipsis`: keeps the tail visible
+     (file extension, id suffix, email domain) and shortens the head. */
+  .truncate-line {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .clamp {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--clamp-lines, 3);
+    line-clamp: var(--clamp-lines, 3);
+    min-width: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .clamp[data-expanded='true'] {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+    overflow: visible;
+  }
+  .mid-ellipsis {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+  }
+  .mid-ellipsis__head {
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mid-ellipsis__tail {
+    flex: none;
+  }
+
+  /* ─── Hit areas ───────────────────────────────────────────────────────────────────────────
+     `.hit-area` grows the clickable box to --hit-min (24px fine pointer, 44px coarse) through an
+     invisible ::after, only when the control is smaller than that. No layout or visual change.
+     Use `.hit-area-before` where ::after is taken (tooltips) and ::before is free. */
+  .hit-area,
+  .hit-area-before {
+    position: relative;
+  }
+  .hit-area::after,
+  .hit-area-before::before {
+    content: '';
+    position: absolute;
+    inset: calc(max(0px, (var(--hit-min) - 100%) / 2) * -1);
+    background: transparent;
+    pointer-events: auto;
+  }
+
+  /* ─── Safe areas ──────────────────────────────────────────────────────────────────────────
+     Fixed / sticky surfaces pad by the inset on top of their own spacing. */
+  .safe-pad-top {
+    padding-top: calc(var(--safe-pt-base, 0px) + var(--safe-top));
+  }
+  .safe-pad-bottom {
+    padding-bottom: calc(var(--safe-pb-base, 0px) + var(--safe-bottom));
+  }
+  .safe-pad-x {
+    padding-left: calc(var(--safe-px-base, 0px) + var(--safe-left));
+    padding-right: calc(var(--safe-px-base, 0px) + var(--safe-right));
+  }
+
+  /* ─── Layout stability ────────────────────────────────────────────────────────────────────── */
+  .scroll-stable {
+    scrollbar-gutter: stable;
+  }
+  /* Async media: reserve the box before the bytes arrive. Set --ratio (default 16 / 9). */
+  .media-box {
+    aspect-ratio: var(--ratio, 16 / 9);
+    background: var(--skeleton-base);
+    overflow: hidden;
+  }
+  .media-box > img,
+  .media-box > video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* Reserve the footprint of anything that mounts later (banners, toasts' region, inline status). */
+  .reserve-line {
+    min-height: 1lh;
+  }
+
+  /* ─── Origin-aware scale ──────────────────────────────────────────────────────────────────
+     Overlays grow out of the control that opened them. `useOverlayOrigin` / origin.ts write
+     --origin-x/--origin-y (viewport px); components convert them into a transform-origin. */
+  .origin-from-trigger {
+    transform-origin: var(--origin-local-x, 50%) var(--origin-local-y, 50%);
+  }
+
+  /* ─── Progressive disclosure ──────────────────────────────────────────────────────────────
+     `<details class="disclosure">` animates open / close with ::details-content (interruptible
+     transition; plain show / hide where unsupported). The React `Disclosure` / `Collapsible`
+     components use the grid-rows technique instead. */
+  details.disclosure > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 2.25rem;
+    cursor: pointer;
+    list-style: none;
+    border-radius: var(--radius-sm);
+    user-select: none;
+  }
+  details.disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+  details.disclosure > summary::after {
+    content: '';
+    margin-inline-start: auto;
+    width: 0.5em;
+    height: 0.5em;
+    border-right: 0.125em solid currentColor;
+    border-bottom: 0.125em solid currentColor;
+    rotate: 45deg;
+    translate: 0 -0.15em;
+    transition: rotate var(--motion-icon);
+  }
+  details.disclosure[open] > summary::after {
+    rotate: 225deg;
+    translate: 0 0.1em;
+  }
+  details.disclosure > summary:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+  }
+  @supports selector(::details-content) {
+    details.disclosure::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition:
+        block-size var(--motion-expand),
+        content-visibility var(--motion-expand) allow-discrete;
+    }
+    details.disclosure[open]::details-content {
+      block-size: auto;
+    }
+  }
+}
+
+/* ─── Coarse pointers: 44px hit areas, no hover-only reveals ────────────────────────────────── */
+@media (pointer: coarse) {
+  :root {
+    --hit-min: 2.75rem;
+  }
+}
+
+/* Shared-element + page transitions (useViewTransition). The shell chrome holds still while the
+   page content cross-fades; named elements (view-transition-name) morph between routes. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-effects-fast-duration);
+  animation-timing-function: var(--ease-out-expo);
+}
+::view-transition-group(app-sidebar),
+::view-transition-group(app-topbar) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 1ms !important;
   }
 }
 
@@ -1746,7 +2304,7 @@ body {
   pointer-events: none;
   background: radial-gradient(
     circle at var(--glare-x, 50%) var(--glare-y, 50%),
-    color-mix(in srgb, var(--pearl-100) 55%, transparent),
+    color-mix(in oklch, var(--pearl-100) 55%, transparent),
     transparent 55%
   );
   mix-blend-mode: soft-light;
@@ -1758,14 +2316,14 @@ body {
   position: relative;
   isolation: isolate;
   border-radius: var(--radius-xl);
-  background: color-mix(in srgb, var(--pearl-100) 7%, transparent);
+  background: color-mix(in oklch, var(--pearl-100) 7%, transparent);
   backdrop-filter: blur(1.25rem) saturate(180%);
   -webkit-backdrop-filter: blur(1.25rem) saturate(180%);
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--pearl-100) 22%, transparent),
-    inset 0 -1px 0 color-mix(in srgb, var(--pearl-100) 6%, transparent),
-    inset 0 0 2rem color-mix(in srgb, var(--pearl-100) 5%, transparent),
-    0 1.5rem 3rem color-mix(in srgb, var(--ink-deep) 45%, transparent);
+    inset 0 1px 0 color-mix(in oklch, var(--pearl-100) 22%, transparent),
+    inset 0 -1px 0 color-mix(in oklch, var(--pearl-100) 6%, transparent),
+    inset 0 0 2rem color-mix(in oklch, var(--pearl-100) 5%, transparent),
+    0 1.5rem 3rem color-mix(in oklch, var(--ink-deep) 45%, transparent);
 }
 .glass-liquid::before {
   content: '';
@@ -1776,9 +2334,9 @@ body {
   padding: 1px;
   background: linear-gradient(
     160deg,
-    color-mix(in srgb, var(--pearl-100) 30%, transparent),
-    color-mix(in srgb, var(--pearl-100) 4%, transparent) 45%,
-    color-mix(in srgb, var(--pearl-100) 14%, transparent)
+    color-mix(in oklch, var(--pearl-100) 30%, transparent),
+    color-mix(in oklch, var(--pearl-100) 4%, transparent) 45%,
+    color-mix(in oklch, var(--pearl-100) 14%, transparent)
   );
   mask:
     linear-gradient(#000 0 0) content-box,
@@ -1795,7 +2353,7 @@ body {
   pointer-events: none;
   background: radial-gradient(
     40rem circle at var(--glare-x, 30%) var(--glare-y, 0%),
-    color-mix(in srgb, var(--pearl-100) 10%, transparent),
+    color-mix(in oklch, var(--pearl-100) 10%, transparent),
     transparent 40%
   );
   transition: background-position var(--duration-base) var(--ease-out);
@@ -1829,7 +2387,7 @@ body {
   .motion-pop-in,
   .enter-rise,
   .enter-scale,
-  .enter-stagger > *,
+  :is(.stagger, .enter-stagger) > *,
   .motion-fade-through,
   .motion-axis-x-enter,
   .motion-axis-y-enter,

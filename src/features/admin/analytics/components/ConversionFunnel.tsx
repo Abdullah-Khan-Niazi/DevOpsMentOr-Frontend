@@ -22,11 +22,13 @@ export function ConversionFunnel({ stages }: ConversionFunnelProps) {
             >
               <div className="flex items-center justify-between">
                 <span className="text-micro font-mono text-muted">Step 0{idx + 1}</span>
-                <span className="text-xs font-mono font-bold text-accent">{stage.percentage}%</span>
+                <span className="text-xs font-mono tnum font-bold text-accent">
+                  {stage.percentage}%
+                </span>
               </div>
 
               <div className="my-2">
-                <p className="text-2xl font-bold font-mono tracking-tight text-card-foreground">
+                <p className="text-2xl font-bold font-mono tnum tracking-tight text-card-foreground">
                   {stage.count.toLocaleString()}
                 </p>
                 <p className="text-xs text-muted truncate mt-0.5">{stage.stage}</p>

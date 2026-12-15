@@ -5,9 +5,9 @@ import {
   DatabaseView,
   Icon,
   toast,
-  type ButtonStatus,
   type DatabaseColumn,
 } from '@/shared/components';
+import { mutationStatus } from '@/shared/hooks';
 import {
   usePaymentMethods,
   useRemovePaymentMethod,
@@ -20,7 +20,6 @@ import { failureMessage, formatDate, formatPaymentMethod } from './billingFormat
 /** Set-default / remove actions for one saved payment method (BIL-08/09). */
 function PaymentMethodActions({ method }: { method: PaymentMethodDto }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [defaultStatus, setDefaultStatus] = useState<ButtonStatus>('idle');
   const setDefault = useSetDefaultPaymentMethod();
   const remove = useRemovePaymentMethod();
 
@@ -30,16 +29,13 @@ function PaymentMethodActions({ method }: { method: PaymentMethodDto }) {
         <Button
           variant="ghost"
           size="sm"
-          status={defaultStatus}
+          status={mutationStatus(setDefault)}
           statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
-          onStatusSettled={() => setDefaultStatus('idle')}
-          disabled={remove.isPending}
+          onStatusSettled={() => setDefault.reset()}
           onClick={() => {
-            setDefaultStatus('loading');
+            // Optimistic: the Default marker moves at once and rolls back with this message on failure.
             setDefault.mutate(method.paymentMethodId, {
-              onSuccess: () => setDefaultStatus('success'),
               onError: (err) => {
-                setDefaultStatus('error');
                 toast.error(
                   failureMessage(
                     'This card could not be set as default',
@@ -64,16 +60,15 @@ function PaymentMethodActions({ method }: { method: PaymentMethodDto }) {
         message="It will be removed from your account."
         consequence="Future charges will not use this card. A plan that depends on it may fail to renew."
         confirmLabel="Remove"
-        statusLabels={{ loading: 'Removing…', success: 'Removed', error: "Couldn't remove" }}
         onCancel={() => setConfirmOpen(false)}
-        onConfirm={() =>
-          remove.mutateAsync(method.paymentMethodId).then(() => {
-            setConfirmOpen(false);
-          })
-        }
-        onError={(err) =>
-          toast.error(failureMessage('The card was not removed', err, 'Try again.'))
-        }
+        onConfirm={() => {
+          // Optimistic: the card leaves the list at once; a failure restores it with a toast.
+          setConfirmOpen(false);
+          remove.mutate(method.paymentMethodId, {
+            onError: (err) =>
+              toast.error(failureMessage('The card was not removed', err, 'Try again.')),
+          });
+        }}
       />
     </span>
   );
@@ -91,7 +86,7 @@ export function PaymentMethodsTable() {
       header: 'Method',
       sortValue: (method) => formatPaymentMethod(method),
       render: (method) => (
-        <span className="inline-flex items-center gap-2 font-medium">
+        <span className="tnum inline-flex items-center gap-2 font-medium">
           <Icon name="card" size={18} />
           {formatPaymentMethod(method)}
         </span>
@@ -117,7 +112,7 @@ export function PaymentMethodsTable() {
       header: 'Added',
       hideBelow: 'md',
       sortValue: (method) => new Date(method.createdAt).getTime(),
-      render: (method) => <span className="text-muted">{formatDate(method.createdAt)}</span>,
+      render: (method) => <span className="tnum text-muted">{formatDate(method.createdAt)}</span>,
     },
     {
       id: 'actions',

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type {
   LabMode,
   LabSpecIssue,
+  LabSurface,
   LabSpecV3,
   LabStepCheck,
   LabStepV2,
@@ -238,6 +239,10 @@ export const labStepSchema = z
     hints: z.array(labHintSchema).max(MAX_HINTS, `Use ${MAX_HINTS} hints or fewer.`).default([]),
     points: wholeNumber(0, MAX_STEP_POINTS),
     hintCost: wholeNumber(0, MAX_STEP_POINTS).default(LAB_STEP_DEFAULTS.hintCost),
+    surface: z
+      .enum(['terminal', 'gui', 'both'], { error: 'Choose Terminal, Web UI or Both.' })
+      .optional(),
+    servicePort: wholeNumber(1, 65535).optional(),
     wrongPenalty: wholeNumber(0, MAX_STEP_POINTS).default(LAB_STEP_DEFAULTS.wrongPenalty),
     guessPenalty: wholeNumber(0, MAX_STEP_POINTS).default(LAB_STEP_DEFAULTS.guessPenalty),
   })
@@ -289,6 +294,24 @@ export const labTaskSchema = z
   })
   .strict();
 
+export const labSurfaceSchema = z
+  .object({
+    primary: z
+      .enum(['terminal', 'service'], { error: 'Choose the view that opens first.' })
+      .default('terminal'),
+    servicePort: wholeNumber(1, 65535).optional(),
+  })
+  .strict()
+  .superRefine((surface, ctx) => {
+    if (surface.primary === 'service' && surface.servicePort === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['servicePort'],
+        message: 'Choose the web service port that opens first.',
+      });
+    }
+  });
+
 export const labSpecSchema = z
   .object({
     version: z.literal(3, { error: 'The spec version must be 3.' }),
@@ -310,6 +333,7 @@ export const labSpecSchema = z
     completionBonus: wholeNumber(0, MAX_COMPLETION_BONUS).default(
       LAB_STEP_DEFAULTS.completionBonus,
     ),
+    surface: labSurfaceSchema.optional(),
     tasks: z
       .array(labTaskSchema)
       .min(1, 'Add at least one task.')
@@ -336,6 +360,23 @@ export const labSpecSchema = z
         message: `A lab can have at most ${MAX_STEPS} steps in total.`,
       });
     }
+    spec.tasks.forEach((task, taskIndex) =>
+      task.steps.forEach((step, stepIndex) => {
+        const needsPort = step.surface === 'gui' || step.surface === 'both';
+        if (
+          needsPort &&
+          step.servicePort === undefined &&
+          spec.surface?.servicePort === undefined
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['tasks', taskIndex, 'steps', stepIndex, 'servicePort'],
+            message:
+              'Web UI steps need a service port: set one on the step or on the lab environment view.',
+          });
+        }
+      }),
+    );
     if (spec.scenario.verifyBrokenFirst && spec.mode !== 'break_fix') {
       ctx.addIssue({
         code: 'custom',
@@ -388,6 +429,8 @@ export interface SpecDraft {
   mode: LabMode;
   scenario: LabSpecV3['scenario'];
   completionBonus: number;
+  /** Environment view; null = terminal first (the field is left out of the saved spec). */
+  surface: LabSurface | null;
   tasks: TaskDraft[];
 }
 
@@ -475,6 +518,7 @@ export interface SpecInput {
   mode?: LabMode;
   scenario?: Partial<LabSpecV3['scenario']>;
   completionBonus?: number;
+  surface?: LabSurface;
   tasks: Array<Partial<Omit<LabTaskV3, 'steps'>> & { steps?: LabStepV2[] }>;
 }
 
@@ -489,6 +533,7 @@ export function specToDraft(spec: SpecInput, autoId = false): SpecDraft {
       verifyBrokenFirst: mode === 'break_fix' && spec.scenario?.verifyBrokenFirst === true,
     },
     completionBonus: spec.completionBonus ?? LAB_STEP_DEFAULTS.completionBonus,
+    surface: spec.surface ?? null,
     tasks: spec.tasks.map((task) => ({
       key: createTaskKey(),
       autoId,
@@ -511,6 +556,7 @@ export function draftToSpec(draft: SpecDraft): LabSpecV3 {
     mode: draft.mode,
     scenario: draft.scenario,
     completionBonus: draft.completionBonus,
+    ...(draft.surface ? { surface: draft.surface } : {}),
     tasks: draft.tasks.map((task) => ({
       id: task.id,
       title: task.title,

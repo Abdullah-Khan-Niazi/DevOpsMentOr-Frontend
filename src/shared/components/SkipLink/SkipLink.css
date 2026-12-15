@@ -1,0 +1,40 @@
+/* Hidden off-screen until focused; then a pearl-on-ink chip at the top-left, above every shell layer. */
+.skip-link {
+  position: fixed;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: calc(var(--z-transition) + 1);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  background-color: var(--pearl-100);
+  color: var(--ink);
+  border: 0.125rem solid var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-body-s);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: none;
+  /* Ink border reads on light pages; the pearl halo separates the chip from dark headers. */
+  box-shadow:
+    0 0 0 0.25rem var(--pearl-100),
+    0 0 0 0.375rem var(--ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skip-link {
+    transition: transform var(--duration-fast) var(--ease-standard);
+  }
+}
+
+/* The skip target takes programmatic focus only: no ring around the whole page area. */
+#main-content:focus,
+#main-content:focus-visible {
+  outline: none;
+  box-shadow: none;
+}

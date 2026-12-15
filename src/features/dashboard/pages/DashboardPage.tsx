@@ -9,10 +9,11 @@ import {
   ProgressBar,
   TabSwitcher,
   type TabSwitcherItem,
+  Truncate,
 } from '@/shared/components';
 import { Icon, type IconName } from '@/shared/components/Icon';
 import { ROUTES } from '@/shared/constants';
-import { cn, formatDuration, formatNumber, pluralize } from '@/shared/utils';
+import { cn, formatDisplayName, formatDuration, formatNumber, pluralize } from '@/shared/utils';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { AnimatedNumber } from '@/features/achievements/components/AnimatedNumber';
 import { useGamificationProfile } from '@/features/achievements/hooks/useGamification';
@@ -218,8 +219,12 @@ function ClassCard({
       <div className="flex min-w-0 items-center gap-3">
         <Icon name="my-class" size={18} className="shrink-0 text-card-foreground" />
         <div className="min-w-0">
-          <p className="truncate text-sm font-bold text-card-foreground">{className}</p>
-          <p className="truncate text-xs text-muted">{organizationName}</p>
+          <Truncate as="p" className="text-sm font-bold text-card-foreground">
+            {className}
+          </Truncate>
+          <Truncate as="p" className="text-xs text-muted">
+            {formatDisplayName(organizationName)}
+          </Truncate>
         </div>
       </div>
       <Button variant="secondary" size="sm" href={ROUTES.STUDENT_MY_CLASS}>
@@ -280,17 +285,20 @@ function ContinueSection({
             <DevOpsDomainArt title={pointer.moduleTitle} variant="hero" />
 
             <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:pr-24">
-              <h3 className="line-clamp-2 text-xl font-bold tracking-tight text-card-foreground">
+              <h3
+                className="line-clamp-2 text-xl font-bold tracking-tight text-card-foreground"
+                title={pointer.lessonTitle}
+              >
                 {pointer.lessonTitle}
               </h3>
               <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
                 <Icon name="module" size={14} className="shrink-0" />
-                <span className="truncate">{pointer.moduleTitle}</span>
+                <Truncate>{pointer.moduleTitle}</Truncate>
               </p>
               <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
                 <div className="min-w-[11rem] max-w-xs flex-1 space-y-1.5">
                   <p className="font-mono text-xs tabular-nums text-muted">
-                    {pointer.progressPct}% completed
+                    {pointer.progressPct}% of course completed
                   </p>
                   <ProgressBar value={pointer.progressPct} label="Continue learning progress" />
                 </div>
@@ -339,7 +347,10 @@ function ContinueSection({
             />
 
             <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:pr-24">
-              <h3 className="line-clamp-2 text-xl font-bold tracking-tight text-card-foreground">
+              <h3
+                className="line-clamp-2 text-xl font-bold tracking-tight text-card-foreground"
+                title={starterCourse.title}
+              >
                 {starterCourse.title}
               </h3>
               <p className="flex flex-wrap items-center gap-3 font-mono text-xs text-muted">
@@ -482,7 +493,10 @@ function CoursesSection() {
                 <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
                   <div className="space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
-                      <h4 className="line-clamp-2 text-base font-bold leading-snug tracking-tight text-card-foreground">
+                      <h4
+                        className="line-clamp-2 text-base font-bold leading-snug tracking-tight text-card-foreground"
+                        title={course.title}
+                      >
                         {course.title}
                       </h4>
                       {course.isCompleted ? (
@@ -495,7 +509,7 @@ function CoursesSection() {
                         />
                       ) : null}
                     </div>
-                    <p className="inline-flex items-center gap-1.5 font-mono text-xs text-muted">
+                    <p className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums text-muted">
                       <span>{course.difficultyName ?? 'Core'}</span>
                       {hours ? <span>· {hours}</span> : null}
                     </p>
@@ -570,10 +584,14 @@ function StreakCard() {
         <>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h3 className={SECTION_TITLE_CLASS}>You&apos;re on a</h3>
+              <h3 className={SECTION_TITLE_CLASS}>
+                {streakDays === 0 ? 'No streak yet' : 'You\u2019re on a'}
+              </h3>
               {streakDays !== null ? (
                 <div className="text-xl font-bold tracking-tight text-card-foreground">
-                  {pluralize(streakDays, 'day', 'days')} streak
+                  {streakDays === 0
+                    ? 'Learn today to start one'
+                    : `${pluralize(streakDays, 'day', 'days')} streak`}
                 </div>
               ) : null}
             </div>
@@ -619,9 +637,9 @@ function StreakCard() {
               {activeCourses.map((course) => (
                 <div key={course.courseId} className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="truncate font-semibold text-card-foreground">
+                    <Truncate className="font-semibold text-card-foreground">
                       {course.courseTitle}
-                    </span>
+                    </Truncate>
                     <span className="shrink-0 font-mono tabular-nums text-muted">
                       {course.progressPercentage}%
                     </span>
@@ -639,7 +657,7 @@ function StreakCard() {
           <div>
             <Link
               to={ROUTES.ACHIEVEMENTS}
-              className="state-layer press-squish -mx-2 inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-semibold text-card-foreground hover:underline"
+              className="state-layer hit-area press-squish -mx-2 inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-semibold text-card-foreground hover:underline"
             >
               <span>View more details</span>
               <Icon name="arrow-right" size={14} />
@@ -680,7 +698,7 @@ function MentorOrbCard({ onOpen, isOpen }: { onOpen: () => void; isOpen: boolean
 
       <button
         type="button"
-        className="dash-mentor-card__cta state-layer press-squish"
+        className="dash-mentor-card__cta state-layer hit-area press-squish"
         onClick={onOpen}
       >
         <span>Ask AI Mentor</span>
@@ -768,11 +786,17 @@ export default function DashboardPage() {
       <EmptyState
         icon="lock"
         title="Nothing to show yet"
-        message="Sign in with a learner account to see your progress."
+        message="Upgrade to a learner account to see your progress."
         action={
-          <Button variant="secondary" href={user ? ROUTES.LEARN : ROUTES.LOGIN}>
-            {user ? 'Browse courses' : 'Sign in'}
-          </Button>
+          user?.roles?.includes('guest') ? (
+            <Button variant="primary" href={ROUTES.BILLING}>
+              Upgrade
+            </Button>
+          ) : (
+            <Button variant="secondary" href={user ? ROUTES.LEARN : ROUTES.LOGIN}>
+              {user ? 'Browse courses' : 'Sign in'}
+            </Button>
+          )
         }
       />
     </NotionPage>

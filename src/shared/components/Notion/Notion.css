@@ -7,6 +7,8 @@
   width: 100%;
   min-width: 0;
   padding-block: 0 var(--space-12);
+  /* Rows hug their content: a short page must not stretch its rows (and a tab switcher) to fill the viewport. */
+  align-content: start;
 }
 .notion-page[data-rail='true'] {
   grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
@@ -24,6 +26,12 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
   min-width: 0;
+  align-content: start;
+}
+/* A tab bar or toolbar right under the title sits close to it (space-4), not a full section gap. */
+.notion-page__main > .notion-title + :is(.tab-switcher, .data-toolbar),
+.notion-page > .notion-title + :is(.tab-switcher, .data-toolbar) {
+  margin-block-start: calc(var(--space-4) - var(--space-8));
 }
 .notion-page__rail {
   display: grid;
@@ -51,6 +59,14 @@
   align-items: center;
   gap: var(--space-3);
 }
+/* Icon and title never separate: only the title text wraps, so a long title stays beside its icon. */
+.notion-title__lead {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
 .notion-title__icon {
   display: inline-flex;
   flex-shrink: 0;
@@ -65,6 +81,8 @@
 }
 .notion-title__heading {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--text-display-m);
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -221,6 +239,12 @@
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
+.notion-stat__value--text {
+  font-size: var(--text-heading-m);
+  line-height: 1.25;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
 .notion-stat__caption {
   font-size: var(--text-body-s);
   color: var(--text-secondary);
@@ -266,12 +290,12 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font: inherit;
   font-size: var(--text-body-s);
   text-align: start;
   cursor: pointer;
-  opacity: 0.6;
+  opacity: 0.9; /* quiet until the section is hovered, but still AA (was .6 of tertiary = 1.9:1) */
   transition:
     opacity var(--motion-state),
     background-color var(--motion-state),
@@ -284,6 +308,11 @@
 .notion-add:hover {
   background: var(--paper-dim);
   color: var(--text-primary);
+}
+@media (pointer: coarse) {
+  .notion-add {
+    min-height: 2.75rem; /* touch target */
+  }
 }
 .notion-add:disabled,
 .notion-add[aria-busy='true'] {
@@ -390,4 +419,10 @@ button.notion-list__item:hover {
 .notion-skeleton {
   display: grid;
   gap: var(--space-3);
+}
+
+/* Reading measure for the one allowed line of copy under a title. */
+.notion-title__description {
+  max-inline-size: var(--measure);
+  text-wrap: pretty;
 }

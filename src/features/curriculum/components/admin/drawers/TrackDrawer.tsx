@@ -22,6 +22,7 @@ import {
   Switch,
   Textarea,
 } from '@/shared/components';
+import { pluralize } from '@/shared/utils';
 import { usePermission } from '@/shared/hooks';
 import {
   getErrorMessage,
@@ -340,7 +341,7 @@ export function TrackDrawer({ open, mode, id, onClose, onCreated }: TrackDrawerP
             {track ? (
               <p className="inline-flex items-center gap-2 text-sm text-muted">
                 <Icon name="lab" size={16} />
-                <span>{track.totalLabs} labs in this track</span>
+                <span>{pluralize(track.totalLabs, 'lab', 'labs')} in this track</span>
               </p>
             ) : null}
           </section>

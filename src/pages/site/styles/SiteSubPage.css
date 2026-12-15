@@ -31,6 +31,7 @@
 
 /* ─── Body-text link — §6.5 underline draws in from left ──────────────────── */
 .ssp-text-link {
+  position: relative;
   color: var(--color-text-link);
   text-decoration: none;
   font-weight: 500;
@@ -41,6 +42,13 @@
   transition:
     color var(--motion-color),
     background-size var(--motion-lift);
+}
+
+/* Touch target: 24px fine pointer, 44px coarse, without a visual change. */
+.ssp-text-link::after {
+  content: '';
+  position: absolute;
+  inset: calc(max(0px, (var(--hit-min) - 100%) / 2) * -1);
 }
 
 .ssp-text-link:hover {

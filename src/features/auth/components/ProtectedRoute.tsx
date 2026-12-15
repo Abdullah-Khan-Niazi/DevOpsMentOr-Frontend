@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { DashboardSkeleton } from '@/shared/components/Skeleton';
-import { ROUTES } from '@/shared/constants';
+import { loginRedirectUrl } from '@/shared/guards/accessAreas';
 import { useAuthReady } from '../hooks/useAuthBootstrap';
 import { useAuthStore } from '../stores/authStore';
 
@@ -15,7 +15,13 @@ export function ProtectedRoute() {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to={ROUTES.LOGIN} replace state={{ from: location }} />;
+    return (
+      <Navigate
+        to={loginRedirectUrl(location.pathname, location.search)}
+        replace
+        state={{ from: location }}
+      />
+    );
   }
 
   return <Outlet />;

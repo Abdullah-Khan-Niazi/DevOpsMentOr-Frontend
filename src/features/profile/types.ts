@@ -124,6 +124,7 @@ export type SkillCategory =
   | 'mobile'
   | 'cloud'
   | 'ai_ml'
-  | 'governance';
+  | 'governance'
+  | 'automation';
 
 export type ProficiencyLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';

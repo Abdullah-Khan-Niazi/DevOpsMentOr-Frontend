@@ -1,7 +1,8 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/shared/constants';
+import { useOptimisticMutation } from '@/shared/hooks';
 import { operationsService } from '../services';
-import type { EventDto } from '../types';
+import type { EventDto, EventListDto, EventRegistrationStatus } from '../types';
 
 export function useEvents(page = 1, upcomingOnly = true) {
   return useQuery({
@@ -13,19 +14,43 @@ export function useEvents(page = 1, upcomingOnly = true) {
   });
 }
 
-export function useRegisterEvent() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (eventId: number) => operationsService.register(eventId),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.events.listPrefix }),
+/** Optimistic list patch for one event: every other row keeps its reference. */
+function patchEvent(old: EventListDto | undefined, eventId: number, patch: Partial<EventDto>) {
+  return old
+    ? {
+        ...old,
+        data: old.data.map((event) => (event.eventId === eventId ? { ...event, ...patch } : event)),
+      }
+    : old;
+}
+
+/**
+ * Register for an event. The row flips to "registered" (or "waitlisted" when the event is full)
+ * at once; a failed request restores it. `page` / `upcomingOnly` pick the visible list cache.
+ */
+export function useRegisterEvent(page = 1, upcomingOnly = true) {
+  return useOptimisticMutation<number, { status: 'registered' | 'waitlisted' }, EventListDto>({
+    mutationFn: (eventId) => operationsService.register(eventId),
+    queryKey: QUERY_KEYS.events.list(page, upcomingOnly),
+    apply: (old, eventId) => {
+      const target = old?.data.find((event) => event.eventId === eventId);
+      const status: EventRegistrationStatus = target?.isFull ? 'waitlisted' : 'registered';
+      return patchEvent(old, eventId, { registrationStatus: status, isRegistered: true });
+    },
+    invalidate: [QUERY_KEYS.events.listPrefix],
+    errorMessage: false,
   });
 }
 
-export function useCancelRegistration() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (eventId: number) => operationsService.cancelRegistration(eventId),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.events.listPrefix }),
+/** Cancel a registration: the row reverts to "Register" at once and is restored on failure. */
+export function useCancelRegistration(page = 1, upcomingOnly = true) {
+  return useOptimisticMutation<number, unknown, EventListDto>({
+    mutationFn: (eventId) => operationsService.cancelRegistration(eventId),
+    queryKey: QUERY_KEYS.events.list(page, upcomingOnly),
+    apply: (old, eventId) =>
+      patchEvent(old, eventId, { registrationStatus: null, isRegistered: false }),
+    invalidate: [QUERY_KEYS.events.listPrefix],
+    errorMessage: false,
   });
 }
 

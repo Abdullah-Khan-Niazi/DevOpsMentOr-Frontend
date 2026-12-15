@@ -4,10 +4,12 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type SyntheticEvent,
   type ReactNode,
 } from 'react';
 import { Icon, type IconName } from '@/shared/components/Icon';
 import { cn } from '@/shared/utils';
+import { useScrollEdges } from './useScrollEdges';
 import './TabSwitcher.css';
 
 export interface TabSwitcherItem<T extends string> {
@@ -91,7 +93,22 @@ export function TabSwitcher<T extends string>({
     return undefined;
   }, [thumb, ready]);
 
+  // Narrow screens: the bar scrolls sideways, fades the clipped edges and keeps the selection visible.
+  useScrollEdges(listRef, {
+    itemsKey: items.map((item) => item.id).join('|'),
+    activeSelector: `[data-tab-id="${CSS.escape(value)}"]`,
+  });
+
   const enabled = items.filter((item) => !item.disabled);
+
+  // Long labels are truncated by CSS; give them a native tooltip only when they actually are.
+  function syncTruncationTitle(event: SyntheticEvent<HTMLButtonElement>, item: TabSwitcherItem<T>) {
+    if (item.title) return;
+    const button = event.currentTarget;
+    const label = button.querySelector<HTMLElement>('.tab-switcher__label');
+    if (label && label.scrollWidth > label.clientWidth + 1) button.title = item.label;
+    else button.removeAttribute('title');
+  }
 
   function focusAndSelect(next: TabSwitcherItem<T> | undefined) {
     if (!next) return;
@@ -159,6 +176,8 @@ export function TabSwitcher<T extends string>({
             tabIndex={item.id === focusableId ? 0 : -1}
             disabled={item.disabled}
             title={item.title}
+            onPointerEnter={(event) => syncTruncationTitle(event, item)}
+            onFocus={(event) => syncTruncationTitle(event, item)}
             className={cn(
               'tab-switcher__tab',
               'state-layer',
@@ -171,7 +190,7 @@ export function TabSwitcher<T extends string>({
             {item.icon ? (
               <Icon name={item.icon} size={size === 'md' ? 18 : 16} selected={active} />
             ) : null}
-            <span>{item.label}</span>
+            <span className="tab-switcher__label">{item.label}</span>
           </button>
         );
       })}

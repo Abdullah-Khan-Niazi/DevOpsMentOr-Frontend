@@ -1,10 +1,24 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Drawer, ErrorState, Select, toast } from '@/shared/components';
-import { ROUTES } from '@/shared/constants';
+import {
+  Button,
+  Drawer,
+  ErrorState,
+  MiddleEllipsis,
+  PropertyList,
+  Select,
+  StatBlocks,
+  Truncate,
+} from '@/shared/components';
+import { QUERY_KEYS, ROUTES } from '@/shared/constants';
+import { listAdd, listRemove, mutationStatus, useOptimisticMutation } from '@/shared/hooks';
+import { formatDate } from '@/shared/utils';
 import { useOrgClasses, useOrgUserDetail } from '../hooks';
 import { classService } from '../services';
+import type { OrgUserDetailDto } from '../types';
 import { OrgMemberDetailSkeleton } from './OrgMemberDetailSkeleton';
+
+type CohortRef = { classId: number; className: string };
 
 interface OrgMemberDetailDrawerProps {
   userId: number | null;
@@ -32,63 +46,72 @@ export function OrgMemberDetailDrawer({
   const allCohorts = classesQuery.data?.data ?? [];
 
   const [selectedCohortToAdd, setSelectedCohortToAdd] = useState<string>('');
-  const [isAssigning, setIsAssigning] = useState(false);
-  const [withdrawingCohortId, setWithdrawingCohortId] = useState<number | null>(null);
 
   const roleText =
     member?.role === 'org_admin'
       ? 'Organization admin'
       : member?.role === 'professor'
         ? 'Professor'
-        : 'Student learner';
+        : 'Student';
 
   const unassignedCohorts = allCohorts.filter(
     (c) => !member?.classes.some((mc) => mc.classId === c.classId),
   );
 
-  const handleAssignCohort = async () => {
-    if (!selectedCohortToAdd || !member) return;
-    setIsAssigning(true);
-    const cohortId = Number(selectedCohortToAdd);
+  const detailKey = QUERY_KEYS.org.userDetail(userId ?? 0);
+  const afterCohortChange = [
+    QUERY_KEYS.org.classes,
+    QUERY_KEYS.org.users,
+    QUERY_KEYS.org.analytics,
+  ];
 
-    try {
-      if (member.role === 'professor') {
-        await classService.assignProfessor(cohortId, member.userId);
-        toast.success('Professor assigned to cohort successfully.');
-      } else {
-        await classService.enrollStudent(cohortId, member.userId);
-        toast.success('Student enrolled in cohort successfully.');
-      }
-      setSelectedCohortToAdd('');
-      void refetch();
-      void classesQuery.refetch();
-      onUpdate?.();
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to assign cohort.';
-      toast.error(msg);
-    } finally {
-      setIsAssigning(false);
-    }
+  // Optimistic: the cohort appears in the member's list at once; Undo takes it back.
+  const assignCohort = useOptimisticMutation<CohortRef, void, OrgUserDetailDto>({
+    mutationFn: async (cohort) => {
+      if (!member) return;
+      if (member.role === 'professor')
+        await classService.assignProfessor(cohort.classId, member.userId);
+      else await classService.enrollStudent(cohort.classId, member.userId);
+    },
+    queryKey: detailKey,
+    apply: (old, cohort) => old && { ...old, classes: listAdd(old.classes, cohort) },
+    invalidate: afterCohortChange,
+    onSuccess: () => onUpdate?.(),
+    // A professor assignment has no inverse API; students can be withdrawn again.
+    undoable:
+      member && member.role !== 'professor'
+        ? {
+            message: 'Student enrolled in cohort',
+            undo: (cohort) => classService.withdrawStudent(cohort.classId, member.userId),
+          }
+        : undefined,
+  });
+
+  // Optimistic: the cohort leaves the member's list at once; Undo enrolls them again.
+  const withdrawCohort = useOptimisticMutation<CohortRef, void, OrgUserDetailDto>({
+    mutationFn: async (cohort) => {
+      if (member) await classService.withdrawStudent(cohort.classId, member.userId);
+    },
+    queryKey: detailKey,
+    apply: (old, cohort) =>
+      old && { ...old, classes: listRemove(old.classes, (c) => c.classId === cohort.classId) },
+    invalidate: afterCohortChange,
+    onSuccess: () => onUpdate?.(),
+    undoable: {
+      message: 'Member removed from cohort',
+      undo: (cohort) =>
+        member ? classService.enrollStudent(cohort.classId, member.userId) : undefined,
+    },
+  });
+
+  const handleAssignCohort = () => {
+    const cohort = allCohorts.find((c) => String(c.classId) === selectedCohortToAdd);
+    if (!cohort || !member) return;
+    assignCohort.mutate({ classId: cohort.classId, className: cohort.className });
+    setSelectedCohortToAdd('');
   };
 
-  const handleWithdrawFromCohort = async (cohortId: number) => {
-    if (!member) return;
-    setWithdrawingCohortId(cohortId);
-    try {
-      await classService.withdrawStudent(cohortId, member.userId);
-      toast.success('Member removed from cohort successfully.');
-      void refetch();
-      void classesQuery.refetch();
-      onUpdate?.();
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to withdraw from cohort.';
-      toast.error(msg);
-    } finally {
-      setWithdrawingCohortId(null);
-    }
-  };
-
-  const busy = isAssigning || withdrawingCohortId !== null;
+  const busy = assignCohort.isPending || withdrawCohort.isPending;
 
   return (
     <Drawer
@@ -114,71 +137,58 @@ export function OrgMemberDetailDrawer({
       ) : (
         <div className="space-y-6">
           {/* Member identity */}
-          <Card className="space-y-3 p-4">
+          <section className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-surface font-mono text-base font-bold text-card-foreground">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-(--surface-hover) font-mono text-base font-bold text-card-foreground">
                 {(member.fullName || member.username || 'U').charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <h3 className="truncate text-sm font-bold text-card-foreground">
+                <Truncate as="h3" className="text-sm font-bold text-card-foreground">
                   {member.fullName || member.username}
-                </h3>
-                <p className="truncate font-mono text-xs text-muted">{member.email}</p>
+                </Truncate>
+                <p className="font-mono text-xs text-muted">
+                  <MiddleEllipsis text={member.email} />
+                </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 pt-3 text-xs">
-              <div>
-                <span className="block text-muted">Role</span>
-                <span className="font-mono font-medium text-card-foreground">{roleText}</span>
-              </div>
-              <div>
-                <span className="block text-muted">Account status</span>
-                <span className="font-mono text-card-foreground capitalize">{member.status}</span>
-              </div>
-              <div>
-                <span className="block text-muted">Country of origin</span>
-                <span className="font-mono text-card-foreground">
-                  {member.countryCode ? member.countryCode.toUpperCase() : 'Not recorded'}
-                </span>
-              </div>
-              <div>
-                <span className="block text-muted">Joined date</span>
-                <span className="font-mono text-card-foreground">
-                  {new Date(member.enrolledAt).toLocaleDateString()}
-                </span>
-              </div>
-            </div>
-          </Card>
+            <PropertyList
+              items={[
+                { label: 'Role', icon: 'person', value: roleText },
+                {
+                  label: 'Account status',
+                  icon: 'check-circle',
+                  value: <span className="capitalize">{member.status}</span>,
+                },
+                {
+                  label: 'Country of origin',
+                  icon: 'globe',
+                  value: member.countryCode ? member.countryCode.toUpperCase() : 'Not recorded',
+                },
+                {
+                  label: 'Joined date',
+                  icon: 'calendar',
+                  value: <span className="tnum">{formatDate(member.enrolledAt)}</span>,
+                },
+              ]}
+            />
+          </section>
 
           {/* Learning telemetry */}
-          <div className="space-y-2">
+          <section className="space-y-2">
             <h4 className="text-sm font-semibold text-card-foreground">Learning telemetry</h4>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <Card className="p-3 text-center">
-                <div className="font-mono text-2xl font-bold text-card-foreground">
-                  {member.completedModules}
-                </div>
-                <div className="mt-0.5 text-xs text-muted">Modules completed</div>
-              </Card>
-              <Card className="p-3 text-center">
-                <div className="font-mono text-2xl font-bold text-card-foreground">
-                  {member.quizzesPassed}
-                </div>
-                <div className="mt-0.5 text-xs text-muted">Quizzes passed</div>
-              </Card>
-              <Card className="p-3 text-center">
-                <div className="font-mono text-2xl font-bold text-card-foreground">
-                  {member.labHours}h
-                </div>
-                <div className="mt-0.5 text-xs text-muted">Lab hours</div>
-              </Card>
-            </div>
-          </div>
+            <StatBlocks
+              items={[
+                { label: 'Modules completed', value: member.completedModules },
+                { label: 'Quizzes passed', value: member.quizzesPassed },
+                { label: 'Lab hours', value: `${member.labHours}h` },
+              ]}
+            />
+          </section>
 
           {/* Associated cohorts */}
           <div className="space-y-3">
-            <h4 className="text-sm font-semibold text-card-foreground">
+            <h4 className="tnum text-sm font-semibold text-card-foreground">
               Associated cohorts ({member.classes.length})
             </h4>
 
@@ -187,15 +197,17 @@ export function OrgMemberDetailDrawer({
                 No cohort assignments recorded for this member.
               </div>
             ) : (
-              <div className="flex flex-col gap-1 rounded-md">
+              <div className="stagger flex flex-col gap-1 rounded-md">
                 {member.classes.map((cls) => (
                   <div
                     key={cls.classId}
                     className="flex flex-wrap items-center justify-between gap-2 rounded-md p-3 hover:bg-(--surface-hover)"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-card-foreground">{cls.className}</p>
-                      <p className="font-mono text-xs text-muted">Cohort #{cls.classId}</p>
+                      <Truncate as="p" className="text-xs font-semibold text-card-foreground">
+                        {cls.className}
+                      </Truncate>
+                      <p className="tnum font-mono text-xs text-muted">Cohort #{cls.classId}</p>
                     </div>
                     <div className="flex items-center gap-2.5">
                       <Link
@@ -209,9 +221,7 @@ export function OrgMemberDetailDrawer({
                         <Button
                           variant="ghost"
                           size="sm"
-                          isLoading={withdrawingCohortId === cls.classId}
-                          disabled={withdrawingCohortId !== null}
-                          onClick={() => handleWithdrawFromCohort(cls.classId)}
+                          onClick={() => withdrawCohort.mutate(cls)}
                         >
                           Withdraw
                         </Button>
@@ -248,7 +258,12 @@ export function OrgMemberDetailDrawer({
                     size="sm"
                     variant="secondary"
                     onClick={handleAssignCohort}
-                    isLoading={isAssigning}
+                    status={mutationStatus(assignCohort)}
+                    statusLabels={{
+                      loading: 'Assigning…',
+                      success: 'Assigned',
+                      error: "Couldn't assign",
+                    }}
                     disabled={!selectedCohortToAdd}
                   >
                     Assign

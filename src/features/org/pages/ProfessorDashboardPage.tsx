@@ -3,20 +3,21 @@ import { generatePath, useNavigate } from 'react-router-dom';
 import { useQueries } from '@tanstack/react-query';
 import {
   BlockList,
-  BlockSkeleton,
   Button,
   Callout,
   DatabaseView,
   EmptyState,
   ErrorState,
   NotionPage,
+  NotionPageSkeleton,
   NotionTitle,
   StatBlocks,
   ToggleBlock,
+  Truncate,
   type DatabaseColumn,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
-import { formatNumber, formatRelativeTime } from '@/shared/utils';
+import { formatDate, formatNumber, formatRelativeTime, pluralize } from '@/shared/utils';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { progressService } from '@/features/progress/services';
 import type { StudentProgressDto } from '@/features/progress/types';
@@ -44,12 +45,19 @@ function isAtRisk(student: StudentProgressDto): boolean {
 }
 
 const classColumns = (go: (c: ClassDto) => void): DatabaseColumn<ClassDto>[] => [
-  { id: 'name', header: 'Class', render: (c) => c.className, sortValue: (c) => c.className },
+  {
+    id: 'name',
+    header: 'Class',
+    render: (c) => <Truncate>{c.className}</Truncate>,
+    sortValue: (c) => c.className,
+  },
   {
     id: 'students',
     header: 'Students',
     alignEnd: true,
-    render: (c) => `${formatNumber(c.studentCount)} / ${formatNumber(c.maxStudents)}`,
+    render: (c) => (
+      <span className="tnum">{`${formatNumber(c.studentCount)} / ${formatNumber(c.maxStudents)}`}</span>
+    ),
     sortValue: (c) => c.studentCount,
   },
   {
@@ -108,7 +116,15 @@ export function ProfessorDashboardPage() {
     .sort((a, b) => new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime());
 
   const toReview = deadlines.filter((a) => a.state === 'overdue' || a.overdueCount > 0);
-  const studentTotal = myClasses.reduce((sum, c) => sum + c.studentCount, 0);
+  // A student enrolled in two of my classes is one student (the per-class rows below still list both).
+  const uniqueStudents = new Set(
+    studentQueries.flatMap((q) => (q.data?.students ?? []).map((s) => s.userId)),
+  ).size;
+  const studentsLoaded = studentQueries.every((q) => q.isSuccess);
+  const studentTotal = studentsLoaded
+    ? uniqueStudents
+    : myClasses.reduce((sum, c) => sum + c.studentCount, 0);
+  const atRiskStudents = new Set(atRisk.map((s) => s.userId)).size;
 
   const openProgress = (c: { classId: number }) =>
     navigate(
@@ -119,48 +135,59 @@ export function ProfessorDashboardPage() {
     {
       id: 'student',
       header: 'Student',
-      render: (s) => s.fullName ?? s.email,
+      render: (s) => <Truncate>{s.fullName ?? s.email}</Truncate>,
       sortValue: (s) => s.fullName ?? s.email,
     },
-    { id: 'class', header: 'Class', render: (s) => s.className, sortValue: (s) => s.className },
+    {
+      id: 'class',
+      header: 'Class',
+      render: (s) => <Truncate>{s.className}</Truncate>,
+      sortValue: (s) => s.className,
+    },
     {
       id: 'progress',
       header: 'Progress',
       alignEnd: true,
-      render: (s) => `${Math.round(s.progressPercentage)}%`,
+      render: (s) => <span className="tnum">{`${Math.round(s.progressPercentage)}%`}</span>,
       sortValue: (s) => s.progressPercentage,
     },
     {
       id: 'active',
       header: 'Last active',
       alignEnd: true,
-      render: (s) => (s.lastActiveAt ? formatRelativeTime(s.lastActiveAt) : 'Never'),
+      render: (s) => (
+        <span className="tnum">
+          {s.lastActiveAt ? formatRelativeTime(s.lastActiveAt) : 'Never'}
+        </span>
+      ),
       sortValue: (s) => (s.lastActiveAt ? new Date(s.lastActiveAt).getTime() : 0),
     },
   ];
+
+  // One skeleton until the classes and their students/assignments are in: swapping a whole page in
+  // has no layout shift, while per-section skeletons that grow into real rows push the rest down.
+  if (classesQuery.isLoading || detailsLoading) {
+    return <NotionPageSkeleton label="Loading teaching dashboard" />;
+  }
 
   return (
     <NotionPage>
       <NotionTitle icon="classes" title="Teaching" />
 
       <StatBlocks
-        loading={classesQuery.isLoading}
         items={[
           { label: 'Classes', value: formatNumber(myClasses.length) },
           { label: 'Students', value: formatNumber(studentTotal) },
-          { label: 'Need attention', value: detailsLoading ? '-' : formatNumber(atRisk.length) },
-          {
-            label: 'Overdue assignments',
-            value: detailsLoading ? '-' : formatNumber(toReview.length),
-          },
+          { label: 'Need attention', value: formatNumber(atRiskStudents) },
+          { label: 'Overdue assignments', value: formatNumber(toReview.length) },
         ]}
       />
 
-      {!detailsLoading && atRisk.length > 0 ? (
+      {atRisk.length > 0 ? (
         <Callout
           icon="warning"
           tone="warning"
-          title={`${atRisk.length} students are falling behind`}
+          title={`${pluralize(atRiskStudents, 'student is', 'students are')} falling behind`}
         >
           Under {AT_RISK_PERCENT}% progress or inactive for {INACTIVE_DAYS} days.
         </Callout>
@@ -173,7 +200,6 @@ export function ProfessorDashboardPage() {
         rowKey={(c) => c.classId}
         columns={classColumns(openProgress)}
         onRowClick={openProgress}
-        loading={classesQuery.isLoading}
         error={classesQuery.isError ? 'Unable to load your classes.' : null}
         onRetry={() => void classesQuery.refetch()}
         emptyTitle="No classes assigned yet"
@@ -182,15 +208,8 @@ export function ProfessorDashboardPage() {
         onAdd={() => navigate(ROUTES.ORG_CLASS_NEW)}
       />
 
-      <ToggleBlock
-        title="Assignments to review"
-        icon="task"
-        count={toReview.length}
-        busy={detailsLoading}
-      >
-        {detailsLoading ? (
-          <BlockSkeleton rows={2} />
-        ) : toReview.length === 0 ? (
+      <ToggleBlock title="Assignments to review" icon="task" count={toReview.length}>
+        {toReview.length === 0 ? (
           <EmptyState title="Nothing overdue" message="Every assignment is on track." />
         ) : (
           <BlockList
@@ -205,15 +224,8 @@ export function ProfessorDashboardPage() {
         )}
       </ToggleBlock>
 
-      <ToggleBlock
-        title="Upcoming deadlines"
-        icon="calendar"
-        count={deadlines.length}
-        busy={detailsLoading}
-      >
-        {detailsLoading ? (
-          <BlockSkeleton rows={2} />
-        ) : deadlines.length === 0 ? (
+      <ToggleBlock title="Upcoming deadlines" icon="calendar" count={deadlines.length}>
+        {deadlines.length === 0 ? (
           <EmptyState title="No deadlines set" />
         ) : (
           <BlockList
@@ -221,18 +233,13 @@ export function ProfessorDashboardPage() {
               id: a.assignmentId,
               icon: 'calendar',
               title: `${a.courseTitle} in ${a.className}`,
-              meta: new Date(a.dueDate!).toLocaleDateString(),
+              meta: formatDate(a.dueDate),
             }))}
           />
         )}
       </ToggleBlock>
 
-      <ToggleBlock
-        title="At-risk students"
-        icon="warning"
-        count={atRisk.length}
-        busy={detailsLoading}
-      >
+      <ToggleBlock title="At-risk students" icon="warning" count={atRisk.length}>
         {studentQueries.some((q) => q.isError) ? (
           <ErrorState compact message="Some classes could not be loaded." />
         ) : (
@@ -242,7 +249,6 @@ export function ProfessorDashboardPage() {
             rowKey={(s) => `${s.classId}-${s.userId}`}
             columns={atRiskColumns}
             onRowClick={openProgress}
-            loading={detailsLoading}
             emptyTitle="Everyone is on track"
           />
         )}

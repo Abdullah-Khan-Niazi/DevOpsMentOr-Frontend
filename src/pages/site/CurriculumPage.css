@@ -1,7 +1,7 @@
 /* ══════════════════════════════════════════════════════════════════════════════
    Curriculum page. Two layouts:
    - .cur-slideshow: slide deck, large screens with a fine pointer (>=1024px).
-   - .cur-doc: natural scrolling document everywhere else (no wheel hijack, no 100vh traps).
+   - .cur-doc: natural scrolling document everywhere else (no wheel hijack, no 100svh traps).
    ══════════════════════════════════════════════════════════════════════════════ */
 
 /* The deck owns the viewport, so the page itself does not scroll while it is mounted. */
@@ -34,7 +34,7 @@ body:has(.cur-slideshow) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-4); /* 24px pitch: every dot keeps a 24px target (WCAG 2.5.8) */
   z-index: var(--z-sticky);
 }
 
@@ -55,11 +55,11 @@ body:has(.cur-slideshow) {
     box-shadow var(--motion-color);
 }
 
-/* Hit target: 44px wide, tiles vertically without overlap. */
+/* Hit target: 44px wide, 24px+ tall, tiles vertically without overlap. */
 .cur-dot::before {
   content: '';
   position: absolute;
-  inset: -0.25rem -1.25rem;
+  inset: -0.625rem -1.25rem;
 }
 
 .cur-dot:hover {
@@ -81,18 +81,18 @@ body:has(.cur-slideshow) {
   background-color: var(--ink);
   border-color: var(--ink);
   scale: 1.45;
-  box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--ink) 12%, transparent);
+  box-shadow: 0 0 0 0.1875rem color-mix(in oklch, var(--ink) 12%, transparent);
 }
 
 .cur-dot--active:hover {
   background-color: var(--ink-soft);
   scale: 1.65;
-  box-shadow: 0 0 0 0.3125rem color-mix(in srgb, var(--ink) 18%, transparent);
+  box-shadow: 0 0 0 0.3125rem color-mix(in oklch, var(--ink) 18%, transparent);
 }
 
 .cur-dot--active:focus-visible {
   box-shadow:
-    0 0 0 0.1875rem color-mix(in srgb, var(--ink) 12%, transparent),
+    0 0 0 0.1875rem color-mix(in oklch, var(--ink) 12%, transparent),
     var(--focus-ring);
 }
 
@@ -110,7 +110,7 @@ body:has(.cur-slideshow) {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  padding-block: clamp(var(--space-6), 4vh, var(--space-16));
+  padding-block: clamp(var(--space-6), 4svh, var(--space-16));
   overflow-y: auto;
   scrollbar-width: none;
   opacity: 0;
@@ -161,7 +161,7 @@ body:has(.cur-slideshow) {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: clamp(17.5rem, 38vh, 32rem);
+  min-height: clamp(17.5rem, 38svh, 32rem);
   width: 100%;
 }
 
@@ -178,7 +178,7 @@ body:has(.cur-slideshow) {
   justify-content: space-between;
   gap: var(--space-6);
   width: 100%;
-  margin-bottom: clamp(var(--space-4), 2vh, var(--space-8));
+  margin-bottom: clamp(var(--space-4), 2svh, var(--space-8));
 }
 
 .cur-slide__head-row .cur-slide__title {
@@ -210,18 +210,18 @@ body:has(.cur-slideshow) {
 }
 
 .cur-slide__action {
-  margin-top: clamp(var(--space-4), 2vh, var(--space-8));
+  margin-top: clamp(var(--space-4), 2svh, var(--space-8));
 }
 
 .cur-slide__coverage {
   width: 100%;
-  margin-top: clamp(var(--space-4), 2.5vh, var(--space-8));
+  margin-top: clamp(var(--space-4), 2.5svh, var(--space-8));
 }
 
 .cur-slide__coverage-heading {
   display: block;
   font-family: var(--font-mono);
-  font-size: clamp(0.74rem, 0.8vw, 1rem);
+  font-size: clamp(var(--text-xs), 0.8vw, 1rem);
   font-weight: 700;
   color: var(--text-tertiary);
   margin: 0 0 var(--space-3);
@@ -233,7 +233,7 @@ body:has(.cur-slideshow) {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: clamp(var(--space-2), 1.6vh, var(--space-4));
+  gap: clamp(var(--space-2), 1.6svh, var(--space-4));
 }
 
 .cur-slide__coverage-item {
@@ -310,13 +310,18 @@ body:has(.cur-slideshow) {
   scrollbar-width: none;
   scroll-snap-type: x proximity;
   overscroll-behavior-x: contain;
-  background-color: color-mix(in srgb, var(--paper) 92%, transparent);
+  background-color: color-mix(in oklch, var(--paper) 92%, transparent);
   backdrop-filter: blur(0.75rem);
-  padding-inline: var(--gutter, 1rem);
 }
 
 .cur-index::-webkit-scrollbar {
   display: none;
+}
+
+/* The clipped-edge cue (chevron + fade) comes from the shared scrollFade.css. */
+.cur-index {
+  display: flex;
+  --scroll-cue-bg: var(--paper);
 }
 
 .cur-index__list {
@@ -325,7 +330,9 @@ body:has(.cur-slideshow) {
   list-style: none;
   margin: 0;
   padding: var(--space-1) 0;
+  margin-inline: var(--gutter, 1rem);
   width: max-content;
+  flex: none;
 }
 
 .cur-index__item {
@@ -394,7 +401,7 @@ body:has(.cur-slideshow) {
   height: 4.5rem;
   flex-shrink: 0;
   object-fit: contain;
-  filter: drop-shadow(0 0.5rem 0.875rem color-mix(in srgb, var(--ink) 12%, transparent));
+  filter: drop-shadow(0 0.5rem 0.875rem color-mix(in oklch, var(--ink) 12%, transparent));
 }
 
 .cur-doc__module-name {
@@ -476,7 +483,7 @@ body:has(.cur-slideshow) {
 .cur-labs-col {
   display: flex;
   flex-direction: column;
-  gap: clamp(var(--space-3), 1.4vh, var(--space-5));
+  gap: clamp(var(--space-3), 1.4svh, var(--space-5));
   min-width: 0;
 }
 
@@ -535,8 +542,8 @@ body:has(.cur-slideshow) {
 /* ═══════════════ Slide 1: 16 Floating Icons in 4x4 Grid ═══════════════ */
 .cur-floating-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(clamp(5.5rem, min(7vw, 12vh), 10rem), 1fr));
-  gap: clamp(var(--space-3), min(1.6vw, 2.4vh), var(--space-8)) var(--space-2);
+  grid-template-columns: repeat(auto-fill, minmax(clamp(5.5rem, min(7vw, 12svh), 10rem), 1fr));
+  gap: clamp(var(--space-3), min(1.6vw, 2.4svh), var(--space-8)) var(--space-2);
   align-items: center;
   width: 100%;
 }
@@ -545,7 +552,7 @@ body:has(.cur-slideshow) {
   0% {
     opacity: 0;
     transform: translateY(1.375rem) scale(0.86);
-    filter: drop-shadow(0 0.125rem 0.25rem color-mix(in srgb, var(--ink) 4%, transparent));
+    filter: drop-shadow(0 0.125rem 0.25rem color-mix(in oklch, var(--ink) 4%, transparent));
   }
   60% {
     opacity: 1;
@@ -554,7 +561,7 @@ body:has(.cur-slideshow) {
   100% {
     opacity: 1;
     transform: translateY(0) scale(1);
-    filter: drop-shadow(0 0.5rem 0.875rem color-mix(in srgb, var(--ink) 8%, transparent));
+    filter: drop-shadow(0 0.5rem 0.875rem color-mix(in oklch, var(--ink) 8%, transparent));
   }
 }
 
@@ -596,12 +603,12 @@ body:has(.cur-slideshow) {
 /* 3D Isometric Floating Tile Icons — 72px Matching Homepage Teaser */
 .cur-floating-tile__img {
   /* Bounded by height too, so 5 rows always fit wide-but-short screens (e.g. 2560x800). */
-  width: clamp(3.5rem, min(5vw, 8.5vh), 7.5rem);
-  height: clamp(3.5rem, min(5vw, 8.5vh), 7.5rem);
+  width: clamp(3.5rem, min(5vw, 8.5svh), 7.5rem);
+  height: clamp(3.5rem, min(5vw, 8.5svh), 7.5rem);
   object-fit: contain;
   image-rendering: -webkit-optimize-contrast;
   backface-visibility: hidden;
-  filter: drop-shadow(0 0.5rem 0.875rem color-mix(in srgb, var(--ink) 8%, transparent));
+  filter: drop-shadow(0 0.5rem 0.875rem color-mix(in oklch, var(--ink) 8%, transparent));
   transition:
     transform var(--duration-base) var(--ease-standard),
     filter var(--duration-base) var(--ease-standard);
@@ -610,12 +617,12 @@ body:has(.cur-slideshow) {
 
 .cur-floating-tile:hover .cur-floating-tile__img {
   transform: scale(1.12);
-  filter: drop-shadow(0 1.25rem 1.875rem color-mix(in srgb, var(--ink) 20%, transparent));
+  filter: drop-shadow(0 1.25rem 1.875rem color-mix(in oklch, var(--ink) 20%, transparent));
 }
 
 .cur-floating-tile:active .cur-floating-tile__img {
   transform: scale(0.96);
-  filter: drop-shadow(0 0.25rem 0.5rem color-mix(in srgb, var(--ink) 12%, transparent));
+  filter: drop-shadow(0 0.25rem 0.5rem color-mix(in oklch, var(--ink) 12%, transparent));
 }
 
 .cur-floating-tile__name {
@@ -646,7 +653,7 @@ body:has(.cur-slideshow) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(var(--space-3), 2vh, var(--space-4));
+  gap: clamp(var(--space-3), 2svh, var(--space-4));
   width: 100%;
   user-select: none;
 }
@@ -669,12 +676,12 @@ body:has(.cur-slideshow) {
 
 /* Scaled 3D icon balanced with rich module overview */
 .cur-solo-icon {
-  width: clamp(8rem, min(24vh, 17vw), 20rem);
-  height: clamp(8rem, min(24vh, 17vw), 20rem);
+  width: clamp(8rem, min(24svh, 17vw), 20rem);
+  height: clamp(8rem, min(24svh, 17vw), 20rem);
   object-fit: contain;
   image-rendering: -webkit-optimize-contrast;
   backface-visibility: hidden;
-  filter: drop-shadow(0 1rem 1.75rem color-mix(in srgb, var(--ink) 14%, transparent));
+  filter: drop-shadow(0 1rem 1.75rem color-mix(in oklch, var(--ink) 14%, transparent));
   transition:
     transform var(--duration-base) var(--ease-standard),
     filter var(--duration-base) var(--ease-standard);
@@ -683,7 +690,7 @@ body:has(.cur-slideshow) {
 
 .cur-solo-stage:hover .cur-solo-icon {
   transform: translateY(-0.375rem) scale(1.08);
-  filter: drop-shadow(0 1.5rem 2.375rem color-mix(in srgb, var(--ink) 22%, transparent));
+  filter: drop-shadow(0 1.5rem 2.375rem color-mix(in oklch, var(--ink) 22%, transparent));
 }
 
 .cur-solo-caption {
@@ -777,4 +784,11 @@ body:has(.cur-slideshow) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
+}
+
+/* Module numbers and lab counts: tabular figures. */
+.cur-index__num,
+.cur-lab-row__num,
+.cur-doc__meta {
+  font-variant-numeric: tabular-nums;
 }

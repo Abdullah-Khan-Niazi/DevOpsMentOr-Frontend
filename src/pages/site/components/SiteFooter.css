@@ -5,8 +5,8 @@
 
 .site-footer {
   --sf-text: var(--pearl-100);
-  --sf-text-2: color-mix(in srgb, var(--pearl-100) 72%, var(--ink));
-  --sf-text-3: color-mix(in srgb, var(--pearl-100) 60%, var(--ink));
+  --sf-text-2: color-mix(in oklch, var(--pearl-100) 72%, var(--ink));
+  --sf-text-3: color-mix(in oklch, var(--pearl-100) 60%, var(--ink));
   background-color: var(--ink);
   color: var(--sf-text);
   font-family: var(--font-body);
@@ -50,7 +50,7 @@
   padding: clamp(var(--space-8), 5vw, var(--space-14));
   border-radius: var(--radius-xl);
   /* Lighter glass than the default so the starfield stays visible through the pane. */
-  background: color-mix(in srgb, var(--pearl-100) 4%, transparent);
+  background: color-mix(in oklch, var(--pearl-100) 4%, transparent);
   backdrop-filter: blur(0.3rem) saturate(160%);
   -webkit-backdrop-filter: blur(0.3rem) saturate(160%);
 }
@@ -104,7 +104,7 @@
 .site-footer .btn--primary:hover:not(:disabled, [aria-busy='true']) {
   background-color: var(--pearl-200);
   border-color: transparent;
-  box-shadow: 0 0.5rem 1.25rem color-mix(in srgb, var(--ink-deep) 45%, transparent);
+  box-shadow: 0 0.5rem 1.25rem color-mix(in oklch, var(--ink-deep) 45%, transparent);
 }
 
 .site-footer .btn--primary:active:not(:disabled, [aria-busy='true']) {
@@ -113,21 +113,21 @@
 }
 
 .site-footer .btn--secondary {
-  background-color: color-mix(in srgb, var(--pearl-100) 8%, transparent);
+  background-color: color-mix(in oklch, var(--pearl-100) 8%, transparent);
   color: var(--pearl-100);
-  border-color: color-mix(in srgb, var(--pearl-100) 30%, transparent);
+  border-color: color-mix(in oklch, var(--pearl-100) 30%, transparent);
   box-shadow: none;
 }
 
 .site-footer .btn--secondary:hover:not(:disabled, [aria-busy='true']) {
-  background-color: color-mix(in srgb, var(--pearl-100) 15%, transparent);
-  border-color: color-mix(in srgb, var(--pearl-100) 55%, transparent);
+  background-color: color-mix(in oklch, var(--pearl-100) 15%, transparent);
+  border-color: color-mix(in oklch, var(--pearl-100) 55%, transparent);
   color: var(--pearl-100);
 }
 
 .site-footer .btn--secondary:active:not(:disabled, [aria-busy='true']) {
-  background-color: color-mix(in srgb, var(--pearl-100) 10%, transparent);
-  border-color: color-mix(in srgb, var(--pearl-100) 40%, transparent);
+  background-color: color-mix(in oklch, var(--pearl-100) 10%, transparent);
+  border-color: color-mix(in oklch, var(--pearl-100) 40%, transparent);
   box-shadow: none;
 }
 
@@ -233,6 +233,12 @@
   transition:
     color var(--motion-color),
     transform var(--motion-press);
+}
+
+.site-footer__link::after {
+  content: '';
+  position: absolute;
+  inset: calc(max(0px, (var(--hit-min) - 100%) / 2) * -1);
 }
 
 .site-footer__link-text {

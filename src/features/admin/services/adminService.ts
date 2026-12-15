@@ -17,6 +17,12 @@ function unwrap<T>(envelope: { data: T }): T {
   return envelope.data;
 }
 
+export interface InviteUsersResult {
+  sent: number;
+  failed: number;
+  failures?: Array<{ email: string; reason: string }>;
+}
+
 export const adminService = {
   /** ADM-01 */
   async listUsers(query: AdminUserListQuery): Promise<AdminPaginated<AdminUserListItem>> {
@@ -40,8 +46,8 @@ export const adminService = {
   },
 
   /** Invite users (single or bulk, individual learner or organization) */
-  async inviteUsers(payload: InviteUserPayload): Promise<{ sent: number; failed: number }> {
-    const { data } = await apiClient.post<{ data: { sent: number; failed: number } }>(
+  async inviteUsers(payload: InviteUserPayload): Promise<InviteUsersResult> {
+    const { data } = await apiClient.post<{ data: InviteUsersResult }>(
       '/admin/users/invite',
       payload,
     );
@@ -132,6 +138,22 @@ export const adminService = {
   async listPlatformAdmins(): Promise<PlatformAdminItem[]> {
     const { data } = await apiClient.get<{ data: PlatformAdminItem[] }>('/admin/platform-admins');
     return unwrap(data);
+  },
+
+  /** Revoke platform admin access (the account drops to a learner). */
+  async revokePlatformAdmin(userId: number): Promise<void> {
+    await apiClient.delete(`/admin/platform-admins/${userId}`);
+  },
+
+  /** CSV of the filtered audit log. Returns the file and whether it was cut at the row cap. */
+  async exportAuditLogs(
+    query: Partial<AuditLogQuery>,
+  ): Promise<{ blob: Blob; truncated: boolean }> {
+    const response = await apiClient.get<Blob>('/admin/audit-logs/export', {
+      params: query,
+      responseType: 'blob',
+    });
+    return { blob: response.data, truncated: response.headers['x-export-truncated'] === 'true' };
   },
 };
 

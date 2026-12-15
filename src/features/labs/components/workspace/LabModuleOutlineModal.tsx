@@ -24,6 +24,7 @@ import {
   ProgressBar,
   Skeleton,
   Spinner,
+  Truncate,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { cn, formatDuration, pluralize } from '@/shared/utils';
@@ -121,10 +122,8 @@ function CourseOutlineModuleRow({
         </span>
 
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-sm font-semibold text-card-foreground">
-            {module.title}
-          </span>
-          <span className="flex flex-wrap items-center gap-x-2.5 text-xs text-muted">
+          <Truncate className="text-sm font-semibold text-card-foreground">{module.title}</Truncate>
+          <span className="flex flex-wrap items-center gap-x-2.5 text-xs tabular-nums text-muted">
             {duration ? <span>{duration}</span> : null}
             <span>{pluralize(module.lessonCount, 'item', 'items')}</span>
           </span>
@@ -199,7 +198,7 @@ function CourseOutlineModuleRow({
                             size={16}
                           />
                         )}
-                        <span className="min-w-0 truncate text-xs sm:text-sm">{item.title}</span>
+                        <Truncate className="min-w-0 text-xs sm:text-sm">{item.title}</Truncate>
                       </span>
 
                       <span className="flex shrink-0 items-center gap-2">

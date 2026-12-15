@@ -27,7 +27,7 @@ export function FluidFunnelChart({
         {headlineValue && (
           <div>
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold font-mono tracking-tight text-card-foreground">
+              <span className="text-2xl font-bold font-mono tnum tracking-tight text-card-foreground">
                 {headlineValue}
               </span>
               {headlineGrowth && (
@@ -47,11 +47,18 @@ export function FluidFunnelChart({
   const overallRate =
     headlineValue ?? `${Math.round(((finalStage?.count ?? 0) / baseCount) * 1000) / 10}%`;
 
+  // A bare percentage is meaningless, so say what it measures unless the caller provides copy.
+  const rateCaption =
+    headlineSubtext ??
+    (stages.length > 1 && stages[0] && finalStage
+      ? `of ${stages[0].stage.toLowerCase()} reach ${finalStage.stage.toLowerCase()}`
+      : undefined);
+
   // SVG coordinate dimensions
   const totalWidth = 640;
-  const totalHeight = 220;
   const centerY = 110;
   const stageWidth = totalWidth / stages.length;
+  const columns = { gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` };
 
   // Compute half-height for each stage (clamped between 14px and 72px)
   const maxHalfHeight = 72;
@@ -157,73 +164,69 @@ export function FluidFunnelChart({
       {/* Top Headline Section (matching Image 2) */}
       <div className="flex items-start justify-between">
         <div>
-          <span className="text-2xl font-bold font-mono tracking-tight text-card-foreground">
+          <span className="text-2xl font-bold font-mono tnum tracking-tight text-card-foreground">
             {overallRate}
           </span>
-          {headlineSubtext ? <p className="text-xs text-muted mt-0.5">{headlineSubtext}</p> : null}
+          {rateCaption ? <p className="text-xs text-muted mt-0.5">{rateCaption}</p> : null}
         </div>
         {headlineGrowth && (
           <span className="text-xs font-mono font-medium text-success">{headlineGrowth}</span>
         )}
       </div>
 
-      {/* SVG Fluid Horizontal Funnel Canvas */}
-      <div className="w-full min-w-0 max-w-full overflow-hidden relative">
-        <svg
-          viewBox={`0 0 ${totalWidth} ${totalHeight}`}
-          className="w-full h-auto overflow-hidden select-none"
-          role="img"
-          aria-label="Conversion funnel by stage"
-        >
-          {/* Outer Layer: Translucent Ribbon */}
-          <path d={outerPath} fill="currentColor" className="text-border-subtle/50 opacity-40" />
+      {/* Ribbon in SVG; every label is HTML so it stays readable (>= 12px) when the chart shrinks. */}
+      <div className="flex w-full min-w-0 max-w-full flex-col gap-2">
+        <div className="grid" style={columns} aria-hidden="true">
+          {stages.map((stage) => (
+            <span
+              key={stage.stage}
+              className="truncate text-center font-mono text-xs font-bold text-card-foreground"
+            >
+              {stage.count >= 1000
+                ? `${(stage.count / 1000).toFixed(1)}K`
+                : stage.count.toLocaleString()}
+            </span>
+          ))}
+        </div>
 
-          {/* Inner Layer: Lighter Core Stream */}
-          <path d={innerPath} fill="currentColor" className="text-muted/40" />
-
-          {/* Column contents: count, stage conversion, stage label */}
-          {stages.map((stage, idx) => {
-            const xCenter = idx * stageWidth + stageWidth / 2;
-            const pct = stage.percentage ?? Math.round((stage.count / baseCount) * 100);
-
-            return (
-              <g key={stage.stage}>
-                {/* Metric Count at Top */}
-                <text
-                  x={xCenter}
-                  y={22}
-                  textAnchor="middle"
-                  className="fill-card-foreground font-mono font-bold text-xs"
-                >
-                  {stage.count >= 1000
-                    ? `${(stage.count / 1000).toFixed(1)}K`
-                    : stage.count.toLocaleString()}
-                </text>
-
-                {/* Stage conversion, plain text on the ribbon */}
-                <text
-                  x={xCenter}
-                  y={centerY + 5}
-                  textAnchor="middle"
-                  style={{ fill: 'var(--ink)' }}
-                  className="font-mono font-bold text-xs"
+        <div className="relative w-full min-w-0 overflow-hidden">
+          <svg
+            viewBox={`0 ${centerY - 84} ${totalWidth} 168`}
+            className="block h-auto w-full select-none overflow-hidden"
+            role="img"
+            aria-label={`Conversion funnel by stage: ${stages
+              .map((stage) => `${stage.stage} ${stage.count.toLocaleString()}`)
+              .join(', ')}`}
+          >
+            <path d={outerPath} fill="currentColor" className="text-border-subtle/50 opacity-40" />
+            <path d={innerPath} fill="currentColor" className="text-muted/40" />
+          </svg>
+          <div className="absolute inset-0 grid items-center" style={columns} aria-hidden="true">
+            {stages.map((stage) => {
+              const pct = stage.percentage ?? Math.round((stage.count / baseCount) * 100);
+              return (
+                <span
+                  key={stage.stage}
+                  className="text-center font-mono text-xs font-bold"
+                  style={{ color: 'var(--ink)' }}
                 >
                   {pct}%
-                </text>
+                </span>
+              );
+            })}
+          </div>
+        </div>
 
-                {/* Stage Title at Bottom */}
-                <text
-                  x={xCenter}
-                  y={totalHeight - 10}
-                  textAnchor="middle"
-                  className="fill-muted font-mono text-caption"
-                >
-                  {stage.stage}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
+        <div className="grid" style={columns}>
+          {stages.map((stage) => (
+            <span
+              key={stage.stage}
+              className="text-center font-mono text-xs leading-tight text-muted break-words sm:text-xs"
+            >
+              {stage.stage}
+            </span>
+          ))}
+        </div>
       </div>
     </div>
   );

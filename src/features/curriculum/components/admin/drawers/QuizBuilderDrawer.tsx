@@ -219,15 +219,16 @@ export function QuizBuilderDrawer({ open, quizId, onClose }: QuizBuilderDrawerPr
       <button
         type="button"
         aria-current={selected ? 'true' : undefined}
+        title={question.questionText}
         onClick={() => selectQuestion(question)}
         className={cn(
-          'state-layer flex w-full items-start gap-2 rounded-md px-2 py-2 text-left',
+          'state-layer flex w-full items-start gap-2 rounded-md px-2 py-2 text-left pointer-coarse:min-h-11',
           !question.isActive && 'text-muted',
         )}
       >
         <Icon name={questionDefinition.icon} size={18} className="mt-0.5 shrink-0" />
         <span className="min-w-0 flex-1 line-clamp-2 text-sm">{question.questionText}</span>
-        <span className="shrink-0 text-xs text-muted">{question.points} pts</span>
+        <span className="tnum shrink-0 text-xs text-muted">{question.points} pts</span>
         {!question.isActive ? (
           <Icon name="visibility-off" size={16} title="Inactive" className="mt-0.5 shrink-0" />
         ) : null}

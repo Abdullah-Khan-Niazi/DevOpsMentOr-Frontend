@@ -1,4 +1,5 @@
 import { Card, Icon } from '@/shared/components';
+import { formatDate } from '@/shared/utils';
 import type { CertificateVerificationDto } from '../types';
 
 // SCR-F7-05 §10: standalone verification display. Green checkmark for valid
@@ -29,25 +30,19 @@ export function VerificationCard({ verification }: VerificationCardProps) {
       <dl className="verification-card__details">
         <div className="verification-card__row">
           <dt>Certificate number</dt>
-          <dd>{verification.certificateNumber}</dd>
+          <dd className="verification-card__number tnum">{verification.certificateNumber}</dd>
         </div>
         <div className="verification-card__row">
           <dt>Issued to</dt>
-          <dd>{verification.holderName}</dd>
+          <dd className="ugc">{verification.holderName}</dd>
         </div>
         <div className="verification-card__row">
           <dt>Course</dt>
-          <dd>{verification.courseTitle}</dd>
+          <dd className="ugc">{verification.courseTitle}</dd>
         </div>
         <div className="verification-card__row">
           <dt>Issued</dt>
-          <dd>
-            {new Date(verification.issuedAt).toLocaleDateString(undefined, {
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric',
-            })}
-          </dd>
+          <dd className="tnum">{formatDate(verification.issuedAt)}</dd>
         </div>
       </dl>
     </Card>

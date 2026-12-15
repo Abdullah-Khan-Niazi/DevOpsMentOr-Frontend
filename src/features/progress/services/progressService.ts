@@ -16,6 +16,7 @@ import type {
   QuizAttemptResultDto,
   QuizAttemptResumeDto,
   QuizAttemptStartDto,
+  QuizHintResultDto,
   QuizReviewDto,
   QuizStatusDto,
   StudentDetailProgressDto,
@@ -166,7 +167,16 @@ export const progressService = {
     return unwrap(data).result;
   },
 
-  /** C§4.4: review of a passed attempt (409 `QUIZ_NOT_PASSED` until then). */
+  /** Reveals the hint of an unanswered question and charges its XP cost once per attempt and question. */
+  async revealHint(attemptId: number, questionId: number): Promise<QuizHintResultDto> {
+    const { data } = await apiClient.post<{ data: { hint: QuizHintResultDto } }>(
+      `/progress/quiz-attempts/${attemptId}/questions/${questionId}/hint`,
+      {},
+    );
+    return unwrap(data).hint;
+  },
+
+  /** C§4.4: review of a completed attempt, passed or failed (409 `ATTEMPT_NOT_COMPLETED` while it is open). */
   async getReview(attemptId: number): Promise<QuizReviewDto> {
     const { data } = await apiClient.get<{ data: { review: QuizReviewDto } }>(
       `/progress/quiz-attempts/${attemptId}/review`,

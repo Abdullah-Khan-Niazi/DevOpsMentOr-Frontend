@@ -29,3 +29,39 @@
   border: 0;
   background: var(--color-paper);
 }
+
+/* Editor on the left, the rendered email on the right; stacked on narrow screens. */
+.email-templates-admin-page__split {
+  display: grid;
+  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 64rem) {
+  .email-templates-admin-page__split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .email-templates-admin-page__render {
+    position: sticky;
+    top: 0;
+  }
+}
+
+.email-templates-admin-page__render {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.email-templates-admin-page__render-label {
+  font-size: var(--text-caption);
+  color: var(--color-text-secondary);
+}
+
+.email-templates-admin-page__render .email-templates-admin-page__preview-html {
+  min-height: 34rem;
+  height: calc(100dvh - 16rem);
+}

@@ -22,8 +22,8 @@ export const MODULE_ICONS: Record<string, string> = {
   '01': linux3d,
   '02': git3d,
   '03': apt3d,
-  '04': droplet3d,
-  '05': repo3d,
+  '04': repo3d,
+  '05': droplet3d,
   '06': docker3d,
   '07': jenkins3d,
   '08': aws3d,
@@ -40,11 +40,11 @@ export const MODULE_SHORT_TITLES: Record<string, string> = {
   '01': 'Linux',
   '02': 'Git',
   '03': 'Package Managers',
-  '04': 'Cloud & IaaS',
-  '05': 'Repo Manager',
+  '04': 'Repo Manager',
+  '05': 'Cloud & IaaS',
   '06': 'Docker',
   '07': 'Jenkins',
-  '08': 'AWS Service',
+  '08': 'AWS',
   '09': 'Kubernetes',
   '10': 'AWS EKS',
   '11': 'Terraform',
@@ -94,7 +94,12 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     skillLevel: 'Level 0 -> Level 1 DevOps Practitioner',
     technologies: ['Ubuntu Linux 24.04 LTS', 'Bash', 'VirtualBox', 'Vim', 'APT', 'UFW', 'OpenSSH'],
     prerequisites: ['None (Foundational Entrypoint)'],
-    enables: ['Module 02 (Git)', 'Module 06 (Docker)', 'Module 07 (Jenkins)', 'Downstream Linux Operations'],
+    enables: [
+      'Module 02 (Git)',
+      'Module 06 (Docker)',
+      'Module 07 (Jenkins)',
+      'Downstream Linux Operations',
+    ],
     description:
       'Master core Linux server administration, shell navigation, package management, user security, Bash scripting, and SSH hardening to build secure production servers.',
     keySkills: [
@@ -107,7 +112,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     walkthrough: {
       title: 'Guided Walkthrough and System Architecture Slides',
-      description: 'Interactive lecture and slide deck covering OS resources, FHS standards, and SSH key authentication.',
+      description:
+        'Interactive lecture and slide deck covering OS resources, FHS standards, and SSH key authentication.',
     },
     labs: [
       {
@@ -142,7 +148,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm01-lab4',
         num: 'Lab 4',
         title: 'Package Management and the Vim Editor',
-        scenario: 'Manage software lifecycle and edit configuration files without a graphical interface.',
+        scenario:
+          'Manage software lifecycle and edit configuration files without a graphical interface.',
         tools: 'apt update, apt install, apt remove, which, dpkg -l, vim',
       },
       {
@@ -156,15 +163,18 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm01-lab6',
         num: 'Lab 6',
         title: 'Pipes, Redirection, Shell Scripting, and Environment Variables',
-        scenario: 'Eliminate repetitive manual tasks using Unix pipelines, conditionals, loops, and exported variables.',
+        scenario:
+          'Eliminate repetitive manual tasks using Unix pipelines, conditionals, loops, and exported variables.',
         tools: '>, >>, pipe |, awk, sort, uniq -c, grep, Bash scripts (if/while/for), export',
       },
       {
         id: 'm01-lab7',
         num: 'Lab 7',
         title: 'Networking and Secure Shell Access',
-        scenario: 'Lock down network exposure with UFW firewalls and establish hardened remote key-based administration.',
-        tools: 'ip a, ping -c, ss -tulpn, ufw, ssh-keygen, ssh-copy-id, ssh, scp, systemctl restart sshd',
+        scenario:
+          'Lock down network exposure with UFW firewalls and establish hardened remote key-based administration.',
+        tools:
+          'ip a, ping -c, ss -tulpn, ufw, ssh-keygen, ssh-copy-id, ssh, scp, systemctl restart sshd',
       },
     ],
     certificate: {
@@ -181,7 +191,13 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     skillLevel: 'Level 1 -> Level 2 DevOps Practitioner',
     technologies: ['Git CLI', 'GitHub Web GUI', 'SSH Keys'],
     prerequisites: ['Module 01 (Shell navigation, terminal execution, environment variables)'],
-    enables: ['Module 03 (Build Tools)', 'Module 06 (Docker)', 'Module 07 (Jenkins)', 'Module 11 (Terraform)', 'Module 14 (Ansible)'],
+    enables: [
+      'Module 03 (Build Tools)',
+      'Module 06 (Docker)',
+      'Module 07 (Jenkins)',
+      'Module 11 (Terraform)',
+      'Module 14 (Ansible)',
+    ],
     description:
       'Master distributed version control using Git, covering repository mechanics, history forensics, branch isolation strategies, three-way conflict resolution, and GitHub collaboration workflows.',
     keySkills: [
@@ -194,49 +210,56 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     walkthrough: {
       title: 'Directed Git DAG Forensics and Branching Strategy Slides',
-      description: 'Interactive lecture and slide deck covering commit DAGs, three-way merge algorithms, and reflog recovery.',
+      description:
+        'Interactive lecture and slide deck covering commit DAGs, three-way merge algorithms, and reflog recovery.',
     },
     labs: [
       {
         id: 'm02-lab1',
         num: 'Lab 1',
         title: 'Architecting the Foundation',
-        scenario: 'Secure an unversioned source directory and establish baseline repository tracking.',
+        scenario:
+          'Secure an unversioned source directory and establish baseline repository tracking.',
         tools: 'git config, git init, git status, git add, git add -p, git commit',
       },
       {
         id: 'm02-lab2',
         num: 'Lab 2',
         title: 'Going Back in Time',
-        scenario: 'Analyze the historical evolution of the Git genesis repository via log and blame forensics.',
+        scenario:
+          'Analyze the historical evolution of the Git genesis repository via log and blame forensics.',
         tools: 'git clone, git log, git show, git diff, git diff --staged, git blame',
       },
       {
         id: 'm02-lab3',
         num: 'Lab 3',
         title: 'Divergent Realities',
-        scenario: 'Enforce feature isolation and context switching without corrupting working tree state.',
+        scenario:
+          'Enforce feature isolation and context switching without corrupting working tree state.',
         tools: 'git branch, git checkout, git switch, git restore, git stash, git worktree',
       },
       {
         id: 'm02-lab4',
         num: 'Lab 4',
         title: 'I Have a Bad Feeling About This',
-        scenario: 'Resolve complex code collisions between divergent branches during merge and rebase.',
+        scenario:
+          'Resolve complex code collisions between divergent branches during merge and rebase.',
         tools: 'git merge, git rebase, git cherry-pick',
       },
       {
         id: 'm02-lab5',
         num: 'Lab 5',
         title: 'Here We Go Again',
-        scenario: 'Erase accidentally committed secrets, restore deleted commits via reflog, and clean debris.',
+        scenario:
+          'Erase accidentally committed secrets, restore deleted commits via reflog, and clean debris.',
         tools: 'git reset, git revert, git reflog, git clean',
       },
       {
         id: 'm02-lab6',
         num: 'Lab 6',
         title: 'The Remote Synchronization',
-        scenario: 'Link local repository to remote GitHub, enforce branch protections, and merge PRs.',
+        scenario:
+          'Link local repository to remote GitHub, enforce branch protections, and merge PRs.',
         tools: 'git remote, git push, git fetch, git pull, GitHub Web GUI',
       },
     ],
@@ -249,12 +272,12 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
   // ─── Module 03: Build Tools and Package Managers ────────────────────────────
   {
     num: '03',
-    title: 'Build and Package Manager Tools',
+    title: 'Build Tools & Package Managers',
     difficulty: 'Intermediate / Core Operations',
     skillLevel: 'Level 1 -> Level 2 DevOps Practitioner',
     technologies: ['Apache Maven', 'Gradle', 'Node.js', 'npm', 'Vite', 'Java OpenJDK 21', 'Docker'],
     prerequisites: ['Module 01 (Linux)', 'Module 02 (Git)'],
-    enables: ['Module 05 (Artifact Repositories)', 'Module 06 (Docker)', 'Module 07 (Jenkins)'],
+    enables: ['Module 04 (Artifact Repositories)', 'Module 06 (Docker)', 'Module 07 (Jenkins)'],
     description:
       'Master software build automation, multi-ecosystem dependency management (Maven, Gradle, npm), artifact packaging, multi-stage Docker builds, and CI/CD quality gate enforcement.',
     keySkills: [
@@ -267,21 +290,24 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     walkthrough: {
       title: 'Build Lifecycle and Deterministic Packaging Slides',
-      description: 'Interactive lecture and slide deck covering the 6-stage build lifecycle, GAV coordinates, and build determinism.',
+      description:
+        'Interactive lecture and slide deck covering the 6-stage build lifecycle, GAV coordinates, and build determinism.',
     },
     labs: [
       {
         id: 'm03-lab1',
         num: 'Lab 1',
         title: 'Understanding Build Automation',
-        scenario: 'Evaluate organizational build entropy resulting from manual compilation variance.',
+        scenario:
+          'Evaluate organizational build entropy resulting from manual compilation variance.',
         tools: 'Theoretical and Conceptual Architecture Analysis',
       },
       {
         id: 'm03-lab2',
         num: 'Lab 2',
         title: 'Preparing the Build Environment',
-        scenario: 'Provision a fresh Ubuntu server as a standardized build node with full runtimes.',
+        scenario:
+          'Provision a fresh Ubuntu server as a standardized build node with full runtimes.',
         tools: 'apt install openjdk-21-jdk, Maven, Gradle, Node.js, npm, export JAVA_HOME',
       },
       {
@@ -309,7 +335,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm03-lab6',
         num: 'Lab 6',
         title: 'Comparing Modern Build Tools',
-        scenario: 'Assign optimal build tools to diverse organizational software engineering projects.',
+        scenario:
+          'Assign optimal build tools to diverse organizational software engineering projects.',
         tools: 'Comparative Architectural Matrix Analysis',
       },
       {
@@ -340,83 +367,10 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     },
   },
 
-  // ─── Module 04: Cloud & IaaS Basics ─────────────────────────────────────────
+  // ─── Module 04: Artifact Repository Manager with Nexus ──────────────────────
   {
     num: '04',
-    title: 'Cloud & IaaS Basics',
-    difficulty: 'Intermediate',
-    skillLevel: 'Associate DevOps Engineer',
-    technologies: ['DigitalOcean Droplets', 'doctl CLI', 'Ubuntu Linux 24.04 LTS', 'OpenSSH', 'UFW', 'Nginx', 'Node.js'],
-    prerequisites: ['Module 01 (Linux)', 'Module 02 (Git)'],
-    enables: ['Module 08 (AWS)', 'Module 11 (Terraform)', 'Module 14 (Ansible)'],
-    description:
-      'Master the core principles of Infrastructure as a Service (IaaS) by transforming raw cloud virtual machines into hardened, production-ready web servers with Nginx and automated teardowns.',
-    keySkills: [
-      'Cloud compute provisioning via GUI and doctl CLI',
-      'SSH key injection and remote server hardening',
-      'Kernel packet filtering with UFW firewalls',
-      'Node.js and Nginx reverse proxy configuration',
-      'Single Page Application (SPA) production deployment',
-      'CLI-driven ephemeral resource teardown',
-    ],
-    walkthrough: {
-      title: 'IaaS Architecture and Cloud Topography Slides',
-      description: 'Interactive lecture and slide deck covering hypervisors, VPC topography, Pets vs Cattle, and metered billing.',
-    },
-    labs: [
-      {
-        id: 'm04-lab1',
-        num: 'Lab 1',
-        title: 'The Cloud Console (GUI Provisioning)',
-        scenario: 'Provision initial cloud compute node using web dashboard and audit via CLI.',
-        tools: 'Cloud Console, doctl compute droplet list',
-      },
-      {
-        id: 'm04-lab2',
-        num: 'Lab 2',
-        title: 'The Cryptographic Entry (SSH and Remote Execution)',
-        scenario: 'Connect to remote VM via SSH and disable password authentication entirely.',
-        tools: 'ssh-keygen, ssh, nano /etc/ssh/sshd_config, systemctl restart sshd',
-      },
-      {
-        id: 'm04-lab3',
-        num: 'Lab 3',
-        title: 'The Virtual Network Perimeter (OS Level Firewalls)',
-        scenario: 'Enforce OS-level packet filtering using UFW default-deny and port restrictions.',
-        tools: 'ufw status, ufw default deny, ufw allow, ufw enable',
-      },
-      {
-        id: 'm04-lab4',
-        num: 'Lab 4',
-        title: 'The Compute Foundation (Runtime Installation)',
-        scenario: 'Prepare Linux instance to host web applications with NodeSource and Nginx.',
-        tools: 'apt update, apt upgrade, curl, apt install nodejs, apt install nginx',
-      },
-      {
-        id: 'm04-lab5',
-        num: 'Lab 5',
-        title: 'Deploying the JS React Application',
-        scenario: 'Clone, compile, and serve a React application via Nginx with client-side routing.',
-        tools: 'git clone, npm install, npm run build, nginx -t, systemctl reload nginx',
-      },
-      {
-        id: 'm04-lab6',
-        num: 'Lab 6',
-        title: 'Ephemeral State (Automated Teardown)',
-        scenario: 'Authenticate cloud CLI and destroy cloud infrastructure programmatically.',
-        tools: 'doctl auth init, doctl compute droplet list, doctl compute droplet delete --force',
-      },
-    ],
-    certificate: {
-      title: 'Cloud Infrastructure and IaaS Engineer',
-      credentialId: 'DM-CERT-M04-CLD',
-    },
-  },
-
-  // ─── Module 05: Artifact Repository Manager with Nexus ──────────────────────
-  {
-    num: '05',
-    title: 'Artifact Repository Manager with Nexus',
+    title: 'Artifact Repository Management',
     difficulty: 'Intermediate',
     skillLevel: 'Associate / Intermediate Engineer',
     technologies: ['Sonatype Nexus OSS v3.94', 'OpenJDK 21', 'Python PyPI', 'Twine', 'cURL', 'jq'],
@@ -433,53 +387,59 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     walkthrough: {
       title: 'Repository Triad Topology and Supply Chain Security Slides',
-      description: 'Interactive lecture and slide deck covering immutability principles, proxy caching, and garbage collection.',
+      description:
+        'Interactive lecture and slide deck covering immutability principles, proxy caching, and garbage collection.',
     },
     labs: [
       {
-        id: 'm05-lab1',
+        id: 'm04-lab1',
         num: 'Lab 1',
         title: 'Daemon Initialization and Core Deployment',
-        scenario: 'Install Java 21, extract Nexus 3.94, set nexus.rc, start service, and retrieve admin password.',
+        scenario:
+          'Install Java 21, extract Nexus 3.94, set nexus.rc, start service, and retrieve admin password.',
         tools: 'apt install openjdk-21-jdk-headless, wget, tar, nexus.rc, ./nexus start',
       },
       {
-        id: 'm05-lab2',
+        id: 'm04-lab2',
         num: 'Lab 2',
         title: 'Physical Storage Allocation',
-        scenario: 'Create dedicated File Blob Store to isolate storage faults and manage disk quotas.',
+        scenario:
+          'Create dedicated File Blob Store to isolate storage faults and manage disk quotas.',
         tools: 'Nexus Web GUI: Administration -> Repository -> Blob Stores',
       },
       {
-        id: 'm05-lab3',
+        id: 'm04-lab3',
         num: 'Lab 3',
         title: 'The Repository Triad Topology',
-        scenario: 'Create PyPI Proxy, PyPI Hosted, and PyPI Group repositories under unified endpoint.',
+        scenario:
+          'Create PyPI Proxy, PyPI Hosted, and PyPI Group repositories under unified endpoint.',
         tools: 'Nexus Web GUI: Repositories configuration',
       },
       {
-        id: 'm05-lab4',
+        id: 'm04-lab4',
         num: 'Lab 4',
         title: 'Principle of Least Privilege',
-        scenario: 'Create dedicated CI/CD role and service user with scoped PyPI upload privileges.',
+        scenario:
+          'Create dedicated CI/CD role and service user with scoped PyPI upload privileges.',
         tools: 'Nexus Web GUI: Security -> Roles and Users',
       },
       {
-        id: 'm05-lab5',
+        id: 'm04-lab5',
         num: 'Lab 5',
         title: 'Pipeline Injection (Publishing)',
         scenario: 'Publish Python wheel packages to PyPI Hosted repository using twine.',
         tools: 'pip install twine, twine upload --repository-url',
       },
       {
-        id: 'm05-lab6',
+        id: 'm04-lab6',
         num: 'Lab 6',
         title: 'Programmatic Retrieval (The REST API)',
-        scenario: 'Query component metadata from Nexus REST API programmatically and parse with jq.',
+        scenario:
+          'Query component metadata from Nexus REST API programmatically and parse with jq.',
         tools: 'curl, jq, /service/rest/v1/components',
       },
       {
-        id: 'm05-lab7',
+        id: 'm04-lab7',
         num: 'Lab 7',
         title: 'Data Retention and Garbage Collection',
         scenario: 'Create cleanup policies and execute Compact Blob Store maintenance tasks.',
@@ -488,7 +448,90 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     certificate: {
       title: 'Enterprise Artifact Management Specialist',
-      credentialId: 'DM-CERT-M05-REP',
+      credentialId: 'DM-CERT-M04-REP',
+    },
+  },
+
+  // ─── Module 05: Cloud & IaaS Basics ─────────────────────────────────────────
+  {
+    num: '05',
+    title: 'Cloud & IaaS',
+    difficulty: 'Intermediate',
+    skillLevel: 'Associate DevOps Engineer',
+    technologies: [
+      'DigitalOcean Droplets',
+      'doctl CLI',
+      'Ubuntu Linux 24.04 LTS',
+      'OpenSSH',
+      'UFW',
+      'Nginx',
+      'Node.js',
+    ],
+    prerequisites: ['Module 01 (Linux)', 'Module 02 (Git)'],
+    enables: ['Module 08 (AWS)', 'Module 11 (Terraform)', 'Module 14 (Ansible)'],
+    description:
+      'Master the core principles of Infrastructure as a Service (IaaS) by transforming raw cloud virtual machines into hardened, production-ready web servers with Nginx and automated teardowns.',
+    keySkills: [
+      'Cloud compute provisioning via GUI and doctl CLI',
+      'SSH key injection and remote server hardening',
+      'Kernel packet filtering with UFW firewalls',
+      'Node.js and Nginx reverse proxy configuration',
+      'Single Page Application (SPA) production deployment',
+      'CLI-driven ephemeral resource teardown',
+    ],
+    walkthrough: {
+      title: 'IaaS Architecture and Cloud Topography Slides',
+      description:
+        'Interactive lecture and slide deck covering hypervisors, VPC topography, Pets vs Cattle, and metered billing.',
+    },
+    labs: [
+      {
+        id: 'm05-lab1',
+        num: 'Lab 1',
+        title: 'The Cloud Console (GUI Provisioning)',
+        scenario: 'Provision initial cloud compute node using web dashboard and audit via CLI.',
+        tools: 'Cloud Console, doctl compute droplet list',
+      },
+      {
+        id: 'm05-lab2',
+        num: 'Lab 2',
+        title: 'The Cryptographic Entry (SSH and Remote Execution)',
+        scenario: 'Connect to remote VM via SSH and disable password authentication entirely.',
+        tools: 'ssh-keygen, ssh, nano /etc/ssh/sshd_config, systemctl restart sshd',
+      },
+      {
+        id: 'm05-lab3',
+        num: 'Lab 3',
+        title: 'The Virtual Network Perimeter (OS Level Firewalls)',
+        scenario: 'Enforce OS-level packet filtering using UFW default-deny and port restrictions.',
+        tools: 'ufw status, ufw default deny, ufw allow, ufw enable',
+      },
+      {
+        id: 'm05-lab4',
+        num: 'Lab 4',
+        title: 'The Compute Foundation (Runtime Installation)',
+        scenario: 'Prepare Linux instance to host web applications with NodeSource and Nginx.',
+        tools: 'apt update, apt upgrade, curl, apt install nodejs, apt install nginx',
+      },
+      {
+        id: 'm05-lab5',
+        num: 'Lab 5',
+        title: 'Deploying the JS React Application',
+        scenario:
+          'Clone, compile, and serve a React application via Nginx with client-side routing.',
+        tools: 'git clone, npm install, npm run build, nginx -t, systemctl reload nginx',
+      },
+      {
+        id: 'm05-lab6',
+        num: 'Lab 6',
+        title: 'Ephemeral State (Automated Teardown)',
+        scenario: 'Authenticate cloud CLI and destroy cloud infrastructure programmatically.',
+        tools: 'doctl auth init, doctl compute droplet list, doctl compute droplet delete --force',
+      },
+    ],
+    certificate: {
+      title: 'Cloud Infrastructure and IaaS Engineer',
+      credentialId: 'DM-CERT-M05-CLD',
     },
   },
 
@@ -498,9 +541,22 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     title: 'Containers with Docker',
     difficulty: 'Intermediate',
     skillLevel: 'Associate / Practitioner',
-    technologies: ['Docker Engine', 'Docker CLI', 'Dockerfile', 'Docker Compose', 'Nexus', 'Nginx', 'PostgreSQL'],
+    technologies: [
+      'Docker Engine',
+      'Docker CLI',
+      'Dockerfile',
+      'Docker Compose',
+      'Nexus',
+      'Nginx',
+      'PostgreSQL',
+    ],
     prerequisites: ['Module 01 (Linux)'],
-    enables: ['Module 07 (Jenkins)', 'Module 08 (AWS)', 'Module 09 (Kubernetes)', 'Module 10 (EKS)'],
+    enables: [
+      'Module 07 (Jenkins)',
+      'Module 08 (AWS)',
+      'Module 09 (Kubernetes)',
+      'Module 10 (EKS)',
+    ],
     description:
       'Master containerization with Docker. Learn container lifecycle operations, custom Dockerfile construction, persistent data volumes, multi-tier orchestration with Compose, and private registries.',
     keySkills: [
@@ -513,7 +569,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     walkthrough: {
       title: 'Linux Namespaces, Cgroups, and Container Runtimes Slides',
-      description: 'Interactive lecture and slide deck covering namespaces, cgroups, Copy-on-Write storage, and OCI standards.',
+      description:
+        'Interactive lecture and slide deck covering namespaces, cgroups, Copy-on-Write storage, and OCI standards.',
     },
     labs: [
       {
@@ -541,7 +598,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm06-lab4',
         num: 'Lab 4',
         title: 'The Immutable Blueprint (Dockerfile)',
-        scenario: 'Package a custom Node.js application into an optimized, immutable container image.',
+        scenario:
+          'Package a custom Node.js application into an optimized, immutable container image.',
         tools: 'FROM, ENV, WORKDIR, RUN, COPY, EXPOSE, CMD, docker build, docker images',
       },
       {
@@ -555,7 +613,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm06-lab6',
         num: 'Lab 6',
         title: 'Multi-Container Orchestration (Docker Compose)',
-        scenario: 'Automate unified deployment of a multi-tier application (frontend, backend, database).',
+        scenario:
+          'Automate unified deployment of a multi-tier application (frontend, backend, database).',
         tools: 'docker-compose.yml, docker compose up -d, docker compose ps, docker compose down',
       },
       {
@@ -582,12 +641,25 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
   // ─── Module 07: Jenkins Pipelines and Build Automation ──────────────────────
   {
     num: '07',
-    title: 'Build Automation - CI/CD with Jenkins',
+    title: 'Build Automation with Jenkins',
     difficulty: 'Intermediate to Advanced',
     skillLevel: 'Associate / Professional DevOps Engineer',
-    technologies: ['Jenkins Controller', 'Java OpenJDK 17/21', 'Docker', 'Git', 'GitHub Webhooks', 'Groovy'],
+    technologies: [
+      'Jenkins Controller',
+      'Java OpenJDK 17/21',
+      'Docker',
+      'Git',
+      'GitHub Webhooks',
+      'Groovy',
+    ],
     prerequisites: ['Module 01 (Linux)', 'Module 02 (Git)', 'Module 06 (Docker)'],
-    enables: ['Module 08 (AWS)', 'Module 09 (Kubernetes)', 'Module 10 (EKS)', 'Module 11 (Terraform)', 'Module 14 (Ansible)'],
+    enables: [
+      'Module 08 (AWS)',
+      'Module 09 (Kubernetes)',
+      'Module 10 (EKS)',
+      'Module 11 (Terraform)',
+      'Module 14 (Ansible)',
+    ],
     description:
       'Master production-grade build automation and CI/CD with Jenkins, progressing from headless server setup and security hardening to Declarative Pipelines, Webhooks, Groovy Shared Libraries, and dynamic SemVer.',
     keySkills: [
@@ -600,7 +672,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     walkthrough: {
       title: 'Declarative Pipeline-as-Code and Groovy Libraries Slides',
-      description: 'Interactive lecture and slide deck covering Jenkins architecture, JENKINS_HOME, and automated release gates.',
+      description:
+        'Interactive lecture and slide deck covering Jenkins architecture, JENKINS_HOME, and automated release gates.',
     },
     labs: [
       {
@@ -642,7 +715,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm07-lab6',
         num: 'Lab 6',
         title: 'Advanced Dynamic Application Versioning in CI/CD',
-        scenario: 'Replace latest tags with dynamic SemVer version parsing and registry publishing.',
+        scenario:
+          'Replace latest tags with dynamic SemVer version parsing and registry publishing.',
         tools: 'cat version.txt, docker tag, docker login --password-stdin, docker push',
       },
     ],
@@ -655,11 +729,24 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
   // ─── Module 08: AWS Services ────────────────────────────────────────────────
   {
     num: '08',
-    title: 'AWS Service',
+    title: 'AWS Services',
     difficulty: 'Intermediate',
     skillLevel: 'Associate / Practitioner',
-    technologies: ['AWS IAM', 'AWS VPC', 'AWS EC2', 'Security Groups', 'AWS CLI v2', 'Elastic IP', 'Jenkins sshagent'],
-    prerequisites: ['Module 01 (Linux)', 'Module 02 (Git)', 'Module 06 (Docker)', 'Module 07 (Jenkins)'],
+    technologies: [
+      'AWS IAM',
+      'AWS VPC',
+      'AWS EC2',
+      'Security Groups',
+      'AWS CLI v2',
+      'Elastic IP',
+      'Jenkins sshagent',
+    ],
+    prerequisites: [
+      'Module 01 (Linux)',
+      'Module 02 (Git)',
+      'Module 06 (Docker)',
+      'Module 07 (Jenkins)',
+    ],
     enables: ['Module 10 (EKS)', 'Module 11 (Terraform)', 'Module 13 (Python Boto3)'],
     description:
       'Architect secure AWS cloud networks, enforce IAM security policies, provision elastic EC2 virtual servers, and extend Jenkins CI/CD pipelines to automate container deployments to the AWS public cloud.',
@@ -673,7 +760,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     walkthrough: {
       title: 'AWS Global Infrastructure, IAM Policies, and VPC Isolation Slides',
-      description: 'Interactive lecture and slide deck covering regions, AZs, CIDR allocation, Internet Gateways, and CD pipelines.',
+      description:
+        'Interactive lecture and slide deck covering regions, AZs, CIDR allocation, Internet Gateways, and CD pipelines.',
     },
     labs: [
       {
@@ -708,7 +796,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm08-lab4',
         num: 'Lab 4',
         title: 'AWS Command Line Interface (CLI) and Automation Preview',
-        scenario: 'Transition from manual console clicks to programmatic API execution with AWS CLI.',
+        scenario:
+          'Transition from manual console clicks to programmatic API execution with AWS CLI.',
         tools: 'aws configure, aws ec2 describe-instances, JSON/Table query filtering',
       },
       {
@@ -722,7 +811,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm08-lab6',
         num: 'Lab 6',
         title: 'Production Pipeline Hardening and Container Services Preview',
-        scenario: 'Stabilize dynamic server endpoints with Elastic IPs and preview cloud container services.',
+        scenario:
+          'Stabilize dynamic server endpoints with Elastic IPs and preview cloud container services.',
         tools: 'AWS EC2 Elastic IP Console, git commit, git push origin main',
       },
     ],
@@ -735,10 +825,19 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
   // ─── Module 09: Core Kubernetes Container Orchestration ─────────────────────
   {
     num: '09',
-    title: 'Container Orchestration with Kubernetes',
+    title: 'Core Kubernetes Container Orchestration',
     difficulty: 'Advanced',
     skillLevel: 'Intermediate to Advanced DevOps Engineer',
-    technologies: ['Kubernetes', 'Minikube', 'kubectl', 'Helm', 'Helmfile', 'Nginx Ingress', 'Redis', 'FastAPI'],
+    technologies: [
+      'Kubernetes',
+      'Minikube',
+      'kubectl',
+      'Helm',
+      'Helmfile',
+      'Nginx Ingress',
+      'Redis',
+      'FastAPI',
+    ],
     prerequisites: ['Module 01 (Linux)', 'Module 02 (Git)', 'Module 06 (Docker)'],
     enables: ['Module 10 (EKS)', 'Module 11 (Terraform)', 'Module 15 (Prometheus & Grafana)'],
     description:
@@ -753,7 +852,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     walkthrough: {
       title: 'Kubernetes Control Plane Architecture and Topologies Slides',
-      description: 'Interactive lecture and slide deck covering etcd, Scheduler, kubelet, ClusterIP vs NodePort, and Helm templating.',
+      description:
+        'Interactive lecture and slide deck covering etcd, Scheduler, kubelet, ClusterIP vs NodePort, and Helm templating.',
     },
     labs: [
       {
@@ -781,7 +881,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm09-lab4',
         num: 'Lab 4',
         title: 'Multi-Tenancy Isolation and Ingress Routing',
-        scenario: 'Partition cluster environments and expose services via Layer 7 Nginx routing rules.',
+        scenario:
+          'Partition cluster environments and expose services via Layer 7 Nginx routing rules.',
         tools: 'kubens, minikube addons enable ingress, kubectl apply, curl',
       },
       {
@@ -789,13 +890,15 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         num: 'Lab 5',
         title: 'API Security and Role-Based Access Control',
         scenario: 'Restrict API Server access with granular ServiceAccount permissions and tokens.',
-        tools: 'kubectl create serviceaccount, kubectl apply, kubectl auth can-i, kubectl create token',
+        tools:
+          'kubectl create serviceaccount, kubectl apply, kubectl auth can-i, kubectl create token',
       },
       {
         id: 'm09-lab6',
         num: 'Lab 6',
         title: 'Production Hardening and Pod Lifecycle Probes',
-        scenario: 'Enforce resource limits and add self-healing probes and pre-stop lifecycle hooks.',
+        scenario:
+          'Enforce resource limits and add self-healing probes and pre-stop lifecycle hooks.',
         tools: 'kubectl top pods, kubectl top nodes, kubectl describe pod, curl',
       },
       {
@@ -809,7 +912,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm09-lab8',
         num: 'Lab 8',
         title: 'Declarative Multi-Service Orchestration via Helmfile',
-        scenario: 'Orchestrate multi-tier, multi-environment chart releases using a master declaration.',
+        scenario:
+          'Orchestrate multi-tier, multi-environment chart releases using a master declaration.',
         tools: 'helmfile sync, helmfile diff, helmfile status, helmfile destroy, helm rollback',
       },
     ],
@@ -822,11 +926,29 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
   // ─── Module 10: Kubernetes on AWS (EKS) ─────────────────────────────────────
   {
     num: '10',
-    title: 'Kubernetes on AWS - EKS',
+    title: 'Kubernetes on AWS (EKS)',
     difficulty: 'Advanced / Enterprise',
     skillLevel: 'Senior DevOps Engineer / Cloud Architect',
-    technologies: ['AWS EKS', 'eksctl', 'AWS CLI', 'kubectl', 'Helm', 'AWS IAM', 'OIDC', 'AWS Fargate', 'Karpenter', 'AWS ECR'],
-    prerequisites: ['Module 01 (Linux)', 'Module 04 (IaaS)', 'Module 06 (Docker)', 'Module 07 (Jenkins)', 'Module 08 (AWS)', 'Module 09 (Kubernetes)'],
+    technologies: [
+      'AWS EKS',
+      'eksctl',
+      'AWS CLI',
+      'kubectl',
+      'Helm',
+      'AWS IAM',
+      'OIDC',
+      'AWS Fargate',
+      'Karpenter',
+      'AWS ECR',
+    ],
+    prerequisites: [
+      'Module 01 (Linux)',
+      'Module 05 (IaaS)',
+      'Module 06 (Docker)',
+      'Module 07 (Jenkins)',
+      'Module 08 (AWS)',
+      'Module 09 (Kubernetes)',
+    ],
     enables: ['Module 11 (Terraform)', 'Module 15 (Observability)', 'Production Cloud Engineering'],
     description:
       'Master enterprise AWS Elastic Kubernetes Service (EKS) management using declarative IaC (eksctl), serverless compute (Fargate), sub-second autoscaling (Karpenter), zero-trust security (IRSA), and Jenkins rollouts.',
@@ -840,7 +962,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     walkthrough: {
       title: 'Enterprise EKS Architecture, OIDC Federation, and Karpenter Slides',
-      description: 'Interactive lecture and slide deck covering managed control planes, EC2 vs Fargate trade-offs, and IMDS exploit prevention.',
+      description:
+        'Interactive lecture and slide deck covering managed control planes, EC2 vs Fargate trade-offs, and IMDS exploit prevention.',
     },
     labs: [
       {
@@ -869,20 +992,23 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         num: 'Lab 4',
         title: 'The Principle of Least Privilege: IRSA and RBAC',
         scenario: 'Eliminate node-level IAM exploitation and enforce Kubernetes RBAC boundaries.',
-        tools: 'kubectl exec, eksctl create iamserviceaccount, kubectl create role, kubectl create token',
+        tools:
+          'kubectl exec, eksctl create iamserviceaccount, kubectl create role, kubectl create token',
       },
       {
         id: 'm10-lab5',
         num: 'Lab 5',
         title: 'The Secure Artifact Gateway: AWS ECR',
         scenario: 'Replace public image dependencies with private ECR repositories and scanning.',
-        tools: 'aws ecr create-repository, aws ecr get-login-password, docker tag/push, kubectl apply',
+        tools:
+          'aws ecr create-repository, aws ecr get-login-password, docker tag/push, kubectl apply',
       },
       {
         id: 'm10-lab6',
         num: 'Lab 6',
         title: 'The Deployment Engine: Jenkins CI/CD Orchestration',
-        scenario: 'Build token-authenticated Jenkins pipeline for automated, zero-downtime EKS rollouts.',
+        scenario:
+          'Build token-authenticated Jenkins pipeline for automated, zero-downtime EKS rollouts.',
         tools: 'Jenkinsfile, envsubst, docker build/push, kubectl apply, kubectl rollout status',
       },
     ],
@@ -895,12 +1021,22 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
   // ─── Module 11: Terraform ───────────────────────────────────────────────────
   {
     num: '11',
-    title: 'Infrastructure as Code with Terraform',
+    title: 'Terraform',
     difficulty: 'Intermediate to Advanced',
     skillLevel: 'Professional DevOps / Infrastructure Engineer',
-    technologies: ['Terraform CLI v1.9+', 'HCL', 'AWS (EC2, VPC, EKS, IAM, S3, DynamoDB)', 'Git', 'GitHub Actions'],
-    prerequisites: ['Module 01 (Linux)', 'Module 02 (Git)', 'Module 04 (Cloud & IaaS)'],
-    enables: ['Automated Infrastructure Pipelines', 'GitOps Foundations', 'Multi-Environment Deployments'],
+    technologies: [
+      'Terraform CLI v1.9+',
+      'HCL',
+      'AWS (EC2, VPC, EKS, IAM, S3, DynamoDB)',
+      'Git',
+      'GitHub Actions',
+    ],
+    prerequisites: ['Module 01 (Linux)', 'Module 02 (Git)', 'Module 05 (Cloud & IaaS)'],
+    enables: [
+      'Automated Infrastructure Pipelines',
+      'GitOps Foundations',
+      'Multi-Environment Deployments',
+    ],
     description:
       'Master declarative Infrastructure as Code using Terraform to automate, scale, parameterize, secure, and continuously deploy AWS cloud infrastructure and EKS Kubernetes clusters.',
     keySkills: [
@@ -913,7 +1049,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     walkthrough: {
       title: 'Declarative Infrastructure as Code and Execution Graph Slides',
-      description: 'Interactive lecture and slide deck covering HCL syntax, provider plugins, state locking, and module extraction.',
+      description:
+        'Interactive lecture and slide deck covering HCL syntax, provider plugins, state locking, and module extraction.',
     },
     labs: [
       {
@@ -1041,7 +1178,16 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     title: 'Programming with Python',
     difficulty: 'Intermediate to Advanced',
     skillLevel: 'Professional / Production-Ready',
-    technologies: ['Python 3', 'subprocess', 'requests', 'Flask', 'functools', 'pip', 'JSON', 'cURL'],
+    technologies: [
+      'Python 3',
+      'subprocess',
+      'requests',
+      'Flask',
+      'functools',
+      'pip',
+      'JSON',
+      'cURL',
+    ],
     prerequisites: ['Module 01 (Linux)', 'Module 02 (Git)'],
     enables: ['Module 13 (Python Automation with Boto3)', 'Module 14 (Ansible)'],
     description:
@@ -1056,7 +1202,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     walkthrough: {
       title: 'Python System Automation and Defensive Scripting Slides',
-      description: 'Interactive lecture and slide deck covering type safety, custom exception hierarchies, and secure subprocess wrappers.',
+      description:
+        'Interactive lecture and slide deck covering type safety, custom exception hierarchies, and secure subprocess wrappers.',
     },
     labs: [
       {
@@ -1077,7 +1224,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm12-lab3',
         num: 'Lab 3',
         title: 'Structural Aggregation',
-        scenario: 'Refactor loose hardcoded variables into structured collections and dictionary comprehensions.',
+        scenario:
+          'Refactor loose hardcoded variables into structured collections and dictionary comprehensions.',
         tools: 'list, set, dict, dict comprehensions, len(), sorted()',
       },
       {
@@ -1098,7 +1246,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm12-lab6',
         num: 'Lab 6',
         title: 'The Operating System Interface',
-        scenario: 'Automate directory creation and execute shell commands safely without shell injection.',
+        scenario:
+          'Automate directory creation and execute shell commands safely without shell injection.',
         tools: 'os.makedirs, subprocess.run, with open(), datetime',
       },
       {
@@ -1112,14 +1261,16 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm12-lab8',
         num: 'Lab 8',
         title: 'Architectural Modularity',
-        scenario: 'Decompose monolithic scripts into reusable packages and manage third-party modules.',
+        scenario:
+          'Decompose monolithic scripts into reusable packages and manage third-party modules.',
         tools: 'import, from ... import, pip install, requests',
       },
       {
         id: 'm12-lab9',
         num: 'Lab 9',
         title: 'Object Oriented Infrastructure',
-        scenario: 'Model cloud assets (servers, databases) using classes, inheritance, and dunder methods.',
+        scenario:
+          'Model cloud assets (servers, databases) using classes, inheritance, and dunder methods.',
         tools: 'class, __init__, self, super(), __str__',
       },
       {
@@ -1140,7 +1291,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm12-lab12',
         num: 'Lab 12',
         title: 'Infrastructure as a Service',
-        scenario: 'Construct a lightweight Flask microservice to receive upstream deployment webhooks.',
+        scenario:
+          'Construct a lightweight Flask microservice to receive upstream deployment webhooks.',
         tools: 'Flask, @app.route, request.get_json(), jsonify, curl',
       },
     ],
@@ -1156,9 +1308,23 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     title: 'Automation with Python',
     difficulty: 'Intermediate to Advanced',
     skillLevel: 'Advanced Practitioner / DevOps Engineer',
-    technologies: ['Python 3', 'Boto3', 'Botocore', 'AWS EC2', 'AWS EBS', 'AWS EKS', 'AWS SNS', 'Requests', 'Schedule'],
+    technologies: [
+      'Python 3',
+      'Boto3',
+      'Botocore',
+      'AWS EC2',
+      'AWS EBS',
+      'AWS EKS',
+      'AWS SNS',
+      'Requests',
+      'Schedule',
+    ],
     prerequisites: ['Module 01 (Linux)', 'Module 08 (AWS)', 'Module 12 (Python)'],
-    enables: ['Advanced SRE Automation', 'Self-Healing Cloud Infrastructure', 'Serverless Remediation'],
+    enables: [
+      'Advanced SRE Automation',
+      'Self-Healing Cloud Infrastructure',
+      'Serverless Remediation',
+    ],
     description:
       'Master programmatic AWS infrastructure control using Python and Boto3. Build automated auditors, governance enforcers, EBS snapshot lifecycles, disaster recovery protocols, and self-healing watchdogs.',
     keySkills: [
@@ -1171,7 +1337,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     walkthrough: {
       title: 'AWS SDK Architecture, Waiters, and Self-Healing Watchdogs Slides',
-      description: 'Interactive lecture and slide deck covering credential provider chains, Client vs Resource models, and DR automation.',
+      description:
+        'Interactive lecture and slide deck covering credential provider chains, Client vs Resource models, and DR automation.',
     },
     labs: [
       {
@@ -1227,7 +1394,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm13-lab8',
         num: 'Lab 8',
         title: 'Resilience Under Fire (Boto3 Error Trapping)',
-        scenario: 'Handle API throttling, rate limits, and eventual consistency delays with Waiters.',
+        scenario:
+          'Handle API throttling, rate limits, and eventual consistency delays with Waiters.',
         tools: 'botocore.exceptions.ClientError, get_waiter()',
       },
       {
@@ -1257,9 +1425,30 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     title: 'Configuration Management with Ansible',
     difficulty: 'Intermediate to Advanced',
     skillLevel: 'Professional DevOps Engineer / Platform Engineer',
-    technologies: ['Ansible Core', 'Python 3', 'OpenSSH', 'YAML', 'Jinja2', 'Docker', 'Terraform', 'AWS EC2', 'Kubernetes'],
-    prerequisites: ['Module 01 (Linux)', 'Module 02 (Git)', 'Module 04 (IaaS)', 'Module 06 (Docker)', 'Module 08 (AWS)', 'Module 11 (Terraform)'],
-    enables: ['Enterprise Fleet Patching', 'Self-Healing Cloud Infrastructure', 'GitOps Operations'],
+    technologies: [
+      'Ansible Core',
+      'Python 3',
+      'OpenSSH',
+      'YAML',
+      'Jinja2',
+      'Docker',
+      'Terraform',
+      'AWS EC2',
+      'Kubernetes',
+    ],
+    prerequisites: [
+      'Module 01 (Linux)',
+      'Module 02 (Git)',
+      'Module 05 (IaaS)',
+      'Module 06 (Docker)',
+      'Module 08 (AWS)',
+      'Module 11 (Terraform)',
+    ],
+    enables: [
+      'Enterprise Fleet Patching',
+      'Self-Healing Cloud Infrastructure',
+      'GitOps Operations',
+    ],
     description:
       'Master declarative configuration management and cross-cloud fleet orchestration using Ansible. Build agentless, idempotent automation pipelines connecting Terraform, Docker, AWS EC2, Kubernetes, and Jenkins.',
     keySkills: [
@@ -1271,7 +1460,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     walkthrough: {
       title: 'Agentless Architecture, Desired State, and Playbooks Slides',
-      description: 'Interactive lecture and slide deck covering idempotency, inventory management, and Ansible Galaxy collections.',
+      description:
+        'Interactive lecture and slide deck covering idempotency, inventory management, and Ansible Galaxy collections.',
     },
     labs: [
       {
@@ -1396,12 +1586,30 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
   // ─── Module 15: Enterprise Cluster Monitoring and Observability ─────────────
   {
     num: '15',
-    title: 'Monitoring with Prometheus',
+    title: 'Monitoring & Observability',
     difficulty: 'Advanced',
     skillLevel: 'Senior DevOps Engineer / Observability Specialist',
-    technologies: ['Prometheus Operator', 'Grafana', 'Alertmanager', 'Helm', 'Kubernetes CRDs', 'Node Exporter', 'prom-client', 'PromQL'],
-    prerequisites: ['Module 01 (Linux)', 'Module 06 (Docker)', 'Module 09 (Kubernetes)', 'Module 10 (EKS)'],
-    enables: ['Enterprise SRE Practice', 'Dynamic Horizontal Pod Autoscaling', 'Incident Response Automation'],
+    technologies: [
+      'Prometheus Operator',
+      'Grafana',
+      'Alertmanager',
+      'Helm',
+      'Kubernetes CRDs',
+      'Node Exporter',
+      'prom-client',
+      'PromQL',
+    ],
+    prerequisites: [
+      'Module 01 (Linux)',
+      'Module 06 (Docker)',
+      'Module 09 (Kubernetes)',
+      'Module 10 (EKS)',
+    ],
+    enables: [
+      'Enterprise SRE Practice',
+      'Dynamic Horizontal Pod Autoscaling',
+      'Incident Response Automation',
+    ],
     description:
       'Master enterprise-grade Kubernetes observability by deploying the Prometheus Operator stack, writing declarative alerting rules, routing alerts via Alertmanager, and crafting PromQL dashboards in Grafana.',
     keySkills: [
@@ -1414,7 +1622,8 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
     ],
     walkthrough: {
       title: 'Prometheus Operator Architecture, PromQL, and Alertmanager Routing Slides',
-      description: 'Interactive lecture and slide deck covering pull metrics, time series models, scrape targets, and alert grouping.',
+      description:
+        'Interactive lecture and slide deck covering pull metrics, time series models, scrape targets, and alert grouping.',
     },
     labs: [
       {
@@ -1428,14 +1637,16 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm15-lab2',
         num: 'Lab 2',
         title: 'The Telemetry Grid (Targets, Jobs, and Labels)',
-        scenario: 'Expose Prometheus UI to inspect pull-based scraping mechanics and label dimensions.',
+        scenario:
+          'Expose Prometheus UI to inspect pull-based scraping mechanics and label dimensions.',
         tools: 'kubectl port-forward, Prometheus Status UI, scrape target audits',
       },
       {
         id: 'm15-lab3',
         num: 'Lab 3',
         title: 'The Automated Watchdog (PrometheusRule CRD)',
-        scenario: 'Author declarative alerting rules with Go-template interpolation in annotations.',
+        scenario:
+          'Author declarative alerting rules with Go-template interpolation in annotations.',
         tools: 'kubectl apply, PrometheusRule manifest, config-reloader logs',
       },
       {
@@ -1449,28 +1660,32 @@ export const LEARNING_PATH_MODULES: LearningPathModule[] = [
         id: 'm15-lab5',
         num: 'Lab 5',
         title: 'Alertmanager Routing Trees (Notification Delivery)',
-        scenario: 'Configure routing trees to route critical alerts and prevent notification fatigue.',
+        scenario:
+          'Configure routing trees to route critical alerts and prevent notification fatigue.',
         tools: 'AlertmanagerConfig manifest, kubectl apply, notification grouping',
       },
       {
         id: 'm15-lab6',
         num: 'Lab 6',
         title: 'Third-Party Integration (Exporters and ServiceMonitors)',
-        scenario: 'Deploy Redis with exporter sidecar and configure ServiceMonitor scrape discovery.',
+        scenario:
+          'Deploy Redis with exporter sidecar and configure ServiceMonitor scrape discovery.',
         tools: 'helm install metrics.enabled=true, ServiceMonitor, Grafana import',
       },
       {
         id: 'm15-lab7',
         num: 'Lab 7',
         title: 'Application Instrumentation (Custom In-House Metrics)',
-        scenario: 'Instrument Node.js Express server using prom-client and deploy with ServiceMonitor.',
+        scenario:
+          'Instrument Node.js Express server using prom-client and deploy with ServiceMonitor.',
         tools: 'npm install prom-client, docker build, ServiceMonitor, curl traffic loop',
       },
       {
         id: 'm15-lab8',
         num: 'Lab 8',
         title: 'The Custom Telemetry Dashboard (PromQL and Grafana)',
-        scenario: 'Build custom Grafana visualization panel using PromQL rate calculations on custom metrics.',
+        scenario:
+          'Build custom Grafana visualization panel using PromQL rate calculations on custom metrics.',
         tools: 'Grafana UI Editor, rate(http_request_operations_total[2m])',
       },
     ],

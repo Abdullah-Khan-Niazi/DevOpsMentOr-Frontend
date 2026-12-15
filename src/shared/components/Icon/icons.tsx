@@ -80,6 +80,9 @@ import symError from '@material-symbols/svg-400/rounded/error.svg?raw';
 import symCheckCircle from '@material-symbols/svg-400/rounded/check_circle.svg?raw';
 import symCheckCircleFill from '@material-symbols/svg-400/rounded/check_circle-fill.svg?raw';
 import symRadioButtonUnchecked from '@material-symbols/svg-400/rounded/radio_button_unchecked.svg?raw';
+import symCheckBox from '@material-symbols/svg-400/rounded/check_box.svg?raw';
+import symCheckBoxFill from '@material-symbols/svg-400/rounded/check_box-fill.svg?raw';
+import symCheckBoxBlank from '@material-symbols/svg-400/rounded/check_box_outline_blank.svg?raw';
 import symTaskAlt from '@material-symbols/svg-400/rounded/task_alt.svg?raw';
 import symContentCopy from '@material-symbols/svg-400/rounded/content_copy.svg?raw';
 import symDownload from '@material-symbols/svg-400/rounded/download.svg?raw';
@@ -246,6 +249,8 @@ export const iconNames = [
   'error',
   'check-circle',
   'circle',
+  'check-box',
+  'check-box-blank',
   'task',
   'copy',
   'download',
@@ -395,6 +400,8 @@ const ICON_SOURCES: Record<IconName, IconSource> = {
   error: { outlined: symError },
   'check-circle': { outlined: symCheckCircle, filled: symCheckCircleFill },
   circle: { outlined: symRadioButtonUnchecked },
+  'check-box': { outlined: symCheckBox, filled: symCheckBoxFill },
+  'check-box-blank': { outlined: symCheckBoxBlank },
   task: { outlined: symTaskAlt },
   copy: { outlined: symContentCopy },
   download: { outlined: symDownload },

@@ -65,6 +65,9 @@ export interface QuestionCommonValues {
   isActive: boolean;
   wrongPenalty: number | null;
   guessPenalty: number | null;
+  /** Optional learner hint, revealed on demand for `hintCost` XP. Empty means no hint. */
+  hint: string;
+  hintCost: number | null;
 }
 
 /** One answer row (options, accepted answers, ordering items). `key` is client only. */
@@ -127,6 +130,7 @@ export const QUESTION_TEXT_MAX = 2000;
 export const EXPLANATION_MAX = 2000;
 export const ANSWER_TEXT_MAX = 2000;
 export const INSTRUCTIONS_MAX = 2000;
+export const HINT_MAX = 500;
 export const SETUP_COMMAND_MAX = 4000;
 export const BUCKET_NAME_MAX = 200;
 export const POINTS_MIN = 1;
@@ -163,7 +167,23 @@ export function answerListSchema(noun: string, min: number, max: number) {
   return z
     .array(answerRowSchema)
     .min(min, { error: `Add at least ${min} ${noun}.` })
-    .max(max, { error: `Use ${max} ${noun} or fewer.` });
+    .max(max, { error: `Use ${max} ${noun} or fewer.` })
+    .superRefine((rows, ctx) => {
+      // Two rows with the same text make the question ambiguous (which one is "correct"?).
+      const seen = new Set<string>();
+      rows.forEach((row, index) => {
+        const key = row.answerText.trim().toLowerCase();
+        if (key === '') return;
+        if (seen.has(key)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [index, 'answerText'],
+            message: 'Another row already has this text. Make each one different.',
+          });
+        }
+        seen.add(key);
+      });
+    });
 }
 
 /** Fields shared by every question schema (the rule keys match `QuestionCommonValues`). */
@@ -185,6 +205,14 @@ export const commonSchemaShape = {
   wrongPenalty: penaltyRule,
   // Validated only where the guess cost is shown (terminal answer mode).
   guessPenalty: z.number().nullable(),
+  hint: z.string().max(HINT_MAX, { error: `Use ${HINT_MAX} characters or fewer.` }),
+  // Empty means the default cost; only sent together with a hint.
+  hintCost: z
+    .number({ error: PENALTY_MESSAGE })
+    .int({ error: PENALTY_MESSAGE })
+    .min(PENALTY_MIN, { error: PENALTY_MESSAGE })
+    .max(PENALTY_MAX, { error: PENALTY_MESSAGE })
+    .nullable(),
 };
 
 /* ── Defaults ────────────────────────────────────────────────────────── */
@@ -205,6 +233,8 @@ export function commonEmpty(): QuestionCommonValues {
     isActive: true,
     wrongPenalty: QUESTION_DEFAULTS.wrongPenalty,
     guessPenalty: QUESTION_DEFAULTS.guessPenalty,
+    hint: '',
+    hintCost: QUESTION_DEFAULTS.hintCost,
   };
 }
 
@@ -274,6 +304,8 @@ export function commonFromDto(question: AdminQuestionDto): QuestionCommonValues 
     isActive: question.isActive,
     wrongPenalty: readNumber(config, 'wrongPenalty', QUESTION_DEFAULTS.wrongPenalty),
     guessPenalty: readNumber(config, 'guessPenalty', QUESTION_DEFAULTS.guessPenalty),
+    hint: typeof config.hint === 'string' ? config.hint : '',
+    hintCost: readNumber(config, 'hintCost', QUESTION_DEFAULTS.hintCost),
   };
 }
 
@@ -295,14 +327,22 @@ export function commonPayload(
   };
 }
 
-/** Penalty fields of a config. The guess cost is sent as 0 unless the type shows it. */
+/**
+ * Penalty and hint fields of a config. The guess cost is sent as 0 unless the type shows it.
+ * The hint is sent trimmed and only when it is not empty; its cost goes with it (an empty
+ * cost field leaves the server default).
+ */
 export function penaltyConfig(
   value: QuestionCommonValues,
   showGuess: boolean,
-): { wrongPenalty: number; guessPenalty: number } {
+): { wrongPenalty: number; guessPenalty: number; hint?: string; hintCost?: number } {
+  const hint = value.hint.trim();
   return {
     wrongPenalty: value.wrongPenalty ?? Number.NaN,
     guessPenalty: showGuess ? (value.guessPenalty ?? Number.NaN) : 0,
+    ...(hint === ''
+      ? {}
+      : { hint, ...(value.hintCost === null ? {} : { hintCost: value.hintCost }) }),
   };
 }
 

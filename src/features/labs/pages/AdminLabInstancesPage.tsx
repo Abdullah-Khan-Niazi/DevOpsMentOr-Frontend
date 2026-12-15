@@ -98,8 +98,8 @@ export function AdminLabInstancesPage({ embedded = false }: { embedded?: boolean
       header: 'Lab',
       hideBelow: 'md',
       muted: true,
-      sortValue: (i) => (i.labName ?? `lab#${i.labId}`).toLowerCase(),
-      render: (i) => i.labName ?? `lab#${i.labId ?? '?'}`,
+      sortValue: (i) => (i.labName ?? (i.labId ? `lab#${i.labId}` : 'terminal')).toLowerCase(),
+      render: (i) => i.labName ?? (i.labId ? `lab#${i.labId}` : 'Quiz terminal'),
     },
     {
       id: 'status',

@@ -1,3 +1,4 @@
+import '../styles/notificationBell.css';
 import { Link } from 'react-router-dom';
 import { Icon } from '@/shared/components/Icon';
 import { useAttentionPulse } from '@/shared/hooks';

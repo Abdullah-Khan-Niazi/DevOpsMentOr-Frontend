@@ -33,11 +33,25 @@ export function useAdminAnnouncements(page = 1) {
   });
 
   const publish = useMutation({
-    mutationFn: (announcementId: number) =>
-      adminAnnouncementService.publishAnnouncement(announcementId),
+    mutationFn: ({ announcementId, sendEmail }: { announcementId: number; sendEmail: boolean }) =>
+      adminAnnouncementService.publishAnnouncement(announcementId, sendEmail),
     onSuccess: () =>
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminNotifications.announcements }),
   });
 
-  return { query, create, update, publish };
+  const unpublish = useMutation({
+    mutationFn: (announcementId: number) =>
+      adminAnnouncementService.unpublishAnnouncement(announcementId),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminNotifications.announcements }),
+  });
+
+  const remove = useMutation({
+    mutationFn: (announcementId: number) =>
+      adminAnnouncementService.deleteAnnouncement(announcementId),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminNotifications.announcements }),
+  });
+
+  return { query, create, update, publish, unpublish, remove };
 }

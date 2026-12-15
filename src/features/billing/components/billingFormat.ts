@@ -1,3 +1,4 @@
+import { formatDate as formatSharedDate } from '@/shared/utils';
 import type { IconName } from '@/shared/components';
 import type { OrderStatus, PaymentMethodDto, PlanType } from '../types';
 
@@ -20,12 +21,7 @@ export const PLAN_LABELS: Record<PlanType, string> = {
 };
 
 export function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '-';
-  return new Date(iso).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+  return formatSharedDate(iso);
 }
 
 export function formatMoney(value: number, currency: string): string {

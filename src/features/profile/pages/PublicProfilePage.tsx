@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Card, ErrorState, LoadingState, PageHeader } from '@/shared/components';
+import { Button, ErrorState, LoadingState, NotionTitle } from '@/shared/components';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { usePublicProfile } from '../hooks';
 import { FollowButton, ProfileHeader } from '../components';
@@ -15,7 +15,14 @@ const CATEGORY_LABELS: Record<string, string> = {
   cloud: 'Cloud',
   ai_ml: 'AI/ML',
   governance: 'Governance & compliance',
+  automation: 'Automation',
 };
+
+/** 'ai_ml' / 'data_ops' -> 'Ai ml' for categories without a curated label. */
+function humanize(value: string): string {
+  const text = value.replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 export default function PublicProfilePage() {
   const { userId } = useParams<{ userId: string }>();
@@ -49,7 +56,8 @@ export default function PublicProfilePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <NotionTitle
+        icon="person"
         title="Profile"
         actions={
           authed ? (
@@ -64,13 +72,13 @@ export default function PublicProfilePage() {
       <ProfileHeader profile={profile} isOwn={isOwnProfile} />
 
       {profile.skills.length > 0 ? (
-        <Card>
+        <section>
           <h2 className="mb-4 text-base font-semibold text-card-foreground">Skills</h2>
           <div className="space-y-3">
             {[...grouped.entries()].map(([category, skills]) => (
               <div key={category}>
                 <h3 className="mb-2 text-sm font-semibold text-card-foreground">
-                  {CATEGORY_LABELS[category] ?? category}
+                  {CATEGORY_LABELS[category] ?? humanize(category)}
                 </h3>
                 <div className="flex flex-wrap gap-x-5 gap-y-2">
                   {skills.map((skill) => (
@@ -81,7 +89,9 @@ export default function PublicProfilePage() {
                       {skill.skillName}
                       <span className="text-xs text-muted">{skill.proficiencyLevel}</span>
                       {skill.yearsExperience > 0 ? (
-                        <span className="text-xs text-muted">{skill.yearsExperience}y</span>
+                        <span className="text-xs tabular-nums text-muted">
+                          {skill.yearsExperience}y
+                        </span>
                       ) : null}
                     </span>
                   ))}
@@ -89,7 +99,7 @@ export default function PublicProfilePage() {
               </div>
             ))}
           </div>
-        </Card>
+        </section>
       ) : null}
 
       {!isOwnProfile ? (

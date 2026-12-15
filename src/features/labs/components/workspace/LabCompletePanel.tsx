@@ -6,16 +6,22 @@ import { Button } from '@/shared/components/Button';
 import { Countdown } from '@/shared/components/Countdown';
 import { Icon } from '@/shared/components/Icon';
 import { XpDelta } from '@/shared/components/XpDelta';
+import { formatDate } from '@/shared/utils';
 
 export interface LabCompletePanelProps {
   completedAt: string;
   /** Scaled completion bonus of the lab (0 when the lab has none). */
   completionBonus: number;
+  /** What the completion paid (from the check result); null when unknown, e.g. after a reload. */
+  bonusAwarded?: number | null;
   totals: LabStepsStateTotals;
   /** Effective total lab XP after permanent hint deductions. */
   effectiveTotalXp?: number;
   /** Deadline of the lab environment grace period; null when no environment is running. */
   graceExpiresAt: string | null;
+  /** Ends the running environment now; omitted when no environment is running. */
+  onEndEnvironment?: () => void;
+  isEndingEnvironment?: boolean;
   next: { label: string; to: string } | null;
   backTo: string;
 }
@@ -43,9 +49,12 @@ function PenaltyValue({ amount }: { amount: number }) {
 export function LabCompletePanel({
   completedAt,
   completionBonus,
+  bonusAwarded = null,
   totals,
   effectiveTotalXp,
   graceExpiresAt,
+  onEndEnvironment,
+  isEndingEnvironment = false,
   next,
   backTo,
 }: LabCompletePanelProps) {
@@ -65,7 +74,7 @@ export function LabCompletePanel({
         </div>
         {Number.isNaN(completedDate.getTime()) ? null : (
           <time dateTime={completedAt} className="text-sm text-muted">
-            {completedDate.toLocaleDateString()}
+            {formatDate(completedDate)}
           </time>
         )}
       </div>
@@ -73,7 +82,13 @@ export function LabCompletePanel({
       {completionBonus > 0 ? (
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm text-muted">Completion bonus</span>
-          <XpDelta delta={completionBonus} />
+          {bonusAwarded === 0 ? (
+            <span className="text-sm text-muted">
+              Already awarded earlier, nothing more this time
+            </span>
+          ) : (
+            <XpDelta delta={bonusAwarded ?? completionBonus} />
+          )}
         </div>
       ) : null}
 
@@ -95,9 +110,9 @@ export function LabCompletePanel({
       </dl>
 
       {graceExpiresAt !== null ? (
-        <p className="m-0 flex flex-wrap items-center gap-1 text-sm text-muted">
-          <span>Lab environment ends in</span>
-          <Countdown until={graceExpiresAt} />
+        <p className="m-0 text-sm text-muted">
+          Your environment is still running and shuts down automatically in{' '}
+          <Countdown until={graceExpiresAt} />. Your XP is already saved.
         </p>
       ) : null}
 
@@ -110,6 +125,18 @@ export function LabCompletePanel({
             onClick={() => navigate(next.to)}
           >
             {next.label}
+          </Button>
+        ) : null}
+        {onEndEnvironment ? (
+          <Button
+            variant="secondary"
+            iconName="stop"
+            status={isEndingEnvironment ? 'loading' : 'idle'}
+            statusLabels={{ loading: 'Ending…' }}
+            loadingLabel="Ending lab…"
+            onClick={onEndEnvironment}
+          >
+            End lab
           </Button>
         ) : null}
         <Button variant="secondary" iconName="arrow-left" onClick={() => navigate(backTo)}>

@@ -1,3 +1,4 @@
+import { useOffscreenPause } from '@/shared/hooks/useOffscreenPause';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants';
@@ -5,6 +6,7 @@ import { SiteLayout } from './components/SiteLayout';
 import { useParticleReveal } from '@/shared/motion';
 import { MentorOrb } from '@/features/labs/components/MentorOrb';
 import { ProductFrame } from './components/ProductFrame';
+import { LabClip } from '@/shared/components/LabClip/LabClip';
 import { ParallaxShot } from './components/ParallaxShot';
 import { Button } from '@/shared/components/Button';
 import { Icon } from '@/shared/components/Icon';
@@ -13,7 +15,7 @@ import { SiteLogo } from '@/shared/components/Logo';
 import { BootLoader } from '@/shared/components/ParticleLogoLoader';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { OAuthButton } from '@/features/auth/components/OAuthButton';
-import { useInView, useReducedMotion, useScrollReveal } from './hooks';
+import { useScrollReveal } from './hooks';
 import './HomePage.css';
 import '../../features/labs/styles/labs.css';
 import audienceSelfTaught from '@/assets/home/audience-self-taught.webp';
@@ -200,20 +202,6 @@ export const ROADMAP_MODULES: RoadmapModule[] = [
     yPct: 83.33,
   },
 ];
-
-// Module 01 Lab 00: Linux "Hello There!" Simulation Data
-const LINUX_SUDO_CMD = 'sudo';
-const LINUX_SUDO_INTRO =
-  'We trust you have received the usual lecture from the local System Administrator. It usually boils down to these three things:';
-const LINUX_SUDO_RULES = [
-  '#1) Respect the privacy of others.',
-  '#2) Think before you type.',
-  '#3) With great power comes great responsibility.',
-];
-const LINUX_SUDO_AUTH = '[sudo] password for mentor: [authorized: uid=0(root) gid=0(root)]';
-
-const OB1_MENTOR_HINT =
-  'You have taken your first step into a larger world. But remember: with root privilege, the line between configuring a cluster and vaporizing it is remarkably thin. Think before you type.';
 
 const CTA_IDLE_MS = 4000; // quiet time before the primary CTAs show their attention cue
 
@@ -530,444 +518,15 @@ function HeroSection() {
   );
 }
 
-// ─── Section 2: Your Learning Dashboard (Module 01 Lab 00 Linux Mockup) ───────
+// ─── Section 2: the lab workspace, recorded from the real product ───────────
 function LearningDashboardSection() {
-  const { ref, inView } = useInView<HTMLDivElement>(0.05);
   const revealRef = useScrollReveal<HTMLDivElement>();
-  const reduced = useReducedMotion();
-
-  // Animation playback state: 0 = typing sudo, 1 = lecture output, 2 = mentor hint stream
-  const [animStepState, setAnimStep] = useState(0);
-  const [charIndexState, setCharIndex] = useState(0);
-  // Reduced motion shows the final frame directly (derived, no effect-driven state).
-  const showFinal = reduced && inView;
-  const animStep = showFinal ? 2 : animStepState;
-  const charIndex = showFinal ? OB1_MENTOR_HINT.length : charIndexState;
-
-  useEffect(() => {
-    if (!inView || reduced) return;
-
-    let timer: number;
-    if (animStepState === 0) {
-      // Type 'sudo' with slower, deliberate pace
-      if (charIndexState < LINUX_SUDO_CMD.length) {
-        timer = window.setTimeout(() => setCharIndex((c) => c + 1), 140);
-      } else {
-        timer = window.setTimeout(() => {
-          setAnimStep(1);
-          setCharIndex(0);
-        }, 500);
-      }
-    } else if (animStepState === 1) {
-      // Display classic lecture, pause, then stream OB-1 mentor guidance
-      timer = window.setTimeout(() => {
-        setAnimStep(2);
-        setCharIndex(0);
-      }, 750);
-    } else if (animStepState === 2) {
-      // Stream mentor hint tokens
-      if (charIndexState < OB1_MENTOR_HINT.length) {
-        timer = window.setTimeout(() => setCharIndex((c) => c + 2), 18);
-      } else {
-        // Automatically replay every 5 seconds
-        timer = window.setTimeout(() => {
-          setAnimStep(0);
-          setCharIndex(0);
-        }, 5000);
-      }
-    }
-
-    return () => window.clearTimeout(timer);
-  }, [inView, animStep, charIndex, reduced]);
-
   return (
-    <section
-      className="hp-ld site-section--dim"
-      id="dashboard"
-      aria-label="Lab workspace preview"
-      ref={ref}
-    >
+    <section className="hp-ld site-section--dim" id="dashboard" aria-label="Lab workspace preview">
       <div className="site-container">
         <div className="site-reveal" ref={revealRef}>
-          <div className="hp-ld__browser">
-            {/* Window title bar */}
-            <div className="hp-ld__browser-bar">
-              <div className="hp-ld__browser-dots">
-                <span className="hp-ld__browser-dot hp-ld__browser-dot--red" />
-                <span className="hp-ld__browser-dot hp-ld__browser-dot--yellow" />
-                <span className="hp-ld__browser-dot hp-ld__browser-dot--green" />
-              </div>
-              <div className="hp-ld__browser-address">
-                <span className="hp-ld__browser-sec">https://</span>
-                app.devopsmentor.io/labs/linux/00
-              </div>
-              <div className="hp-ld__browser-actions" aria-hidden="true" />
-            </div>
-
-            {/* Workspace root */}
-            <div className="hp-ld__ws-root">
-              {/* Top header bar (matches real workspace) */}
-              <header className="relative flex h-12 shrink-0 items-center justify-between bg-pearl-100 px-4">
-                <div className="z-10 flex max-w-[34%] min-w-0 items-center gap-2">
-                  <span
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted"
-                    aria-hidden="true"
-                  >
-                    <Icon name="arrow-left" size={16} />
-                  </span>
-                  <span className="m-0 min-w-0 truncate text-xs font-semibold tracking-tight text-card-foreground sm:text-sm">
-                    Lab 00: Hello There!
-                  </span>
-                </div>
-                <div className="absolute left-1/2 z-20 hidden -translate-x-1/2 items-center sm:flex">
-                  <nav
-                    className="hp-ld__mock-nav"
-                    aria-label="Course item navigation"
-                    aria-hidden="true"
-                  >
-                    <button
-                      type="button"
-                      className="hp-ld__mock-nav-btn"
-                      disabled
-                      aria-label="Previous item"
-                    >
-                      <Icon name="arrow-left" size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="hp-ld__mock-nav-btn hp-ld__mock-nav-btn--outline"
-                      aria-label="Open course outline"
-                    >
-                      <span className="inline-flex items-center gap-1">
-                        <Icon name="list" size={14} />
-                        Outline
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="hp-ld__mock-nav-btn"
-                      disabled
-                      aria-label="Next item"
-                    >
-                      <Icon name="arrow-right" size={14} />
-                    </button>
-                  </nav>
-                </div>
-                <div className="z-10 ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-                  <span className="hidden items-center gap-1.5 font-mono text-caption text-muted md:flex">
-                    TIME: 1:42:00
-                  </span>
-                  <span
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted"
-                    aria-hidden="true"
-                  >
-                    <Icon name="refresh" size={16} />
-                  </span>
-                  <span
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted"
-                    aria-hidden="true"
-                  >
-                    <Icon name="timer" size={16} />
-                  </span>
-                  <span className="hidden font-mono text-caption font-semibold text-card-foreground tabular-nums sm:inline">
-                    120 XP
-                  </span>
-                </div>
-              </header>
-
-              {/* Main 2-pane split */}
-              <div className="hp-ld__ws-body">
-                {/* Left: Steps pane */}
-                <aside className="hp-ld__ws-steps">
-                  <header className="flex h-11 shrink-0 items-center justify-between gap-2 bg-paper/70 px-4">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="text-muted" aria-hidden="true"></span>
-                      <h2 className="m-0 truncate font-mono text-xs font-semibold text-card-foreground">
-                        Lab scenario &amp; steps
-                      </h2>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="font-mono text-xs font-medium text-muted tabular-nums">
-                        120 XP
-                      </span>
-                      <span className="text-muted" aria-hidden="true">
-                        <Icon name="panel-close" size={16} />
-                      </span>
-                    </div>
-                  </header>
-                  <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 text-card-foreground">
-                    <section>
-                      <h2 className="m-0">
-                        <button
-                          type="button"
-                          className="flex w-full cursor-pointer items-center justify-between gap-3 py-1 text-left text-base font-semibold text-card-foreground"
-                        >
-                          Scenario
-                          <span className="inline-flex shrink-0 text-muted">
-                            <Icon name="chevron-down" size={16} />
-                          </span>
-                        </button>
-                      </h2>
-                      <div className="pt-3">
-                        <p className="m-0 text-sm leading-relaxed text-card-foreground">
-                          Inspect system administrator access policy on a provisioned Ubuntu node
-                          before executing elevated tasks.
-                        </p>
-                      </div>
-                    </section>
-
-                    <div className="flex flex-col gap-2">
-                      <span className="font-mono text-xs font-bold text-card-foreground">
-                        Steps
-                      </span>
-
-                      <div className="flex flex-col gap-2">
-                        {/* Step 1: passed, collapsed */}
-                        <div className="rounded-md bg-check-success/10 p-3 transition-colors duration-(--duration-fast)">
-                          <div className="flex items-start justify-between gap-2">
-                            <button
-                              type="button"
-                              className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
-                            >
-                              <span
-                                aria-hidden="true"
-                                className="flex size-5 shrink-0 items-center justify-center rounded-full bg-check-success font-mono text-caption font-bold text-pearl-100"
-                              >
-                                <Icon name="check" size={12} />
-                              </span>
-                              <span className="pt-0.5 text-xs font-medium text-card-foreground">
-                                Inspect Session
-                              </span>
-                            </button>
-                            <span className="font-mono text-micro text-muted tabular-nums">
-                              10 XP
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Step 2: active while typing; collapses to green once sudo succeeds */}
-                        {animStep >= 1 ? (
-                          <div className="rounded-md bg-check-success/10 p-3 transition-colors duration-(--duration-fast)">
-                            <div className="flex items-start justify-between gap-2">
-                              <button
-                                type="button"
-                                className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
-                              >
-                                <span
-                                  aria-hidden="true"
-                                  className="flex size-5 shrink-0 items-center justify-center rounded-full bg-check-success font-mono text-caption font-bold text-pearl-100"
-                                >
-                                  <Icon name="check" size={12} />
-                                </span>
-                                <span className="pt-0.5 text-xs font-medium text-card-foreground">
-                                  Request Elevation
-                                </span>
-                              </button>
-                              <span className="font-mono text-micro text-muted tabular-nums">
-                                10 XP
-                              </span>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="rounded-md bg-paper p-3 transition-colors duration-(--duration-fast)">
-                            <div className="flex items-start justify-between gap-2">
-                              <button
-                                type="button"
-                                className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
-                              >
-                                <span
-                                  aria-hidden="true"
-                                  className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ink font-mono text-caption font-bold text-pearl-100"
-                                >
-                                  2
-                                </span>
-                                <span className="pt-0.5 text-xs font-medium text-card-foreground">
-                                  Request Elevation
-                                </span>
-                              </button>
-                              <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
-                                <span className="lab-hint-trigger">
-                                  <Icon name="hint" size={13} />
-                                  <span>Hint</span>
-                                </span>
-                                <span className="font-mono text-micro text-muted tabular-nums">
-                                  10 XP
-                                </span>
-                              </div>
-                            </div>
-                            <div className="mt-3 flex flex-col gap-2 pl-7">
-                              <p className="m-0 text-xs leading-relaxed text-card-foreground">
-                                Execute <code className="font-mono">sudo</code> to invoke the policy
-                                and acknowledge the security triad.
-                              </p>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Step 3: locked before sudo; becomes active/expanded after success */}
-                        {animStep >= 1 ? (
-                          <div className="rounded-md bg-paper p-3 transition-colors duration-(--duration-fast)">
-                            <div className="flex items-start justify-between gap-2">
-                              <button
-                                type="button"
-                                className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
-                              >
-                                <span
-                                  aria-hidden="true"
-                                  className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ink font-mono text-caption font-bold text-pearl-100"
-                                >
-                                  3
-                                </span>
-                                <span className="pt-0.5 text-xs font-medium text-card-foreground">
-                                  Confirm Access
-                                </span>
-                              </button>
-                              <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
-                                <span className="lab-hint-trigger">
-                                  <Icon name="hint" size={13} />
-                                  <span>Hint</span>
-                                </span>
-                                <span className="font-mono text-micro text-muted tabular-nums">
-                                  10 XP
-                                </span>
-                              </div>
-                            </div>
-                            <div className="mt-3 flex flex-col gap-2 pl-7">
-                              <p className="m-0 text-xs leading-relaxed text-card-foreground">
-                                Acknowledge the security triad to obtain UID 0 and verify the
-                                boundary.
-                              </p>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="rounded-md bg-paper/55 p-3 opacity-55 transition-colors duration-(--duration-fast)">
-                            <div className="flex items-start justify-between gap-2">
-                              <button
-                                type="button"
-                                disabled
-                                className="flex min-w-0 flex-1 items-start gap-2.5 text-left cursor-not-allowed"
-                              >
-                                <span
-                                  aria-hidden="true"
-                                  className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface font-mono text-caption font-bold text-card-foreground"
-                                >
-                                  3
-                                </span>
-                                <span className="pt-0.5 text-xs font-medium text-card-foreground blur-[0.04rem] select-none">
-                                  Confirm Access
-                                </span>
-                              </button>
-                              <span className="font-mono text-micro text-muted tabular-nums">
-                                10 XP
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </aside>
-
-                {/* Right: Environment pane */}
-                <div className="hp-ld__ws-env">
-                  {/* Dark studio toolbar */}
-                  <div className="grid h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 bg-ink-deep px-3">
-                    <div className="flex min-w-0 items-center gap-2 justify-self-start">
-                      <div className="flex items-center gap-1 rounded-md bg-ink-soft/40 p-0.5">
-                        <span className="rounded px-2 py-0.5 font-mono text-xs text-pearl-100 bg-pearl-100/10">
-                          Terminal
-                        </span>
-                        <span className="rounded px-2 py-0.5 font-mono text-xs text-pearl-200">
-                          Slides
-                        </span>
-                        <span className="rounded px-2 py-0.5 font-mono text-xs text-pearl-200">
-                          Walkthrough
-                        </span>
-                      </div>
-                    </div>
-                    <div className="hidden items-center justify-center justify-self-center md:flex">
-                      <div
-                        className="flex items-center gap-1.5"
-                        role="group"
-                        aria-label="Lab steps"
-                      >
-                        <span className="h-1.5 w-8 rounded-full bg-check-success" />
-                        {animStep >= 1 ? (
-                          <span className="h-1.5 w-8 rounded-full bg-check-success" />
-                        ) : (
-                          <span className="h-1.5 w-8 rounded-full bg-pearl-100" />
-                        )}
-                        {animStep >= 1 ? (
-                          <span className="h-1.5 w-8 rounded-full bg-pearl-100" />
-                        ) : (
-                          <span className="h-1.5 w-6 rounded-full bg-pearl-100/20" />
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2 justify-self-end">
-                      <span className="lab-run-checks-btn hp-tut__run-checks h-7 items-center rounded-md px-3 font-mono text-xs font-semibold">
-                        Run Checks
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Terminal layer */}
-                  <div className="hp-ld__ws-terminal">
-                    <div className="hp-ld__ws-term-body">
-                      <p className="hp-ld__term-prompt-line">
-                        <span className="hp-ld__term-user">mentor@lab</span>
-                        <span className="hp-ld__term-sep">:</span>
-                        <span className="hp-ld__term-path">~</span>
-                        <span className="hp-ld__term-sym">$</span>{' '}
-                        <span className="hp-ld__term-cmd">
-                          {animStep === 0
-                            ? LINUX_SUDO_CMD.slice(0, charIndex)
-                                .split('')
-                                .map((ch, idx) => (
-                                  <span key={idx} className="hp-ld__char-drop">
-                                    {ch}
-                                  </span>
-                                ))
-                            : LINUX_SUDO_CMD}
-                        </span>
-                        {animStep === 0 && <span className="hp-ld__term-cursor">█</span>}
-                      </p>
-                      {animStep >= 1 && (
-                        <div className="hp-ld__term-output">
-                          <p className="hp-ld__term-lecture-text">{LINUX_SUDO_INTRO}</p>
-                          <div className="hp-ld__term-lecture-rules">
-                            {LINUX_SUDO_RULES.map((rule, idx) => (
-                              <p key={idx} className="hp-ld__term-lecture-rule">
-                                &nbsp;&nbsp;{rule}
-                              </p>
-                            ))}
-                          </div>
-                          <p className="hp-ld__term-auth">{LINUX_SUDO_AUTH}</p>
-                          <p className="hp-ld__term-pass">
-                            <Icon
-                              name="check"
-                              size={12}
-                              className="inline-block align-[-0.125em]"
-                            />{' '}
-                            assertion 2/2 passed: superuser security boundary verified
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Floating mentor orb */}
-              <button
-                type="button"
-                className="lab-mentor-fab hp-ld__mentor-fab"
-                tabIndex={-1}
-                aria-hidden="true"
-              >
-                <MentorOrb state="rest" size="md" hovered={false} />
-              </button>
-            </div>
+          <div className="hp-ld__clip">
+            <LabClip description="A recording of the lab workspace. The learner types sudo in the terminal, reads the sudo lecture and enters a password, then opens the AI Mentor and asks whether to run a destructive command. The Mentor answers in the voice of Obi-Wan Kenobi that it was never part of the lab and not to try it." />
           </div>
         </div>
       </div>
@@ -1469,57 +1028,57 @@ function TutorialsLabsSection() {
                       {/* Top-left & Bottom-right: Layer 1 (back light charcoal) */}
                       <path
                         d="M0 0 H112 C86 52, 74 112, 48 168 C28 212, 12 242, 0 264 Z"
-                        fill="#14140f"
+                        fill="currentColor"
                         fillOpacity="0.08"
                       />
                       <path
                         d="M600 492 H360 C425 420, 435 335, 495 270 C540 222, 572 198, 600 180 Z"
-                        fill="#14140f"
+                        fill="currentColor"
                         fillOpacity="0.08"
                       />
 
                       {/* Top-left & Bottom-right: Layer 2 (mid charcoal) */}
                       <path
                         d="M0 0 H76 C56 44, 48 96, 32 142 C18 180, 8 202, 0 218 Z"
-                        fill="#14140f"
+                        fill="currentColor"
                         fillOpacity="0.16"
                       />
                       <path
                         d="M600 492 H425 C475 432, 480 360, 528 308 C558 275, 582 256, 600 242 Z"
-                        fill="#14140f"
+                        fill="currentColor"
                         fillOpacity="0.18"
                       />
 
                       {/* Top-left & Bottom-right: Layer 3 (front primary black) */}
                       <path
                         d="M0 0 H44 C32 34, 28 72, 18 108 C10 134, 4 150, 0 162 Z"
-                        fill="#14140f"
+                        fill="currentColor"
                       />
                       <path
                         d="M600 492 H488 C522 446, 526 392, 560 356 C578 336, 590 326, 600 318 Z"
-                        fill="#14140f"
+                        fill="currentColor"
                       />
 
                       {/* Bottom-left & Top-right: Layer 1 (back charcoal) */}
                       <path
                         d="M0 492 V320 C48 345, 86 388, 120 432 C142 460, 162 478, 192 492 Z"
-                        fill="#14140f"
+                        fill="currentColor"
                         fillOpacity="0.14"
                       />
                       <path
                         d="M600 0 H430 C465 36, 502 68, 544 92 C568 106, 586 116, 600 124 Z"
-                        fill="#14140f"
+                        fill="currentColor"
                         fillOpacity="0.14"
                       />
 
                       {/* Bottom-left & Top-right: Layer 2 (front primary black portion on edges) */}
                       <path
                         d="M0 492 V382 C30 400, 54 428, 78 456 C92 472, 106 484, 126 492 Z"
-                        fill="#14140f"
+                        fill="currentColor"
                       />
                       <path
                         d="M600 0 H492 C518 26, 546 48, 574 64 C586 70, 594 74, 600 78 Z"
-                        fill="#14140f"
+                        fill="currentColor"
                       />
                     </svg>
                     <div className="hp-tut__cert-dots" aria-hidden="true" />
@@ -1632,7 +1191,7 @@ const TARGET_AUDIENCES: AudienceItem[] = [
     linkLabel: 'Start free',
     image: audienceSelfTaught,
     alt: 'A learner course page for Operating System and Linux Basics, showing the course description, the syllabus with module one, and a list of downloadable resources.',
-    detail: { x: 846, y: 350, w: 400, h: 262 },
+    detail: { x: 862, y: 372, w: 380, h: 300 },
   },
   {
     id: 'university',
@@ -1642,7 +1201,7 @@ const TARGET_AUDIENCES: AudienceItem[] = [
     linkLabel: 'Create an account',
     image: audienceUniversity,
     alt: 'A student dashboard greeting Alex, with a CS 401 Cloud and DevOps class card, a continue-learning course, a streak tracker and recommended courses.',
-    detail: { x: 846, y: 258, w: 392, h: 400 },
+    detail: { x: 858, y: 262, w: 400, h: 392 },
   },
   {
     id: 'team',
@@ -1652,7 +1211,7 @@ const TARGET_AUDIENCES: AudienceItem[] = [
     linkLabel: 'Talk to us',
     image: audienceTeam,
     alt: 'An organization dashboard for Acme Engineering Academy, with cohort, student and seat utilization totals above a table of cohorts and their enrolled capacity.',
-    detail: { x: 340, y: 470, w: 880, h: 300 },
+    detail: { x: 300, y: 240, w: 940, h: 280 },
   },
 ];
 
@@ -1683,7 +1242,7 @@ function AudienceCard({ item }: { item: AudienceItem }) {
 
       {item.linkTo && item.linkLabel && (
         <div className="hp-audiences-card__bottom">
-          <Link to={item.linkTo} className="hp-audiences-card__link">
+          <Link to={item.linkTo} className="hp-audiences-card__link hit-area">
             <span>{item.linkLabel}</span>
             <Icon name="arrow-right" size={14} />
           </Link>
@@ -1769,10 +1328,10 @@ function EducatorSpotlightSection() {
             <div className="hp-educator__visual-col">
               <ParallaxShot
                 src={educatorClassProgress}
-                alt="A professor's class progress view for CS 401 Cloud and DevOps Fall 2026, listing each student with a progress bar, completed labs, last active time and a View detail button."
+                alt="A professor's class progress view for CS 401 Cloud and DevOps Fall 2026, with module averages for the class and a table listing each student with a progress bar, completed labs, last active time and status."
                 width={1280}
                 height={800}
-                detail={{ x: 372, y: 288, w: 840, h: 180 }}
+                detail={{ x: 310, y: 520, w: 940, h: 230 }}
                 className="pshot--lift"
                 wrap={(image) => (
                   <ProductFrame variant="app" label="Class progress" flush>
@@ -1878,6 +1437,7 @@ const PARTICLE_REVEAL = [
 export default function HomePage() {
   const rootRef = useRef<HTMLDivElement>(null);
   useParticleReveal(rootRef, PARTICLE_REVEAL);
+  useOffscreenPause(rootRef);
   useIdleCue();
   useEffect(() => {
     document.documentElement.classList.add('site-home');

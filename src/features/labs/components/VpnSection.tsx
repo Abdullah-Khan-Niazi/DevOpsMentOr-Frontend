@@ -1,6 +1,7 @@
 import '../styles/labs.css';
 import { Button, EmptyState, ErrorState, LoadingState } from '@/shared/components';
 import { useVpnConfig } from '../hooks';
+import { formatDateTime } from '@/shared/utils';
 
 const CONFIG_LINK_EXPIRY_NOTE = 'The download link expires one hour after it is issued.';
 
@@ -40,12 +41,12 @@ export function VpnSection() {
                 </div>
                 <div>
                   <dt>Assigned</dt>
-                  <dd>{new Date(data.assignedAt).toLocaleString()}</dd>
+                  <dd>{formatDateTime(data.assignedAt)}</dd>
                 </div>
                 {data.expiresAt && (
                   <div>
                     <dt>Expires</dt>
-                    <dd>{new Date(data.expiresAt).toLocaleString()}</dd>
+                    <dd>{formatDateTime(data.expiresAt)}</dd>
                   </div>
                 )}
               </dl>

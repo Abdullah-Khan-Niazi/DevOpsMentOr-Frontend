@@ -1,26 +1,31 @@
-import { useState, type FormEvent } from 'react';
-import { generatePath, useNavigate } from 'react-router-dom';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
   Button,
+  DataToolbar,
   Drawer,
   EmptyState,
   ErrorState,
   IconButton,
   Input,
-  PageHeader,
+  Markdown,
+  NotionPage,
+  NotionTitle,
+  Pagination,
+  SearchInput,
   Select,
   Switch,
   Tree,
   TreeItem,
   TreeSkeleton,
   InlineAlert,
+  Truncate,
 } from '@/shared/components';
-import { ROUTES } from '@/shared/constants';
 import { formatDuration, pluralize } from '@/shared/utils';
 import { ItemKindIcon } from '@/features/curriculum/components/learn/ItemKindIcon';
 import {
   useLearnCourseModules,
   useLearnCourses,
+  useLearnLesson,
   useLearnModuleItems,
 } from '@/features/curriculum/hooks';
 import type { LearnerCourseDto, ModuleDto, ModuleItemDto } from '@/features/curriculum/types';
@@ -29,19 +34,13 @@ import { useOrgClasses } from '../hooks';
 import { OrgCurriculumPageSkeleton } from './OrgCurriculumPageSkeleton';
 
 const noop = () => undefined;
+const PAGE_SIZE = 10;
 
-/** Learner page for a module item by kind (labs and quizzes keep their own routes). */
-function itemRoute(item: ModuleItemDto): string | null {
-  if (item.kind === 'lab') {
-    return item.lab
-      ? `${generatePath(ROUTES.LEARN_LAB, { labId: String(item.lab.labId) })}?itemId=${item.itemId}`
-      : null;
-  }
-  if (item.kind === 'quiz') {
-    return item.quiz ? generatePath(ROUTES.LEARN_QUIZ, { quizId: String(item.quiz.quizId) }) : null;
-  }
-  return generatePath(ROUTES.LEARN_LESSON, { lessonId: String(item.itemId) });
-}
+/** What the read-only preview drawer shows. It never leaves the org shell. */
+type PreviewTarget =
+  | { kind: 'course'; course: LearnerCourseDto }
+  | { kind: 'module'; module: ModuleDto }
+  | { kind: 'lesson'; itemId: number; title: string };
 
 /** Kind specific meta: lab step count, quiz questions with passing score, lesson minutes. */
 function itemMeta(item: ModuleItemDto): string {
@@ -62,11 +61,10 @@ function itemMeta(item: ModuleItemDto): string {
 
 interface ItemNodeProps {
   item: ModuleItemDto;
-  onPreview: (route: string) => void;
+  onPreview: (target: PreviewTarget) => void;
 }
 
 function ItemNode({ item, onPreview }: ItemNodeProps) {
-  const route = itemRoute(item);
   const meta = itemMeta(item);
 
   return (
@@ -76,7 +74,7 @@ function ItemNode({ item, onPreview }: ItemNodeProps) {
       label={
         <span className="flex min-w-0 items-center gap-2">
           <ItemKindIcon kind={item.kind} contentType={item.contentType} size={18} />
-          <span className="truncate">{item.title}</span>
+          <Truncate>{item.title}</Truncate>
         </span>
       }
       meta={meta || undefined}
@@ -84,12 +82,12 @@ function ItemNode({ item, onPreview }: ItemNodeProps) {
       open={false}
       onToggle={noop}
       actions={
-        route ? (
+        item.kind === 'lesson' ? (
           <IconButton
             icon="visibility"
             label={`Preview ${item.title}`}
             size="sm"
-            onClick={() => onPreview(route)}
+            onClick={() => onPreview({ kind: 'lesson', itemId: item.itemId, title: item.title })}
           />
         ) : undefined
       }
@@ -99,7 +97,7 @@ function ItemNode({ item, onPreview }: ItemNodeProps) {
 
 interface ModuleNodeProps {
   module: ModuleDto;
-  onPreview: (route: string) => void;
+  onPreview: (target: PreviewTarget) => void;
 }
 
 /** One module row; its items load the first time it is expanded. */
@@ -114,6 +112,7 @@ function ModuleNode({ module, onPreview }: ModuleNodeProps) {
       id={`org-curriculum-module-${module.moduleId}`}
       level={2}
       label={module.title}
+      toggleLabel={module.title}
       meta={minutes || undefined}
       icon="module"
       expandable
@@ -127,9 +126,7 @@ function ModuleNode({ module, onPreview }: ModuleNodeProps) {
           icon="visibility"
           label={`Preview ${module.title}`}
           size="sm"
-          onClick={() =>
-            onPreview(generatePath(ROUTES.LEARN_MODULE, { moduleId: String(module.moduleId) }))
-          }
+          onClick={() => onPreview({ kind: 'module', module })}
         />
       }
     >
@@ -142,7 +139,7 @@ function ModuleNode({ module, onPreview }: ModuleNodeProps) {
 
 interface CourseNodeProps {
   course: LearnerCourseDto;
-  onPreview: (route: string) => void;
+  onPreview: (target: PreviewTarget) => void;
   onAssign: (course: LearnerCourseDto) => void;
 }
 
@@ -150,13 +147,23 @@ interface CourseNodeProps {
 function CourseNode({ course, onPreview, onAssign }: CourseNodeProps) {
   const [open, setOpen] = useState(false);
   const modules = useLearnCourseModules(course.courseId, open);
+  const counts = `${pluralize(course.moduleCount, 'module', 'modules')}, ${pluralize(course.itemCount, 'item', 'items')}`;
 
   return (
     <TreeItem
       id={`org-curriculum-course-${course.courseId}`}
       level={1}
-      label={course.title}
-      meta={`${pluralize(course.moduleCount, 'module', 'modules')}, ${pluralize(course.itemCount, 'item', 'items')}`}
+      label={
+        // The title takes the row width and wraps; below sm the counts sit under it instead of beside it.
+        <span className="flex min-w-0 flex-col">
+          <span className="whitespace-normal [overflow-wrap:anywhere] sm:truncate">
+            {course.title}
+          </span>
+          <span className="text-xs font-normal text-muted sm:hidden">{counts}</span>
+        </span>
+      }
+      toggleLabel={course.title}
+      meta={<span className="hidden sm:inline">{counts}</span>}
       icon="course"
       expandable
       open={open}
@@ -170,13 +177,23 @@ function CourseNode({ course, onPreview, onAssign }: CourseNodeProps) {
             icon="visibility"
             label={`Preview ${course.title}`}
             size="sm"
-            onClick={() =>
-              onPreview(generatePath(ROUTES.LEARN_COURSE, { courseId: String(course.courseId) }))
-            }
+            onClick={() => onPreview({ kind: 'course', course })}
           />
-          <Button size="sm" variant="secondary" onClick={() => onAssign(course)}>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="hidden sm:inline-flex"
+            onClick={() => onAssign(course)}
+          >
             Assign to class
           </Button>
+          <IconButton
+            icon="classes"
+            label={`Assign ${course.title} to a class`}
+            size="sm"
+            className="sm:hidden"
+            onClick={() => onAssign(course)}
+          />
         </>
       }
     >
@@ -185,6 +202,90 @@ function CourseNode({ course, onPreview, onAssign }: CourseNodeProps) {
       ))}
     </TreeItem>
   );
+}
+
+/** Read-only content of the preview drawer, by target kind. */
+function PreviewBody({ target }: { target: PreviewTarget }) {
+  const course = target.kind === 'course' ? target.course : null;
+  const module = target.kind === 'module' ? target.module : null;
+  const modules = useLearnCourseModules(course?.courseId ?? null, course !== null);
+  const items = useLearnModuleItems(module?.moduleId ?? null, module !== null);
+  const lesson = useLearnLesson(target.kind === 'lesson' ? target.itemId : 0, {
+    enabled: target.kind === 'lesson',
+  });
+
+  if (course) {
+    return (
+      <div className="flex flex-col gap-6">
+        {course.description ? <Markdown variant="compact">{course.description}</Markdown> : null}
+        <p className="tnum text-sm text-muted">
+          {pluralize(course.moduleCount, 'module', 'modules')},{' '}
+          {pluralize(course.itemCount, 'item', 'items')}
+        </p>
+        {modules.isPending ? (
+          <TreeSkeleton rows={3} depth={0} />
+        ) : modules.isError ? (
+          <ErrorState compact error={modules.error} onRetry={() => void modules.refetch()} />
+        ) : (
+          <ol className="m-0 flex list-none flex-col gap-2 p-0">
+            {(modules.data ?? []).map((item) => (
+              <li key={item.moduleId} className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="ugc min-w-0 text-card-foreground">{item.title}</span>
+                <span className="tnum shrink-0 text-muted">
+                  {formatDuration({ minutes: item.estimatedMinutes })}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    );
+  }
+
+  if (module) {
+    const sorted = [...(items.data ?? [])].sort((a, b) => a.position - b.position);
+    return (
+      <div className="flex flex-col gap-6">
+        {module.description ? <Markdown variant="compact">{module.description}</Markdown> : null}
+        {items.isPending ? (
+          <TreeSkeleton rows={3} depth={0} />
+        ) : items.isError ? (
+          <ErrorState compact error={items.error} onRetry={() => void items.refetch()} />
+        ) : (
+          <ol className="m-0 flex list-none flex-col gap-2 p-0">
+            {sorted.map((item) => (
+              <li key={item.itemId} className="flex items-center justify-between gap-3 text-sm">
+                <span className="flex min-w-0 items-center gap-2 text-card-foreground">
+                  <ItemKindIcon kind={item.kind} contentType={item.contentType} size={18} />
+                  <span className="ugc min-w-0">{item.title}</span>
+                </span>
+                <span className="tnum shrink-0 text-muted">{itemMeta(item)}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    );
+  }
+
+  if (lesson.isPending) return <TreeSkeleton rows={4} depth={0} />;
+  if (lesson.isError) {
+    return <ErrorState compact error={lesson.error} onRetry={() => void lesson.refetch()} />;
+  }
+  const data = lesson.data;
+  return data.content ? (
+    <Markdown>{data.content}</Markdown>
+  ) : (
+    <p className="text-sm text-muted">
+      {data.videoUrl ? 'This is a video lesson with no written content.' : 'No content yet.'}
+    </p>
+  );
+}
+
+function previewTitle(target: PreviewTarget): string {
+  if (target.kind === 'course') return target.course.title;
+  if (target.kind === 'module') return target.module.title;
+  return target.title;
 }
 
 interface AssignDraft {
@@ -202,11 +303,13 @@ const FORM_ID = 'org-curriculum-assign-form';
  * course to a class, through the shared Drawer.
  */
 export function OrgCurriculumPage() {
-  const navigate = useNavigate();
   const courses = useLearnCourses();
   const classes = useOrgClasses({ pageSize: 100 });
 
   const [assignOpen, setAssignOpen] = useState(false);
+  const [preview, setPreview] = useState<PreviewTarget | null>(null);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [draft, setDraft] = useState<AssignDraft | null>(null);
 
   const createAssignment = useCreateAssignment(draft?.classId ?? '');
@@ -230,6 +333,8 @@ export function OrgCurriculumPage() {
         courseId: draft.course.courseId,
         dueDate: draft.dueDate ? new Date(draft.dueDate).toISOString() : null,
         isMandatory: draft.isRequired,
+        courseTitle: draft.course.title,
+        courseSlug: draft.course.slug,
       },
       {
         onSuccess: () => {
@@ -239,39 +344,84 @@ export function OrgCurriculumPage() {
     );
   }
 
+  const needle = search.trim().toLowerCase();
+  const filtered = useMemo(
+    () =>
+      (courses.data ?? []).filter(
+        (course) => !needle || course.title.toLowerCase().includes(needle),
+      ),
+    [courses.data, needle],
+  );
+
   if (courses.isPending) {
     return <OrgCurriculumPageSkeleton />;
   }
 
   if (courses.isError) {
     return (
-      <div>
-        <PageHeader title="Curriculum" />
+      <NotionPage>
+        <NotionTitle icon="curriculum" title="Curriculum" />
         <ErrorState error={courses.error} onRetry={() => void courses.refetch()} />
-      </div>
+      </NotionPage>
     );
   }
 
   const list = courses.data ?? [];
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paged = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   return (
-    <div>
-      <PageHeader title="Curriculum" />
+    <NotionPage>
+      <NotionTitle icon="curriculum" title="Curriculum" />
+
+      <DataToolbar>
+        <SearchInput
+          label="Search courses"
+          size="sm"
+          className="min-w-0 flex-1 basis-56"
+          value={search}
+          onValueChange={(next) => {
+            setSearch(next);
+            setPage(1);
+          }}
+        />
+      </DataToolbar>
 
       {list.length === 0 ? (
         <EmptyState icon="course" title="No published courses yet" />
+      ) : filtered.length === 0 ? (
+        <EmptyState icon="course" title="No matching courses" />
       ) : (
-        <Tree ariaLabel="Curriculum">
-          {list.map((course) => (
-            <CourseNode
-              key={course.courseId}
-              course={course}
-              onPreview={(route) => navigate(route)}
-              onAssign={openAssign}
-            />
-          ))}
-        </Tree>
+        <div>
+          <Tree ariaLabel="Curriculum">
+            {paged.map((course) => (
+              <CourseNode
+                key={course.courseId}
+                course={course}
+                onPreview={setPreview}
+                onAssign={openAssign}
+              />
+            ))}
+          </Tree>
+          <Pagination
+            page={currentPage}
+            pageSize={PAGE_SIZE}
+            total={filtered.length}
+            totalPages={totalPages}
+            onPageChange={setPage}
+          />
+        </div>
       )}
+
+      <Drawer
+        open={preview !== null}
+        onClose={() => setPreview(null)}
+        title={preview ? `Preview: ${previewTitle(preview)}` : 'Preview'}
+        size="lg"
+      >
+        {preview ? <PreviewBody target={preview} /> : null}
+      </Drawer>
 
       <Drawer
         open={assignOpen}
@@ -317,7 +467,7 @@ export function OrgCurriculumPage() {
           <form id={FORM_ID} onSubmit={handleAssign} className="flex flex-col gap-6">
             {createAssignment.isError ? (
               <InlineAlert tone="error">
-                {`The course was not assigned. ${createAssignment.error.message || 'The server did not accept the assignment.'} Check the class and due date, then assign again.`}
+                {`The course was not assigned. ${(createAssignment.error as Error).message || 'The server did not accept the assignment.'} Check the class and due date, then assign again.`}
               </InlineAlert>
             ) : null}
             <Select
@@ -380,9 +530,9 @@ export function OrgCurriculumPage() {
                         key={assignment.assignmentId}
                         className="flex items-baseline justify-between gap-3 text-sm"
                       >
-                        <span className="min-w-0 truncate text-card-foreground">
+                        <Truncate className="min-w-0 text-card-foreground">
                           {assignment.courseTitle}
-                        </span>
+                        </Truncate>
                         <span className="shrink-0 tabular-nums text-muted">
                           {assignment.isMandatory ? 'Required' : 'Optional'}
                         </span>
@@ -395,7 +545,7 @@ export function OrgCurriculumPage() {
           </form>
         ) : null}
       </Drawer>
-    </div>
+    </NotionPage>
   );
 }
 

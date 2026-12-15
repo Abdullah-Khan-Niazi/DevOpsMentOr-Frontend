@@ -1,7 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/shared/constants';
+import { useOptimisticPaged } from '../../hooks/useOptimisticPaged';
 import { adminEventService } from '../services';
-import type { AdminEventListQuery, AttendeeStatus } from '../types';
+import type { AdminEventListDto, AdminEventListQuery, AttendeeStatus } from '../types';
 
 export function useAdminEvents() {
   const queryClient = useQueryClient();
@@ -25,9 +26,20 @@ export function useAdminEvents() {
     onSuccess: invalidate,
   });
 
-  const remove = useMutation({
-    mutationFn: (eventId: number) => adminEventService.deleteEvent(eventId),
-    onSuccess: invalidate,
+  // The row leaves every cached page at once; failure restores it (the confirm dialog reports why).
+  const remove = useOptimisticPaged<number, unknown, AdminEventListDto>({
+    mutationFn: (eventId) => adminEventService.deleteEvent(eventId),
+    queryKey: [...QUERY_KEYS.adminEvents.listPrefix, 'list'],
+    invalidate: [QUERY_KEYS.adminEvents.listPrefix],
+    apply: (old, eventId) =>
+      Array.isArray(old?.data)
+        ? {
+            ...old,
+            data: old.data.filter((e) => e.eventId !== eventId),
+            total: Math.max(0, old.total - 1),
+          }
+        : old,
+    errorMessage: false,
   });
 
   return { create, update, remove };

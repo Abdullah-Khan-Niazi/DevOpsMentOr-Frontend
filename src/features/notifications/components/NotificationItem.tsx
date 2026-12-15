@@ -43,15 +43,17 @@ export function NotificationItem({ notification, onRead, onDismiss }: Notificati
       </span>
       <span className="notification-item__body">
         <span className="notification-item__title-row">
-          <span className="notification-item__title">{notification.title}</span>
+          <span className="notification-item__title ugc">{notification.title}</span>
           {!notification.isRead ? (
             <span className="notification-item__unread" aria-label="Unread" />
           ) : null}
         </span>
         {notification.message ? (
-          <span className="notification-item__message">{notification.message}</span>
+          <span className="notification-item__message ugc" title={notification.message}>
+            {notification.message}
+          </span>
         ) : null}
-        <span className="notification-item__time">{relativeTime(notification.createdAt)}</span>
+        <span className="notification-item__time tnum">{relativeTime(notification.createdAt)}</span>
       </span>
     </>
   );

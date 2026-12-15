@@ -1,5 +1,5 @@
-import { Card } from '@/shared/components';
 import { useCountUp } from '@/shared/hooks';
+import { formatNumber } from '@/shared/utils';
 
 // SCR-F7-01 stats strip: 4 raised tiles with accent figures. Every figure is a number
 // ticker (shared useCountUp), so a change counts to its new value. Loading renders the
@@ -25,7 +25,7 @@ function StatTile({
   accent?: boolean;
 }) {
   return (
-    <Card className="stats-bar__tile">
+    <div className="stats-bar__tile flat-tile">
       <span className="stats-bar__label">{label}</span>
       {isLoading ? (
         <span className="stats-bar__skeleton" aria-hidden="true" />
@@ -36,7 +36,7 @@ function StatTile({
           {value}
         </span>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -56,23 +56,23 @@ export function StatsBar({
     <div className="stats-bar enter-stagger">
       <StatTile
         label="Points balance"
-        value={points === null ? '–' : String(points)}
+        value={points === null ? '–' : formatNumber(points)}
         isLoading={isLoading}
         accent
       />
       <StatTile
         label="Global rank"
-        value={rank === null ? '–' : `#${rank}`}
+        value={rank === null ? '–' : `#${formatNumber(rank)}`}
         isLoading={isLoading}
       />
       <StatTile
         label="Badges"
-        value={badges === null ? '–' : String(badges)}
+        value={badges === null ? '–' : formatNumber(badges)}
         isLoading={isLoading}
       />
       <StatTile
         label="Streak days"
-        value={streak === null ? '–' : String(streak)}
+        value={streak === null ? '–' : formatNumber(streak)}
         isLoading={isLoading}
       />
     </div>

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, generatePath, useSearchParams } from 'react-router-dom';
 import {
   Button,
+  DataToolbar,
   EmptyState,
   ErrorState,
   Icon,
@@ -9,6 +10,7 @@ import {
   SearchInput,
   TabSwitcher,
   type TabSwitcherItem,
+  Truncate,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { useCountUp, useUrlSearch, useUrlState } from '@/shared/hooks';
@@ -84,17 +86,17 @@ function LearnHero({
                 </h1>
                 <span className="learn-hero__tag">
                   <Icon name="module" size={13} />
-                  <span className="truncate">{pointer.moduleTitle}</span>
+                  <Truncate>{pointer.moduleTitle}</Truncate>
                 </span>
               </div>
               <div className="max-w-md space-y-1.5">
                 <div className="flex items-center justify-between font-mono text-xs tabular-nums text-pearl-200">
-                  <span>Lesson progress</span>
+                  <span>Course progress</span>
                   <span>{pointer.progressPct}% complete</span>
                 </div>
                 <div
                   role="progressbar"
-                  aria-label="Lesson progress"
+                  aria-label="Course progress"
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round(pointer.progressPct)}
@@ -107,7 +109,7 @@ function LearnHero({
                 </div>
               </div>
               <div className="pt-1">
-                <Link to={target} className="learn-hero__cta state-layer">
+                <Link to={target} className="learn-hero__cta state-layer hit-area">
                   <span>
                     {pointer.progressPct >= 100 ? 'Review active lesson' : 'Resume learning'}
                   </span>
@@ -132,9 +134,9 @@ function LearnHero({
                     to={generatePath(ROUTES.LEARN_COURSE, {
                       courseId: String(starterCourse.courseId),
                     })}
-                    className="learn-hero__cta state-layer"
+                    className="learn-hero__cta state-layer hit-area"
                   >
-                    <span className="truncate">Start {starterCourse.title}</span>
+                    <Truncate>Start {starterCourse.title}</Truncate>
                     <Icon name="arrow-right" size={16} />
                   </Link>
                 </div>
@@ -176,7 +178,10 @@ function LabCard({ lab }: { lab: LabDto }) {
       <div className="learn-course-card state-layer">
         <div className="space-y-2.5">
           <div className="flex items-start justify-between gap-3">
-            <h3 className="line-clamp-2 text-lg font-bold tracking-tight text-card-foreground">
+            <h3
+              className="line-clamp-2 text-lg font-bold tracking-tight text-card-foreground"
+              title={lab.labName}
+            >
               {lab.labName}
             </h3>
             {lab.isPremium ? (
@@ -191,11 +196,13 @@ function LabCard({ lab }: { lab: LabDto }) {
             )}
           </div>
           {lab.description ? (
-            <p className="line-clamp-3 text-sm leading-relaxed text-muted">{lab.description}</p>
+            <p className="line-clamp-3 text-sm leading-relaxed text-muted" title={lab.description}>
+              {lab.description}
+            </p>
           ) : null}
         </div>
         {lab.difficultyName || hours ? (
-          <p className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted">
+          <p className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs tabular-nums text-muted">
             {lab.difficultyName ? <span>{lab.difficultyName}</span> : null}
             {hours ? (
               <span className="inline-flex items-center gap-1">
@@ -234,14 +241,14 @@ function CompletedCourseBanner({
           className="shrink-0 text-check-success"
         />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="truncate text-sm font-medium text-muted">
+          <Truncate className="text-sm font-medium text-muted">
             {`Completed: ${completedCourse.title}`}
-          </span>
-          <h2 className="truncate text-2xl font-bold tracking-tight text-card-foreground">
+          </Truncate>
+          <Truncate as="h2" className="text-2xl font-bold tracking-tight text-card-foreground">
             {nextCourse ? nextCourse.title : 'All available courses completed'}
-          </h2>
+          </Truncate>
           {nextCourse ? (
-            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm tabular-nums text-muted">
               {nextCourse.difficultyName ? <span>{nextCourse.difficultyName}</span> : null}
               {hours ? (
                 <span className="inline-flex items-center gap-1">
@@ -437,43 +444,40 @@ export function LearnPage() {
         />
       )}
 
-      {tab !== 'labs' && topicOptions.length > 2 ? (
-        <TabSwitcher
-          items={topicOptions.map((topic) => ({
-            id: topic,
-            label: topic === 'all' ? 'All topics' : topic,
-          }))}
-          value={selectedTopic}
-          onChange={setSelectedTopic}
-          ariaLabel="Course topics"
-          size="md"
-        />
-      ) : null}
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <ResultCount
-          count={tab === 'labs' ? visibleLabs.length : visibleCourses.length}
-          singular={tab === 'labs' ? 'lab' : 'course'}
-          plural={tab === 'labs' ? 'labs' : 'courses'}
-        />
-
-        <div className="flex flex-wrap items-center gap-3">
-          <SearchInput
-            value={search.value}
-            onValueChange={search.setValue}
-            label="Search courses and labs"
-            shortcut
-            className="w-full sm:w-72"
-          />
+      <DataToolbar>
+        {tab !== 'labs' && topicOptions.length > 2 ? (
           <TabSwitcher
-            items={FILTER_TABS}
-            value={tab}
-            onChange={setTab}
-            ariaLabel="Learn filter"
-            idPrefix="learn"
+            items={topicOptions.map((topic) => ({
+              id: topic,
+              label: topic === 'all' ? 'All topics' : topic,
+            }))}
+            value={selectedTopic}
+            onChange={setSelectedTopic}
+            ariaLabel="Course topics"
+          />
+        ) : null}
+        <SearchInput
+          value={search.value}
+          onValueChange={search.setValue}
+          label="Search courses and labs"
+          shortcut
+          size="sm"
+        />
+        <TabSwitcher
+          items={FILTER_TABS}
+          value={tab}
+          onChange={setTab}
+          ariaLabel="Learn filter"
+          idPrefix="learn"
+        />
+        <div className="data-toolbar__end">
+          <ResultCount
+            count={tab === 'labs' ? visibleLabs.length : visibleCourses.length}
+            singular={tab === 'labs' ? 'lab' : 'course'}
+            plural={tab === 'labs' ? 'labs' : 'courses'}
           />
         </div>
-      </div>
+      </DataToolbar>
 
       {tab !== 'labs' ? (
         courses.isError ? (

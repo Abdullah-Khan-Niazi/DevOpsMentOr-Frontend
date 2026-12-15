@@ -17,8 +17,8 @@
   max-width: 100%;
   padding: var(--space-8);
   box-shadow:
-    0 0.0625rem 0.125rem color-mix(in srgb, var(--ink) 3%, transparent),
-    0 0.25rem 0.75rem color-mix(in srgb, var(--ink) 4%, transparent);
+    0 0.0625rem 0.125rem color-mix(in oklch, var(--ink) 3%, transparent),
+    0 0.25rem 0.75rem color-mix(in oklch, var(--ink) 4%, transparent);
   transition:
     translate var(--motion-lift),
     scale var(--motion-press),
@@ -35,18 +35,19 @@
   translate: 0 -0.125rem;
   border-color: var(--ink);
   box-shadow:
-    0 0.125rem 0.25rem color-mix(in srgb, var(--ink) 4%, transparent),
-    0 0.5rem 1.5rem color-mix(in srgb, var(--ink) 8%, transparent);
+    0 0.125rem 0.25rem color-mix(in oklch, var(--ink) 4%, transparent),
+    0 0.5rem 1.5rem color-mix(in oklch, var(--ink) 8%, transparent);
 }
 
 .card--interactive:active:not([aria-disabled='true'], [aria-busy='true']) {
   translate: 0 0;
   scale: 0.992;
-  box-shadow: 0 0.0625rem 0.125rem color-mix(in srgb, var(--ink) 5%, transparent);
+  box-shadow: 0 0.0625rem 0.125rem color-mix(in oklch, var(--ink) 5%, transparent);
 }
 
 .card--interactive:focus-visible {
-  box-shadow: var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* Selected */
@@ -60,15 +61,15 @@
 /* Selected + hover keeps the lift and adds the dedicated deeper layer (see --state-selected-hover). */
 .card--selected.card--interactive:hover:not([aria-disabled='true'], [aria-busy='true']) {
   box-shadow:
-    0 0.25rem 0.5rem color-mix(in srgb, var(--ink) 8%, transparent),
-    0 0.75rem 1.75rem color-mix(in srgb, var(--ink) 12%, transparent);
+    0 0.25rem 0.5rem color-mix(in oklch, var(--ink) 8%, transparent),
+    0 0.75rem 1.75rem color-mix(in oklch, var(--ink) 12%, transparent);
 }
 
 .card--highlighted {
   border-color: var(--ink);
   box-shadow:
-    0 0.125rem 0.25rem color-mix(in srgb, var(--ink) 6%, transparent),
-    0 0.5rem 1.5rem color-mix(in srgb, var(--ink) 10%, transparent);
+    0 0.125rem 0.25rem color-mix(in oklch, var(--ink) 6%, transparent),
+    0 0.5rem 1.5rem color-mix(in oklch, var(--ink) 10%, transparent);
 }
 
 .card--interactive[aria-disabled='true'] {

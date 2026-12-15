@@ -57,10 +57,23 @@ export interface AdminReportDto {
   status: ReportStatus;
   createdAt: string;
   resolvedAt: string | null;
+  /** What was reported; null for an unknown target type. */
+  target: ReportTargetPreview | null;
   reporter: {
     userId: number;
     fullName: string | null;
   };
+}
+
+export interface ReportTargetPreview {
+  label: string;
+  excerpt: string | null;
+  authorUserId: number | null;
+  authorName: string | null;
+  /** The resolve step can take this content down (comments are hidden, reviews deleted). */
+  removable: boolean;
+  /** Already hidden or deleted. */
+  gone: boolean;
 }
 
 export interface AdminReportListDto {

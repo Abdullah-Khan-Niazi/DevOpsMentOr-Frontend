@@ -19,6 +19,8 @@ export interface DeleteEntityDialogProps {
   open: boolean;
   /** Lower-case noun for the entity, for example "module". */
   entityLabel: string;
+  /** `remove` detaches the entity from its parent (it stays elsewhere); default is a real delete. */
+  mode?: 'delete' | 'remove';
   onConfirm: () => Promise<void>;
   onClose: () => void;
   /**
@@ -46,10 +48,12 @@ function failureText(error: unknown, action: string): string {
 export function DeleteEntityDialog({
   open,
   entityLabel,
+  mode = 'delete',
   onConfirm,
   onClose,
   insteadAction,
 }: DeleteEntityDialogProps) {
+  const removing = mode === 'remove';
   const [insteadBusy, setInsteadBusy] = useState(false);
   const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -74,7 +78,7 @@ export function DeleteEntityDialog({
     if (isBlockingError(error)) {
       setBlockedMessage(getErrorMessage(error));
     } else {
-      setFailure(failureText(error, `Deleting the ${entityLabel}`));
+      setFailure(failureText(error, `${removing ? 'Removing' : 'Deleting'} the ${entityLabel}`));
     }
   }
 
@@ -93,16 +97,23 @@ export function DeleteEntityDialog({
   }
 
   const message =
-    blockedMessage ?? `This permanently deletes the ${entityLabel}. This cannot be undone.`;
+    blockedMessage ??
+    (removing
+      ? `This removes the ${entityLabel} from this module. The ${entityLabel} itself stays in its library and can be added again.`
+      : `This permanently deletes the ${entityLabel}. This cannot be undone.`);
 
   return (
     <ConfirmDialog
       open={open}
-      title={`Delete ${entityLabel}?`}
+      title={removing ? `Remove ${entityLabel} from module?` : `Delete ${entityLabel}?`}
       message={message}
       consequence={failure ?? undefined}
-      confirmLabel="Delete"
-      statusLabels={{ loading: 'Deleting…', success: 'Deleted', error: "Couldn't delete, retry" }}
+      confirmLabel={removing ? 'Remove' : 'Delete'}
+      statusLabels={
+        removing
+          ? { loading: 'Removing…', success: 'Removed', error: "Couldn't remove, retry" }
+          : { loading: 'Deleting…', success: 'Deleted', error: "Couldn't delete, retry" }
+      }
       tone="danger"
       onCancel={onClose}
       onConfirm={handleConfirm}

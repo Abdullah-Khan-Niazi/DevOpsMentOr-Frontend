@@ -16,7 +16,7 @@
 .drawer-backdrop {
   position: absolute;
   inset: 0;
-  background-color: color-mix(in srgb, var(--ink) 40%, transparent);
+  background-color: color-mix(in oklch, var(--ink) 40%, transparent);
   backdrop-filter: blur(0.125rem);
   -webkit-backdrop-filter: blur(0.125rem);
   opacity: 1;
@@ -114,7 +114,7 @@
   flex-shrink: 0;
   padding: var(--space-4) var(--space-6);
   background-color: var(--pearl-100);
-  box-shadow: 0 -0.5rem 1rem -0.75rem color-mix(in srgb, var(--ink) 18%, transparent);
+  box-shadow: 0 -0.5rem 1rem -0.75rem color-mix(in oklch, var(--ink) 18%, transparent);
 }
 
 @media (max-width: 640px) {
@@ -150,5 +150,28 @@
       translate: 0 0;
       opacity: 0;
     }
+  }
+}
+
+/* Safe areas: header clears the notch, footer clears the home indicator, edges clear rounded corners. */
+.drawer-panel__header {
+  padding-top: calc(var(--space-5) + var(--safe-top));
+  padding-right: calc(var(--space-6) + var(--safe-right));
+}
+
+.drawer-panel__body {
+  padding-right: calc(var(--space-6) + var(--safe-right));
+}
+
+.drawer-panel__footer {
+  padding-bottom: calc(var(--space-4) + var(--safe-bottom));
+  padding-right: calc(var(--space-6) + var(--safe-right));
+}
+
+@media (max-width: 640px) {
+  .drawer-panel__header,
+  .drawer-panel__body,
+  .drawer-panel__footer {
+    padding-right: calc(var(--space-4) + var(--safe-right));
   }
 }

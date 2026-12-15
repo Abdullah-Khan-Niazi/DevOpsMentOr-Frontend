@@ -2,6 +2,8 @@ import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } f
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Icon, type IconName } from '@/shared/components/Icon';
+import { StatusIcon } from '@/shared/components/StatusIcon';
+import { useStatusDisplay, type ActionStatus } from '@/shared/hooks/useStatusDisplay';
 import { cn } from '@/shared/utils';
 import './Fab.css';
 
@@ -13,6 +15,26 @@ export interface FabAction {
   href?: string;
   onClick?: () => void;
   tone?: 'default' | 'danger';
+  /** Transient state of the action: its icon cross-fades to a loader / check / cross. */
+  status?: ActionStatus;
+  /** Keep the speed dial open after the click (use with `status` so the loader is seen). */
+  keepOpen?: boolean;
+}
+
+/** Action icon that swaps to the status glyph (loader held >= 300ms, drawn check, cross). */
+function FabActionIcon({
+  icon,
+  size,
+  status,
+}: {
+  icon: IconName;
+  size: number;
+  status?: ActionStatus;
+}) {
+  const display = useStatusDisplay(status ?? 'idle');
+  return (
+    <StatusIcon status={display} idle={<Icon name={icon} size={size} />} className="fab__status" />
+  );
 }
 
 export interface FabProps {
@@ -63,7 +85,7 @@ export function Fab({ actions, label = 'Quick actions', icon = 'plus', className
     const [only] = actions;
     const content = (
       <>
-        <Icon name={only.icon} size={20} />
+        <FabActionIcon icon={only.icon} size={20} status={only.status} />
         <span className="fab__extended-label">{only.label}</span>
       </>
     );
@@ -96,7 +118,7 @@ export function Fab({ actions, label = 'Quick actions', icon = 'plus', className
             <>
               <span className="fab__action-label">{action.label}</span>
               <span className="fab__action-icon">
-                <Icon name={action.icon} size={18} />
+                <FabActionIcon icon={action.icon} size={18} status={action.status} />
               </span>
             </>
           );
@@ -119,7 +141,7 @@ export function Fab({ actions, label = 'Quick actions', icon = 'plus', className
                   className="fab__action state-layer"
                   data-tone={action.tone}
                   onClick={() => {
-                    close(true);
+                    if (!action.keepOpen) close(true);
                     action.onClick?.();
                   }}
                 >

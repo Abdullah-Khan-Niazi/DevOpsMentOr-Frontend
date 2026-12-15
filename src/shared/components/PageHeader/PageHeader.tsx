@@ -52,7 +52,7 @@ export function PageHeader({ title, breadcrumbs, backTo, onBack, actions }: Page
           </Link>
         ) : null}
 
-        <h1 className="text-2xl font-bold tracking-tight text-card-foreground truncate">
+        <h1 className="min-w-0 text-2xl font-bold tracking-tight text-card-foreground [overflow-wrap:anywhere] sm:truncate">
           {resolvedTitle}
         </h1>
       </div>

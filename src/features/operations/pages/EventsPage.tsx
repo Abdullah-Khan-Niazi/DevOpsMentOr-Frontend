@@ -5,7 +5,7 @@ import {
   Checkbox,
   EmptyState,
   ErrorState,
-  PageHeader,
+  NotionTitle,
   Pagination,
   Select,
   toast,
@@ -48,14 +48,16 @@ export function EventsPage() {
     page,
     upcomingOnly,
   );
-  const register = useRegisterEvent();
-  const cancel = useCancelRegistration();
+  const register = useRegisterEvent(page, upcomingOnly);
+  const cancel = useCancelRegistration(page, upcomingOnly);
 
   const pendingEventId = register.isPending
     ? register.variables
     : cancel.isPending
       ? cancel.variables
       : undefined;
+
+  const pendingAction = register.isPending ? 'register' : cancel.isPending ? 'cancel' : null;
 
   const handleRegister = (eventId: number) => {
     setRowError(null);
@@ -65,6 +67,7 @@ export function EventsPage() {
           result.status === 'waitlisted'
             ? 'The event is full. You are on the waitlist.'
             : 'You are registered for the event.',
+          { action: { label: 'Undo', onClick: () => handleCancel(eventId) } },
         );
       },
       onError: (error) =>
@@ -103,7 +106,7 @@ export function EventsPage() {
 
   return (
     <div className="events-page">
-      <PageHeader title="Events" />
+      <NotionTitle icon="calendar" title="Events" />
 
       <div className="events-page__filters">
         <Select
@@ -154,6 +157,7 @@ export function EventsPage() {
                   onRegister={handleRegister}
                   onCancel={handleCancel}
                   isPending={pendingEventId === event.eventId}
+                  pendingAction={pendingEventId === event.eventId ? pendingAction : null}
                   isSignedIn={Boolean(user)}
                   error={rowError?.eventId === event.eventId ? rowError.message : null}
                 />

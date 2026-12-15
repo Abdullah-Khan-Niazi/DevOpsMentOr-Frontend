@@ -20,14 +20,19 @@
   box-shadow: var(--focus-ring);
 }
 
+/* Long names ("DevOps Mentor Premium") get their own line before the Selected mark wraps below them,
+   so the two never squeeze each other into a three-line name. */
 .plan-card__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
 }
 
 .plan-card__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--text-body-l);
   font-weight: 600;
   color: var(--color-text-primary);
@@ -45,6 +50,7 @@
 
 .plan-card__price {
   display: block;
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-body-l);
   color: var(--color-text-primary);
 }

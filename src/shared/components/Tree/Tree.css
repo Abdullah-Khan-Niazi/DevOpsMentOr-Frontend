@@ -19,15 +19,16 @@
   outline: none;
 }
 
-/* The focus ring is drawn on the row, not on the whole item with its children. */
-.app-chrome .tree-item:focus-visible,
-.overlay-root .tree-item:focus-visible,
+/* The focus ring is drawn on the row (the treeitem's own line), not on the whole item with its children.
+   `.tree-item` clips horizontally (`overflow-x: clip`), so the ring is INSET (negative offset): an outside ring
+   would lose its left / right edges. 2px ink (pearl on dark scopes) on the row fill is >= 3:1. */
 .tree-item:focus-visible {
-  box-shadow: none;
+  outline: none;
 }
 
 .tree-item:focus-visible > .tree-row {
-  box-shadow: var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: calc(var(--focus-ring-width) * -1);
 }
 
 .tree-row {
@@ -56,6 +57,7 @@
 }
 
 .tree-row__toggle {
+  position: relative; /* anchors the ::after hit area to the toggle itself, not the row */
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -152,4 +154,29 @@
 
 .tree-status {
   padding-block: var(--space-1);
+}
+
+/* Narrow screens: the name gets the width. Counts are secondary and hide; actions that only reveal on
+   hover stop reserving space until the row is hovered or focused (touch devices always show them). */
+@media (max-width: 639px) {
+  .tree-row__meta {
+    display: none;
+  }
+}
+@media (max-width: 639px) and (hover: hover) {
+  .tree-row__actions--reveal {
+    display: none;
+  }
+  .tree-row:hover .tree-row__actions--reveal,
+  .tree-row:focus-within .tree-row__actions--reveal,
+  .tree-item:focus > .tree-row .tree-row__actions--reveal {
+    display: inline-flex;
+  }
+}
+
+/* Hit area: the expand toggle reaches --hit-min (24px fine pointer, 44px touch) with no visual change. */
+.tree-row__toggle::after {
+  content: '';
+  position: absolute;
+  inset: calc(max(0px, (var(--hit-min) - 100%) / 2) * -1);
 }

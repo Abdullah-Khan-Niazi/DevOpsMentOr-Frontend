@@ -19,6 +19,7 @@ import { EnvironmentPane } from '@/features/labs/components/workspace/Environmen
 import type { EnvironmentPanelState } from '@/features/labs/components/workspace/EnvironmentPanel';
 import { LabModuleOutlineModal } from '@/features/labs/components/workspace/LabModuleOutlineModal';
 import { StepsPane } from '@/features/labs/components/workspace/StepsPane';
+import { useLabCurriculumLocation } from '@/features/labs/hooks/useLabCurriculumLocation';
 import { useLabEnvironment } from '@/features/labs/hooks/useLabEnvironment';
 import { useLabDetail, useLabHealth } from '@/features/labs/hooks/useLabs';
 import { useLabSteps } from '@/features/labs/hooks/useLabSteps';
@@ -60,12 +61,13 @@ const SPLIT_STORAGE_KEY = 'lab-split';
 const WARN_BELOW_SECONDS = 5 * 60;
 const LOW_TIME_WARNING_MS = WARN_BELOW_SECONDS * 1000;
 const AUTO_ADVANCE_MS = 1_200;
-const AUTO_PROCEED_ITEM_MS = 1_400;
 const UNMOUNT_TEARDOWN_DELAY_MS = 150;
 
 /**
  * Module-scoped teardown timers absorb React 18 StrictMode double-mounts in dev
- * while ensuring real route departures cleanly terminate the container sandbox.
+ * while ensuring a deliberate in-app departure (browser back, Exit) terminates the sandbox.
+ * A page reload or tab close is NOT a departure: the environment keeps running and the next
+ * visit reattaches to it; abandoned environments are reaped by the server TTL monitor.
  */
 const pendingTeardowns = new Map<number, number>();
 
@@ -129,7 +131,8 @@ function LabGate({ error, offline = false, retrying = false, onRetry }: LabGateP
             <Button
               variant="primary"
               iconName="refresh"
-              isLoading={retrying}
+              status={retrying ? 'loading' : 'idle'}
+              statusLabels={{ loading: 'Checking…' }}
               loadingLabel="Checking lab runtime…"
               onClick={onRetry}
             >
@@ -166,11 +169,11 @@ function LabGate({ error, offline = false, retrying = false, onRetry }: LabGateP
 
 /**
  * DataCamp-style full-screen interactive lab workspace (`/learn/labs/:labId?itemId=`):
- * - Auto-starts lab environment on entry when runtime is available
- * - Auto-terminates active sandbox on leaving page, closing tab, or closing browser
+ * - Starts the lab environment only on the learner's explicit Start (an existing instance of this lab is reconnected)
+ * - Auto-terminates an active sandbox on leaving page, closing tab, or closing browser
  * - Top bar: Exit + single title left, `← | Outline | →` center, timer + net earned XP right
  * - Left collapsible Scenario & Steps panel showing total lab XP (after permanent hint deductions)
- * - Right persistent dark terminal / slides / walkthrough studio with Run Checks & segmented pills
+ * - Right persistent dark terminal / slides / walkthrough studio with Run Checks & current-task step strip
  * - Floating bottom-right particle-X AI Mentor orb + dark smoked frosted-glass floating drawer
  */
 export function LearnLabPage() {
@@ -183,9 +186,13 @@ export function LearnLabPage() {
   const itemId = parseItemId(searchParams.get('itemId'));
 
   const lessonQuery = useLessonContext(itemId);
-  const moduleId = lessonQuery.data?.moduleId ?? null;
+  const detail = useLabDetail(labIdParam, validLab);
+  // A lab opened without ?itemId= resolves its own course/module from its slug, so the outline and
+  // item navigation never fall back to another course.
+  const slugLocation = useLabCurriculumLocation(detail.data?.slug, validLab && itemId === null);
+  const moduleId = lessonQuery.data?.moduleId ?? slugLocation.moduleId;
   const sequence = useCourseSequence({
-    courseId: lessonQuery.data?.courseId ?? null,
+    courseId: lessonQuery.data?.courseId ?? slugLocation.courseId,
     moduleId,
     currentItemId: itemId,
     currentLabId: validLab ? labId : null,
@@ -195,7 +202,6 @@ export function LearnLabPage() {
   const labHealth = useLabHealth(validLab);
   const runtimeAvailable = labHealth.data?.available === true;
 
-  const detail = useLabDetail(labIdParam, validLab);
   const labSteps = useLabSteps(labId, validLab && runtimeAvailable);
   const env = useLabEnvironment(labId, validLab && runtimeAvailable);
 
@@ -209,6 +215,11 @@ export function LearnLabPage() {
   const [fabHovered, setFabHovered] = useState(false);
   const [conflictOpen, setConflictOpen] = useState(false);
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
+  const [endEnvironmentOpen, setEndEnvironmentOpen] = useState(false);
+  const [extendEnvironmentOpen, setExtendEnvironmentOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [staleDismissed, setStaleDismissed] = useState(false);
+  const [seenLive, setSeenLive] = useState<{ labId: number; instanceId: number } | null>(null);
   const [elapsedFor, setElapsedFor] = useState<string | null>(null);
   const [completedLabId, setCompletedLabId] = useState<number | null>(null);
   const justCompletedLab = completedLabId === labId;
@@ -248,15 +259,12 @@ export function LearnLabPage() {
     [labId],
   );
 
-  const autoStartedForLabRef = useRef<number | null>(null);
-  const userStoppedRef = useRef(false);
   const restartOfRef = useRef<number | null>(null);
   const stagedRef = useRef<string | null>(null);
   const rowRef = useRef<HTMLDivElement>(null);
 
   const activeInstanceIdRef = useRef<number | null>(null);
   const terminatedIdsRef = useRef<Set<number>>(new Set());
-  const navigateAwayRef = useRef<(to: string) => void>(() => undefined);
   const checkRetry = useRetryAfter(labSteps.check.error);
 
   const instance = env.instance;
@@ -275,12 +283,31 @@ export function LearnLabPage() {
     activeInstanceIdRef.current = isLiveInstance ? instance.instanceId : null;
   }, [isLiveInstance, instance]);
 
+  // Remember that this page has shown a live environment, so its disappearance is reported as
+  // "ended" (not as a lab that was never started). Adjusted while rendering, keyed by lab.
+  if (
+    isLiveInstance &&
+    (seenLive?.labId !== labId || seenLive.instanceId !== instance.instanceId)
+  ) {
+    setSeenLive({ labId, instanceId: instance.instanceId });
+  }
+  const environmentEnded =
+    instance === null &&
+    seenLive?.labId === labId &&
+    !env.isStarting &&
+    !env.isEnding &&
+    !env.isCheckingActive;
+
   // Warn once, five minutes before the environment expires, even when the header countdown is out of view.
   const instanceId = instance?.instanceId ?? null;
   const extendInstance = env.extend;
   const warnedExpiryRef = useRef<string | null>(null);
+  const labCompletedAt = labSteps.steps.data?.completedAt ?? null;
   useEffect(() => {
-    if (expiresAt === null || instanceId === null || !isLiveInstance) return undefined;
+    // After completion the summary already shows the grace countdown: no extra warning toast.
+    if (expiresAt === null || instanceId === null || !isLiveInstance || labCompletedAt !== null) {
+      return undefined;
+    }
     const warn = () => {
       if (warnedExpiryRef.current === expiresAt) return;
       warnedExpiryRef.current = expiresAt;
@@ -296,7 +323,7 @@ export function LearnLabPage() {
     }
     const timer = window.setTimeout(warn, remaining);
     return () => window.clearTimeout(timer);
-  }, [expiresAt, instanceId, isLiveInstance, extendInstance]);
+  }, [expiresAt, instanceId, isLiveInstance, extendInstance, labCompletedAt]);
 
   const terminateOnce = useCallback(
     (instanceId: number | null) => {
@@ -308,40 +335,14 @@ export function LearnLabPage() {
     [queryClient],
   );
 
-  // Auto-start when entering the workspace with runtime online and no conflicting session.
-  useEffect(() => {
-    if (!validLab || !runtimeAvailable || env.isLoading) return;
-    if (userStoppedRef.current || autoStartedForLabRef.current === labId) return;
-    if (
-      env.instance === null &&
-      env.otherInstance === null &&
-      !env.isStarting &&
-      !env.error &&
-      !env.activeError
-    ) {
-      autoStartedForLabRef.current = labId;
-      start();
-    }
-  }, [
-    validLab,
-    runtimeAvailable,
-    env.isLoading,
-    env.instance,
-    env.otherInstance,
-    env.isStarting,
-    env.error,
-    env.activeError,
-    labId,
-    start,
-  ]);
-
   // Reset per-lab refs cleanly when navigating between labs.
   useEffect(() => {
-    userStoppedRef.current = false;
     stagedRef.current = null;
   }, [labId]);
 
-  // Auto-terminate active sandbox when leaving the page, closing the tab, or closing the browser.
+  // Leaving the lab through the app (back button, Exit) ends the sandbox. A reload or a closed tab
+  // does not: the environment stays up, the page reattaches to it on the next visit, and the
+  // server TTL monitor reaps it if the learner never comes back.
   useEffect(() => {
     const existingPending = pendingTeardowns.get(labId);
     if (existingPending !== undefined) {
@@ -349,16 +350,7 @@ export function LearnLabPage() {
       pendingTeardowns.delete(labId);
     }
 
-    const handlePageExit = () => {
-      terminateOnce(activeInstanceIdRef.current);
-    };
-
-    window.addEventListener('pagehide', handlePageExit);
-    window.addEventListener('beforeunload', handlePageExit);
-
     return () => {
-      window.removeEventListener('pagehide', handlePageExit);
-      window.removeEventListener('beforeunload', handlePageExit);
       const id = activeInstanceIdRef.current;
       if (id !== null) {
         const timer = window.setTimeout(() => {
@@ -406,6 +398,20 @@ export function LearnLabPage() {
   const stepInstanceId = stepInstance?.instanceId ?? null;
   const stepEnvironment = environmentOf(stepInstance);
 
+  // The steps snapshot carries the instance the checks run against and which steps are staged on
+  // it. It is a separate query from the live environment, so refetch it whenever the live
+  // instance appears or changes status; otherwise Run Checks stays disabled ("Connecting to your
+  // lab") with a snapshot that still says there is no environment.
+  const liveInstanceId = instance?.instanceId ?? null;
+  const liveInstanceStatus = instance?.status ?? null;
+  const refetchSteps = labSteps.steps.refetch;
+  const snapshotInstanceKey = `${stepInstanceId ?? ''}:${stepInstance?.status ?? ''}`;
+  const liveInstanceKey = `${liveInstanceId ?? ''}:${liveInstanceStatus ?? ''}`;
+  useEffect(() => {
+    if (liveInstanceId === null || snapshotInstanceKey === liveInstanceKey) return;
+    void refetchSteps();
+  }, [liveInstanceId, liveInstanceKey, snapshotInstanceKey, refetchSteps]);
+
   const wantsStage =
     shownStep !== null &&
     shownStep.requiresStage &&
@@ -448,7 +454,10 @@ export function LearnLabPage() {
   }
 
   function handleSelectStep(stepId: string) {
-    setViewingStepId(stepId === currentStepId ? null : stepId);
+    // Once the lab is complete there is no current step: picking the open step again closes it and
+    // brings the completion summary back.
+    const closesViewedStep = stepState?.completedAt != null && viewingStepId === stepId;
+    setViewingStepId(stepId === currentStepId || closesViewedStep ? null : stepId);
     setResult((previous) => (previous?.stepId === stepId ? previous : null));
   }
 
@@ -456,6 +465,10 @@ export function LearnLabPage() {
     if (outcome === null) return;
     setResult(outcome);
     if (outcome.labCompleted) {
+      // Completion shortens the environment to its grace period server-side: re-read it (and the
+      // steps snapshot) so the countdown and the summary show the real deadline and totals.
+      void refetchActive();
+      void refetchSteps();
       if (moduleId !== null) {
         void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.learn.moduleItems(moduleId) });
       }
@@ -535,7 +548,6 @@ export function LearnLabPage() {
 
   const navigateAway = useCallback(
     (to: string) => {
-      userStoppedRef.current = true;
       const id = activeInstanceIdRef.current;
       if (id !== null) {
         const pending = pendingTeardowns.get(labId);
@@ -550,28 +562,11 @@ export function LearnLabPage() {
     [labId, terminateOnce, navigate],
   );
 
-  useEffect(() => {
-    navigateAwayRef.current = navigateAway;
-  }, [navigateAway]);
-
-  // Auto-proceed to the next course item when completing a lab (last item uses CourseCompleteOverlay).
-  useEffect(() => {
-    if (!justCompletedLab || !sequence.ready || !sequence.nextItem) return undefined;
-    toast.success(
-      sequence.nextItem.crossesModule
-        ? 'Module complete: opening next module…'
-        : 'Lab complete: opening next item…',
-    );
-    const target = sequence.nextItem.to;
-    const timer = window.setTimeout(() => {
-      navigateAwayRef.current(target);
-    }, AUTO_PROCEED_ITEM_MS);
-    return () => window.clearTimeout(timer);
-  }, [justCompletedLab, sequence.ready, sequence.nextItem]);
-
+  // `isPending` (not `isLoading`) also covers a paused fetch (browser momentarily offline), which
+  // would otherwise render the workspace with no data: a blank first paint.
   if (
     validLab &&
-    (labHealth.isLoading || (runtimeAvailable && (detail.isLoading || labSteps.steps.isLoading)))
+    (labHealth.isPending || (runtimeAvailable && (detail.isPending || labSteps.steps.isPending)))
   ) {
     return <LabWorkspacePageSkeleton />;
   }
@@ -607,9 +602,20 @@ export function LearnLabPage() {
     panelState = 'error';
   } else if (env.isStarting) {
     panelState = 'pending';
+  } else if (environmentEnded) {
+    panelState = 'ended';
   } else {
     panelState = 'none';
   }
+
+  // Passed steps from an earlier environment: before Start (or after it ended) the machine does not
+  // hold that work. A reset is only possible while no environment of this lab exists.
+  const staleNotice =
+    stepState?.environmentStale === true &&
+    !staleDismissed &&
+    (panelState === 'none' || panelState === 'ended')
+      ? { onStartOver: () => setResetOpen(true), onContinue: () => setStaleDismissed(true) }
+      : null;
 
   const conflictDialogOpen = conflictOpen || env.startResult?.kind === 'conflict';
 
@@ -619,7 +625,6 @@ export function LearnLabPage() {
   }
 
   function handleStart() {
-    userStoppedRef.current = false;
     if (env.conflict) {
       setConflictOpen(true);
       return;
@@ -628,7 +633,6 @@ export function LearnLabPage() {
   }
 
   function restart() {
-    userStoppedRef.current = false;
     if (instance === null) return;
     restartOfRef.current = instance.instanceId;
     env.end(instance.instanceId);
@@ -658,6 +662,10 @@ export function LearnLabPage() {
   const nextItem = sequence.nextItem;
   const nextItemLink = nextItem ? { label: 'Next item', to: nextItem.to } : null;
 
+  // What the learner sees (notices on steps) follows the live environment, not the steps snapshot.
+  const liveEnvironment: StepEnvironment =
+    instance === null && env.isStarting ? 'pending' : environmentOf(expired ? null : instance);
+
   const needsStage = Boolean(shownStep?.requiresStage && !readOnly);
   const stagedReady =
     !needsStage ||
@@ -665,6 +673,29 @@ export function LearnLabPage() {
       !(wantsStage && labSteps.stage.error === null) &&
       labSteps.stage.error === null);
   const canRunCheck = stepEnvironment === 'running' && stagedReady && !checkRetry.blocked;
+  let checkBlockedReason: string | null = null;
+  if (!canRunCheck) {
+    if (panelState === 'none') checkBlockedReason = 'Start the lab to run checks';
+    else if (panelState === 'pending') checkBlockedReason = 'The lab is still starting';
+    else if (panelState !== 'running') checkBlockedReason = 'Start the lab again to run checks';
+    else if (checkRetry.blocked) checkBlockedReason = `Try again in ${checkRetry.secondsLeft}s`;
+    else if (!stagedReady) checkBlockedReason = 'Preparing this step in your lab';
+    else checkBlockedReason = 'Connecting to your lab';
+  }
+  const labFacts = [
+    ...(detail.data?.difficultyName
+      ? [{ label: 'Difficulty', value: detail.data.difficultyName }]
+      : []),
+    ...(detail.data && detail.data.estimatedHours > 0
+      ? [{ label: 'Estimated time', value: `${detail.data.estimatedHours} h` }]
+      : []),
+    ...(stepState
+      ? [
+          { label: 'Tasks', value: String(stepState.tasks.length) },
+          { label: 'Steps', value: String(stepState.steps.length) },
+        ]
+      : []),
+  ];
   const stageError =
     wantsStage && labSteps.stage.isError && labSteps.stage.variables?.stepId === shownStepId
       ? labSteps.stage.error
@@ -693,7 +724,10 @@ export function LearnLabPage() {
               }
             }}
           />
-          <h1 className="m-0 min-w-0 truncate text-xs font-semibold tracking-tight text-card-foreground sm:text-sm">
+          <h1
+            title={labTitle}
+            className="m-0 min-w-0 truncate text-xs font-semibold tracking-tight text-card-foreground sm:text-sm"
+          >
             {labTitle}
           </h1>
         </div>
@@ -754,13 +788,21 @@ export function LearnLabPage() {
                 label="Extend lab environment"
                 size="sm"
                 isLoading={env.isExtending}
-                onClick={() => env.extend(instance.instanceId)}
+                onClick={() => setExtendEnvironmentOpen(true)}
               />
               <IconButton
                 icon="refresh"
                 label="Reconnect terminal"
                 size="sm"
                 onClick={env.reconnect}
+              />
+              <IconButton
+                icon="stop"
+                label="End lab environment"
+                size="sm"
+                tone="danger"
+                isLoading={env.isEnding}
+                onClick={() => setEndEnvironmentOpen(true)}
               />
             </>
           ) : panelState === 'pending' ? (
@@ -769,23 +811,31 @@ export function LearnLabPage() {
               <span className="hidden md:inline">Starting lab environment…</span>
             </div>
           ) : panelState === 'none' || panelState === 'stopped' ? (
-            <Button
-              variant="primary"
-              size="sm"
-              iconName="play"
-              isLoading={env.isStarting}
-              loadingLabel="Starting…"
-              onClick={handleStart}
-            >
-              Start environment
-            </Button>
+            // The environment panel owns Start on wide screens; this keeps it reachable on the Steps pane.
+            <span className="lg:hidden">
+              <Button
+                variant="primary"
+                size="sm"
+                iconName="play"
+                status={env.isStarting ? 'loading' : 'idle'}
+                statusLabels={{ loading: 'Starting…' }}
+                loadingLabel="Starting…"
+                onClick={handleStart}
+              >
+                Start lab
+              </Button>
+            </span>
           ) : null}
 
+          {/* Not the XP balance in the app header: this is only what this lab has paid out. */}
           <span
-            className="hidden font-mono text-caption font-semibold text-card-foreground tabular-nums sm:inline"
-            title="XP earned in this lab"
+            className="hidden items-baseline gap-1.5 font-mono text-caption tabular-nums sm:inline-flex"
+            title="XP earned in this lab, not your total balance"
           >
-            {`${earnedXp} XP`}
+            <span className="sr-only font-normal text-muted md:not-sr-only">
+              Earned in this lab
+            </span>
+            <span className="font-semibold text-card-foreground">{`${earnedXp} XP`}</span>
           </span>
         </div>
       </header>
@@ -818,7 +868,7 @@ export function LearnLabPage() {
                 <StepsPane
                   state={stepState}
                   shownStepId={shownStepId}
-                  environment={stepEnvironment}
+                  environment={liveEnvironment}
                   staging={{
                     pending: wantsStage && stageError === null,
                     error: stageError,
@@ -833,6 +883,9 @@ export function LearnLabPage() {
                   isRevealing={labSteps.isRevealing}
                   nextItem={nextItemLink}
                   backTo={backTo}
+                  environmentRunning={panelState === 'running'}
+                  isEndingEnvironment={env.isEnding}
+                  onEndEnvironment={() => setEndEnvironmentOpen(true)}
                   onSelectStep={handleSelectStep}
                   onCheck={handleCheck}
                   onRetryCheck={retryCheck}
@@ -881,9 +934,14 @@ export function LearnLabPage() {
             itemId={itemId}
             env={env}
             resources={stepState?.resources ?? detail.data?.resources ?? null}
+            surface={stepState?.surface ?? null}
             panelState={panelState}
+            staleNotice={staleNotice}
             expired={expired}
             steps={stepState?.steps ?? []}
+            tasks={stepState?.tasks ?? []}
+            labTitle={labTitle}
+            labFacts={labFacts}
             currentStepId={currentStepId}
             shownStepId={shownStepId}
             shownStep={shownStep}
@@ -891,6 +949,7 @@ export function LearnLabPage() {
             hasRunCheck={Boolean(result && result.stepId === shownStepId)}
             checkPending={labSteps.isChecking}
             canRunCheck={canRunCheck}
+            checkBlockedReason={checkBlockedReason}
             guideCollapsed={guideCollapsed}
             nextItem={nextItemLink}
             onExpandGuide={() => setGuideCollapsed(false)}
@@ -913,6 +972,7 @@ export function LearnLabPage() {
         onMouseEnter={() => setFabHovered(true)}
         onMouseLeave={() => setFabHovered(false)}
         className="lab-mentor-fab"
+        data-surface={pane === 'steps' && !guideCollapsed ? 'light' : 'dark'}
         data-tooltip={mentorOpen ? 'Close AI Mentor' : 'AI Mentor'}
         aria-label={mentorOpen ? 'Close AI Mentor' : 'AI Mentor'}
         aria-haspopup="dialog"
@@ -970,6 +1030,64 @@ export function LearnLabPage() {
         onConfirm={() => {
           setConfirmEndOpen(false);
           navigateAway(backTo);
+        }}
+      />
+
+      <ConfirmDialog
+        open={resetOpen}
+        title="Start over from step 1?"
+        message="Your passed steps, hints and attempts for this lab are cleared and you begin again at step 1 on a fresh machine."
+        consequence="XP you already earned in this lab is kept, and earns nothing more when you pass the steps again."
+        confirmLabel="Start over"
+        statusLabels={{
+          loading: 'Resetting…',
+          success: 'Reset',
+          error: "Couldn't reset, try again",
+        }}
+        tone="warning"
+        onCancel={() => setResetOpen(false)}
+        onConfirm={async () => {
+          await labSteps.reset.mutateAsync();
+          advanceStep();
+          setStaleDismissed(false);
+          setResetOpen(false);
+          toast.success('Lab progress reset. You are back at step 1.');
+        }}
+        onError={(error) =>
+          toast.error(
+            hasCode(error, ERROR_CODES.LAB_ENVIRONMENT_ACTIVE)
+              ? 'End the lab environment first, then start over.'
+              : error,
+          )
+        }
+      />
+
+      <ConfirmDialog
+        open={extendEnvironmentOpen}
+        title="Extend lab environment?"
+        message="This adds more time to the countdown. It is meant for when time is running low."
+        confirmLabel="Extend"
+        tone="primary"
+        isLoading={env.isExtending}
+        onCancel={() => setExtendEnvironmentOpen(false)}
+        onConfirm={() => {
+          setExtendEnvironmentOpen(false);
+          if (instance !== null) env.extend(instance.instanceId);
+        }}
+      />
+
+      <ConfirmDialog
+        open={endEnvironmentOpen}
+        title="End lab environment?"
+        message="The environment and everything in it will be deleted."
+        consequence="Unsaved terminal work is lost. Your step progress and XP are kept."
+        confirmLabel="End lab environment"
+        tone="danger"
+        isLoading={env.isEnding}
+        onCancel={() => setEndEnvironmentOpen(false)}
+        onConfirm={() => {
+          setEndEnvironmentOpen(false);
+          if (instance !== null) env.end(instance.instanceId);
         }}
       />
 

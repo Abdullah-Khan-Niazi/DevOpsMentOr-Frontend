@@ -1,3 +1,4 @@
+import { formatDate, formatDateTime as formatSharedDateTime } from '@/shared/utils';
 import type { LearningActivityType } from '../types';
 
 export const ACTIVITY_LABELS: Record<LearningActivityType, string> = {
@@ -29,15 +30,9 @@ export function formatActivityTime(value: string): string {
   if (diffMinutes < 1) return 'Just now';
   if (diffMinutes < 60) return `${diffMinutes}m ago`;
   if (diffMinutes < 1440) return `${Math.floor(diffMinutes / 60)}h ago`;
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return formatDate(date);
 }
 
 export function formatDateTime(value: string): string {
-  return new Date(value).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return formatSharedDateTime(value, value);
 }

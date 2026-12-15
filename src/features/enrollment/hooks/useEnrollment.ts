@@ -8,6 +8,8 @@ export function useValidateInvitation(token: string, enabled = true) {
     queryFn: () => enrollmentService.preview(token),
     enabled: enabled && token.length > 0,
     retry: false,
+    // A tab switch must not spend the endpoint's rate limit or flip the page mid-decision.
+    refetchOnWindowFocus: false,
   });
 }
 

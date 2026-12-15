@@ -89,7 +89,7 @@
   color: var(--ink);
   font-weight: 500;
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  text-decoration-color: color-mix(in oklch, var(--ink) 35%, transparent);
   text-underline-offset: 0.1875rem;
   transition: text-decoration-color var(--duration-micro) var(--ease-standard);
 }
@@ -154,7 +154,7 @@
 
 .md-code__copy:hover:not(:disabled) {
   color: var(--pearl-100);
-  background-color: color-mix(in srgb, var(--pearl-100) 12%, transparent);
+  background-color: color-mix(in oklch, var(--pearl-100) 12%, transparent);
 }
 
 .md-table {
@@ -180,7 +180,7 @@
 }
 
 .md-table tbody tr:nth-child(even) {
-  background-color: color-mix(in srgb, var(--paper-dim) 50%, transparent);
+  background-color: color-mix(in oklch, var(--paper-dim) 50%, transparent);
 }
 
 /* Compact: panels, hints, explanations. */
@@ -223,15 +223,32 @@
 }
 
 .md--inverse a {
-  text-decoration-color: color-mix(in srgb, var(--pearl-100) 45%, transparent);
+  text-decoration-color: color-mix(in oklch, var(--pearl-100) 45%, transparent);
 }
 
 .md--inverse blockquote,
 .md--inverse :not(pre) > code {
-  background-color: color-mix(in srgb, var(--pearl-100) 10%, transparent);
+  background-color: color-mix(in oklch, var(--pearl-100) 10%, transparent);
   color: var(--pearl-200);
 }
 
 .md--inverse .md-code__pre {
   background-color: var(--ink-deep);
+}
+
+/* Reading measure: running text caps at --measure (68ch); code blocks, tables and images keep the
+   full width of the container. Widows are avoided with text-wrap: pretty, hyphens only for long
+   words (6+ characters) so lines stay even. */
+.md > :where(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6) {
+  max-inline-size: var(--measure);
+}
+
+.md :where(p, li, blockquote) {
+  text-wrap: pretty;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 3 3;
+}
+
+.md :where(code, pre, a, kbd) {
+  hyphens: none;
 }

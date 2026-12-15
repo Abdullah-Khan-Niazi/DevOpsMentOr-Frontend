@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { EmptyState } from '@/shared/components';
 import '../styles/analytics-admin.css';
 
@@ -17,6 +17,11 @@ interface PixelatedBarChartProps {
   emptySegmentColor?: string;
 }
 
+/** The chart heading already names the timezone, so the axis drops a repeated " PKT" suffix. */
+function shortAxisLabel(label: string): string {
+  return label.replace(/\s+PKT$/, '');
+}
+
 export function PixelatedBarChart({
   data,
   height = 220,
@@ -31,6 +36,7 @@ export function PixelatedBarChart({
     return <EmptyState title="No activity recorded for this period" />;
   }
 
+  const maxAxisLen = Math.max(...data.map((d) => shortAxisLabel(d.label).length));
   const maxValue = Math.max(
     ...data.map((d) => (d.secondaryValue ? d.value + d.secondaryValue : d.value)),
     1,
@@ -99,25 +105,37 @@ export function PixelatedBarChart({
         })}
       </div>
 
-      {/* Monospace X-Axis Labels */}
-      <div className="flex items-center justify-between pt-2 text-micro font-mono text-muted w-full min-w-0">
+      {/* Monospace X-Axis Labels: positioned over their bar, edge labels pinned inside the chart. */}
+      <div className="relative mt-2 h-4 w-full min-w-0 text-micro font-mono text-muted">
         {data.map((point, idx) => {
+          const axisLabel = shortAxisLabel(point.label);
           // Thin the axis at every width so labels never truncate: about 12 labels on wide
-          // screens and 6 on phones, always including the first and last bar.
-          const step = data.length <= 12 ? 1 : Math.ceil(data.length / 12);
-          const mobileStep = data.length <= 6 ? 1 : Math.ceil(data.length / 6);
-          const isEdge = idx === 0 || idx === data.length - 1;
+          // screens and 4 on phones, always including the first and last bar.
+          // Long labels ("11 PM", "Sat 12/6") need more room, so they get fewer ticks.
+          const maxWide = maxAxisLen >= 6 ? 8 : 12;
+          const step = data.length <= maxWide ? 1 : Math.ceil(data.length / maxWide);
+          const mobileStep = data.length <= 4 ? 1 : Math.ceil(data.length / 4);
+          const isFirst = idx === 0;
+          const isLast = idx === data.length - 1;
+          const isEdge = isFirst || isLast;
           const showWide = isEdge || (idx % step === 0 && data.length - 1 - idx >= step);
           const showMobile =
             isEdge || (idx % mobileStep === 0 && data.length - 1 - idx >= mobileStep);
+          if (!showWide && !showMobile) return null;
+          const style: CSSProperties = isFirst
+            ? { left: 0 }
+            : isLast
+              ? { right: 0 }
+              : { left: `${((idx + 0.5) / data.length) * 100}%`, transform: 'translateX(-50%)' };
           return (
             <span
               key={`${point.label}-lbl-${idx}`}
-              className={`flex-1 min-w-0 overflow-visible whitespace-nowrap text-center ${
-                hoveredIdx === idx ? 'text-card-foreground font-semibold' : ''
-              } ${showMobile ? 'visible' : 'invisible'} ${showWide ? 'sm:visible' : 'sm:invisible'}`}
+              style={style}
+              className={`absolute top-0 whitespace-nowrap ${
+                hoveredIdx === idx ? 'font-semibold text-card-foreground' : ''
+              } ${showMobile ? 'block' : 'hidden'} ${showWide ? 'sm:block' : 'sm:hidden'}`}
             >
-              {point.label}
+              {axisLabel}
             </span>
           );
         })}

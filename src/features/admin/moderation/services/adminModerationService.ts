@@ -14,6 +14,12 @@ function unwrap<T>(envelope: { data: T }): T {
   return envelope.data;
 }
 
+/** Who is moderating: the platform queue, or the organization / classroom scope of org staff. */
+export type ModerationScopeKind = 'platform' | 'org';
+
+const reportsBase = (scope: ModerationScopeKind): string =>
+  scope === 'org' ? '/org/moderation/reports' : '/admin/reports';
+
 /** F8 §07 admin moderation endpoints (OPS-27..34, SCR-F8-11/12). */
 export const adminModerationService = {
   /** OPS-27: all reviews, filtered by approval status. */
@@ -68,25 +74,45 @@ export const adminModerationService = {
   async listReports(
     status: 'pending' | 'reviewing' | 'resolved' | 'dismissed' = 'pending',
     page = 1,
+    scope: ModerationScopeKind = 'platform',
   ): Promise<AdminReportListDto> {
-    const { data } = await apiClient.get<{ data: AdminReportListDto }>('/admin/reports', {
+    const { data } = await apiClient.get<{ data: AdminReportListDto }>(reportsBase(scope), {
       params: { status, page, limit: MODERATION_PAGE_SIZE },
     });
     return unwrap(data);
   },
 
   /** OPS-33: resolve a report. */
-  async resolveReport(reportId: number): Promise<AdminReportDto> {
+  async resolveReport(
+    reportId: number,
+    removeContent = false,
+    scope: ModerationScopeKind = 'platform',
+  ): Promise<AdminReportDto> {
     const { data } = await apiClient.patch<{ data: AdminReportDto }>(
-      `/admin/reports/${reportId}/resolve`,
+      `${reportsBase(scope)}/${reportId}/resolve`,
+      { removeContent },
+    );
+    return unwrap(data);
+  },
+
+  /** Claim a pending report (pending to reviewing). */
+  async startReview(
+    reportId: number,
+    scope: ModerationScopeKind = 'platform',
+  ): Promise<AdminReportDto> {
+    const { data } = await apiClient.patch<{ data: AdminReportDto }>(
+      `${reportsBase(scope)}/${reportId}/review`,
     );
     return unwrap(data);
   },
 
   /** OPS-34: dismiss a report. */
-  async dismissReport(reportId: number): Promise<AdminReportDto> {
+  async dismissReport(
+    reportId: number,
+    scope: ModerationScopeKind = 'platform',
+  ): Promise<AdminReportDto> {
     const { data } = await apiClient.patch<{ data: AdminReportDto }>(
-      `/admin/reports/${reportId}/dismiss`,
+      `${reportsBase(scope)}/${reportId}/dismiss`,
     );
     return unwrap(data);
   },

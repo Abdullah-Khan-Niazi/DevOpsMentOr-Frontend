@@ -1,3 +1,5 @@
+import { formatDate } from '@/shared/utils';
+
 /** Human-readable "x ago" timestamp for inbox rows and community threads. */
 export function relativeTime(iso: string): string {
   const then = new Date(iso).getTime();
@@ -9,5 +11,5 @@ export function relativeTime(iso: string): string {
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString();
+  return formatDate(iso);
 }

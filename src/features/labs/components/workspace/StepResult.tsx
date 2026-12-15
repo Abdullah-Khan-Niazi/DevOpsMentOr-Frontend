@@ -5,7 +5,10 @@ import { XpDelta } from '@/shared/components/XpDelta';
 
 export interface StepResultProps {
   result: LabStepCheckResultDto | null;
-  /** Advances to the next step. The page also calls it automatically about 1.2 s after a pass. */
+  /**
+   * Advances to the next step, or to the completion summary after the final step (the page calls it
+   * automatically about 1.2 s after a pass of any other step).
+   */
   onNext: () => void;
 }
 
@@ -14,7 +17,7 @@ export function StepResult({ result, onNext }: StepResultProps) {
   if (!result) return null;
 
   if (result.passed) {
-    const showNext = !result.labCompleted && result.nextStepId !== null;
+    const showNext = result.labCompleted || result.nextStepId !== null;
     return (
       <div
         role="status"
@@ -35,9 +38,6 @@ export function StepResult({ result, onNext }: StepResultProps) {
           <XpDelta delta={result.pointsAwarded} />
         ) : null}
         {/* A passed question step answered without running a command still pays the guess cost. */}
-        {result.guessed ? (
-          <p className="m-0 text-sm text-muted">No command was run since this step started.</p>
-        ) : null}
         {result.penalties.guess > 0 ? (
           <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
             <span>Guess without a command</span>
@@ -53,7 +53,7 @@ export function StepResult({ result, onNext }: StepResultProps) {
               iconPosition="right"
               onClick={onNext}
             >
-              Next step
+              {result.labCompleted ? 'Finish lab' : 'Next step'}
             </Button>
           </div>
         ) : null}
@@ -71,7 +71,7 @@ export function StepResult({ result, onNext }: StepResultProps) {
         <Icon name="error" size={20} className="mt-0.5 shrink-0 text-error" />
         <div className="flex flex-col gap-1">
           <p className="m-0 text-sm font-medium text-card-foreground">{result.message}</p>
-          {result.guessed ? (
+          {result.guessed && penalties.guess > 0 ? (
             <p className="m-0 text-sm text-muted">No command was run since this step started.</p>
           ) : null}
         </div>

@@ -56,8 +56,9 @@ export function NumberInput({
   const [draft, setDraft] = useState(() => display(value));
   const [previousValue, setPreviousValue] = useState(value);
 
-  // External value changes (form reset, server data) replace the draft.
-  if (value !== previousValue) {
+  // External value changes (form reset, server data) replace the draft. `Object.is` so a caller
+  // that passes NaN for "empty" cannot make `NaN !== NaN` re-render forever.
+  if (!Object.is(value, previousValue)) {
     setPreviousValue(value);
     if (parseNumber(draft, allowDecimal) !== value) setDraft(display(value));
   }

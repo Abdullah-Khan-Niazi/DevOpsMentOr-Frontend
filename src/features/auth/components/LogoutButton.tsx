@@ -10,7 +10,6 @@ export function LogoutButton() {
       size="sm"
       status={logout.isPending ? 'loading' : 'idle'}
       statusLabels={{ loading: 'Signing out…' }}
-      disabled={logout.isPending}
       onClick={() => logout.mutate()}
       aria-label="Log out"
     >

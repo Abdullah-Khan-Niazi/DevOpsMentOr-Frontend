@@ -15,7 +15,9 @@ import {
   Textarea,
   toast,
 } from '@/shared/components';
+import { mutationStatus } from '@/shared/hooks';
 import { apiClient } from '@/shared/services';
+import { formatDisplayName } from '@/shared/utils';
 import { useAdminUsers } from '../hooks';
 import { useAdminOrganizations } from '../organizations/hooks';
 import { adminService } from '../services';
@@ -192,7 +194,17 @@ export function AdminUsersPage() {
       role: 'individual_learner' | 'org_admin' | 'professor' | 'org_student';
     }) => adminService.inviteUsers(payload),
     onSuccess: (res) => {
-      toast.success(`Successfully dispatched ${res.sent} invitation(s).`);
+      if (res.failed > 0) {
+        const first = res.failures?.[0];
+        toast.error(
+          `${res.sent} invitation(s) sent, ${res.failed} failed${first ? ` (${first.email}: ${first.reason})` : ''}.`,
+        );
+        // Keep only the addresses that still need a send.
+        setInviteEmails((res.failures ?? []).map((f) => f.email).join('\n'));
+        void refetch();
+        return;
+      }
+      toast.success(`Sent ${res.sent} invitation(s).`);
       setIsInviteOpen(false);
       setInviteEmails('');
       void refetch();
@@ -340,7 +352,7 @@ export function AdminUsersPage() {
               { value: '', label: 'All organizations' },
               ...(orgsData?.data ?? []).map((org) => ({
                 value: String(org.organizationId),
-                label: org.name,
+                label: formatDisplayName(org.name),
               })),
             ]}
           />
@@ -422,8 +434,12 @@ export function AdminUsersPage() {
             </Button>
             <Button
               onClick={handleSendInvites}
-              isLoading={inviteMutation.isPending}
-              disabled={inviteMutation.isPending}
+              status={mutationStatus(inviteMutation)}
+              statusLabels={{
+                loading: 'Sending…',
+                success: 'Sent',
+                error: "Couldn't send",
+              }}
             >
               Send invitations
             </Button>
@@ -465,7 +481,7 @@ export function AdminUsersPage() {
                 }}
                 options={(orgsData?.data ?? []).map((org) => ({
                   value: String(org.organizationId),
-                  label: org.name,
+                  label: formatDisplayName(org.name),
                 }))}
               />
 

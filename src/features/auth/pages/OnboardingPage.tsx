@@ -4,6 +4,7 @@ import { Button, InlineAlert, toast } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { useAuthStore } from '@/features/auth';
 import { extractInvitationToken } from '../utils/invitation';
+import { getDefaultRouteForUser } from '../utils/rbac';
 import { useOnboardingStore, getStepOrder } from '../stores/onboardingStore';
 import { useOAuthComplete } from '../hooks/useOAuthComplete';
 import type { AuthScene } from '../components/AuthContextPanel';
@@ -15,7 +16,13 @@ import {
   InvitationStep,
   VerifyEmailStep,
 } from '../components/onboarding/OnboardingSteps';
-import type { AccountType, LoginResponse, OAuthCompleteCredentials, OAuthProvider } from '../types';
+import type {
+  AccountType,
+  AuthUser,
+  LoginResponse,
+  OAuthCompleteCredentials,
+  OAuthProvider,
+} from '../types';
 import '../styles/auth.css';
 
 interface OAuthPending {
@@ -31,14 +38,33 @@ interface OnboardingCopy {
   scene: AuthScene;
 }
 
-function getOnboardingCopy(step: string): OnboardingCopy {
+/** Landing for an invited member when the invitation kind is unknown: the role's workspace. */
+function inviteFallbackRoute(user: AuthUser): string {
+  const roles = user.roles ?? [];
+  if (
+    roles.includes('org_student') &&
+    !roles.includes('professor') &&
+    !roles.includes('org_admin')
+  ) {
+    return ROUTES.STUDENT_MY_CLASS;
+  }
+  return getDefaultRouteForUser(user);
+}
+
+function getOnboardingCopy(step: string, invited = false): OnboardingCopy {
   switch (step) {
     case 'credentials':
-      return {
-        title: 'Create your account',
-        subtitle: 'Two minutes, then your first lab.',
-        scene: 'signup',
-      };
+      return invited
+        ? {
+            title: 'Create your account',
+            subtitle: 'Set a password for the address you were invited on.',
+            scene: 'signup',
+          }
+        : {
+            title: 'Create your account',
+            subtitle: 'Two minutes, then your first lab.',
+            scene: 'signup',
+          };
     case 'account-type':
       return {
         title: 'What brings you here?',
@@ -60,6 +86,13 @@ function getOnboardingCopy(step: string): OnboardingCopy {
     case 'finish':
       return { title: "You're in", subtitle: 'Setting up your workspace.', scene: 'finish' };
     default:
+      if (invited) {
+        return {
+          title: 'Setting up your account',
+          subtitle: 'Creating it and accepting your invitation.',
+          scene: 'finish',
+        };
+      }
       return {
         title: 'Check your inbox',
         subtitle: 'One last step before your first lab.',
@@ -188,6 +221,7 @@ export default function OnboardingPage() {
   const flow = useOnboardingStore((s) => s.flow);
   const oauth = useOnboardingStore((s) => s.oauth);
   const accountType = useOnboardingStore((s) => s.accountType);
+  const invitationCode = useOnboardingStore((s) => s.invitationCode);
   const step = useOnboardingStore((s) => s.step);
   const setStep = useOnboardingStore((s) => s.setStep);
   const stepNotice = useOnboardingStore((s) => s.stepNotice);
@@ -197,7 +231,8 @@ export default function OnboardingPage() {
   const [searchParams] = useSearchParams();
   const [password, setPassword] = useState('');
 
-  const order = getStepOrder(flow ?? 'email', accountType ?? 'individual');
+  const hasInvitation = Boolean(invitationCode);
+  const order = getStepOrder(flow ?? 'email', accountType ?? 'individual', hasInvitation);
   const currentIndex = Math.max(0, order.indexOf(step));
 
   useEffect(() => {
@@ -247,23 +282,43 @@ export default function OnboardingPage() {
   }
 
   const goNext = () => {
-    const ord = getStepOrder(flow ?? 'email', useOnboardingStore.getState().accountType);
+    const ord = getStepOrder(
+      flow ?? 'email',
+      useOnboardingStore.getState().accountType,
+      Boolean(useOnboardingStore.getState().invitationCode),
+    );
     const index = ord.indexOf(step);
     setStepNotice(null);
     setStep(ord[index + 1] ?? step);
   };
   const goBack = () => {
-    const ord = getStepOrder(flow ?? 'email', useOnboardingStore.getState().accountType);
+    const ord = getStepOrder(
+      flow ?? 'email',
+      useOnboardingStore.getState().accountType,
+      Boolean(useOnboardingStore.getState().invitationCode),
+    );
     const index = ord.indexOf(step);
     setStepNotice(null);
     if (index > 0) setStep(ord[index - 1]);
   };
 
-  const onVerified = (data: LoginResponse) => {
+  const onVerified = (data: LoginResponse, landing?: string) => {
+    const joinedByInvite = useOnboardingStore.getState().accountType === 'member';
     useAuthStore.getState().setSession(data);
     reset();
-    toast.success('Email verified. Welcome aboard.');
-    void navigate(ROUTES.DASHBOARD, { replace: true });
+    toast.success(
+      joinedByInvite
+        ? 'Your account is ready and your invitation is accepted.'
+        : 'Email verified. Welcome aboard.',
+    );
+    // Invited members land on their own workspace (class, professor or org dashboard), not the
+    // generic learner dashboard.
+    void navigate(
+      joinedByInvite ? (landing ?? inviteFallbackRoute(data.data.user)) : ROUTES.DASHBOARD,
+      {
+        replace: true,
+      },
+    );
   };
 
   const renderStep = () => {
@@ -299,7 +354,7 @@ export default function OnboardingPage() {
     );
   };
 
-  const copy = getOnboardingCopy(step);
+  const copy = getOnboardingCopy(step, hasInvitation && accountType === 'member');
   const goBackOrExit = () => {
     if (currentIndex > 0) {
       goBack();

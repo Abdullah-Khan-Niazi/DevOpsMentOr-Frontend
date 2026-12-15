@@ -73,7 +73,7 @@ function toFormValues(profile: PublicProfile): ProfileFormValues {
 }
 
 export function ProfileForm({ userId, initial }: ProfileFormProps) {
-  const { mutate, isPending } = useUpdateProfile();
+  const { mutate } = useUpdateProfile();
   const { data: countries } = useCountries();
   const [status, setStatus] = useState<ButtonStatus>('idle');
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -221,7 +221,7 @@ export function ProfileForm({ userId, initial }: ProfileFormProps) {
         status={status}
         statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
         onStatusSettled={() => setStatus('idle')}
-        disabled={(!isDirty && status === 'idle') || userId === 0 || isPending}
+        disabled={(!isDirty && status === 'idle') || userId === 0}
       >
         Save profile
       </Button>

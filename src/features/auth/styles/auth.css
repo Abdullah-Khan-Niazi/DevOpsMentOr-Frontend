@@ -19,9 +19,11 @@
   width: 50%;
   flex-direction: column;
   justify-content: center;
+  position: relative;
+  overflow: hidden;
   background-color: var(--ink);
   color: var(--pearl-100);
-  padding: var(--space-16);
+  padding: var(--space-12) var(--space-10);
 }
 
 @media (min-width: 768px) {
@@ -31,75 +33,82 @@
 }
 
 .auth-context__inner {
+  position: relative;
+  z-index: 1;
   width: 100%;
-  max-width: 28.75rem;
+  max-width: 40rem;
   margin-left: auto;
   margin-right: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-12);
+  gap: var(--space-10);
 }
 
-/* Orb leans toward the pointer (--pointer-x/y written by usePointerTilt). */
-.auth-mascot {
+/* The product itself on the stars: a muted loop of the real lab workspace and one line of copy. */
+.auth-stage {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: var(--space-6);
 }
 
-.auth-mascot__orb {
-  --pointer-x: 0;
-  --pointer-y: 0;
-  transform: translate3d(calc(var(--pointer-x) * 0.75rem), calc(var(--pointer-y) * 0.5rem), 0);
-  transition: transform var(--motion-press, 200ms) var(--ease-out);
+.auth-stage__clip {
+  border-radius: var(--radius-md);
+  box-shadow: 0 1.5rem 4rem color-mix(in oklch, black 55%, transparent);
 }
 
-.auth-mascot__bubble {
+.auth-stage__say {
   margin: 0;
-  max-width: 24rem;
-  padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-lg);
-  background-color: var(--ink-soft);
+  max-width: 32rem;
   color: var(--pearl-100);
   font-family: var(--font-display);
   font-size: var(--text-heading-m, var(--text-body-l));
   line-height: var(--leading-tight);
+  text-wrap: balance;
 }
 
-.auth-terminal {
+/* Invitation details over the stars. */
+.auth-invite {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.auth-invite__headline {
+  margin: 0;
+  max-width: 30rem;
+  font-family: var(--font-display);
+  font-size: var(--text-heading-l, 1.75rem);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight, -0.01em);
+  text-wrap: balance;
+}
+
+.auth-invite__rows {
+  margin: 0;
+  display: grid;
+  gap: var(--space-4);
+  max-width: 26rem;
+}
+
+.auth-invite__row {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: var(--space-4);
   align-items: baseline;
-  gap: var(--space-2);
-  min-height: 1.5rem;
-  padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-md);
-  background-color: var(--ink-deep);
-  color: var(--pearl-300);
+}
+
+.auth-invite__row dt {
+  color: var(--pearl-400, color-mix(in oklch, var(--pearl-100) 60%, transparent));
   font-family: var(--font-mono);
-  font-size: var(--text-body-s);
+  font-size: var(--text-caption);
 }
 
-.auth-terminal__prompt {
+.auth-invite__row dd {
+  margin: 0;
   color: var(--pearl-100);
-}
-
-.auth-terminal__caret {
-  width: 0.5rem;
-  height: 1em;
-  align-self: center;
-  background-color: var(--pearl-300);
-  animation: auth-caret 1s steps(2, start) infinite;
-}
-
-.auth-terminal__caret[data-done] {
-  animation-duration: 1.2s;
-}
-
-@keyframes auth-caret {
-  to {
-    visibility: hidden;
-  }
+  font-size: var(--text-body-m);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 /* ─── Right form panel — base plane, raised card ────────────────────────── */
@@ -122,6 +131,7 @@
 .auth-panel__inner {
   width: 100%;
   max-width: 25rem;
+  overflow-wrap: break-word; /* long emails / invitation names wrap instead of overflowing */
   margin-left: auto;
   margin-right: auto;
 }
@@ -137,6 +147,7 @@
 }
 
 .auth-sub {
+  max-inline-size: var(--measure);
   margin: var(--space-3) 0 0;
   font-size: var(--text-body-m);
   color: var(--color-text-secondary);
@@ -149,7 +160,7 @@
 /* ─── Alerts ──────────────────────────────────────────────────────────────── */
 .auth-alert {
   border: 0.0625rem solid var(--color-border-default);
-  background-color: color-mix(in srgb, var(--color-bg-raised) 55%, transparent);
+  background-color: color-mix(in oklch, var(--color-bg-raised) 55%, transparent);
   border-radius: var(--radius-xs);
   padding: var(--space-3) var(--space-4);
   font-size: var(--text-body-s);
@@ -158,14 +169,14 @@
 }
 
 .auth-alert--error {
-  border-color: color-mix(in srgb, var(--color-error) 45%, var(--color-border-default));
-  background-color: color-mix(in srgb, var(--color-error) 8%, transparent);
+  border-color: color-mix(in oklch, var(--color-error) 45%, var(--color-border-default));
+  background-color: color-mix(in oklch, var(--color-error) 8%, transparent);
   color: var(--color-error);
 }
 
 .auth-alert--success {
-  border-color: color-mix(in srgb, var(--color-success) 45%, var(--color-border-default));
-  background-color: color-mix(in srgb, var(--color-success) 8%, transparent);
+  border-color: color-mix(in oklch, var(--color-success) 45%, var(--color-border-default));
+  background-color: color-mix(in oklch, var(--color-success) 8%, transparent);
   color: var(--color-success);
 }
 
@@ -191,6 +202,7 @@
 }
 
 .auth-link {
+  position: relative;
   color: var(--color-accent-500);
   font-weight: 500;
   text-decoration: none;
@@ -202,6 +214,20 @@
 
 .auth-link:hover {
   text-decoration: underline;
+}
+
+/* Inline links inside running text stay underlined (affordance without hover). */
+.auth-link-row .auth-link,
+.auth-sub .auth-link {
+  text-decoration: underline;
+  text-decoration-thickness: 0.0625rem;
+}
+
+/* Touch target: grow the clickable box (24px fine pointer, 44px coarse) without a visual change. */
+.auth-link::after {
+  content: '';
+  position: absolute;
+  inset: calc(max(0px, (var(--hit-min) - 100%) / 2) * -1);
 }
 
 .auth-link:active {
@@ -269,6 +295,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-heading-l);
   font-weight: 600;
+  font-variant-numeric: tabular-nums slashed-zero;
   color: var(--color-text-primary);
   transition:
     border-color var(--motion-color),
@@ -282,7 +309,11 @@
 .otp-input:focus-visible {
   outline: none;
   border-color: var(--color-accent-500);
-  box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--color-accent-500) 18%, transparent);
+  box-shadow: 0 0 0 0.1875rem color-mix(in oklch, var(--color-accent-500) 18%, transparent);
+}
+
+.otp-input[readonly] {
+  cursor: progress;
 }
 
 .otp-input:disabled {
@@ -497,6 +528,7 @@
 
 /* ─── Back to homepage link (auth layout) ────────────────────────────────── */
 .auth-back-link {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -507,6 +539,12 @@
   color: var(--color-text-secondary);
   text-decoration: none;
   transition: color var(--motion-color);
+}
+
+.auth-back-link::after {
+  content: '';
+  position: absolute;
+  inset: calc(max(0px, (var(--hit-min) - 100%) / 2) * -1);
 }
 
 .auth-back-link:hover {
@@ -533,10 +571,15 @@
 /* ─── Brand link in the context panel ────────────────────────────────────── */
 .auth-context__logo-link {
   display: block;
+  color: var(--pearl-100);
   border-radius: var(--radius-xs);
   transition:
     opacity var(--motion-state),
     scale var(--motion-press);
+}
+
+.auth-context__logo-link :is(.logo, .logo--full, [class^='logo']) {
+  color: var(--pearl-100);
 }
 
 .auth-context__logo-link:hover {
@@ -548,7 +591,7 @@
 }
 
 .auth-context__logo-link:focus-visible {
-  outline: 0.125rem solid var(--color-accent-500);
+  outline: 0.125rem solid var(--pearl-100);
   outline-offset: 0.125rem;
 }
 
@@ -647,7 +690,8 @@
 .auth-choice:disabled,
 .auth-choice[aria-disabled='true'] {
   cursor: not-allowed;
-  opacity: 0.55;
+  color: var(--content-disabled);
+  background-color: var(--surface-disabled);
 }
 
 .auth-choice__icon {
@@ -668,7 +712,7 @@
 
 .auth-choice__desc {
   font-size: var(--text-body-s);
-  opacity: 0.75;
+  color: color-mix(in oklch, currentColor 75%, transparent);
 }
 
 /* Final step: a single soft pulse, no confetti. */
@@ -706,13 +750,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .auth-mascot__orb,
   .auth-choice {
     transition: none;
   }
 
-  .auth-celebrate,
-  .auth-terminal__caret {
+  .auth-celebrate {
     animation: none;
   }
 }

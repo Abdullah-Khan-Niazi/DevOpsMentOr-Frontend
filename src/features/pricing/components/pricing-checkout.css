@@ -94,3 +94,7 @@
 .pricing-checkout__submit {
   display: flex;
 }
+
+.pricing-checkout__anonymous-card .pricing-checkout__subscribe-link {
+  min-height: 2.75rem;
+}

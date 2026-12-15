@@ -1,8 +1,10 @@
+import { formatDateTime } from '@/shared/utils';
 import '../styles/analytics-admin.css';
 import { useMemo, useState } from 'react';
 import {
   Callout,
   DatabaseView,
+  EmptyState,
   ErrorState,
   NotionPage,
   NotionTitle,
@@ -56,13 +58,7 @@ const pct = (value: number) => `${(value * 100).toFixed(value * 100 < 1 ? 2 : 1)
 const num = (value: number) => value.toLocaleString();
 
 function formatWhen(value: string | null): string {
-  if (!value) return 'Never';
-  return new Date(value).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return formatDateTime(value, 'Never');
 }
 
 function formatMoney(amount: number, currency: string): string {
@@ -90,7 +86,7 @@ const routeColumns: DatabaseColumn<RouteMetric>[] = [
     id: 'route',
     header: 'Route',
     render: (r) => (
-      <span className="font-mono text-xs">
+      <span className="font-mono text-xs [overflow-wrap:anywhere]">
         <span className="text-muted">{r.method}</span> {r.route}
       </span>
     ),
@@ -695,7 +691,7 @@ export function AdminAnalyticsPage() {
             <ContributionHeatmap
               data={detailed.data?.heatmap ?? []}
               heatmaps={detailed.data?.heatmaps}
-              weeksCount={12}
+              weeksCount={53}
             />
           </ChartBlock>
           <div className="grid min-w-0 gap-8 lg:grid-cols-2">
@@ -703,13 +699,17 @@ export function AdminAnalyticsPage() {
               <FluidFunnelChart stages={detailed.data?.funnel ?? []} />
             </ChartBlock>
             <ChartBlock title="Subscription tiers">
-              <HatchedPieChart
-                data={(detailed.data?.subscriptionBreakdown ?? []).map((sub) => ({
-                  label: `${sub.planType.charAt(0).toUpperCase() + sub.planType.slice(1)} plan`,
-                  value: sub.count,
-                }))}
-                headlineValue={overview.data?.activeSubscriptions ?? 0}
-              />
+              {(detailed.data?.subscriptionBreakdown ?? []).length === 0 ? (
+                <EmptyState title="No active paid subscriptions yet" icon="card" />
+              ) : (
+                <HatchedPieChart
+                  data={(detailed.data?.subscriptionBreakdown ?? []).map((sub) => ({
+                    label: `${sub.planType.charAt(0).toUpperCase() + sub.planType.slice(1)} plan`,
+                    value: sub.count,
+                  }))}
+                  headlineValue={overview.data?.activeSubscriptions ?? 0}
+                />
+              )}
             </ChartBlock>
           </div>
           <ChartBlock title="Where learners are">
@@ -764,7 +764,13 @@ export function AdminAnalyticsPage() {
                   label: 'Compute allocated',
                   value: `${pwnbox.totalCpuCores} cores, ${pwnbox.totalRamGb} GB`,
                 },
-                { label: 'Average session', value: `${pwnbox.avgDurationMinutes} min` },
+                {
+                  label: 'Average session',
+                  value:
+                    pwnbox.avgDurationMinutes > 0
+                      ? `${Math.round(pwnbox.avgDurationMinutes)} min`
+                      : 'No sessions yet',
+                },
                 {
                   label: 'Terminated',
                   value: `${num(pwnbox.terminatedInstances)} (${num(pwnbox.errorInstances)} errors)`,

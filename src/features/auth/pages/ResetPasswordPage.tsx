@@ -17,6 +17,7 @@ import { useResetPassword } from '../hooks';
 import { AuthLayout } from '../components/AuthLayout';
 import { OtpInputGroup } from '../components/OtpInputGroup';
 import { describeAuthFailure } from '@/shared/utils';
+import { focusFirstInvalid } from '../utils/focusFirstInvalid';
 import '../styles/auth.css';
 
 const resetSchema = precise.matchFields(
@@ -45,9 +46,11 @@ export default function ResetPasswordPage() {
     register,
     handleSubmit,
     control,
+    setFocus,
     formState: { errors },
   } = useForm<ResetFormValues>({
     resolver: zodResolver(resetSchema),
+    shouldFocusError: false,
     mode: 'onTouched',
     defaultValues: { email: prefillEmail, password: '', confirmPassword: '' },
   });
@@ -77,7 +80,11 @@ export default function ResetPasswordPage() {
   return (
     <AuthLayout title="Choose a new password" scene="recover">
       <div className="flex flex-col gap-4">
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+        <form
+          onSubmit={handleSubmit(onSubmit, focusFirstInvalid(setFocus))}
+          className="flex flex-col gap-4"
+          noValidate
+        >
           {resetFailure ? (
             <InlineAlert tone="error" title="Couldn't reset the password">
               {resetFailure}
@@ -101,7 +108,7 @@ export default function ResetPasswordPage() {
                 setCode(value);
                 if (value.length >= 6) setCodeTouched(false);
               }}
-              disabled={reset.isPending}
+              busy={reset.isPending}
               aria-label="6-digit reset code"
             />
             {codeMissing ? (
@@ -114,7 +121,7 @@ export default function ResetPasswordPage() {
           <PasswordInput
             label="New password"
             autoComplete="new-password"
-            placeholder="At least 8 characters"
+            placeholder="8+ characters"
             error={errors.password?.message}
             {...register('password')}
           />
@@ -123,7 +130,7 @@ export default function ResetPasswordPage() {
           <PasswordInput
             label="Confirm new password"
             autoComplete="new-password"
-            placeholder="Re-enter password"
+            placeholder="Type it again"
             error={errors.confirmPassword?.message}
             {...register('confirmPassword')}
           />
@@ -131,8 +138,20 @@ export default function ResetPasswordPage() {
           <Button
             type="submit"
             className="w-full"
-            status={reset.isPending ? 'loading' : 'idle'}
-            statusLabels={{ loading: 'Resetting password…' }}
+            status={
+              reset.isPending
+                ? 'loading'
+                : reset.isError
+                  ? 'error'
+                  : reset.isSuccess
+                    ? 'success'
+                    : 'idle'
+            }
+            statusLabels={{
+              loading: 'Resetting password…',
+              success: 'Password reset',
+              error: "Couldn't reset password",
+            }}
           >
             Reset password
           </Button>

@@ -1,3 +1,5 @@
+import { BreakableEmail } from '../../components/BreakableEmail';
+import { formatDate, formatDisplayName, pluralize } from '@/shared/utils';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -36,6 +38,7 @@ import {
 } from '@/shared/components';
 import { useClientTable, useDebounce } from '@/shared/hooks';
 import { QUERY_KEYS, ROUTES } from '@/shared/constants';
+import { vtName } from '@/shared/motion';
 import { getErrorMessage } from '@/shared/services/apiError';
 import type { OrgAdminDetailDto } from '@/features/org/types';
 import { useAdminOrganizationDetail } from '../hooks';
@@ -71,8 +74,6 @@ const linkClass =
   'rounded-sm font-medium text-card-foreground outline-none [transition:color_var(--motion-color)] hover:text-brand-600 focus-visible:[box-shadow:var(--focus-ring)]';
 
 const userPath = (userId: number) => ROUTES.ADMIN_USER_DETAIL.replace(':userId', String(userId));
-
-const formatDate = (iso: string) => new Date(iso).toLocaleDateString();
 
 function ExternalLink({ href }: { href: string }) {
   const url = /^https?:\/\//i.test(href) ? href : `https://${href}`;
@@ -161,7 +162,9 @@ function MembersSection({ orgId, onInvite }: { orgId: number; onInvite: () => vo
           <Link to={userPath(user.userId)} className={linkClass}>
             {user.fullName ?? user.username}
           </Link>
-          <div className="font-mono text-xs text-muted [overflow-wrap:anywhere]">{user.email}</div>
+          <div className="font-mono text-xs text-muted">
+            <BreakableEmail email={user.email} />
+          </div>
         </>
       ),
     },
@@ -296,7 +299,9 @@ function AdminsSection({
           {user.userId === org.adminUserId ? (
             <span className="ml-2 text-xs text-muted">Primary</span>
           ) : null}
-          <div className="font-mono text-xs text-muted [overflow-wrap:anywhere]">{user.email}</div>
+          <div className="font-mono text-xs text-muted">
+            <BreakableEmail email={user.email} />
+          </div>
         </>
       ),
     },
@@ -530,7 +535,7 @@ function ClassDrawer({
               {
                 label: 'Roster',
                 icon: 'users',
-                value: `${data.detail.studentCount} of ${data.detail.maxStudents} seats filled`,
+                value: `${data.detail.studentCount} of ${pluralize(data.detail.maxStudents, 'seat', 'seats')} filled`,
               },
               {
                 label: 'Slug',
@@ -1123,6 +1128,14 @@ function InviteMembersDrawer({ org, onClose }: { org: OrgAdminDetailDto; onClose
         role: payload.role,
       }),
     onSuccess: (res) => {
+      if (res.failed > 0) {
+        const first = res.failures?.[0];
+        setInviteError(
+          `${res.sent} sent, ${res.failed} not sent${first ? `: ${first.email} (${first.reason})` : ''}. Fix those addresses and send again.`,
+        );
+        setEmails((res.failures ?? []).map((f) => f.email).join('\n'));
+        return;
+      }
       toast.success(`${res.sent} member invitation(s) sent.`);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
       void queryClient.invalidateQueries({
@@ -1366,7 +1379,7 @@ function OrgDetailView({ org, detail }: OrgDetailViewProps) {
       label: 'Members',
       value: analytics?.members.totalMembers ?? unavailable,
       hint: analytics
-        ? `${analytics.members.studentsCount} students, ${analytics.members.professorsCount} professors, ${analytics.members.adminsCount} admins`
+        ? `${pluralize(analytics.members.studentsCount, 'student', 'students')}, ${pluralize(analytics.members.professorsCount, 'professor', 'professors')}, ${pluralize(analytics.members.adminsCount, 'admin', 'admins')}`
         : undefined,
     },
     {
@@ -1480,7 +1493,9 @@ function OrgDetailView({ org, detail }: OrgDetailViewProps) {
 
   return (
     <NotionPage>
-      <NotionTitle icon="organization" title={org.name} />
+      <div style={vtName('org', org.organizationId)}>
+        <NotionTitle icon="organization" title={formatDisplayName(org.name)} />
+      </div>
 
       {!org.adminUserId ? (
         <Callout

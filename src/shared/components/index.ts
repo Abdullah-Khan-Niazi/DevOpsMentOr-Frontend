@@ -46,6 +46,25 @@ export { useOverlayLayer, usePresence } from './Overlay';
 export { ToastViewport, toast, type ToastOptions, type ToastAction, type ToastType } from './Toast';
 export { XpDelta, type XpDeltaProps } from './XpDelta';
 export { Spinner } from './Spinner';
+export { StatusIcon, StatusGlyph, type StatusIconProps } from './StatusIcon';
+export { TextSwap, type TextSwapProps } from './TextSwap';
+export { SaveStatus, type SaveStatusProps } from './SaveStatus';
+export { RetryButton, type RetryButtonProps } from './RetryButton';
+export {
+  Truncate,
+  MiddleEllipsis,
+  Clamp,
+  type TruncateProps,
+  type MiddleEllipsisProps,
+  type ClampProps,
+} from './Truncate';
+export {
+  Disclosure,
+  Accordion,
+  type DisclosureProps,
+  type AccordionProps,
+  type AccordionItem,
+} from './Disclosure';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { ErrorState, type ErrorStateProps } from './ErrorState';
 export { LoadingState } from './LoadingState';
@@ -110,3 +129,4 @@ export { SortableHeader } from './SortableHeader/SortableHeader';
 export type { SortableHeaderProps, SortDirection } from './SortableHeader/SortableHeader';
 export { Starfield, type StarfieldProps } from './Starfield';
 export * from './Notion';
+export { SkipLink, MAIN_CONTENT_ID } from './SkipLink';

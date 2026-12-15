@@ -4,18 +4,18 @@ import {
   EmptyState,
   ErrorState,
   Pagination,
+  Truncate,
   type DataTableColumn,
 } from '@/shared/components';
 import { LoginHistorySkeleton } from './LoginHistorySkeleton';
 import { useLoginHistoryPage } from '@/features/auth/hooks';
 import type { LoginHistoryEntry } from '@/features/auth/types';
+import { formatDateTime } from '@/shared/utils';
 
 const PAGE_SIZE = 20;
 
 function formatTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString();
+  return formatDateTime(iso, iso);
 }
 
 const columns: DataTableColumn<LoginHistoryEntry>[] = [
@@ -23,7 +23,7 @@ const columns: DataTableColumn<LoginHistoryEntry>[] = [
     id: 'createdAt',
     header: 'Time',
     nowrap: true,
-    className: 'font-medium',
+    className: 'tnum font-medium',
     sortValue: (entry) => new Date(entry.createdAt).getTime(),
     render: (entry) => formatTime(entry.createdAt),
   },
@@ -52,7 +52,7 @@ const columns: DataTableColumn<LoginHistoryEntry>[] = [
     hideBelow: 'md',
     nowrap: true,
     muted: true,
-    className: 'font-mono text-xs',
+    className: 'tnum font-mono text-xs',
     render: (entry) => entry.ipAddress ?? '-',
   },
   {
@@ -60,14 +60,9 @@ const columns: DataTableColumn<LoginHistoryEntry>[] = [
     header: 'User agent',
     hideBelow: 'xl',
     muted: true,
+    truncate: true,
     render: (entry) =>
-      entry.userAgent ? (
-        <span className="line-clamp-1 text-xs" title={entry.userAgent}>
-          {entry.userAgent}
-        </span>
-      ) : (
-        '-'
-      ),
+      entry.userAgent ? <Truncate className="text-xs">{entry.userAgent}</Truncate> : '-',
   },
 ];
 

@@ -1,7 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/shared/constants';
+import { listRemove, listUpdate, useOptimisticMutation } from '@/shared/hooks';
 import { billingService } from '../services/billingService';
-import type { AddPaymentMethodPayload, CreateSubscriptionPayload } from '../types';
+import type {
+  AddPaymentMethodPayload,
+  CreateSubscriptionPayload,
+  PaymentMethodDto,
+} from '../types';
 
 export function usePlans() {
   return useQuery({
@@ -93,24 +98,30 @@ export function useAddPaymentMethod() {
   });
 }
 
+/** Optimistic: the default marker moves at once; a failure puts it back. */
 export function useSetDefaultPaymentMethod() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (paymentMethodId: number) =>
-      billingService.setDefaultPaymentMethod(paymentMethodId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.billing.paymentMethods });
-    },
+  return useOptimisticMutation<number, unknown, PaymentMethodDto[]>({
+    mutationFn: (paymentMethodId) => billingService.setDefaultPaymentMethod(paymentMethodId),
+    queryKey: QUERY_KEYS.billing.paymentMethods,
+    apply: (old, paymentMethodId) =>
+      old &&
+      listUpdate(
+        old,
+        () => true,
+        (method) => ({ ...method, isDefault: method.paymentMethodId === paymentMethodId }),
+      ),
+    errorMessage: false,
   });
 }
 
+/** Optimistic: the card leaves the list at once. A removed card cannot be restored, so there is no Undo. */
 export function useRemovePaymentMethod() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (paymentMethodId: number) => billingService.removePaymentMethod(paymentMethodId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.billing.paymentMethods });
-    },
+  return useOptimisticMutation<number, unknown, PaymentMethodDto[]>({
+    mutationFn: (paymentMethodId) => billingService.removePaymentMethod(paymentMethodId),
+    queryKey: QUERY_KEYS.billing.paymentMethods,
+    apply: (old, paymentMethodId) =>
+      old && listRemove(old, (method) => method.paymentMethodId === paymentMethodId),
+    errorMessage: false,
   });
 }
 

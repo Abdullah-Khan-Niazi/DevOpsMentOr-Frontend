@@ -15,7 +15,7 @@ import { refreshAuthSession } from '@/features/auth/utils/refreshAuthSession';
 import { useMyMemberships, useSwitchOrg, useCreateOrg } from '@/features/org/hooks/useOrg';
 import { useMyClasses } from '@/features/enrollment/hooks';
 import { enrollmentService } from '@/features/enrollment/services';
-import { cn } from '@/shared/utils';
+import { cn, formatDisplayName } from '@/shared/utils';
 import {
   hasMultipleWorkspaces,
   isOrgStaff,
@@ -30,6 +30,8 @@ interface WorkspaceSwitcherProps {
   isCollapsed?: boolean;
   /** Called after a successful workspace switch (e.g. to close the mobile drawer). */
   onAfterSwitch?: () => void;
+  /** The workspace the shell is showing, when it is pinned instead of derived from the URL. */
+  kind?: WorkspaceKind;
 }
 
 /** Mirrors `createOrgSchema` (backend `org.validator.ts`). */
@@ -143,6 +145,7 @@ export function WorkspaceSwitcher({
   variant = 'topbar',
   isCollapsed = false,
   onAfterSwitch,
+  kind,
 }: WorkspaceSwitcherProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -179,7 +182,7 @@ export function WorkspaceSwitcher({
   const requestedClassId = Number(new URLSearchParams(location.search).get('classId'));
   const selectedClass =
     myClasses.find((entry) => entry.classId === requestedClassId) ?? myClasses[0] ?? null;
-  const activeKind = resolveWorkspaceKind(location.pathname, user);
+  const activeKind = kind ?? resolveWorkspaceKind(location.pathname, user);
 
   // Multi-org learners and staff can join another cohort or accept an invite
   // using the unified join gateway; backend enforces target-org eligibility.
@@ -352,9 +355,9 @@ export function WorkspaceSwitcher({
 
   let activeLabel = 'Personal';
   if (activeKind === 'org') {
-    activeLabel = activeOrgMembership?.organizationName ?? 'Organization';
+    activeLabel = formatDisplayName(activeOrgMembership?.organizationName) || 'Organization';
   } else if (activeKind === 'class') {
-    activeLabel = selectedClass?.className ?? 'My class';
+    activeLabel = formatDisplayName(selectedClass?.className) || 'My class';
   }
 
   const triggerContent = (
@@ -422,7 +425,7 @@ export function WorkspaceSwitcher({
               <WorkspaceItem
                 key={membership.organizationId}
                 icon="organization"
-                label={membership.organizationName}
+                label={formatDisplayName(membership.organizationName)}
                 trailing={membership.role === 'org_admin' ? 'Admin' : 'Professor'}
                 active={activeKind === 'org' && membership.isPrimary}
                 pending={switchingOrgId === membership.organizationId}
@@ -435,7 +438,7 @@ export function WorkspaceSwitcher({
               <WorkspaceItem
                 key={entry.classId}
                 icon="my-class"
-                label={entry.className}
+                label={formatDisplayName(entry.className)}
                 active={activeKind === 'class' && selectedClass?.classId === entry.classId}
                 disabled={switchingOrgId !== null}
                 onSelect={() => switchTo(`${ROUTES.STUDENT_MY_CLASS}?classId=${entry.classId}`)}

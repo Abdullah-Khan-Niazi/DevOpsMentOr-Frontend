@@ -152,8 +152,10 @@ export interface InviteStudentsResultDto {
   invited: string[];
   skipped: Array<{
     email: string;
-    reason: 'domain_mismatch' | 'already_enrolled' | 'invite_pending';
+    reason: 'domain_mismatch' | 'already_enrolled' | 'invite_pending' | 'staff_member';
   }>;
+  /** Invitations that were created but whose email could not be delivered. */
+  undelivered?: string[];
 }
 
 /** CLS-08 import response */
@@ -163,19 +165,27 @@ export interface ImportSummaryDto {
   errors: Array<{ row: number; email: string; reason: string }>;
 }
 
+/** What an invitation offers; one landing page handles all of them. */
+export type InviteKind = 'class' | 'professor' | 'org_admin' | 'org_student' | 'learner';
+
 /** ENR-01 public token validation */
 export interface InvitePreviewDto {
-  kind: 'class' | 'professor';
+  kind: InviteKind;
   inviteeEmail: string;
   className: string | null;
   organizationName: string;
+  inviterName?: string | null;
+  /** True when the invited address already has an account. */
+  accountExists?: boolean;
+  /** pending | accepted | expired | revoked */
   status: string;
   expiresAt: string;
 }
 
 /** ENR-02 accept response */
 export interface EnrollmentAcceptedDto {
-  kind: 'class' | 'professor';
+  kind: InviteKind;
+  classId?: number;
   className: string | null;
   organizationName: string;
 }

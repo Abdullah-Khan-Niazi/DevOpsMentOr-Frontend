@@ -105,6 +105,10 @@ export interface LearnerLabStepDto {
   position: number;
   title: string;
   kind: LabStepKind;
+  /** Environment tabs this step shows: terminal only, web UI only, or both (absent = terminal). */
+  surface?: 'terminal' | 'gui' | 'both';
+  /** Web UI port of a `gui`/`both` step (null for terminal steps). */
+  servicePort?: number | null;
   status: LabStepStatus;
   /** Markdown; null while the step is locked. */
   instructions: string | null;
@@ -135,6 +139,17 @@ export interface LabStepsStateTotals {
   guessPenalties: number;
 }
 
+/**
+ * Lab-level environment hint. Which tabs show is decided per step (`LearnerLabStepDto.surface`):
+ * terminal steps show only the terminal, gui steps only the web UI, both steps show both.
+ * `servicePort` is the web UI port a gui/both step uses when it has no port of its own, and
+ * `primary: 'service'` puts the web UI tab before the terminal on steps that show both.
+ */
+export interface LabSurfaceDto {
+  primary: 'terminal' | 'service';
+  servicePort: number | null;
+}
+
 /** `GET /labs/:labId/steps` (C§4.1). */
 export interface LabStepsStateDto {
   labId: number;
@@ -142,6 +157,8 @@ export interface LabStepsStateDto {
   labName: string;
   mode: LabMode;
   scenarioIntro: string;
+  /** Environment view of the lab spec; absent from older servers (treated as terminal first). */
+  surface?: LabSurfaceDto;
   tasks: LearnerLabTaskDto[];
   steps: LearnerLabStepDto[];
   resources: LabResourcesDto;
@@ -159,6 +176,29 @@ export interface LabStepsStateDto {
   } | null;
   /** Set when the user's active instance belongs to another lab, so the FE can offer "End it". */
   otherActiveInstance: { instanceId: number; labId: number; labName: string } | null;
+  /**
+   * True when passed steps were done in an earlier environment (there is none now, or it is a
+   * different one), so the machine does not contain that work. Absent from older servers.
+   */
+  environmentStale?: boolean;
+}
+
+/** `POST /labs/:labId/reset`: the fresh step state plus what the reset removed. */
+export interface LabProgressResetResultDto {
+  state: LabStepsStateDto;
+  reset: {
+    labId: number;
+    wasCompleted: boolean;
+    /** XP for this lab was paid before: passing the steps again earns nothing more. */
+    xpAlreadyAwarded: boolean;
+    removed: {
+      stepsPassed: number;
+      attempts: number;
+      hintsRevealed: number;
+      stages: number;
+      completions: number;
+    };
+  };
 }
 
 export type LabStepCheckReason = 'passed' | 'not_passed' | 'timeout' | 'wrong_answer';
@@ -183,7 +223,10 @@ export interface LabStepCheckResultDto {
   labCompleted: boolean;
   completion: null | {
     completedAt: string;
+    /** The scaled bonus of the lab (what the lab is worth). */
     completionBonus: number;
+    /** What this completion actually paid: 0 when the bonus was already paid before a progress reset. */
+    bonusAwarded?: number;
     completedLessonIds: number[];
   };
   xp: XpDeltaDto;

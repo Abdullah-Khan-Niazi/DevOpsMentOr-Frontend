@@ -222,12 +222,19 @@ export function TerminalQuestion({
   return (
     <div className="grid min-h-0 flex-1 gap-8 lg:grid-cols-2">
       <div className="flex min-h-0 min-w-0 flex-col gap-6">
-        <QuestionView question={question} value={value} onChange={onChange} disabled={disabled} />
+        <QuestionView
+          question={question}
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          attemptId={attemptId}
+        />
         {isCheck ? (
           <div>
             <Button
               onClick={onCheck}
-              isLoading={checkPending}
+              status={checkPending ? 'loading' : 'idle'}
+              statusLabels={{ loading: 'Checking…' }}
               loadingLabel="Checking your work"
               disabled={disabled || !checkReady}
             >

@@ -3,11 +3,13 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  MiddleEllipsis,
   type DataTableColumn,
   type IconName,
 } from '@/shared/components';
 import type { InvitationDto } from '../types';
 import { OrgTableSkeleton } from './OrgTableSkeleton';
+import { formatDate } from '@/shared/utils';
 
 interface InvitationStatusTableProps {
   invitations: InvitationDto[];
@@ -15,6 +17,9 @@ interface InvitationStatusTableProps {
   resendingId?: number | null;
   canResend: boolean;
   onResend: (invitation: InvitationDto) => void;
+  /** Withdraws a pending invitation; the action is hidden when omitted. */
+  onRevoke?: (invitation: InvitationDto) => void;
+  revokingId?: number | null;
   /** A new page is loading: rows dim in place. */
   busy?: boolean;
 }
@@ -22,7 +27,7 @@ interface InvitationStatusTableProps {
 const STATUS_LABEL: Record<InvitationDto['status'], string> = {
   pending: 'Pending',
   accepted: 'Accepted',
-  declined: 'Declined',
+  declined: 'Revoked',
   expired: 'Expired',
 };
 
@@ -40,6 +45,8 @@ export function InvitationStatusTable({
   resendingId = null,
   canResend = false,
   onResend,
+  onRevoke,
+  revokingId = null,
   busy = false,
 }: InvitationStatusTableProps) {
   if (isLoading) {
@@ -54,9 +61,18 @@ export function InvitationStatusTable({
     {
       id: 'inviteeEmail',
       header: 'Invitee email',
+      truncate: true,
       className: 'font-mono text-xs font-semibold text-card-foreground',
       sortValue: (i) => i.inviteeEmail.toLowerCase(),
-      render: (i) => i.inviteeEmail,
+      render: (i) => (
+        <>
+          <MiddleEllipsis text={i.inviteeEmail} />
+          {/* The date columns drop out below md; their values stack under the email instead. */}
+          <div className="tnum mt-1 font-normal text-muted md:hidden">
+            Sent {formatDate(i.createdAt)} · Expires {formatDate(i.expiresAt)}
+          </div>
+        </>
+      ),
     },
     {
       id: 'status',
@@ -78,9 +94,15 @@ export function InvitationStatusTable({
       hideBelow: 'md',
       nowrap: true,
       muted: true,
-      className: 'font-mono text-xs',
+      className: 'tnum font-mono text-xs',
       sortValue: (i) => new Date(i.createdAt).getTime(),
-      render: (i) => new Date(i.createdAt).toLocaleDateString(),
+      render: (i) => (
+        <>
+          {formatDate(i.createdAt)}
+          {/* Expires has its own column from lg up; between md and lg it stacks here. */}
+          <div className="tnum mt-1 lg:hidden">Expires {formatDate(i.expiresAt)}</div>
+        </>
+      ),
     },
     {
       id: 'expiresAt',
@@ -88,9 +110,9 @@ export function InvitationStatusTable({
       hideBelow: 'lg',
       nowrap: true,
       muted: true,
-      className: 'font-mono text-xs',
+      className: 'tnum font-mono text-xs',
       sortValue: (i) => new Date(i.expiresAt).getTime(),
-      render: (i) => new Date(i.expiresAt).toLocaleDateString(),
+      render: (i) => formatDate(i.expiresAt),
     },
   ];
   if (canResend) {
@@ -99,15 +121,30 @@ export function InvitationStatusTable({
       header: 'Actions',
       srOnlyHeader: true,
       align: 'end',
-      render: (i) => (
-        <IconButton
-          icon="send"
-          label={`Resend invitation to ${i.inviteeEmail}`}
-          disabled={i.status === 'accepted'}
-          isLoading={resendingId === i.invitationId}
-          onClick={() => onResend(i)}
-        />
-      ),
+      render: (i) =>
+        // Nothing left to do for an invitation that was accepted or revoked.
+        i.status === 'accepted' || i.status === 'declined' ? null : (
+          <span className="inline-flex items-center gap-1">
+            <IconButton
+              icon="send"
+              label={
+                i.status === 'expired'
+                  ? `Send a fresh invitation to ${i.inviteeEmail}`
+                  : `Resend invitation to ${i.inviteeEmail}`
+              }
+              isLoading={resendingId === i.invitationId}
+              onClick={() => onResend(i)}
+            />
+            {onRevoke ? (
+              <IconButton
+                icon="block"
+                label={`Revoke invitation to ${i.inviteeEmail}`}
+                isLoading={revokingId === i.invitationId}
+                onClick={() => onRevoke(i)}
+              />
+            ) : null}
+          </span>
+        ),
     });
   }
 

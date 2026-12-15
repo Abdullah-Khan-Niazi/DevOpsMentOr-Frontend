@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button, Input, type ButtonStatus } from '@/shared/components';
@@ -28,9 +29,14 @@ export function AdminInviteForm({ status, onStatusSettled, onSubmit }: AdminInvi
     defaultValues: { email: '', fullName: '' },
   });
 
+  // Clear the fields only once the invitation went out; a failed send (duplicate pending
+  // invite, mail outage) keeps what was typed so it can be corrected or retried.
+  useEffect(() => {
+    if (status === 'success') reset();
+  }, [status, reset]);
+
   const submit = (values: InviteFormValues) => {
     onSubmit(values);
-    reset();
   };
 
   return (
@@ -40,6 +46,7 @@ export function AdminInviteForm({ status, onStatusSettled, onSubmit }: AdminInvi
           label="Full name"
           type="text"
           autoComplete="off"
+          autoFocus
           placeholder="Jane Doe"
           error={errors.fullName?.message}
           {...register('fullName')}

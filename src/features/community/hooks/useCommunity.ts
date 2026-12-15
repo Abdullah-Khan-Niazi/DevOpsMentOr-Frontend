@@ -71,3 +71,23 @@ export function useCreateReport() {
       communityService.createReport(payload),
   });
 }
+
+export function useAppealEligibility(targetType: 'comment' | 'review', targetId: number) {
+  return useQuery({
+    queryKey: ['community', 'appeal', targetType, targetId],
+    queryFn: () => communityService.appealEligibility(targetType, targetId),
+    retry: false,
+  });
+}
+
+export function useCreateAppeal(targetType: 'comment' | 'review', targetId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (message: string) =>
+      communityService.createAppeal({ targetType, targetId, message }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({
+        queryKey: ['community', 'appeal', targetType, targetId],
+      }),
+  });
+}

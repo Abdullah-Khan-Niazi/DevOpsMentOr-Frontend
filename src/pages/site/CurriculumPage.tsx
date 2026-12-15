@@ -11,6 +11,7 @@ import { ROUTES } from '@/shared/constants';
 import { SiteLayout } from './components/SiteLayout';
 import { Button, Icon, ParticleImage } from '@/shared/components';
 import { TabSwitcher, TabPanel, type TabSwitcherItem } from '@/shared/components/TabSwitcher';
+import { useScrollEdges } from '@/shared/components/TabSwitcher/useScrollEdges';
 import { LEARNING_PATH_MODULES } from './learningPathData';
 import './CurriculumPage.css';
 
@@ -105,7 +106,7 @@ export const CATALOG_MODULES: CatalogModule[] = [
   },
   {
     num: '03',
-    title: 'Build and Package Manager Tools',
+    title: 'Build Tools & Package Managers',
     desc: 'Master software build automation, multi-ecosystem dependency management (Maven, Gradle, npm, Yarn), artifact publishing, multi-stage Docker builds, and CI/CD pipeline integration. Eliminates manual compilation variances, unversioned software distribution, and environment drift.',
     difficulty: 'Core',
     labsCount: 9,
@@ -132,34 +133,7 @@ export const CATALOG_MODULES: CatalogModule[] = [
   },
   {
     num: '04',
-    title: 'Cloud & IaaS Basics',
-    desc: 'Master the core principles of Infrastructure as a Service (IaaS) by transforming raw cloud virtual machines into hardened, production-ready web servers. Provision compute nodes, secure network perimeters with UFW, enforce key-based SSH access, configure Nginx reverse proxies, deploy React applications, and execute CLI-driven infrastructure teardowns.',
-    difficulty: 'Core',
-    labsCount: 6,
-    techName: 'DigitalOcean',
-    icon: droplet3d,
-    coverageOutcomes: [
-      {
-        label: 'IaaS Provisioning & Lifecycle',
-        text: 'Deploy public cloud virtual machines (Droplets) via web console and doctl CLI, embracing Cattle vs Pets architecture.',
-      },
-      {
-        label: 'Perimeter & SSH Hardening',
-        text: 'Enforce defense-in-depth security with UFW packet filtering, non-root users, and passwordless cryptographic SSH keypairs.',
-      },
-      {
-        label: 'Web Server & Reverse Proxy',
-        text: 'Configure Nginx to serve production React Single Page Applications with client-side routing and optimized asset delivery.',
-      },
-      {
-        label: 'Ephemeral State & Teardown',
-        text: 'Bootstrap instances via Cloud-Init metadata scripts and execute automated, scripted teardowns to prevent cloud cost sprawl.',
-      },
-    ],
-  },
-  {
-    num: '05',
-    title: 'Artifact Repository Manager with Nexus',
+    title: 'Artifact Repository Management',
     desc: 'Master binary lifecycle management and immutable supply chains using Sonatype Nexus Repository Manager OSS. Eliminates pipeline failure risks from external registry outages and ensures release reproducibility by implementing the Repository Triad, RBAC, REST API integration, and automated storage governance.',
     difficulty: 'Core',
     labsCount: 7,
@@ -181,6 +155,33 @@ export const CATALOG_MODULES: CatalogModule[] = [
       {
         label: 'Data Governance & Compaction',
         text: 'Configure automated retention cleanup policies and execute Blob Store compaction tasks to reclaim physical storage.',
+      },
+    ],
+  },
+  {
+    num: '05',
+    title: 'Cloud & IaaS',
+    desc: 'Master the core principles of Infrastructure as a Service (IaaS) by transforming raw cloud virtual machines into hardened, production-ready web servers. Provision compute nodes, secure network perimeters with UFW, enforce key-based SSH access, configure Nginx reverse proxies, deploy React applications, and execute CLI-driven infrastructure teardowns.',
+    difficulty: 'Core',
+    labsCount: 6,
+    techName: 'DigitalOcean',
+    icon: droplet3d,
+    coverageOutcomes: [
+      {
+        label: 'IaaS Provisioning & Lifecycle',
+        text: 'Deploy public cloud virtual machines (Droplets) via web console and doctl CLI, embracing Cattle vs Pets architecture.',
+      },
+      {
+        label: 'Perimeter & SSH Hardening',
+        text: 'Enforce defense-in-depth security with UFW packet filtering, non-root users, and passwordless cryptographic SSH keypairs.',
+      },
+      {
+        label: 'Web Server & Reverse Proxy',
+        text: 'Configure Nginx to serve production React Single Page Applications with client-side routing and optimized asset delivery.',
+      },
+      {
+        label: 'Ephemeral State & Teardown',
+        text: 'Bootstrap instances via Cloud-Init metadata scripts and execute automated, scripted teardowns to prevent cloud cost sprawl.',
       },
     ],
   },
@@ -213,7 +214,7 @@ export const CATALOG_MODULES: CatalogModule[] = [
   },
   {
     num: '07',
-    title: 'Build Automation - CI/CD with Jenkins',
+    title: 'Build Automation with Jenkins',
     desc: 'Master production-grade build automation and CI/CD with Jenkins, progressing from headless server setup and security hardening to Declarative Pipelines, GitHub Webhooks, Groovy Shared Libraries, and dynamic Semantic Versioning. Eliminates fragile manual deployments by engineering automated, version-controlled, and secure pipeline assembly lines.',
     difficulty: 'Advanced',
     labsCount: 6,
@@ -240,7 +241,7 @@ export const CATALOG_MODULES: CatalogModule[] = [
   },
   {
     num: '08',
-    title: 'AWS Service',
+    title: 'AWS Services',
     desc: 'Architect secure AWS cloud networks, enforce IAM security policies, provision elastic EC2 virtual servers, and extend Jenkins CI/CD pipelines to automate container deployments to the AWS public cloud. Bridges local build automation and public cloud infrastructure by mastering AWS networking, identity security, programmatic CLI automation, and continuous cloud deployment pipelines.',
     difficulty: 'Core',
     labsCount: 6,
@@ -267,7 +268,7 @@ export const CATALOG_MODULES: CatalogModule[] = [
   },
   {
     num: '09',
-    title: 'Container Orchestration with Kubernetes',
+    title: 'Core Kubernetes Container Orchestration',
     desc: 'Master core Kubernetes orchestration mechanics by moving from imperative control plane queries to declarative multi-service automation using YAML, Helm, and Helmfile. Eliminates host-level fragility and manual container management by building self-healing, stateful, and secure microservice topologies.',
     difficulty: 'Advanced',
     labsCount: 8,
@@ -294,7 +295,7 @@ export const CATALOG_MODULES: CatalogModule[] = [
   },
   {
     num: '10',
-    title: 'Kubernetes on AWS - EKS',
+    title: 'Kubernetes on AWS (EKS)',
     desc: 'Master enterprise AWS Elastic Kubernetes Service (EKS) management using declarative IaC (eksctl), serverless compute (Fargate), sub-second autoscaling (Karpenter), zero-trust pod security (IRSA and RBAC), private artifact repositories (ECR), and automated token-scoped Jenkins deployment pipelines.',
     difficulty: 'Enterprise',
     labsCount: 6,
@@ -321,7 +322,7 @@ export const CATALOG_MODULES: CatalogModule[] = [
   },
   {
     num: '11',
-    title: 'Infrastructure as Code with Terraform',
+    title: 'Terraform',
     desc: 'Master declarative Infrastructure as Code using Terraform to automate, scale, parameterize, secure, and continuously deploy AWS cloud infrastructure and EKS Kubernetes clusters. Eliminates manual console configuration, resource drift, and undocumented cloud sprawl by transforming infrastructure into version-controlled, auditable, and repeatable code.',
     difficulty: 'Advanced',
     labsCount: 16,
@@ -429,7 +430,7 @@ export const CATALOG_MODULES: CatalogModule[] = [
   },
   {
     num: '15',
-    title: 'Monitoring with Prometheus',
+    title: 'Monitoring & Observability',
     desc: 'Master enterprise-grade Kubernetes observability by deploying the Prometheus Operator stack, writing declarative alerting rules, routing alerts via Alertmanager, integrating third-party exporters, instrumenting custom microservices with client libraries, and crafting real-time PromQL dashboards in Grafana. Eliminates blind spots in microservice architectures by transitioning from reactive log-guessing to programmatic, pull-based metric scraping and sub-minute alerting.',
     difficulty: 'Enterprise',
     labsCount: 8,
@@ -465,7 +466,7 @@ export const CURRICULUM_ICONS = [
   { name: 'Repo Manager', icon: repo3d, targetSlide: 5 },
   { name: 'Docker', icon: docker3d, targetSlide: 6 },
   { name: 'Jenkins', icon: jenkins3d, targetSlide: 7 },
-  { name: 'AWS Service', icon: aws3d, targetSlide: 8 },
+  { name: 'AWS', icon: aws3d, targetSlide: 8 },
   { name: 'Kubernetes', icon: k8s3d, targetSlide: 9 },
   { name: 'AWS EKS', icon: eks3d, targetSlide: 10 },
   { name: 'Terraform', icon: terraform3d, targetSlide: 11 },
@@ -828,6 +829,9 @@ export default function CurriculumPage() {
     nav.scrollTo({ left: target, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }, [currentModule, wide]);
 
+  // Same edge fade as the shared TabSwitcher while the module index is clipped on narrow screens.
+  useScrollEdges(indexRef, { itemsKey: wide ? 'deck' : 'doc', activeSelector: null });
+
   // ───────────────────────── Scrolling document (mobile, tablet, touch) ─────
   if (!wide) {
     return (
@@ -1013,7 +1017,7 @@ export default function CurriculumPage() {
             >
               <div className="cur-slide__inner site-container">
                 <div className="cur-slide__head-row">
-                  <h2 className="cur-slide__title">{mod.title}</h2>
+                  <h1 className="cur-slide__title">{mod.title}</h1>
                   <ModuleSwitcher
                     mod={mod}
                     tab={tabFor(mod.num)}

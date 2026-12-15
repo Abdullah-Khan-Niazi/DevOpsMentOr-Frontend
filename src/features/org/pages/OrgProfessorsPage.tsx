@@ -7,14 +7,15 @@ import {
   EmptyState,
   ErrorState,
   IconButton,
-  PageHeader,
+  NotionTitle,
   Pagination,
   SearchInput,
   TabSwitcher,
+  Truncate,
+  MiddleEllipsis,
   type DataTableColumn,
   type TabSwitcherItem,
 } from '@/shared/components';
-import { ROUTES } from '@/shared/constants';
 import { useDebounce } from '@/shared/hooks';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { useOrgUsersPage } from '../hooks';
@@ -108,12 +109,15 @@ export function OrgProfessorsPage() {
       id: 'name',
       header: 'Member',
       sortable: true,
+      truncate: true,
       render: (member) => (
         <>
-          <div className="font-medium text-card-foreground">
+          <Truncate as="div" className="font-medium text-card-foreground">
             {member.fullName ?? member.username ?? '-'}
+          </Truncate>
+          <div className="font-mono text-xs text-muted">
+            <MiddleEllipsis text={member.email} />
           </div>
-          <div className="font-mono text-xs text-muted">{member.email}</div>
         </>
       ),
     },
@@ -123,19 +127,7 @@ export function OrgProfessorsPage() {
       sortable: true,
       nowrap: true,
       className: 'font-mono text-xs',
-      render: (member) => (
-        <span
-          className={
-            member.role === 'org_admin'
-              ? 'text-muted'
-              : member.role === 'professor'
-                ? 'font-semibold text-accent'
-                : 'text-card-foreground'
-          }
-        >
-          {roleLabel(member.role)}
-        </span>
-      ),
+      render: (member) => <span className="text-card-foreground">{roleLabel(member.role)}</span>,
     },
     {
       id: 'classes',
@@ -143,11 +135,14 @@ export function OrgProfessorsPage() {
       sortable: true,
       hideBelow: 'md',
       className: 'font-mono text-xs',
+      clamp: 2,
       render: (member) =>
         member.classes.length > 0 ? (
           <div className="flex flex-wrap gap-x-3 gap-y-1">
             {member.classes.map((c) => (
-              <span key={c.classId}>{c.className}</span>
+              <span key={c.classId} className="ugc">
+                {c.className}
+              </span>
             ))}
           </div>
         ) : (
@@ -177,9 +172,9 @@ export function OrgProfessorsPage() {
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
-      <PageHeader
+      <NotionTitle
+        icon="professors"
         title="Students & professors"
-        backTo={ROUTES.ORG_DASHBOARD}
         actions={
           canInvite ? (
             <Button variant="primary" size="sm" iconName="plus" onClick={openInviteDrawer}>

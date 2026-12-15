@@ -251,11 +251,28 @@ export function useLabSteps(labId: number, enabled = true) {
     onError: (error) => handleStateDrift(queryClient, labId, error),
   });
 
+  // Start over from step 1 (not optimistic: the server decides, and refuses while an environment
+  // of this lab exists). The fresh snapshot replaces the cached state at once.
+  const reset = useMutation({
+    mutationFn: () => labsService.resetProgress(labId),
+    onSuccess: (result) => {
+      queryClient.setQueryData<LabStepsStateDto>(stepsKey, result.state);
+      void queryClient.invalidateQueries({ queryKey: stepsKey });
+    },
+    onError: (error) => {
+      if (hasCode(error, ERROR_CODES.LAB_ENVIRONMENT_ACTIVE)) {
+        void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.labs.activeInstance });
+        void queryClient.invalidateQueries({ queryKey: stepsKey });
+      }
+    },
+  });
+
   return {
     steps,
     stage,
     check,
     reveal,
+    reset,
     isStaging: stage.isPending,
     isChecking: check.isPending,
     isRevealing: reveal.isPending,

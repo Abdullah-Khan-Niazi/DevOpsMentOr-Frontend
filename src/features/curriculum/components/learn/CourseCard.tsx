@@ -1,6 +1,12 @@
 import { Link } from 'react-router-dom';
-import { Icon, ProgressBar } from '@/shared/components';
-import { formatDuration, pluralize, safeHttpUrl } from '@/shared/utils';
+import { Icon, ProgressBar, Truncate } from '@/shared/components';
+import {
+  formatDisplayName,
+  formatDuration,
+  getInitials,
+  pluralize,
+  safeHttpUrl,
+} from '@/shared/utils';
 import type { LearnerCourseDto } from '@/features/curriculum/types';
 import type { CourseProgressDto } from '@/features/progress/types';
 import { DevOpsDomainArt } from './DevOpsDomainArt';
@@ -10,14 +16,6 @@ interface CourseCardProps {
   /** Present once the learner has started the course. */
   progress?: CourseProgressDto | null;
   to: string;
-}
-
-function initialsOf(name: string | null): string {
-  if (!name) return 'DM';
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'DM';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 /**
@@ -37,7 +35,10 @@ export function CourseCard({ course, progress, to }: CourseCardProps) {
       <article className="learn-course-card state-layer">
         <div className="space-y-3">
           <div className="flex items-start justify-between gap-3">
-            <h3 className="line-clamp-2 text-lg font-bold leading-snug tracking-tight text-card-foreground">
+            <h3
+              className="line-clamp-2 text-lg font-bold leading-snug tracking-tight text-card-foreground"
+              title={course.title}
+            >
               {course.title}
             </h3>
             <DevOpsDomainArt
@@ -48,7 +49,7 @@ export function CourseCard({ course, progress, to }: CourseCardProps) {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-muted">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium tabular-nums text-muted">
             {course.difficultyName ? <span>{course.difficultyName}</span> : null}
             {duration ? (
               <span className="inline-flex items-center gap-1">
@@ -61,7 +62,12 @@ export function CourseCard({ course, progress, to }: CourseCardProps) {
           </div>
 
           {course.description ? (
-            <p className="line-clamp-3 text-sm leading-relaxed text-muted">{course.description}</p>
+            <p
+              className="line-clamp-3 text-sm leading-relaxed text-muted"
+              title={course.description}
+            >
+              {course.description}
+            </p>
           ) : null}
         </div>
 
@@ -98,12 +104,12 @@ export function CourseCard({ course, progress, to }: CourseCardProps) {
                   aria-hidden="true"
                   className="flex size-7 shrink-0 items-center justify-center rounded-full bg-paper-dim font-mono text-micro font-bold text-ink"
                 >
-                  {initialsOf(authorName)}
+                  {getInitials(authorName, 'DM')}
                 </span>
               )}
-              <span className="truncate text-xs font-medium text-card-foreground">
-                {authorName}
-              </span>
+              <Truncate className="text-xs font-medium text-card-foreground">
+                {formatDisplayName(authorName)}
+              </Truncate>
             </div>
 
             {progress?.isCompleted ? (

@@ -1,8 +1,8 @@
 import '../styles/operations.css';
-import { Button, Card, Icon, InlineAlert, type IconName } from '@/shared/components';
+import { Button, Card, Clamp, Icon, InlineAlert, type IconName } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import type { EventDto } from '../types';
-import { safeHttpUrl } from '@/shared/utils';
+import { formatDateTime, safeHttpUrl } from '@/shared/utils';
 
 // SCR-F8-04: event listing card - event type, local-time date, capacity bar
 // and Register/Waitlisted/Registered button states. The register action is
@@ -14,6 +14,8 @@ interface EventCardProps {
   onCancel: (eventId: number) => void;
   /** True only while this event's own register or cancel request is in flight. */
   isPending: boolean;
+  /** Which request is in flight: the row is already updated optimistically, so the loader label follows it. */
+  pendingAction?: 'register' | 'cancel' | null;
   isSignedIn: boolean;
   /** Precise reason the last register or cancel for this event failed. */
   error?: string | null;
@@ -37,10 +39,7 @@ const TYPE_ICON: Record<EventDto['eventType'], IconName> = {
 
 function formatStart(startTime: string, timezone: string | null): string {
   const date = new Date(startTime);
-  return `${date.toLocaleDateString()} ${date.toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-  })}${timezone ? ` ${timezone}` : ''}`;
+  return `${formatDateTime(date)}${timezone ? ` ${timezone}` : ''}`;
 }
 
 /** Deadline check lives in a module-level helper so render stays pure. */
@@ -53,6 +52,7 @@ export function EventCard({
   onRegister,
   onCancel,
   isPending,
+  pendingAction = null,
   isSignedIn,
   error,
 }: EventCardProps) {
@@ -85,18 +85,24 @@ export function EventCard({
           </span>
           <span
             className={
-              event.isFree ? 'event-card__price event-card__price--free' : 'event-card__price'
+              event.isFree
+                ? 'event-card__price event-card__price--free tnum'
+                : 'event-card__price tnum'
             }
           >
             {event.isFree ? 'Free' : `$${event.price}`}
           </span>
         </div>
-        <h3 className="event-card__title">{event.title}</h3>
-        {event.description ? <p className="event-card__description">{event.description}</p> : null}
-        <p className="event-card__meta">
+        <h3 className="event-card__title ugc">{event.title}</h3>
+        {event.description ? (
+          <Clamp lines={3} className="event-card__description ugc">
+            {event.description}
+          </Clamp>
+        ) : null}
+        <p className="event-card__meta tnum">
           <span>{formatStart(event.startTime, event.timezone)}</span>
           {event.location ? (
-            <span className="event-card__location">
+            <span className="event-card__location ugc">
               <Icon name="pin" size={14} />
               {event.location}
             </span>
@@ -131,9 +137,10 @@ export function EventCard({
               variant="secondary"
               size="sm"
               onClick={() => onCancel(event.eventId)}
-              disabled={isPending}
               status={isPending ? 'loading' : 'idle'}
-              statusLabels={{ loading: 'Cancelling…' }}
+              statusLabels={{
+                loading: pendingAction === 'register' ? 'Registering…' : 'Cancelling…',
+              }}
               iconName={isWaitlisted ? undefined : 'check-circle'}
             >
               {isWaitlisted ? 'Waitlisted, cancel' : 'Registered, cancel'}
@@ -142,9 +149,11 @@ export function EventCard({
             <Button
               size="sm"
               onClick={() => onRegister(event.eventId)}
-              disabled={isPending || event.isFull || deadlinePassed}
+              disabled={event.isFull || deadlinePassed}
               status={isPending ? 'loading' : 'idle'}
-              statusLabels={{ loading: 'Registering…' }}
+              statusLabels={{
+                loading: pendingAction === 'cancel' ? 'Cancelling…' : 'Registering…',
+              }}
             >
               {event.isFull
                 ? 'Full'

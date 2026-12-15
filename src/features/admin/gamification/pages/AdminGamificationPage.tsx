@@ -1,3 +1,4 @@
+import { formatDate } from '@/shared/utils';
 import { useState } from 'react';
 import {
   Button,
@@ -21,14 +22,6 @@ import {
 } from '../hooks/useAdminGamification';
 
 export type GamificationSection = 'badges' | 'achievements' | 'seasons';
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-}
 
 interface AdjustDraft {
   targetUserId: string;

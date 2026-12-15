@@ -113,6 +113,8 @@ export interface ValidateLabSpecResultDto {
 /** `POST /admin/labs` body. `spec` is validated server side (422 `LAB_SPEC_INVALID`). */
 export interface CreateAdminLabPayload {
   labName: string;
+  /** Lowercase kebab URL name; omit to let the server derive a free one from the name. */
+  slug?: string;
   description?: string | null;
   difficultyId: number;
   categoryId?: number | null;

@@ -1,5 +1,7 @@
 import { type ButtonHTMLAttributes, type Ref } from 'react';
 import { Icon, type IconName } from '@/shared/components/Icon';
+import { StatusIcon } from '@/shared/components/StatusIcon';
+import { useStatusDisplay, type ActionStatus } from '@/shared/hooks/useStatusDisplay';
 import { cn } from '@/shared/utils';
 import './IconButton.css';
 
@@ -10,6 +12,13 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   size?: 'sm' | 'md';
   tone?: 'default' | 'danger';
   isLoading?: boolean;
+  /**
+   * Transient state of the action: the glyph cross-fades to a loader (held >= 300ms), a drawn
+   * check (success) or a cross (error) and returns to the icon by itself. Wins over `isLoading`.
+   */
+  status?: ActionStatus;
+  /** Polite announcement for assistive tech while `status` is not idle (for example "Saving"). */
+  statusLabel?: string;
   /**
    * Toggle state (`aria-pressed`); omit for plain actions. A pressed toggle is "selected":
    * tinted circle, filled accent glyph, and its own hover / press steps.
@@ -24,6 +33,8 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   /** Set false where a visible label already sits next to the button. */
   showTooltip?: boolean;
   tooltipSide?: 'top' | 'bottom';
+  /** `end` right-aligns the tooltip to the button so it is not clipped at a screen edge. */
+  tooltipAlign?: 'center' | 'end';
   ref?: Ref<HTMLButtonElement>;
 }
 
@@ -34,11 +45,14 @@ export function IconButton({
   size = 'md',
   tone = 'default',
   isLoading = false,
+  status,
+  statusLabel,
   pressed,
   selected = false,
   filled = false,
   showTooltip = true,
   tooltipSide = 'bottom',
+  tooltipAlign = 'center',
   disabled,
   className,
   type = 'button',
@@ -46,17 +60,23 @@ export function IconButton({
   ...props
 }: IconButtonProps) {
   const isSelected = Boolean(pressed) || selected;
+  const display = useStatusDisplay(status ?? (isLoading ? 'loading' : 'idle'));
+  const busy = display === 'loading';
+  const glyphSize = size === 'sm' ? 18 : 20;
   return (
     <button
       ref={ref}
       type={type}
       aria-label={label}
       aria-pressed={pressed}
-      aria-busy={isLoading || undefined}
+      aria-busy={busy || undefined}
+      aria-disabled={busy || undefined}
+      data-status={display === 'idle' ? undefined : display}
       data-selected={selected ? 'true' : undefined}
       data-tooltip={showTooltip ? label : undefined}
       data-tooltip-side={showTooltip && tooltipSide === 'top' ? 'top' : undefined}
-      disabled={disabled || isLoading}
+      data-tooltip-align={showTooltip && tooltipAlign === 'end' ? 'end' : undefined}
+      disabled={disabled}
       className={cn(
         'icon-btn',
         'state-layer',
@@ -66,12 +86,20 @@ export function IconButton({
         className,
       )}
       {...props}
+      onClick={(event) => {
+        if (busy) {
+          event.preventDefault();
+          return;
+        }
+        props.onClick?.(event);
+      }}
     >
-      {isLoading ? (
-        <span className="spin-ring icon-btn__spinner" aria-hidden="true" />
-      ) : (
-        <Icon name={icon} size={size === 'sm' ? 18 : 20} filled={filled} selected={isSelected} />
-      )}
+      <StatusIcon
+        status={display}
+        label={statusLabel}
+        className="icon-btn__status"
+        idle={<Icon name={icon} size={glyphSize} filled={filled} selected={isSelected} />}
+      />
     </button>
   );
 }

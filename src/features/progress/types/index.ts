@@ -214,6 +214,9 @@ export interface QuizAttemptResultDto {
   penaltiesTotal: number;
   breakdown: Array<{
     questionId: number;
+    /** 1-based position the learner saw the question at. */
+    position: number;
+    questionText: string;
     isCorrect: boolean;
     pointsEarned: number;
     explanation: string | null;
@@ -354,6 +357,8 @@ export interface LearnerQuizQuestionDto {
   /** Null for non-terminal questions, which are never staged. */
   terminal: TerminalStageState | null;
   penalties: { wrongAnswer: number; guess: number };
+  /** Null when the question has no hint. `text` stays null until the learner reveals it for `cost` XP. */
+  hint: { cost: number; text: string | null } | null;
   /** Set when already answered in this attempt. */
   response: QuizAnswerResultDto | null;
 }
@@ -390,6 +395,27 @@ export interface QuizAnswerResultDto {
   explanation: string | null;
   answeredAt: string;
   xp: XpDeltaDto;
+  /** The learner's submitted response (so a reload shows their pick). */
+  yourResponse: QuizAnswerResponse | null;
+  /** Correct answer, present once the answer is locked. Null for terminal check questions. */
+  correct: QuizCorrectAnswerDto;
+}
+
+/** Correct answer of a question, in the shape shared by the answer result and the review. */
+export type QuizCorrectAnswerDto = {
+  answerIds?: number[];
+  orderedAnswerIds?: number[];
+  placements?: Array<{ answerId: number; bucket: number }>;
+  text?: string;
+} | null;
+
+/** Result of revealing a hint (`POST .../questions/:questionId/hint`). */
+export interface QuizHintResultDto {
+  questionId: number;
+  hint: string;
+  cost: number;
+  /** Delta written by this call: 0 when the hint was already revealed or the balance was 0. */
+  xp: XpDeltaDto;
 }
 
 /** Answer body of `POST .../answers`, discriminated by `type` (C§4.4 `submitQuizAnswerSchema`). */
@@ -406,22 +432,19 @@ export interface SubmitQuizAnswerPayload {
   response: QuizAnswerResponse;
 }
 
-/** Post-attempt review, only after the quiz is passed (C§4.4). */
+/** Review of a completed attempt, passed or failed (C§4.4). */
 export interface QuizReviewDto {
   attemptId: number;
   questions: Array<{
     questionId: number;
+    /** 1-based position the learner saw the question at. */
+    position: number;
     questionText: string;
     questionType: string;
     yourResponse: unknown;
     isCorrect: boolean;
     explanation: string | null;
-    correct: {
-      answerIds?: number[];
-      orderedAnswerIds?: number[];
-      placements?: Array<{ answerId: number; bucket: number }>;
-      text?: string;
-    } | null;
+    correct: QuizCorrectAnswerDto;
   }>;
 }
 

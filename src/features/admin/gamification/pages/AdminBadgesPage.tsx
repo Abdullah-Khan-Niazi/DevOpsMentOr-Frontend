@@ -19,7 +19,7 @@ import {
   Textarea,
   type DataTableColumn,
 } from '@/shared/components';
-import { useClientTable } from '@/shared/hooks';
+import { mutationStatus, useClientTable } from '@/shared/hooks';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { AdminBadgesSkeleton } from './AdminBadgesSkeleton';
 import { useAdminBadges } from '../hooks/useAdminGamification';
@@ -99,7 +99,7 @@ function parseTriggerValue(raw: string): Record<string, unknown> {
 
 /** SCR-F7-07: platform-admin badge catalog management. */
 export function AdminBadgesPage() {
-  const { query, create, update } = useAdminBadges();
+  const { query, create, update, toggleHidden: hideMutation } = useAdminBadges();
   const [draft, setDraft] = useState<BadgeDraft | null>(null);
   const [editing, setEditing] = useState<BadgeDto | null>(null);
   const [saving, setSaving] = useState(false);
@@ -174,13 +174,16 @@ export function AdminBadgesPage() {
 
   const toggleHidden = (badge: BadgeDto): void => {
     setRowError(null);
-    update
-      .mutateAsync({ badgeId: badge.badgeId, payload: { isHidden: !badge.isHidden } })
-      .catch((err: unknown) => {
-        setRowError(
-          getErrorMessage(err, `${badge.badgeName} visibility was not changed. Try again.`),
-        );
-      });
+    hideMutation.mutate(
+      { badgeId: badge.badgeId, isHidden: !badge.isHidden },
+      {
+        onError: (err: unknown) => {
+          setRowError(
+            getErrorMessage(err, `${badge.badgeName} visibility was not changed. Try again.`),
+          );
+        },
+      },
+    );
   };
 
   const needle = search.trim().toLowerCase();
@@ -246,8 +249,11 @@ export function AdminBadgesPage() {
           <IconButton
             icon={badge.isHidden ? 'visibility' : 'visibility-off'}
             label={badge.isHidden ? `Unhide ${badge.badgeName}` : `Hide ${badge.badgeName}`}
-            isLoading={update.isPending && update.variables?.badgeId === badge.badgeId}
-            disabled={update.isPending}
+            status={
+              hideMutation.variables?.badgeId === badge.badgeId
+                ? mutationStatus(hideMutation)
+                : 'idle'
+            }
             onClick={() => toggleHidden(badge)}
           />
         </div>

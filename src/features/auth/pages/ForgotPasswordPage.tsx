@@ -9,6 +9,7 @@ import { precise } from '@/shared/validation';
 import { useForgotPassword } from '../hooks';
 import { AuthLayout } from '../components/AuthLayout';
 import { describeAuthFailure } from '@/shared/utils';
+import { focusFirstInvalid } from '../utils/focusFirstInvalid';
 import '../styles/auth.css';
 
 const forgotSchema = z.object({
@@ -25,9 +26,11 @@ export default function ForgotPasswordPage() {
   const {
     register,
     handleSubmit,
+    setFocus,
     formState: { errors },
   } = useForm<ForgotFormValues>({
     resolver: zodResolver(forgotSchema),
+    shouldFocusError: false,
     mode: 'onTouched',
     defaultValues: { email: '' },
   });
@@ -47,11 +50,11 @@ export default function ForgotPasswordPage() {
 
   if (sentTo) {
     return (
-      <AuthLayout title="Check your email" subtitle="The reset link is on its way." scene="verify">
+      <AuthLayout title="Check your email" subtitle="The reset code is on its way." scene="verify">
         <div className="flex flex-col gap-4">
           <p className="auth-alert" role="status">
-            If an account exists for <strong>{sentTo}</strong>, a reset code is on its way. It
-            expires in 15 minutes, so use it soon.
+            If an account exists for <strong className="ugc">{sentTo}</strong>, a reset code is on
+            its way. It expires in 15 minutes, so use it soon.
           </p>
 
           <Button
@@ -83,11 +86,15 @@ export default function ForgotPasswordPage() {
   return (
     <AuthLayout
       title="Forgot your password?"
-      subtitle="Tell us your email and we will send a reset link."
+      subtitle="Tell us your email and we will send a reset code."
       scene="recover"
     >
       <div className="flex flex-col gap-4">
-        <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={handleSubmit(onSubmit, focusFirstInvalid(setFocus))}
+          noValidate
+        >
           {failure ? (
             <InlineAlert tone="error" title="Couldn't send the code">
               {failure}
@@ -106,8 +113,8 @@ export default function ForgotPasswordPage() {
           <Button
             type="submit"
             className="w-full"
-            status={forgot.isPending ? 'loading' : 'idle'}
-            statusLabels={{ loading: 'Sending reset code…' }}
+            status={forgot.isPending ? 'loading' : forgot.isError ? 'error' : 'idle'}
+            statusLabels={{ loading: 'Sending reset code…', error: "Couldn't send the code" }}
           >
             Send reset code
           </Button>

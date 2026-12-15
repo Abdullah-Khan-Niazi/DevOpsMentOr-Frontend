@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { generatePath, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { CourseCompleteOverlay } from '@/features/curriculum/components/learn/CourseCompleteOverlay';
@@ -22,22 +22,35 @@ import {
   Countdown,
   EmptyState,
   ErrorState,
-  ProgressBar,
+  Icon,
+  IconButton,
 } from '@/shared/components';
 import { ERROR_CODES, QUERY_KEYS, ROUTES } from '@/shared/constants';
 import { getErrorMessage, getStatusCode, hasCode } from '@/shared/services';
+import { cn } from '@/shared/utils';
+import { AnswerFeedback } from './AnswerFeedback';
 import { QuestionRail } from './QuestionRail';
 import { QuestionView } from './QuestionView';
+import { QuizHeader } from './QuizHeader';
+import { QuizProgressStrip } from './QuizProgressStrip';
 import { QuizResult } from './QuizResult';
-import { emptyDraft, responseKindOf, toResponse, type QuizAnswerDraft } from './QuestionResponses';
+import {
+  draftFromResponse,
+  emptyDraft,
+  responseKindOf,
+  toResponse,
+  type QuizAnswerDraft,
+} from './QuestionResponses';
+import { clearAttemptDrafts, loadDraft, saveDraft } from './quizDrafts';
 import { TerminalQuestion } from './TerminalQuestion';
 
 /** FE§4.5: an answer refused with STEP_STAGE_IN_PROGRESS waits before the attempt is refetched. */
 const STAGE_IN_PROGRESS_WAIT_MS = 2_000;
-const QUIZ_AUTO_PROCEED_MS = 1_800;
 
 export interface QuizRunnerProps {
   attemptId: number;
+  /** Quiz title for the header row. */
+  title: string;
 }
 
 /** Inline notice after a failed answer or completion. `retry` offers a repeat of that action. */
@@ -46,14 +59,19 @@ interface Notice {
   retry: boolean;
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
-
 /** Starting draft of a question: empty for its response kind, `check` when the kind has no editor. */
 function defaultDraft(question: LearnerQuizQuestionDto): QuizAnswerDraft {
   const kind = responseKindOf(question);
   return kind ? emptyDraft(kind) : { kind: 'check' };
+}
+
+/** Draft saved for this tab's session, kept only when it still fits the question's response kind. */
+function restoredDraft(
+  attemptId: number,
+  question: LearnerQuizQuestionDto,
+): QuizAnswerDraft | null {
+  const saved = loadDraft(attemptId, question.questionId);
+  return saved && saved.kind === responseKindOf(question) ? saved : null;
 }
 
 /** The attempt ran out of time: the result was finalized at or after its limit. */
@@ -111,7 +129,7 @@ function AttemptLoadError({ error, onRetry }: { error: unknown; onRetry: () => v
  * and completes it, and renders the result once the attempt is finished. Question position comes
  * from `?q=` (1-based). The page keys this component by `attemptId`.
  */
-export function QuizRunner({ attemptId }: QuizRunnerProps) {
+export function QuizRunner({ attemptId, title }: QuizRunnerProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -135,13 +153,26 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [justPassed, setJustPassed] = useState(false);
   const [stayToReview, setStayToReview] = useState(false);
+  const [justAnsweredId, setJustAnsweredId] = useState<number | null>(null);
   const shapeErrorLogged = useRef(false);
+  const continueRef = useRef<HTMLButtonElement>(null);
 
   const questions = attempt?.questions ?? [];
   const total = questions.length;
-  const requestedIndex = Number(searchParams.get('q')) - 1;
+  const firstOpen = questions.findIndex((item) => item.response === null);
+  // A learner may open answered questions and the first open one; nothing beyond it.
+  const canOpen = (target: number) =>
+    target >= 0 && target < total && (questions[target].response !== null || target === firstOpen);
+  const requestedParam = searchParams.get('q');
+  const requestedIndex = requestedParam === null ? Number.NaN : Number(requestedParam) - 1;
   const index =
-    total > 0 && Number.isInteger(requestedIndex) ? clamp(requestedIndex, 0, total - 1) : 0;
+    total === 0
+      ? 0
+      : Number.isInteger(requestedIndex) && canOpen(requestedIndex)
+        ? requestedIndex
+        : firstOpen >= 0
+          ? firstOpen
+          : total - 1;
   const question = questions[index] as LearnerQuizQuestionDto | undefined;
   const result = attemptQuery.data?.result ?? complete.data ?? null;
   const answeredCount = questions.filter((item) => item.response !== null).length;
@@ -149,8 +180,22 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
   const timeUp = expired || (attempt !== null && result !== null && endedByTime(attempt, result));
   const hasAttempt = attempt !== null;
   const resultMissing = result === null;
-  const resultPassed = result?.isPassed === true;
-  const nextTargetUrl = sequence.nextItem?.to ?? null;
+  const questionAnswered = question !== undefined && question.response !== null;
+  const answeredQuestionId = question?.questionId ?? null;
+
+  // Keep `?q=` equal to the question on screen, so an unreachable or missing position is pinned
+  // and answering the current question never moves the page on by itself.
+  useEffect(() => {
+    if (total === 0 || requestedParam === String(index + 1)) return;
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set('q', String(index + 1));
+        return next;
+      },
+      { replace: true },
+    );
+  }, [total, index, requestedParam, setSearchParams]);
 
   // The time ran out but the server has no result yet: completing an expired attempt finalizes it.
   useEffect(() => {
@@ -163,29 +208,29 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
     });
   }, [expired, hasAttempt, resultMissing, complete.isPending, complete.isError, completeMutate]);
 
-  // Passing a quiz auto-proceeds to the next course item unless the learner chooses to stay/review.
+  // The attempt is over: its saved drafts are of no use any more.
   useEffect(() => {
-    if (!resultPassed || !justPassed || stayToReview || !sequence.ready || nextTargetUrl === null) {
-      return undefined;
+    if (!resultMissing) clearAttemptDrafts(attemptId);
+  }, [resultMissing, attemptId]);
+
+  // After answering, Continue takes focus so Enter moves on.
+  useEffect(() => {
+    if (questionAnswered && justAnsweredId !== null && justAnsweredId === answeredQuestionId) {
+      continueRef.current?.focus();
     }
-    const timer = window.setTimeout(() => {
-      navigate(nextTargetUrl);
-    }, QUIZ_AUTO_PROCEED_MS);
-    return () => window.clearTimeout(timer);
-  }, [resultPassed, justPassed, stayToReview, sequence.ready, nextTargetUrl, navigate]);
+  }, [questionAnswered, justAnsweredId, answeredQuestionId]);
 
-  if (attemptQuery.isPending) return <QuizPageSkeleton variant="runner" />;
-  if (attemptQuery.isError || attempt === null) {
-    return (
-      <AttemptLoadError error={attemptQuery.error} onRetry={() => void attemptQuery.refetch()} />
-    );
-  }
-
+  // A locked answer shows the response the server stored (survives a reload or a new tab); only an
+  // unsubmitted question keeps a local draft (this tab's session storage).
   const draftOf = (item: LearnerQuizQuestionDto): QuizAnswerDraft =>
-    drafts[item.questionId] ?? defaultDraft(item);
+    draftFromResponse(item, item.response?.yourResponse ?? null) ??
+    drafts[item.questionId] ??
+    restoredDraft(attemptId, item) ??
+    defaultDraft(item);
 
   const changeDraft = (questionId: number, next: QuizAnswerDraft) => {
     setDrafts((previous) => ({ ...previous, [questionId]: next }));
+    saveDraft(attemptId, questionId, next);
   };
 
   const goTo = (target: number) => {
@@ -197,6 +242,7 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
       },
       { replace: true },
     );
+    window.scrollTo({ top: 0 });
   };
 
   const handleAnswerError = (error: unknown) => {
@@ -224,7 +270,11 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
 
   const submitQuestion = () => {
     if (!question || question.response !== null || submit.isPending || response === null) return;
-    submit.mutate({ questionId: question.questionId, response }, { onError: handleAnswerError });
+    const answeredId = question.questionId;
+    submit.mutate(
+      { questionId: answeredId, response },
+      { onError: handleAnswerError, onSuccess: () => setJustAnsweredId(answeredId) },
+    );
   };
 
   const finishQuiz = () => {
@@ -243,6 +293,15 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
     finishQuiz();
   };
 
+  /** Continue: the next open question, or finishing the quiz once everything is answered. */
+  const continueQuiz = () => {
+    if (firstOpen >= 0) {
+      goTo(firstOpen);
+      return;
+    }
+    finishQuiz();
+  };
+
   const startNext = () => {
     restart.mutate(undefined, {
       onSuccess: (next) => {
@@ -251,38 +310,60 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
     });
   };
 
-  function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key !== 'Enter' || event.defaultPrevented || !question) return;
-    const target = event.target as HTMLElement;
-    if (target.closest('button, a, textarea, select')) return;
-    // Check mode is answered only by its own button, which waits for the environment.
-    if (isCheckMode) return;
-    event.preventDefault();
-    if (question.response !== null) {
-      if (index < total - 1) goTo(index + 1);
-      return;
+  // Enter submits the answer, and once answered moves on. Typing fields and buttons keep their own Enter.
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Enter' || event.repeat || event.defaultPrevented) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (!question || result !== null || confirmFinish || complete.isPending) return;
+      const target = event.target as HTMLElement;
+      if (target.closest('button, a, textarea, select, [role="dialog"]')) return;
+      if (question.response !== null) {
+        event.preventDefault();
+        continueQuiz();
+        return;
+      }
+      // Check mode is answered only by its own button, which waits for the environment.
+      if (isCheckMode) return;
+      event.preventDefault();
+      submitQuestion();
     }
-    submitQuestion();
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
+
+  if (attemptQuery.isPending) return <QuizPageSkeleton variant="runner" />;
+  if (attemptQuery.isError || attempt === null) {
+    return (
+      <AttemptLoadError error={attemptQuery.error} onRetry={() => void attemptQuery.refetch()} />
+    );
   }
+
+  const header = (actions?: ReactNode) => <QuizHeader title={title} actions={actions} />;
 
   if (result) {
     const courseId = status.data?.courseId ?? null;
     const moduleId = status.data?.moduleId;
     const next = sequence.nextItem
-      ? { label: 'Next item', to: sequence.nextItem.to }
+      ? {
+          // A failed attempt does not gate progression (only the course certificate needs required
+          // quizzes passed), so moving on stays possible but must not read like a pass.
+          label: result.isPassed
+            ? sequence.nextItem.crossesModule
+              ? 'Continue to next module'
+              : 'Continue to next item'
+            : sequence.nextItem.crossesModule
+              ? 'Skip to next module'
+              : 'Skip to next item',
+          to: sequence.nextItem.to,
+        }
       : result.completedLessonIds.length > 0 && moduleId !== undefined
         ? {
-            label: 'Next item',
+            label: 'Continue to module',
             to: generatePath(ROUTES.LEARN_MODULE, { moduleId: String(moduleId) }),
           }
         : null;
     const restartNotice = noticeFor(restart.error);
-    const autoProceeding =
-      result.isPassed &&
-      justPassed &&
-      !stayToReview &&
-      sequence.ready &&
-      sequence.nextItem !== null;
     const showCourseComplete =
       result.isPassed &&
       justPassed &&
@@ -292,22 +373,8 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
       sequence.isLastItemInCourse;
 
     return (
-      <div className="flex flex-col gap-6">
-        {autoProceeding ? (
-          <div
-            role="status"
-            className="motion-fade-in flex flex-wrap items-center justify-between gap-3 rounded-lg border border-check-success/30 bg-check-success/10 px-4 py-3 text-sm text-card-foreground"
-          >
-            <span className="font-medium">
-              {sequence.nextItem?.crossesModule
-                ? 'Module complete. Opening next module…'
-                : 'Quiz passed. Continuing to next item…'}
-            </span>
-            <Button variant="ghost" size="sm" onClick={() => setStayToReview(true)}>
-              Stay to review
-            </Button>
-          </div>
-        ) : null}
+      <div className="flex flex-col gap-8">
+        {header()}
         {restartNotice ? (
           <ErrorState
             compact
@@ -324,6 +391,7 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
             setSearchParams({ attempt: String(attemptId), view: 'review' });
           }}
           onRetry={startNext}
+          retryPending={restart.isPending}
           retryAt={status.data?.nextAttemptAt ?? null}
           onRetryAvailable={() => {
             void queryClient.invalidateQueries({
@@ -355,39 +423,82 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
   }
 
   if (total === 0 || !question) {
-    return <EmptyState icon="error" title="This quiz has no questions yet." />;
+    return (
+      <div className="flex flex-col gap-6">
+        {header()}
+        <EmptyState icon="error" title="This quiz has no questions yet." />
+      </div>
+    );
   }
 
   const submitNotice =
     submit.variables?.questionId === question.questionId ? noticeFor(submit.error) : null;
   const finishNotice = complete.isError ? noticeFor(complete.error) : null;
+  const isTerminal = question.questionType === 'terminal';
+  const isBucketSort = responseKindOf(question) === 'buckets';
+  const draft = draftOf(question);
+  const hasPlacements = draft.kind === 'buckets' && Object.keys(draft.placements).length > 0;
+  const answerResult = question.response;
 
   return (
-    <section
-      aria-label="Quiz questions"
-      onKeyDown={handleKeyDown}
-      className="flex min-h-0 flex-1 flex-col gap-6"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-base font-semibold tabular-nums text-card-foreground">
+    <section aria-label="Quiz questions" className="flex min-h-0 flex-1 flex-col gap-6">
+      {header(
+        <>
+          {attempt.expiresAt ? (
+            <span className="flex items-center gap-1.5 text-base font-semibold tabular-nums text-card-foreground">
+              <Icon name="timer" size={20} />
+              <Countdown
+                until={attempt.expiresAt}
+                label="Time left"
+                warnBelowSeconds={60}
+                onElapsed={() => setExpired(true)}
+              />
+            </span>
+          ) : null}
+          <Button
+            variant="secondary"
+            onClick={requestFinish}
+            status={complete.isPending ? 'loading' : 'idle'}
+            statusLabels={{ loading: 'Scoring…' }}
+            loadingLabel="Scoring your quiz"
+          >
+            Finish quiz
+          </Button>
+        </>,
+      )}
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-5">
+        <p className="shrink-0 text-base font-semibold tabular-nums text-card-foreground">
           Question {index + 1} of {total}
         </p>
-        {attempt.expiresAt ? (
-          <Countdown
-            until={attempt.expiresAt}
-            label="Time left"
-            warnBelowSeconds={60}
-            onElapsed={() => setExpired(true)}
-          />
-        ) : null}
+        <QuizProgressStrip
+          questions={questions}
+          currentIndex={index}
+          onSelect={goTo}
+          canOpen={canOpen}
+        />
       </div>
-      <ProgressBar value={answeredCount} max={total} label="Questions answered" />
 
-      <div className="grid min-h-0 flex-1 items-start gap-8 lg:grid-cols-[12rem_minmax(0,1fr)]">
-        <QuestionRail questions={questions} currentIndex={index} onSelect={goTo} />
+      <div className="grid min-h-0 flex-1 gap-10 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <aside className="hidden lg:block">
+          <div className="sticky top-(--gutter-app)">
+            <QuestionRail
+              questions={questions}
+              currentIndex={index}
+              onSelect={goTo}
+              canOpen={canOpen}
+            />
+          </div>
+        </aside>
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6">
-          {question.questionType === 'terminal' ? (
+        <div
+          className={cn(
+            'flex min-h-0 min-w-0 flex-1 flex-col gap-6',
+            !isTerminal && 'mx-auto w-full',
+            !isTerminal && (isBucketSort ? 'max-w-5xl' : 'max-w-3xl'),
+          )}
+        >
+          {isTerminal ? (
             <TerminalQuestion
               attemptId={attemptId}
               question={question}
@@ -404,6 +515,7 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
               value={draftOf(question)}
               onChange={(next) => changeDraft(question.questionId, next)}
               disabled={submit.isPending}
+              attemptId={attemptId}
             />
           )}
 
@@ -423,32 +535,42 @@ export function QuizRunner({ attemptId }: QuizRunnerProps) {
             />
           ) : null}
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Button
-              variant="secondary"
-              onClick={requestFinish}
-              isLoading={complete.isPending}
-              loadingLabel="Scoring your quiz"
-              disabled={complete.isPending}
-            >
-              Finish quiz
-            </Button>
-            <div className="flex flex-wrap items-center gap-3">
-              {question.response === null && !isCheckMode ? (
-                <Button
-                  onClick={submitQuestion}
-                  isLoading={submit.isPending}
-                  loadingLabel="Saving your answer"
-                  disabled={submit.isPending || response === null}
-                >
-                  Submit answer
-                </Button>
+          {answerResult ? (
+            <AnswerFeedback
+              result={answerResult}
+              question={question}
+              continueLabel={firstOpen >= 0 ? 'Continue' : 'Finish quiz'}
+              onContinue={continueQuiz}
+              continueBusy={complete.isPending}
+              continueRef={continueRef}
+              className="mt-auto"
+            />
+          ) : !isCheckMode ? (
+            <div className="sticky bottom-(--gutter-app) z-10 mt-auto flex items-center justify-end gap-4 bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-background">
+              {isBucketSort ? (
+                <IconButton
+                  icon="restart"
+                  label="Reset all cards"
+                  tooltipSide="top"
+                  disabled={submit.isPending || !hasPlacements}
+                  onClick={() => changeDraft(question.questionId, emptyDraft('buckets'))}
+                  className="size-11! shrink-0 border! border-(--control-border)!"
+                />
               ) : null}
-              {question.response !== null && index < total - 1 ? (
-                <Button onClick={() => goTo(index + 1)}>Next</Button>
-              ) : null}
+              <p className="hidden text-sm text-text-tertiary sm:block">Press Enter to submit</p>
+              <Button
+                size="lg"
+                onClick={submitQuestion}
+                status={submit.isPending ? 'loading' : 'idle'}
+                statusLabels={{ loading: 'Checking…' }}
+                loadingLabel="Saving your answer"
+                disabled={response === null}
+                className="w-full sm:w-auto"
+              >
+                Submit answer
+              </Button>
             </div>
-          </div>
+          ) : null}
         </div>
       </div>
 

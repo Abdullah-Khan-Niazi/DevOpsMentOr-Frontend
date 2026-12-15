@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { Button } from '@/shared/components/Button';
+import { RetryButton } from '@/shared/components/RetryButton';
 import { Icon } from '@/shared/components/Icon';
 import { getErrorMessage, isApiError } from '@/shared/services/apiError';
 import { cn } from '@/shared/utils';
@@ -59,9 +59,13 @@ export function ErrorState({
         <Icon name={offline ? 'offline' : 'error'} size={16} />
         <span className="min-w-0">{resolvedMessage ?? resolvedTitle}</span>
         {onRetry ? (
-          <Button variant="ghost" size="sm" onClick={onRetry} isLoading={retrying}>
-            {retryLabel ?? 'Retry'}
-          </Button>
+          <RetryButton
+            variant="ghost"
+            size="sm"
+            onRetry={onRetry}
+            retrying={retrying}
+            label={retryLabel ?? 'Retry'}
+          />
         ) : null}
         {action}
       </div>
@@ -77,15 +81,13 @@ export function ErrorState({
       )}
     >
       <Icon name={offline ? 'offline' : 'error'} size={28} className="mb-1 text-signal" />
-      <h3 className="max-w-md text-base font-semibold text-card-foreground">
+      <h3 className="measure-narrow text-base font-semibold text-card-foreground">
         {resolvedMessage ?? resolvedTitle}
       </h3>
       {onRetry || action ? (
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           {onRetry ? (
-            <Button variant="secondary" onClick={onRetry} isLoading={retrying} iconName="refresh">
-              {retryLabel ?? 'Try again'}
-            </Button>
+            <RetryButton onRetry={onRetry} retrying={retrying} label={retryLabel ?? 'Try again'} />
           ) : null}
           {action}
         </div>

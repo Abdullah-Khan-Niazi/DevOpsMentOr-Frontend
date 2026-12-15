@@ -1,23 +1,26 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
-import { Button, Input, PasswordInput } from '@/shared/components';
+import { Button, InlineAlert, Input, LoadingState, PasswordInput } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
+import { getErrorMessage } from '@/shared/services';
 import { precise } from '@/shared/validation';
 import { authService } from '@/features/auth/services';
+import { useAuthStore } from '@/features/auth/stores/authStore';
+import { getDefaultRouteForUser } from '@/features/auth/utils/rbac';
 import { AuthLayout } from '@/features/auth/components/AuthLayout';
 import '@/features/auth/styles/auth.css';
 
-const acceptSchema = precise.matchFields(
+const newAccountSchema = precise.matchFields(
   z.object({
     username: z
       .string()
       .min(3, 'Username must be at least 3 characters')
       .max(50)
-      .regex(/^[a-zA-Z0-9_]+$/, 'Username can only contain letters, numbers and underscores'),
-    email: precise.email(),
+      .regex(/^[a-zA-Z0-9_.-]+$/, 'Use letters, numbers, underscores, periods and hyphens only'),
     password: precise.password(),
     confirmPassword: z.string(),
   }),
@@ -25,60 +28,42 @@ const acceptSchema = precise.matchFields(
   'confirmPassword',
 );
 
-type AcceptFormValues = z.infer<typeof acceptSchema>;
+const existingAccountSchema = z.object({
+  password: z.string().min(1, 'Enter the password of your existing account'),
+});
 
+type NewAccountValues = z.infer<typeof newAccountSchema>;
+type ExistingAccountValues = z.infer<typeof existingAccountSchema>;
+
+function formatWhen(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? ''
+    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+/** Landing for the platform-administrator invitation email. */
 export default function AdminAcceptInvitePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') ?? '';
-  const invitedEmail = searchParams.get('email') ?? '';
-  const invitedName = searchParams.get('name') ?? '';
 
-  const [isPending, setIsPending] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [accepted, setAccepted] = useState(false);
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<AcceptFormValues>({
-    resolver: zodResolver(acceptSchema),
-    defaultValues: { username: '', email: invitedEmail, password: '', confirmPassword: '' },
+  const preview = useQuery({
+    queryKey: ['auth', 'admin-invite', token],
+    queryFn: () => authService.previewAdminInvite(token),
+    enabled: token.length > 0,
+    retry: false,
   });
-
-  const onSubmit = (values: AcceptFormValues) => {
-    if (!token) return;
-    setIsPending(true);
-    setErrorMessage(null);
-
-    authService
-      .acceptAdminInvite({
-        token,
-        email: values.email,
-        password: values.password,
-        fullName: invitedName || values.username,
-        username: values.username,
-      })
-      .then(() => setAccepted(true))
-      .catch((error: Error) => setErrorMessage(error.message))
-      .finally(() => setIsPending(false));
-  };
 
   if (!token) {
     return (
-      <AuthLayout title="Invalid invitation">
+      <AuthLayout title="This link is incomplete" scene="invitation">
         <div className="flex flex-col gap-4">
-          <p className="auth-alert auth-alert--error" role="alert">
-            The invitation link is incomplete. Ask the platform administrator who invited you to
-            resend it.
-          </p>
-          <Button
-            type="button"
-            variant="secondary"
-            className="w-full"
-            onClick={() => void navigate(ROUTES.HOME)}
-          >
+          <InlineAlert tone="error">
+            The invitation link is missing its token. Open the link from your email again, or ask
+            the platform administrator who invited you to resend it.
+          </InlineAlert>
+          <Button className="w-full" href={ROUTES.HOME} autoFocus>
             Back to home
           </Button>
         </div>
@@ -86,14 +71,43 @@ export default function AdminAcceptInvitePage() {
     );
   }
 
-  if (accepted) {
+  if (preview.isLoading) {
     return (
-      <AuthLayout title="Account activated">
+      <AuthLayout title="Checking your invitation" scene="invitation">
+        <div aria-busy="true">
+          <LoadingState label="Checking your invitation" />
+        </div>
+      </AuthLayout>
+    );
+  }
+
+  if (preview.isError || !preview.data) {
+    const offline =
+      preview.error &&
+      'kind' in preview.error &&
+      (preview.error.kind === 'network' || preview.error.kind === 'timeout');
+    return (
+      <AuthLayout title="This invitation can't be used" scene="invitation">
         <div className="flex flex-col gap-4">
-          <p className="auth-alert auth-alert--success auth-alert--margin" role="status">
-            Your admin account is active. Sign in to manage platform administrators.
-          </p>
-          <Button type="button" className="w-full" onClick={() => void navigate(ROUTES.LOGIN)}>
+          <InlineAlert tone="error">
+            {offline
+              ? 'We could not reach the server. Check your connection and try again.'
+              : getErrorMessage(
+                  preview.error,
+                  'This invitation is invalid, expired or already used. Ask the administrator who invited you to send a new one.',
+                )}
+          </InlineAlert>
+          {offline ? (
+            <Button className="w-full" autoFocus onClick={() => void preview.refetch()}>
+              Try again
+            </Button>
+          ) : null}
+          <Button
+            variant={offline ? 'secondary' : 'primary'}
+            className="w-full"
+            href={ROUTES.LOGIN}
+            autoFocus={!offline}
+          >
             Go to sign in
           </Button>
         </div>
@@ -102,58 +116,171 @@ export default function AdminAcceptInvitePage() {
   }
 
   return (
-    <AuthLayout title="Accept invitation">
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-        <Input
-          label="Username"
-          type="text"
-          autoComplete="username"
-          placeholder="johndoe"
-          error={errors.username?.message}
-          {...register('username')}
-        />
-        <Input
-          label="Email address"
-          type="email"
-          autoComplete="email"
-          placeholder="you@example.com"
-          error={errors.email?.message}
-          {...register('email')}
-        />
-        <PasswordInput
-          label="Password"
-          autoComplete="new-password"
-          placeholder="Min. 8 characters"
-          error={errors.password?.message}
-          {...register('password')}
-        />
-        <PasswordInput
-          label="Confirm password"
-          autoComplete="new-password"
-          placeholder="Re-enter password"
-          error={errors.confirmPassword?.message}
-          {...register('confirmPassword')}
-        />
+    <AcceptForm
+      token={token}
+      invite={preview.data}
+      onDone={(route) => void navigate(route, { replace: true })}
+    />
+  );
+}
 
-        {errorMessage ? (
-          <p className="auth-alert auth-alert--error" role="alert">
-            {errorMessage}
-          </p>
-        ) : null}
+function AcceptForm({
+  token,
+  invite,
+  onDone,
+}: {
+  token: string;
+  invite: { email: string; fullName: string; expiresAt: string; accountExists: boolean };
+  onDone: (route: string) => void;
+}) {
+  const [isPending, setIsPending] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [activatedNeedsSignIn, setActivatedNeedsSignIn] = useState(false);
 
-        <Button type="submit" className="w-full" isLoading={isPending}>
-          Activate admin account
-        </Button>
+  const newForm = useForm<NewAccountValues>({
+    resolver: zodResolver(newAccountSchema),
+    defaultValues: { username: '', password: '', confirmPassword: '' },
+  });
+  const existingForm = useForm<ExistingAccountValues>({
+    resolver: zodResolver(existingAccountSchema),
+    defaultValues: { password: '' },
+  });
 
-        <Button
-          type="button"
-          variant="ghost"
-          className="w-full"
-          onClick={() => void navigate(ROUTES.HOME)}
+  const finish = async (password: string) => {
+    try {
+      const session = await authService.login({ email: invite.email, password });
+      useAuthStore.getState().setSession(session);
+      onDone(getDefaultRouteForUser(session.data.user));
+    } catch {
+      setActivatedNeedsSignIn(true);
+    }
+  };
+
+  const submit = async (username: string, password: string) => {
+    setIsPending(true);
+    setErrorMessage(null);
+    try {
+      await authService.acceptAdminInvite({
+        token,
+        email: invite.email,
+        password,
+        fullName: invite.fullName,
+        username,
+      });
+      await finish(password);
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error, 'The invitation could not be accepted. Try again.'));
+    } finally {
+      setIsPending(false);
+    }
+  };
+
+  if (activatedNeedsSignIn) {
+    return (
+      <AuthLayout title="Your admin access is active" scene="finish">
+        <div className="flex flex-col gap-4">
+          <InlineAlert tone="success">
+            You are now a platform administrator. Sign in to open the admin dashboard.
+          </InlineAlert>
+          <Button className="w-full" href={ROUTES.LOGIN} autoFocus>
+            Go to sign in
+          </Button>
+        </div>
+      </AuthLayout>
+    );
+  }
+
+  const expires = formatWhen(invite.expiresAt);
+  const emailLocal = invite.email.split('@')[0] ?? 'admin';
+  const fallbackUsername = emailLocal.replace(/[^a-zA-Z0-9_.-]/g, '_').padEnd(3, '_');
+
+  return (
+    <AuthLayout
+      title={invite.accountExists ? 'Accept admin access' : 'Activate your admin account'}
+      subtitle={`${invite.fullName}, you are invited as a platform administrator.${expires ? ` Expires ${expires}.` : ''}`}
+      scene="invitation"
+      invitation={{
+        headline: `${invite.fullName}, you are invited to administer DevOpsMentOr`,
+        rows: [
+          ['Role', 'Platform administrator'],
+          ...(expires ? ([['Expires', expires]] as const) : []),
+        ],
+      }}
+    >
+      {invite.accountExists ? (
+        <form
+          onSubmit={existingForm.handleSubmit(
+            (values) => void submit(fallbackUsername, values.password),
+          )}
+          className="flex flex-col gap-4"
+          noValidate
         >
-          Back to home
-        </Button>
-      </form>
+          <Input label="Email address" type="email" value={invite.email} readOnly />
+          <PasswordInput
+            label="Your current password"
+            autoComplete="current-password"
+            hint={`An account for ${invite.email} already exists. Enter its password to add admin access.`}
+            autoFocus
+            error={existingForm.formState.errors.password?.message}
+            {...existingForm.register('password')}
+          />
+          {errorMessage ? <InlineAlert tone="error">{errorMessage}</InlineAlert> : null}
+          <Button
+            type="submit"
+            className="w-full"
+            isLoading={isPending}
+            statusLabels={{ loading: 'Accepting…' }}
+          >
+            Accept invitation
+          </Button>
+        </form>
+      ) : (
+        <form
+          onSubmit={newForm.handleSubmit((values) => void submit(values.username, values.password))}
+          className="flex flex-col gap-4"
+          noValidate
+        >
+          <Input
+            label="Email address"
+            type="email"
+            value={invite.email}
+            readOnly
+            autoComplete="email"
+          />
+          <Input
+            label="Username"
+            type="text"
+            autoComplete="username"
+            placeholder="johndoe"
+            autoFocus
+            error={newForm.formState.errors.username?.message}
+            {...newForm.register('username')}
+          />
+          <PasswordInput
+            label="Password"
+            autoComplete="new-password"
+            placeholder="Min. 8 characters"
+            error={newForm.formState.errors.password?.message}
+            {...newForm.register('password')}
+          />
+          <PasswordInput
+            label="Confirm password"
+            autoComplete="new-password"
+            placeholder="Re-enter password"
+            error={newForm.formState.errors.confirmPassword?.message}
+            {...newForm.register('confirmPassword')}
+          />
+          {errorMessage ? <InlineAlert tone="error">{errorMessage}</InlineAlert> : null}
+          <Button
+            type="submit"
+            className="w-full"
+            isLoading={isPending}
+            statusLabels={{ loading: 'Activating…' }}
+          >
+            Activate admin account
+          </Button>
+        </form>
+      )}
     </AuthLayout>
   );
 }

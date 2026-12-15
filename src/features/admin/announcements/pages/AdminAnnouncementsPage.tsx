@@ -1,6 +1,9 @@
+import { formatDate, formatDateTime } from '@/shared/utils';
 import '../styles/announcements-admin.css';
 import { useState } from 'react';
 import {
+  Checkbox,
+  Clamp,
   Button,
   type ButtonStatus,
   ConfirmDialog,
@@ -21,6 +24,7 @@ import {
   toast,
   type DataTableColumn,
 } from '@/shared/components';
+import { mutationStatus } from '@/shared/hooks';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { AdminAnnouncementsSkeleton } from './AdminAnnouncementsSkeleton';
 import { useAdminAnnouncements } from '../hooks/useAdminAnnouncements';
@@ -59,13 +63,9 @@ const PRIORITY_OPTIONS = PRIORITIES.map((value) => ({
   label: PRIORITY_LABEL[value],
 }));
 
-function formatDate(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString() : '-';
-}
-
 export function AdminAnnouncementsPage() {
   const [page, setPage] = useState(1);
-  const { query, create, update, publish } = useAdminAnnouncements(page);
+  const { query, create, update, publish, unpublish, remove } = useAdminAnnouncements(page);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [announcementType, setAnnouncementType] = useState<AnnouncementType>('general');
@@ -78,6 +78,9 @@ export function AdminAnnouncementsPage() {
   const [saveStatus, setSaveStatus] = useState<ButtonStatus>('idle');
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pendingPublish, setPendingPublish] = useState<AdminAnnouncementDto | null>(null);
+  const [sendEmail, setSendEmail] = useState(false);
+  const [pendingUnpublish, setPendingUnpublish] = useState<AdminAnnouncementDto | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<AdminAnnouncementDto | null>(null);
 
   const resetForm = () => {
     setTitleError(undefined);
@@ -157,9 +160,31 @@ export function AdminAnnouncementsPage() {
   const confirmPublish = (): Promise<void> => {
     if (!pendingPublish) return Promise.resolve();
     const { announcementId, title: publishTitle } = pendingPublish;
-    return publish.mutateAsync(announcementId).then(() => {
+    return publish.mutateAsync({ announcementId, sendEmail }).then((result) => {
       setPendingPublish(null);
-      toast.success(`"${publishTitle}" published.`);
+      toast.success(
+        result.emailRecipients === null
+          ? `"${publishTitle}" published.`
+          : `"${publishTitle}" published. Emailing ${result.emailRecipients} ${result.emailRecipients === 1 ? 'person' : 'people'}.`,
+      );
+    });
+  };
+
+  const confirmUnpublish = (): Promise<void> => {
+    if (!pendingUnpublish) return Promise.resolve();
+    const { announcementId, title: name } = pendingUnpublish;
+    return unpublish.mutateAsync(announcementId).then(() => {
+      setPendingUnpublish(null);
+      toast.success(`"${name}" is a draft again.`);
+    });
+  };
+
+  const confirmDelete = (): Promise<void> => {
+    if (!pendingDelete) return Promise.resolve();
+    const { announcementId, title: name } = pendingDelete;
+    return remove.mutateAsync(announcementId).then(() => {
+      setPendingDelete(null);
+      toast.success(`"${name}" deleted.`);
     });
   };
 
@@ -171,7 +196,9 @@ export function AdminAnnouncementsPage() {
       render: (a) => (
         <>
           <div className="font-medium text-card-foreground">{a.title}</div>
-          <div className="line-clamp-2 text-xs text-muted">{a.content}</div>
+          <Clamp lines={2} className="text-xs text-muted">
+            {a.content}
+          </Clamp>
         </>
       ),
     },
@@ -202,7 +229,7 @@ export function AdminAnnouncementsPage() {
         <span
           className="announcements-admin-page__item-status"
           data-published={a.isPublished}
-          title={a.isPublished ? `Published ${formatDate(a.publishedAt)}` : undefined}
+          title={a.isPublished ? `Published ${formatDateTime(a.publishedAt)}` : undefined}
         >
           <Icon name={a.isPublished ? 'check-circle' : 'edit'} size={16} />
           {a.isPublished ? 'Published' : 'Draft'}
@@ -231,10 +258,29 @@ export function AdminAnnouncementsPage() {
             <IconButton
               icon="publish"
               label={`Publish ${a.title}`}
-              disabled={publish.isPending}
-              onClick={() => setPendingPublish(a)}
+              status={
+                publish.variables?.announcementId === a.announcementId
+                  ? mutationStatus(publish)
+                  : 'idle'
+              }
+              onClick={() => {
+                setSendEmail(false);
+                setPendingPublish(a);
+              }}
             />
-          ) : null}
+          ) : (
+            <IconButton
+              icon="unpublish"
+              label={`Unpublish ${a.title}`}
+              status={unpublish.variables === a.announcementId ? mutationStatus(unpublish) : 'idle'}
+              onClick={() => setPendingUnpublish(a)}
+            />
+          )}
+          <IconButton
+            icon="delete"
+            label={`Delete ${a.title}`}
+            onClick={() => setPendingDelete(a)}
+          />
         </div>
       ),
     },
@@ -383,14 +429,64 @@ export function AdminAnnouncementsPage() {
         open={pendingPublish !== null}
         tone="warning"
         title="Publish this announcement?"
-        message={pendingPublish ? `"${pendingPublish.title}" will be published.` : ''}
-        consequence="Once published, the announcement is visible to users."
+        message={
+          pendingPublish ? (
+            <div className="grid gap-3">
+              <span>"{pendingPublish.title}" will be published.</span>
+              <Checkbox
+                label="Also email it to everyone who has email notifications on"
+                checked={sendEmail}
+                onChange={(event) => setSendEmail(event.target.checked)}
+              />
+            </div>
+          ) : (
+            ''
+          )
+        }
+        consequence={
+          sendEmail
+            ? 'The announcement becomes visible to users and is emailed once, in the background, to verified accounts that have not turned email off. It is never emailed again if you unpublish and republish.'
+            : 'Once published, the announcement is visible to users.'
+        }
         confirmLabel="Publish announcement"
         statusLabels={{ loading: 'Publishing…', success: 'Published', error: "Couldn't publish" }}
         onCancel={() => setPendingPublish(null)}
         onConfirm={confirmPublish}
         onError={(error) =>
           toast.error(getErrorMessage(error, 'The announcement was not published. Try again.'))
+        }
+      />
+      <ConfirmDialog
+        open={pendingUnpublish !== null}
+        tone="warning"
+        title="Unpublish this announcement?"
+        message={pendingUnpublish ? `"${pendingUnpublish.title}" goes back to a draft.` : ''}
+        consequence="Users stop seeing it right away. You can publish it again later."
+        confirmLabel="Unpublish"
+        statusLabels={{
+          loading: 'Unpublishing…',
+          success: 'Unpublished',
+          error: "Couldn't unpublish",
+        }}
+        onCancel={() => setPendingUnpublish(null)}
+        onConfirm={confirmUnpublish}
+        onError={(error) =>
+          toast.error(getErrorMessage(error, 'The announcement was not unpublished. Try again.'))
+        }
+      />
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        tone="danger"
+        title="Delete this announcement?"
+        message={pendingDelete ? `"${pendingDelete.title}" will be deleted.` : ''}
+        consequence="This cannot be undone. Its read history is deleted with it."
+        confirmLabel="Delete announcement"
+        statusLabels={{ loading: 'Deleting…', success: 'Deleted', error: "Couldn't delete" }}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmDelete}
+        onError={(error) =>
+          toast.error(getErrorMessage(error, 'The announcement was not deleted. Try again.'))
         }
       />
     </NotionPage>

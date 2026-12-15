@@ -112,8 +112,8 @@
 }
 
 .tab-row__item:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* Selected: full-contrast text, no fill. The sliding indicator is the underline; the icon is the

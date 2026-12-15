@@ -207,6 +207,20 @@ export const bucketSortSchema = z
       .max(CARD_MAX, { error: `Use ${CARD_MAX} cards or fewer.` }),
   })
   .superRefine((value, ctx) => {
+    // Two buckets with the same name cannot be told apart by the learner.
+    const seenBuckets = new Set<string>();
+    value.buckets.forEach((name, index) => {
+      const key = name.trim().toLowerCase();
+      if (key === '') return;
+      if (seenBuckets.has(key)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['buckets', index],
+          message: 'Another bucket already has this name.',
+        });
+      }
+      seenBuckets.add(key);
+    });
     value.answers.forEach((card, index) => {
       const bucket = card.answerOrder;
       if (bucket === null || bucket < 1 || bucket > value.buckets.length) {

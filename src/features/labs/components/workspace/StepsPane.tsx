@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   LabStepCheckResultDto,
   LabStepsStateDto,
@@ -31,6 +31,10 @@ export interface StepsPaneProps {
   isRevealing: boolean;
   nextItem: { label: string; to: string } | null;
   backTo: string;
+  /** The lab environment is running (the completion panel offers to end it). */
+  environmentRunning: boolean;
+  isEndingEnvironment: boolean;
+  onEndEnvironment: () => void;
   onSelectStep: (stepId: string) => void;
   onCheck: (answer?: string) => void;
   onRetryCheck: () => void;
@@ -100,11 +104,10 @@ function StepChecklistItem({
         : 'not_passing'
       : null;
 
+  // The final step's pass is shown too (with a "Finish lab" action): it is how the learner reaches
+  // the completion summary without a reload, while the environment keeps running.
   const showResult =
-    result !== null &&
-    result.stepId === step.stepId &&
-    !result.labCompleted &&
-    (!result.alreadyPassed || !result.passed);
+    result !== null && result.stepId === step.stepId && (!result.alreadyPassed || !result.passed);
 
   const answerRejected =
     result !== null && result.stepId === step.stepId && !result.passed && !result.alreadyPassed;
@@ -124,7 +127,7 @@ function StepChecklistItem({
       className={cn(
         'rounded-md p-3 [transition:background-color_var(--motion-color)]',
         isPassed ? 'bg-check-success/10' : isSelected ? 'bg-paper' : 'bg-paper/55',
-        isLocked && 'opacity-55',
+        isLocked && 'opacity-75',
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -186,7 +189,7 @@ function StepChecklistItem({
       </div>
 
       {isSelected ? (
-        <div className="motion-fade-in mt-3 flex flex-col gap-4 pl-7">
+        <div className="motion-fade-in mt-3 flex min-w-0 flex-col gap-4 pl-7">
           <StepPanel
             key={step.stepId}
             step={step}
@@ -209,7 +212,8 @@ function StepChecklistItem({
                 variant="secondary"
                 size="sm"
                 onClick={onRetryCheck}
-                isLoading={checkPending}
+                status={checkPending ? 'loading' : 'idle'}
+                statusLabels={{ loading: 'Retrying…' }}
                 loadingLabel="Retrying check…"
               >
                 Try again
@@ -251,6 +255,9 @@ export function StepsPane({
   isRevealing,
   nextItem,
   backTo,
+  environmentRunning,
+  isEndingEnvironment,
+  onEndEnvironment,
   onSelectStep,
   onCheck,
   onRetryCheck,
@@ -261,6 +268,12 @@ export function StepsPane({
 }: StepsPaneProps) {
   const shownStep = state.steps.find((step) => step.stepId === shownStepId) ?? null;
   const completed = state.completedAt !== null && shownStep === null;
+  const completeRef = useRef<HTMLDivElement>(null);
+  // Bring the completion summary into view when the lab is finished (it sits above the step list).
+  useEffect(() => {
+    if (!completed) return;
+    completeRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [completed]);
   const effectiveTotalXp = getEffectiveLabTotalXp(state);
   const passedStepCount = state.steps.filter((step) => step.status === 'passed').length;
   const taskGroups = state.tasks.map((task, index) => ({
@@ -297,12 +310,12 @@ export function StepsPane({
   return (
     <section
       aria-label="Lab scenario and steps"
-      className="flex min-h-0 min-w-0 flex-1 flex-col bg-card"
+      className="lab-guide flex min-h-0 min-w-0 flex-1 flex-col bg-card"
     >
       {/* DataCamp Panel Header: Icon + Label | Total Lab XP | Collapse Button */}
       <header className="flex h-11 shrink-0 items-center justify-between gap-2 bg-paper/70 px-4">
         <div className="flex min-w-0 items-center gap-2">
-          <Icon name="terminal" size={16} className="text-muted" />
+          <Icon name="terminal" size={16} className="shrink-0 text-muted" />
           <h2 className="m-0 truncate text-sm font-semibold text-card-foreground">
             Lab scenario and steps
           </h2>
@@ -325,21 +338,26 @@ export function StepsPane({
       </header>
 
       {/* Scrollable Scenario + Steps Body */}
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 text-card-foreground">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 text-card-foreground max-lg:pb-24">
         {state.scenarioIntro.trim() ? (
           <ScenarioPanel markdown={state.scenarioIntro} defaultOpen />
         ) : null}
 
         {completed && state.completedAt !== null ? (
-          <LabCompletePanel
-            completedAt={state.completedAt}
-            completionBonus={state.completionBonus}
-            totals={state.totals}
-            effectiveTotalXp={effectiveTotalXp}
-            graceExpiresAt={state.activeInstance?.expiresAt ?? null}
-            next={nextItem}
-            backTo={backTo}
-          />
+          <div ref={completeRef} className="scroll-mt-4">
+            <LabCompletePanel
+              completedAt={state.completedAt}
+              completionBonus={state.completionBonus}
+              bonusAwarded={result?.completion?.bonusAwarded ?? null}
+              totals={state.totals}
+              effectiveTotalXp={effectiveTotalXp}
+              graceExpiresAt={environmentRunning ? (state.activeInstance?.expiresAt ?? null) : null}
+              onEndEnvironment={environmentRunning ? onEndEnvironment : undefined}
+              isEndingEnvironment={isEndingEnvironment}
+              next={nextItem}
+              backTo={backTo}
+            />
+          </div>
         ) : null}
 
         {state.steps.length === 0 ? (
@@ -367,7 +385,7 @@ export function StepsPane({
                         <span className="font-mono text-caption font-semibold uppercase tracking-wide text-muted">
                           Task {number}
                         </span>
-                        <h4 className="m-0 text-sm font-semibold text-card-foreground">
+                        <h4 className="m-0 text-sm font-semibold break-words text-card-foreground">
                           {task.title}
                         </h4>
                       </div>

@@ -42,11 +42,27 @@ export const adminAnnouncementService = {
   },
 
   /** OPS-23: publish an announcement. */
-  async publishAnnouncement(announcementId: number): Promise<AdminAnnouncementDto> {
+  async publishAnnouncement(
+    announcementId: number,
+    sendEmail = false,
+  ): Promise<AdminAnnouncementDto & { emailRecipients: number | null }> {
+    const { data } = await apiClient.patch<{
+      data: AdminAnnouncementDto & { emailRecipients: number | null };
+    }>(`/admin/announcements/${announcementId}/publish`, { sendEmail });
+    return unwrap(data);
+  },
+
+  /** Pull a published announcement back to draft. */
+  async unpublishAnnouncement(announcementId: number): Promise<AdminAnnouncementDto> {
     const { data } = await apiClient.patch<{ data: AdminAnnouncementDto }>(
-      `/admin/announcements/${announcementId}/publish`,
+      `/admin/announcements/${announcementId}/unpublish`,
     );
     return unwrap(data);
+  },
+
+  /** Delete an announcement for good. */
+  async deleteAnnouncement(announcementId: number): Promise<void> {
+    await apiClient.delete(`/admin/announcements/${announcementId}`);
   },
 };
 

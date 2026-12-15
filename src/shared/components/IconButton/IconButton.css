@@ -57,7 +57,9 @@
 }
 
 .icon-btn:focus-visible::before {
-  box-shadow: var(--focus-ring);
+  /* Ring on the circle (the visible shape), instant: outline is never transitioned. */
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* Selected (toggle on): ink glyph; the layer opacity steps come from `.state-layer`. */
@@ -77,7 +79,7 @@
 }
 
 .icon-btn--danger:focus-visible::before {
-  box-shadow: var(--focus-ring-danger);
+  outline-color: var(--focus-ring-color-danger);
 }
 
 .icon-btn:disabled {
@@ -90,10 +92,38 @@
   cursor: progress;
 }
 
-.icon-btn__spinner {
-  font-size: 1rem;
+.icon-btn__status {
+  --status-icon-size: 1.25rem;
+  font-size: 1.25rem;
 }
 
-.icon-btn--sm .icon-btn__spinner {
-  font-size: 0.875rem;
+.icon-btn--sm .icon-btn__status {
+  --status-icon-size: 1.125rem;
+  font-size: 1.125rem;
+}
+
+.icon-btn[data-status='success'] {
+  color: var(--accent-success);
+}
+
+.icon-btn[data-status='error'] {
+  color: var(--color-error);
+}
+
+/* Touch: the box grows to a 44px target; a negative margin keeps the layout where it was and the
+   state-layer circle is a fixed size, so nothing changes visually. */
+@media (pointer: coarse) {
+  .icon-btn--sm,
+  .icon-btn--md {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .icon-btn--sm {
+    margin: -0.5rem;
+  }
+
+  .icon-btn--md {
+    margin: -0.25rem;
+  }
 }

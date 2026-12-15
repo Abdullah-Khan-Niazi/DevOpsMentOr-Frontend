@@ -20,7 +20,7 @@ import {
   Textarea,
   type DataTableColumn,
 } from '@/shared/components';
-import { useClientTable } from '@/shared/hooks';
+import { mutationStatus, useClientTable } from '@/shared/hooks';
 import type { AchievementDto } from '@/features/achievements/types';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { AdminAchievementsSkeleton } from './AdminAchievementsSkeleton';
@@ -31,6 +31,8 @@ const TRIGGER_TYPES: Array<{
   value: CreateAchievementPayload['triggerType'];
   label: string;
 }> = [
+  { value: 'lesson_completions', label: 'Lesson completions' },
+  { value: 'quiz_pass_count', label: 'Quizzes passed' },
   { value: 'lab_completions', label: 'Lab completions' },
   { value: 'course_completions', label: 'Course completions' },
   { value: 'streak_days', label: 'Streak days' },
@@ -57,7 +59,7 @@ const emptyDraft: AchievementDraft = {
 
 /** SCR-F7-08: platform-admin achievement catalog management. */
 export function AdminAchievementsPage() {
-  const { query, create, update } = useAdminAchievements();
+  const { query, create, update, toggleActive: activeMutation } = useAdminAchievements();
   const [draft, setDraft] = useState<AchievementDraft | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -82,7 +84,7 @@ export function AdminAchievementsPage() {
       pointsAwarded: String(achievement.pointsAwarded),
       triggerType:
         (achievement.triggerType as CreateAchievementPayload['triggerType']) ?? 'lab_completions',
-      triggerValue: '{}',
+      triggerValue: JSON.stringify(achievement.triggerValue ?? {}),
       isActive: achievement.isActive,
     });
   };
@@ -140,11 +142,14 @@ export function AdminAchievementsPage() {
     const achievement = (query.data ?? []).find((item) => item.achievementId === achievementId);
     if (!achievement) return;
     setRowError(null);
-    update
-      .mutateAsync({ achievementId, payload: { isActive: !achievement.isActive } })
-      .catch((err: unknown) => {
-        setRowError(getErrorMessage(err, `${achievement.name} was not updated. Try again.`));
-      });
+    activeMutation.mutate(
+      { achievementId, isActive: !achievement.isActive },
+      {
+        onError: (err: unknown) => {
+          setRowError(getErrorMessage(err, `${achievement.name} was not updated. Try again.`));
+        },
+      },
+    );
   };
 
   const needle = search.trim().toLowerCase();
@@ -197,8 +202,11 @@ export function AdminAchievementsPage() {
           hideLabel
           label={`Active: ${a.name}`}
           checked={a.isActive}
-          disabled={update.isPending}
-          isLoading={update.isPending && update.variables?.achievementId === a.achievementId}
+          status={
+            activeMutation.variables?.achievementId === a.achievementId
+              ? mutationStatus(activeMutation)
+              : 'idle'
+          }
           onCheckedChange={() => toggleActive(a.achievementId)}
         />
       ),

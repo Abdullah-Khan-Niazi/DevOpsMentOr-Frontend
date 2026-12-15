@@ -11,6 +11,7 @@ import {
   type SelectOptionItem,
 } from '@/shared/components';
 import type { LabImageDto } from '@/features/labs/types/admin';
+import type { LabSurface } from '@/features/labs/types/labSpec';
 import { MarkdownField } from '../fields/MarkdownField';
 import {
   CPU_MAX,
@@ -19,7 +20,9 @@ import {
   LAB_NAME_MAX,
   RAM_MAX,
   RAM_MIN,
+  SLUG_MAX,
   WALKTHROUGH_MAX,
+  slugifyLabName,
   type LabFormValues,
 } from './labForm';
 
@@ -63,15 +66,46 @@ export function LabDetailsTab({
         value={values.labName}
         disabled={disabled}
         error={issues.labName}
-        onChange={(event) => onChange({ ...values, labName: event.target.value })}
+        onChange={(event) => {
+          const labName = event.target.value;
+          // Until the author edits the slug, it follows the name.
+          onChange(
+            values.slugEdited || slug !== null
+              ? { ...values, labName }
+              : { ...values, labName, slug: slugifyLabName(labName) },
+          );
+        }}
       />
-      <Input
-        label="Slug"
-        value={slug ?? 'Created from the name'}
-        readOnly
-        className="font-mono"
-        hint={slug ? 'The slug is fixed once the lab exists.' : undefined}
-      />
+      {slug !== null ? (
+        <Input
+          label="Slug"
+          value={slug}
+          readOnly
+          className="font-mono"
+          hint="The slug is fixed once the lab exists."
+        />
+      ) : (
+        <Input
+          id={`${id}-slug`}
+          label="Slug"
+          value={values.slug}
+          disabled={disabled}
+          maxLength={SLUG_MAX}
+          autoComplete="off"
+          spellCheck={false}
+          className="font-mono"
+          placeholder="suggested from the name"
+          error={issues.slug}
+          hint="Lowercase letters, numbers and hyphens. It is part of the lab URL and cannot change later."
+          onChange={(event) =>
+            onChange({
+              ...values,
+              slug: event.target.value.toLowerCase().replace(/\s+/g, '-'),
+              slugEdited: true,
+            })
+          }
+        />
+      )}
       <Textarea
         id={`${id}-description`}
         label="Description"
@@ -138,6 +172,13 @@ export function LabDetailsTab({
 /* ── Environment ───────────────────────────────────────────────────────── */
 
 export interface LabEnvironmentTabProps extends TabProps {
+  /** Environment view of the lab spec (null = terminal first). Part of the spec, saved with it. */
+  surface: LabSurface | null;
+  /** Message for the spec's `surface` field, when it has a problem. */
+  surfaceIssue?: string;
+  /** False while the spec is still loading. */
+  surfaceEditable: boolean;
+  onSurfaceChange: (surface: LabSurface | null) => void;
   images: LabImageDto[] | undefined;
   imagesLoading: boolean;
   imagesError: unknown;
@@ -151,6 +192,10 @@ export function LabEnvironmentTab({
   issues,
   disabled = false,
   onChange,
+  surface,
+  surfaceIssue,
+  surfaceEditable,
+  onSurfaceChange,
   images,
   imagesLoading,
   imagesError,
@@ -163,9 +208,31 @@ export function LabEnvironmentTab({
   const selected = list.find((image) => String(image.imageId) === values.imageId);
   const options: SelectOptionItem[] = list.map((image) => ({
     value: String(image.imageId),
-    label: image.isActive ? image.name : `${image.name} (inactive)`,
+    label: imageOptionLabel(image),
     disabled: !image.isActive && String(image.imageId) !== values.imageId,
   }));
+
+  // Environment view: the terminal always exists; a web UI can be the first thing a learner
+  // sees when it is served from the image (Jenkins, Grafana). Only the image's ports are offered.
+  const TERMINAL_VIEW = 'terminal';
+  const imagePorts = selected?.exposedPorts ?? [];
+  const surfacePort = surface?.primary === 'service' ? surface.servicePort : undefined;
+  const surfaceOptions: SelectOptionItem[] = [
+    { value: TERMINAL_VIEW, label: 'Terminal' },
+    ...imagePorts.map((port) => ({
+      value: `service:${port.port}`,
+      label: `Web UI (${port.port} ${port.label})`,
+    })),
+    ...(surfacePort !== undefined && !imagePorts.some((port) => port.port === surfacePort)
+      ? [
+          {
+            value: `service:${surfacePort}`,
+            label: `Web UI (${surfacePort}, not on this image)`,
+          },
+        ]
+      : []),
+  ];
+  const surfaceValue = surfacePort !== undefined ? `service:${surfacePort}` : TERMINAL_VIEW;
 
   return (
     <section className="flex min-w-0 flex-col gap-4">
@@ -187,7 +254,6 @@ export function LabEnvironmentTab({
               value={values.imageId}
               disabled={disabled || imagesLoading}
               error={issues.imageId}
-              hint="The toolchain every learner environment of this lab starts from."
               onChange={(event) => onChange({ ...values, imageId: event.target.value })}
             />
           )}
@@ -203,9 +269,13 @@ export function LabEnvironmentTab({
           Sync images
         </Button>
       </div>
+      <p className="-mt-2 text-sm text-muted">
+        The toolchain every learner environment of this lab starts from. Images with a web port can
+        also be worked in the browser.
+      </p>
 
       {selected ? (
-        <dl className="grid grid-cols-1 gap-4 rounded-md bg-(--surface-hover) p-4 sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <ReadOnly label="Toolchain" value={selected.toolchain} mono />
           <ReadOnly label="Learner shell user" value={selected.shellUser} mono />
           <ReadOnly
@@ -254,12 +324,44 @@ export function LabEnvironmentTab({
           onValueChange={(ramMb) => onChange({ ...values, ramMb })}
         />
       </div>
+      <Select
+        id={`${id}-surface`}
+        label="Environment view"
+        options={surfaceOptions}
+        value={surfaceValue}
+        disabled={disabled || !surfaceEditable}
+        error={surfaceIssue}
+        hint={
+          !selected
+            ? 'Choose an image to see which views it offers.'
+            : imagePorts.length > 0
+              ? 'What learners see when the lab opens. Each step can show Terminal, Web UI or both (Tasks & steps, Step view).'
+              : 'The selected image has no web port, so learners work in the terminal.'
+        }
+        onChange={(event) => {
+          const next = event.target.value;
+          onSurfaceChange(
+            next.startsWith('service:')
+              ? { primary: 'service', servicePort: Number(next.slice('service:'.length)) }
+              : null,
+          );
+        }}
+      />
       <p className="text-sm text-muted">
         Leave the sizing empty to use the image default. Allowed: {CPU_MIN} to {CPU_MAX} cores,{' '}
         {RAM_MIN} to {RAM_MAX} MB.
       </p>
     </section>
   );
+}
+
+/** Select label of an image: its name, and the web ports it serves (the Web UI step views need one). */
+function imageOptionLabel(image: LabImageDto): string {
+  const web =
+    image.exposedPorts.length > 0
+      ? `, Web UI on ${image.exposedPorts.map((port) => port.port).join(' and ')}`
+      : '';
+  return `${image.name}${web}${image.isActive ? '' : ' (inactive)'}`;
 }
 
 function ReadOnly({

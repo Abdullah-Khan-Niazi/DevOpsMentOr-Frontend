@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Icon } from '@/shared/components';
+import { Icon, Truncate } from '@/shared/components';
 import { cn } from '@/shared/utils';
 import { getModuleItemRoute } from '../../hooks/useCourseSequence';
 import type { ModuleItemDto } from '../../types';
@@ -36,10 +36,10 @@ export function LessonProgressStrip({
         {module ? (
           <Link
             to={module.to}
-            className="state-layer press-squish -mx-2 inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-sm px-2 py-1 font-medium text-card-foreground"
+            className="state-layer hit-area press-squish -mx-2 inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-sm px-2 py-1 font-medium text-card-foreground"
           >
             <Icon name="module" size={16} className="shrink-0 text-muted-foreground" />
-            <span className="truncate">{module.title}</span>
+            <Truncate>{module.title}</Truncate>
           </Link>
         ) : (
           <span />
@@ -64,7 +64,7 @@ export function LessonProgressStrip({
                 <Link
                   to={to}
                   aria-label={`${item.title}${done ? ', completed' : ''}`}
-                  className="state-layer group -my-2 flex items-center rounded-sm py-2 focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
+                  className="state-layer hit-area group -my-2 flex items-center rounded-sm py-2 focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
                 >
                   <span
                     className={cn(segment, 'group-hover:scale-y-150 group-active:scale-y-100')}

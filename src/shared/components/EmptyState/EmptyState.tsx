@@ -27,7 +27,7 @@ export function EmptyState({ title, message, icon, action, className }: EmptySta
     >
       {icon ? <Icon name={icon} size={28} className="mb-1 text-muted-foreground" /> : null}
       <h3 className="text-base font-semibold text-card-foreground">{title}</h3>
-      {message ? <p className="max-w-md text-sm text-muted">{message}</p> : null}
+      {message ? <p className="measure-narrow text-sm text-muted">{message}</p> : null}
       {action ? <div className="mt-3">{action}</div> : null}
     </div>
   );

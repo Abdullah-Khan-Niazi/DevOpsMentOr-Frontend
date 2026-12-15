@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { IconName } from '@/shared/components/Icon';
 import { useMutation } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import {
   Button,
   Icon,
@@ -16,7 +17,14 @@ import { useVerifyEmail, useResendVerification } from '../../hooks/useVerifyEmai
 import { authService } from '../../services';
 import { OAuthButton, useOAuthBusy } from '../OAuthButton';
 import { OtpInputGroup } from '../OtpInputGroup';
-import { extractInvitationToken } from '../../utils/invitation';
+import { ResendCodeButton } from '../ResendCodeButton';
+import {
+  describeInviteFailure,
+  extractInvitationToken,
+  inviteLandingRoute,
+} from '../../utils/invitation';
+import { enrollmentService } from '@/features/enrollment/services';
+import { ROUTES } from '@/shared/constants';
 import { describeAuthFailure } from '@/shared/utils';
 import type {
   AccountType,
@@ -59,6 +67,15 @@ function usernameIssue(raw: string): string | null {
   return null;
 }
 
+/**
+ * Field-level password message. The rules checklist below the field already spells out each fix
+ * ("Use at least 8 characters"), so the field itself only flags the problem and never repeats it.
+ */
+function passwordFieldIssue(value: string): string | null {
+  if (value === '') return 'Enter a password';
+  return passwordIssues(value).length > 0 ? 'Meet the password rules below' : null;
+}
+
 /** Drops one key from a field-error map (used when the user edits that field). */
 function clearField(errors: Record<string, string>, key: string): Record<string, string> {
   const next = { ...errors };
@@ -70,7 +87,7 @@ export interface StepProps {
   onNext?: () => void;
   onBack?: () => void;
   onDone?: () => void;
-  onVerified?: (data: LoginResponse) => void;
+  onVerified?: (data: LoginResponse, landing?: string) => void;
   password?: string;
   onPasswordChange?: (value: string) => void;
 }
@@ -109,7 +126,7 @@ export function AccountTypeStep({ onNext }: StepProps) {
 
   return (
     <div className="auth-step">
-      <div className="auth-choices" role="radiogroup" aria-label="What brings you here?">
+      <div className="auth-choices stagger" role="radiogroup" aria-label="What brings you here?">
         {ACCOUNT_OPTIONS.map((option) => {
           const selected = option.value === value;
           return (
@@ -154,8 +171,13 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
   const username0 = useOnboardingStore((s) => s.username);
   const fullName0 = useOnboardingStore((s) => s.fullName);
   const flow = useOnboardingStore((s) => s.flow);
+  const accountType0 = useOnboardingStore((s) => s.accountType);
+  const invitationCode0 = useOnboardingStore((s) => s.invitationCode);
   const setCredentials = useOnboardingStore((s) => s.setCredentials);
   const oauthBusy = useOAuthBusy();
+  // Opened from an invitation link: the address is the one the invitation was sent to.
+  const invited = flow === 'email' && accountType0 === 'member' && Boolean(invitationCode0);
+  const emailLocked = invited && Boolean(email0);
   const [username, setUsername] = useState(username0 ?? '');
   const [fullName, setFullName] = useState(fullName0 ?? '');
   const [email, setEmail] = useState(email0 ?? '');
@@ -167,7 +189,7 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
       username: usernameIssue(username),
       fullName: fullNameCheck(fullName),
       email: emailCheck(email.trim()),
-      password: passwordIssues(password)[0] ?? null,
+      password: passwordFieldIssue(password),
       confirm: precise.issue.match(confirm, password),
     };
     const next: Record<string, string> = {};
@@ -183,7 +205,7 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
 
   return (
     <div className="auth-step">
-      {flow === 'email' ? (
+      {flow === 'email' && !invited ? (
         <>
           <div className="auth-stack__group">
             <OAuthButton provider="google" intent="signup" />
@@ -198,6 +220,8 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
         <Input
           label="Username"
           placeholder="johndoe"
+          autoFocus
+          autoComplete="username"
           value={username}
           error={errors.username}
           validate={usernameIssue}
@@ -222,7 +246,10 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
         label="Email address"
         type="email"
         placeholder="you@example.com"
+        autoComplete="email"
         value={email}
+        readOnly={emailLocked}
+        hint={emailLocked ? 'This is the address your invitation was sent to.' : undefined}
         error={errors.email}
         validate={emailCheck}
         onChange={(event: ChangeEvent<HTMLInputElement>) => {
@@ -233,10 +260,10 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
       <div className="grid grid-cols-2 gap-3">
         <PasswordInput
           label="Password"
-          placeholder="At least 8 characters"
+          placeholder="8+ characters"
           value={password}
           error={errors.password}
-          validate={(value) => passwordIssues(value)[0] ?? null}
+          validate={passwordFieldIssue}
           onChange={(event: ChangeEvent<HTMLInputElement>) => {
             onPasswordChange?.(event.target.value);
             setErrors((prev) => clearField(prev, 'password'));
@@ -244,7 +271,7 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
         />
         <PasswordInput
           label="Confirm password"
-          placeholder="Re-enter password"
+          placeholder="Type it again"
           value={confirm}
           error={errors.confirm}
           validate={(value) => precise.issue.match(value, password)}
@@ -266,22 +293,24 @@ export function CredentialsStep({ onNext, password = '', onPasswordChange }: Ste
         Continue
       </Button>
 
-      <div className="flex flex-col items-center gap-1">
-        <p className="text-sm text-muted">Joining as a team or a school?</p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          iconName="arrow-right"
-          iconPosition="right"
-          onClick={() => {
-            useOnboardingStore.getState().setAccountType('organization');
-            useOnboardingStore.getState().setStep('account-type');
-          }}
-        >
-          Choose your path
-        </Button>
-      </div>
+      {invited ? null : (
+        <div className="flex flex-col items-center gap-1">
+          <p className="text-sm text-muted">Joining as a team or a school?</p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            iconName="arrow-right"
+            iconPosition="right"
+            onClick={() => {
+              useOnboardingStore.getState().setAccountType('organization');
+              useOnboardingStore.getState().setStep('account-type');
+            }}
+          >
+            Choose your path
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -426,7 +455,7 @@ export function InvitationStep({ onNext }: StepProps) {
   );
 }
 
-export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: StepProps) {
+export function VerifyEmailStep({ onVerified, password = '', onBack }: StepProps) {
   const email = useOnboardingStore((s) => s.email) ?? '';
   const username = useOnboardingStore((s) => s.username) ?? '';
   const fullName = useOnboardingStore((s) => s.fullName) ?? '';
@@ -439,14 +468,52 @@ export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: 
   const [expiresAt, setExpiresAt] = useState<number>(() => Date.now() + OTP_TTL_SECONDS * 1000);
   const [remaining, setRemaining] = useState(OTP_TTL_SECONDS);
   const started = useRef(false);
+  const navigate = useNavigate();
+  const lastPayload = useRef<SignupCredentials | null>(null);
+  const landingRef = useRef<string | null>(null);
+  // Invitation sign-ups are verified by the invitation itself: the server creates the account,
+  // accepts the invitation and sends no code, so the 6-digit step never applies.
+  const invitedSignup = accountType === 'member' && Boolean(invitationCode);
+  const [invitedError, setInvitedError] = useState<{
+    title: string;
+    message: string;
+    accountExists: boolean;
+    retryable: boolean;
+  } | null>(null);
+  const [signedUpNotSignedIn, setSignedUpNotSignedIn] = useState(false);
 
   const verify = useVerifyEmail();
   const resend = useResendVerification();
 
+  // Sign-up for an invited member first learns what the invitation is for (before the invitation
+  // is consumed), so the new account can land on the right workspace.
+  const runSignup = (payload: SignupCredentials) => {
+    if (payload.accountType !== 'member') {
+      signup.mutate(payload);
+      return;
+    }
+    void enrollmentService
+      .preview(payload.invitationCode ?? '')
+      .then((invite) => {
+        landingRef.current = inviteLandingRoute(invite.kind);
+      })
+      .catch(() => undefined)
+      .finally(() => signup.mutate(payload));
+  };
+
   const signup = useMutation<MessageResponse, ApiError, SignupCredentials>({
     mutationFn: (credentials) => authService.signup(credentials),
-    onSuccess: () => {
+    onSuccess: async () => {
       setInfo(null);
+      if (invitedSignup) {
+        try {
+          const session = await authService.login({ email: email.trim(), password });
+          onVerified?.(session, landingRef.current ?? undefined);
+        } catch {
+          setSignedUpNotSignedIn(true);
+        }
+        return;
+      }
       setExpiresAt(Date.now() + OTP_TTL_SECONDS * 1000);
       setRemaining(OTP_TTL_SECONDS);
     },
@@ -454,6 +521,26 @@ export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: 
       // Do NOT auto-resend: the error could be 409 (email taken), meaning
       // the user should go back and correct their details instead of receiving
       // OTP codes for an unregistered address.
+      if (invitedSignup) {
+        const accountExists = /ACCOUNT_EXISTS/.test(err.message);
+        const usernameTaken = /username already exists/i.test(err.message);
+        const failure = describeInviteFailure(err);
+        setInvitedError({
+          title: accountExists
+            ? 'You already have an account'
+            : usernameTaken
+              ? 'That username is taken'
+              : failure.title,
+          message: accountExists
+            ? `An account with ${email} already exists. Sign in with it and the invitation is accepted there.`
+            : usernameTaken
+              ? 'Go back and pick another username. Your invitation is still valid.'
+              : failure.message,
+          accountExists,
+          retryable: failure.retryable,
+        });
+        return;
+      }
       setInfo(describeAuthFailure(err, 'create your account'));
     },
   });
@@ -529,7 +616,8 @@ export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: 
       };
     }
 
-    signup.mutate(payload);
+    lastPayload.current = payload;
+    runSignup(payload);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -582,6 +670,79 @@ export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: 
   const isExpired = remaining === 0;
   const showTimer = remaining > 0;
 
+  if (invitedSignup) {
+    const acceptUrl = `${ROUTES.ENROLL_ACCEPT}?token=${encodeURIComponent(invitationCode ?? '')}`;
+    return (
+      <div className="flex flex-col gap-4">
+        {invitedError ? (
+          <>
+            <InlineAlert tone="error" title={invitedError.title}>
+              {invitedError.message}
+            </InlineAlert>
+            {invitedError.accountExists ? (
+              <Button
+                type="button"
+                className="w-full"
+                autoFocus
+                onClick={() =>
+                  void navigate(`${ROUTES.LOGIN}?redirect=${encodeURIComponent(acceptUrl)}`)
+                }
+              >
+                Sign in to accept
+              </Button>
+            ) : (
+              <>
+                {invitedError.retryable ? (
+                  <Button
+                    type="button"
+                    className="w-full"
+                    autoFocus
+                    onClick={() => {
+                      setInvitedError(null);
+                      runSignup(lastPayload.current as SignupCredentials);
+                    }}
+                  >
+                    Try again
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant={invitedError.retryable ? 'secondary' : 'primary'}
+                  className="w-full"
+                  autoFocus={!invitedError.retryable}
+                  onClick={() => onBack?.()}
+                >
+                  Back to my details
+                </Button>
+              </>
+            )}
+          </>
+        ) : signedUpNotSignedIn ? (
+          <>
+            <InlineAlert tone="success" title="Your account is ready">
+              The invitation is accepted. Sign in with your new password to open your workspace.
+            </InlineAlert>
+            <Button
+              type="button"
+              className="w-full"
+              autoFocus
+              onClick={() => {
+                useOnboardingStore.getState().reset();
+                void navigate(ROUTES.LOGIN, { replace: true });
+              }}
+            >
+              Go to sign in
+            </Button>
+          </>
+        ) : (
+          <p className="auth-status" role="status" aria-live="polite">
+            Creating your account and accepting your invitation…
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       {signup.isPending ? <p className="auth-status">Creating your account…</p> : null}
@@ -595,7 +756,8 @@ export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: 
         value={code}
         onChange={setCode}
         autoFocus
-        disabled={verify.isPending || isExpired}
+        busy={verify.isPending}
+        disabled={isExpired}
       />
       {showTimer ? (
         <p className="auth-otp-timer" role="status">
@@ -610,21 +772,32 @@ export function VerifyEmailStep({ onVerified, password = '', onBack: _onBack }: 
       <Button
         type="button"
         className="w-full"
-        status={verify.isPending ? 'loading' : 'idle'}
-        statusLabels={{ loading: 'Verifying your email…' }}
+        status={
+          verify.isPending
+            ? 'loading'
+            : verify.isError
+              ? 'error'
+              : verify.isSuccess
+                ? 'success'
+                : 'idle'
+        }
+        statusLabels={{
+          loading: 'Verifying your email…',
+          success: 'Email verified',
+          error: "Couldn't verify",
+        }}
         disabled={code.length < 6 || isExpired}
         onClick={submitCode}
       >
         Verify email
       </Button>
-      <button
-        type="button"
-        className="auth-link auth-link--end"
-        onClick={resendCode}
-        disabled={cooldown > 0 || resend.isPending}
-      >
-        {cooldown > 0 ? `Code sent. Resend in ${cooldown}s` : 'Resend code'}
-      </button>
+      <ResendCodeButton
+        className="auth-link--end"
+        onResend={resendCode}
+        pending={resend.isPending}
+        succeeded={resend.isSuccess}
+        cooldown={cooldown}
+      />
     </div>
   );
 }

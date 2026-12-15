@@ -1,7 +1,9 @@
 import { apiClient } from '@/shared/services';
 import type {
+  EmailTemplateDraft,
   EmailTemplateDto,
   EmailTemplatePreviewDto,
+  EmailTemplateTestSendDto,
   UpdateEmailTemplatePayload,
 } from '../types';
 
@@ -30,9 +32,21 @@ export const adminEmailTemplateService = {
   },
 
   /** OPS-37: render a preview with placeholder substitution. */
-  async previewTemplate(templateId: number): Promise<EmailTemplatePreviewDto> {
+  async previewTemplate(
+    templateId: number,
+    draft: EmailTemplateDraft = {},
+  ): Promise<EmailTemplatePreviewDto> {
     const { data } = await apiClient.post<{ data: EmailTemplatePreviewDto }>(
       `/admin/email-templates/${templateId}/preview`,
+      draft,
+    );
+    return unwrap(data);
+  },
+
+  /** Sends the rendered sample to the signed-in admin's own address. */
+  async testSend(templateId: number): Promise<EmailTemplateTestSendDto> {
+    const { data } = await apiClient.post<{ data: EmailTemplateTestSendDto }>(
+      `/admin/email-templates/${templateId}/test`,
     );
     return unwrap(data);
   },

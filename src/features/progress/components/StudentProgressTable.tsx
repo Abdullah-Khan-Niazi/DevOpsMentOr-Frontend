@@ -5,9 +5,12 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  MiddleEllipsis,
   Skeleton,
+  Truncate,
   type DataTableColumn,
 } from '@/shared/components';
+import { formatDate as formatSharedDate } from '@/shared/utils';
 
 export interface SortKey {
   column: 'fullName' | 'progressPercentage' | 'labsCompleted' | 'lastActiveAt' | 'status';
@@ -25,16 +28,27 @@ interface StudentProgressTableProps {
 }
 
 function formatDate(value: string | null): string {
-  if (!value) return 'Never';
-  return new Date(value).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+  return formatSharedDate(value, 'Never');
 }
 
-function studentStatus(student: Pick<StudentProgressDto, 'progressPercentage'>): string {
-  return student.progressPercentage >= 100 ? 'Completed' : 'In progress';
+type StudentStatusFields = Pick<
+  StudentProgressDto,
+  'progressPercentage' | 'completedLessonCount' | 'totalLessons'
+>;
+
+export type StudentStatus = 'Completed' | 'In progress' | 'Not started';
+
+/** One rule for list, sort and detail: no lessons or no progress is "Not started", never "In progress". */
+export function studentStatus(student: StudentStatusFields): StudentStatus {
+  if (student.totalLessons > 0 && student.progressPercentage >= 100) return 'Completed';
+  if (student.progressPercentage > 0 || student.completedLessonCount > 0) return 'In progress';
+  return 'Not started';
+}
+
+/** Sort order for the status column: Not started, In progress, Completed. */
+export function studentStatusRank(student: StudentStatusFields): number {
+  const status = studentStatus(student);
+  return status === 'Completed' ? 2 : status === 'In progress' ? 1 : 0;
 }
 
 /** Row bones for the progress grid (same columns, no card). */
@@ -88,12 +102,15 @@ export function StudentProgressTable({
       id: 'fullName',
       header: 'Student',
       sortable: true,
+      truncate: true,
       render: (student) => (
         <>
-          <div className="font-medium text-card-foreground">
+          <Truncate as="div" className="font-medium text-card-foreground">
             {student.fullName ?? 'Unnamed student'}
+          </Truncate>
+          <div className="text-xs text-muted">
+            <MiddleEllipsis text={student.email} />
           </div>
-          <div className="text-xs text-muted">{student.email}</div>
         </>
       ),
     },
@@ -110,7 +127,7 @@ export function StudentProgressTable({
               size="sm"
             />
           </div>
-          <span className="shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
+          <span className="tnum shrink-0 text-xs font-semibold text-muted-foreground">
             {student.progressPercentage}%
           </span>
         </div>
@@ -122,7 +139,7 @@ export function StudentProgressTable({
       sortable: true,
       hideBelow: 'md',
       nowrap: true,
-      className: 'tabular-nums',
+      className: 'tnum',
       render: (student) => (
         <>
           <span className="font-medium text-ink">{student.labsCompleted}</span>{' '}
@@ -137,6 +154,7 @@ export function StudentProgressTable({
       hideBelow: 'lg',
       nowrap: true,
       muted: true,
+      className: 'tnum',
       render: (student) => formatDate(student.lastActiveAt),
     },
     {
@@ -148,10 +166,13 @@ export function StudentProgressTable({
       render: (student) => (
         <span
           className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-            student.progressPercentage >= 100 ? 'text-success' : 'text-muted'
+            studentStatus(student) === 'Completed' ? 'text-success' : 'text-muted'
           }`}
         >
-          <Icon name={student.progressPercentage >= 100 ? 'check-circle' : 'pending'} size={16} />
+          <Icon
+            name={studentStatus(student) === 'Completed' ? 'check-circle' : 'pending'}
+            size={16}
+          />
           {studentStatus(student)}
         </span>
       ),

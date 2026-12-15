@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   Button,
   EmptyState,
@@ -13,7 +13,7 @@ import {
 import { ROUTES } from '@/shared/constants';
 import { ERROR_CODES } from '@/shared/constants/errorCodes';
 import { getStatusCode, hasCode, isApiError } from '@/shared/services';
-import { safeHttpUrl, safeLinkUrl } from '@/shared/utils';
+import { cn, safeHttpUrl, safeLinkUrl } from '@/shared/utils';
 import { usePermission } from '@/shared/hooks';
 import {
   useCompleteLesson,
@@ -22,6 +22,7 @@ import {
 } from '@/features/progress/hooks';
 import type { CourseAccessReason } from '@/features/curriculum/types';
 import { useCourseSequence, useLearnLesson } from '../hooks';
+import { getModuleItemRoute } from '../hooks/useCourseSequence';
 import { AccessDeniedState } from '../components/learn/AccessDeniedState';
 import { CourseCompleteOverlay } from '../components/learn/CourseCompleteOverlay';
 import { LessonPager } from '../components/learn/LessonPager';
@@ -250,22 +251,62 @@ function LessonView({ lessonId }: LessonViewProps) {
         }
       />
 
-      <LessonProgressStrip
-        items={sequence.moduleItems}
-        currentIndex={sequence.currentItemIndex}
-        completedIds={completedIds}
-        module={
-          sequence.currentModule
-            ? {
-                title: sequence.currentModule.title,
-                to: ROUTES.LEARN_MODULE.replace(':moduleId', String(lesson.moduleId)),
-              }
-            : null
-        }
-        tags={lesson.tags.map((tag) => tag.tagName)}
-      />
+      {sequence.ready ? (
+        <LessonProgressStrip
+          items={sequence.moduleItems}
+          currentIndex={sequence.currentItemIndex}
+          completedIds={completedIds}
+          module={
+            sequence.currentModule
+              ? {
+                  title: sequence.currentModule.title,
+                  to: ROUTES.LEARN_MODULE.replace(':moduleId', String(lesson.moduleId)),
+                }
+              : null
+          }
+          tags={lesson.tags.map((tag) => tag.tagName)}
+        />
+      ) : (
+        // Reserves the strip's height (46px / 67px when it wraps on phones): the lesson must not jump when it arrives.
+        <div className="h-[2.875rem] max-sm:h-[4.1875rem]" aria-hidden="true" />
+      )}
 
-      {body}
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_16rem]">
+        <div className="min-w-0">{body}</div>
+        {sequence.moduleItems.length > 1 ? (
+          <aside
+            aria-label="In this module"
+            className="hidden self-start xl:sticky xl:top-6 xl:block"
+          >
+            <h2 className="mb-2 text-sm font-semibold text-card-foreground">In this module</h2>
+            <ol className="m-0 flex list-none flex-col gap-0.5 p-0">
+              {sequence.moduleItems.map((item) => {
+                const current = item.itemId === lesson.lessonId;
+                const done = completedIds.has(item.itemId);
+                return (
+                  <li key={item.itemId}>
+                    <Link
+                      to={getModuleItemRoute(item) ?? '#'}
+                      aria-current={current ? 'page' : undefined}
+                      className={cn(
+                        'state-layer -mx-2 flex items-start gap-2 rounded-sm px-2 py-1.5 text-sm',
+                        current ? 'is-selected font-semibold text-card-foreground' : 'text-muted',
+                      )}
+                    >
+                      <Icon
+                        name={done ? 'check-circle' : 'pending'}
+                        size={16}
+                        className={cn('mt-0.5 shrink-0', done && 'text-success')}
+                      />
+                      <span className="min-w-0">{item.title}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ol>
+          </aside>
+        ) : null}
+      </div>
 
       {canWriteProgress ? (
         <div className="flex flex-col gap-3">
