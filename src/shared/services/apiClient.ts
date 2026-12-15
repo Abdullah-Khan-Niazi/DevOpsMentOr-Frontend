@@ -41,6 +41,7 @@ const COOKIE_AUTH_PATHS = [
   '/auth/admin/login',
   '/auth/verify-email',
   '/auth/oauth/complete',
+  '/auth/oauth/session',
   '/auth/csrf',
   '/auth/refresh',
   '/auth/logout',

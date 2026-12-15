@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import axios from 'axios';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, InlineAlert } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
@@ -7,7 +8,7 @@ import { authService } from '../services';
 import { AuthLayout } from '../components/AuthLayout';
 import { useAuthStore } from '../stores/authStore';
 import { useOnboardingStore } from '../stores/onboardingStore';
-import { refreshAuthSession } from '../utils/refreshAuthSession';
+import { takeOAuthVerifier } from '../utils/oauthChallenge';
 import { getDefaultRouteForUser } from '../utils/rbac';
 import type { OAuthErrorCode } from '../types';
 import '../styles/auth.css';
@@ -64,24 +65,29 @@ export default function AuthCompletePage() {
     };
 
     if (status === 'success') {
-      refreshAuthSession()
-        .then((ok) => {
-          if (!ok) {
-            fail({
-              title: "We couldn't start your session",
-              body: 'The provider accepted you but the session did not open. Try signing in again.',
-            });
-            return;
-          }
-          const user = useAuthStore.getState().user;
-          void navigate(redirect ?? getDefaultRouteForUser(user), { replace: true });
+      // The ticket only works together with the secret this tab kept before leaving for the provider.
+      const verifier = takeOAuthVerifier();
+      if (!ticket || !verifier) {
+        fail(ERROR_COPY.state_mismatch);
+        return;
+      }
+      authService
+        .oauthSession({ ticket, verifier })
+        .then((session) => {
+          useAuthStore.getState().setSession(session);
+          void navigate(redirect ?? getDefaultRouteForUser(session.data.user), { replace: true });
         })
-        .catch(() =>
-          fail({
-            title: "We couldn't start your session",
-            body: 'Check your connection and try again.',
-          }),
-        );
+        .catch((error: unknown) => {
+          const rejected = axios.isAxiosError(error) && error.response !== undefined;
+          fail(
+            rejected
+              ? ERROR_COPY.state_mismatch
+              : {
+                  title: "We couldn't start your session",
+                  body: 'Check your connection and try again.',
+                },
+          );
+        });
       return;
     }
 

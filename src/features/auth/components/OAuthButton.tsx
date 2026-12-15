@@ -1,9 +1,10 @@
-import { useEffect, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { Button } from '@/shared/components/Button';
 import { GoogleIcon, GitHubIcon } from '@/shared/components/Icon/BrandIcons';
 import { ENV } from '@/shared/constants/env';
 import { safeRedirectPath } from '@/shared/utils';
 import type { OAuthIntent, OAuthProvider } from '../types';
+import { getOAuthChallenge } from '../utils/oauthChallenge';
 
 const providerConfig: Record<OAuthProvider, { label: string; icon: ReactNode }> = {
   google: { label: 'Google', icon: <GoogleIcon width={18} height={18} /> },
@@ -37,9 +38,10 @@ export function useOAuthBusy(): OAuthProvider | null {
 export function oauthStartUrl(
   provider: OAuthProvider,
   intent: OAuthIntent,
-  redirect?: string | null,
+  redirect: string | null | undefined,
+  challenge: string,
 ): string {
-  const params = new URLSearchParams({ intent });
+  const params = new URLSearchParams({ intent, challenge });
   const safe = safeRedirectPath(redirect ?? null);
   if (safe) params.set('redirect', safe);
   return `${ENV.API_BASE_URL}/auth/oauth/${provider}/start?${params.toString()}`;
@@ -68,8 +70,20 @@ export function OAuthButton({ provider, intent = 'login', redirect, className }:
     redirect ?? new URLSearchParams(window.location.search).get('redirect') ?? undefined;
   const mine = busy === provider;
 
+  // The tab commits to a secret before leaving; the link stays inert until that is ready (a few ms).
+  const [challenge, setChallenge] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void getOAuthChallenge().then((value) => {
+      if (!cancelled) setChallenge(value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const onClick = (event: MouseEvent<HTMLElement>) => {
-    if (busy) {
+    if (busy || !challenge) {
       event.preventDefault();
       return;
     }
@@ -78,13 +92,13 @@ export function OAuthButton({ provider, intent = 'login', redirect, className }:
 
   return (
     <Button
-      href={oauthStartUrl(provider, intent, target)}
+      href={challenge ? oauthStartUrl(provider, intent, target, challenge) : undefined}
       variant="secondary"
       icon={config.icon}
       status={mine ? 'loading' : 'idle'}
       statusLabels={{ loading: `Opening ${config.label}…` }}
       aria-busy={mine || undefined}
-      aria-disabled={busy ? true : undefined}
+      aria-disabled={busy || !challenge ? true : undefined}
       onClick={onClick}
       className={`w-full justify-center ${className ?? ''}`}
     >
