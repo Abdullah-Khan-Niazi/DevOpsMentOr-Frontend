@@ -326,7 +326,9 @@ export function AiMentorDrawer({
                     <MentorOrb state="rest" size="sm" />
                   </span>
                   <div className="ai-mentor-modal__msg--assistant">
-                    <Markdown variant="compact">{message.content}</Markdown>
+                    <Markdown variant="compact" restricted>
+                      {message.content}
+                    </Markdown>
                   </div>
                 </div>
               ),
@@ -342,7 +344,9 @@ export function AiMentorDrawer({
                 </span>
                 <div className="ai-mentor-modal__msg--assistant">
                   {pendingText.length > 0 ? (
-                    <Markdown variant="compact">{pendingText}</Markdown>
+                    <Markdown variant="compact" restricted>
+                      {pendingText}
+                    </Markdown>
                   ) : (
                     <span className="flex items-center gap-2 text-sm text-muted">
                       <span className="ai-mentor-typing" aria-hidden="true">
@@ -401,7 +405,7 @@ export function AiMentorDrawer({
                       Too many questions. Ready in {secondsLeft}s.
                     </span>
                   ) : (
-                    'Enter to send, Shift+Enter for newline'
+                    'The mentor can be wrong, check it against the lesson. Enter to send, Shift+Enter for newline.'
                   )}
                 </span>
                 <span key={streaming ? 'stop' : 'send'} className="motion-fade-in inline-flex">

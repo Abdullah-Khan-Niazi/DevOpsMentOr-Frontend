@@ -77,6 +77,12 @@ export const authService = {
     return 'data' in data ? data.data : data;
   },
 
+  /** Redeems the provider callback ticket with this tab's verifier; same session shape as a login. */
+  async oauthSession(payload: { ticket: string; verifier: string }): Promise<SessionLoginResponse> {
+    const { data } = await apiClient.post<SessionLoginResponse>('/auth/oauth/session', payload);
+    return data;
+  },
+
   async oauthComplete(credentials: OAuthCompleteCredentials): Promise<SessionLoginResponse> {
     const { data } = await apiClient.post<SessionLoginResponse>(
       '/auth/oauth/complete',

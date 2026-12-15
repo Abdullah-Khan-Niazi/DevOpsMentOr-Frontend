@@ -311,7 +311,15 @@ export function WorkspaceSwitcher({
     createOrgForm.reset();
     setSlugTouched(false);
     setIsCreateOrgOpen(false);
-    toast.success('Organization created successfully.');
+    if (identityReady) {
+      toast.success('Organization created successfully.');
+    } else {
+      // The organization exists, but the session could not be renewed to include the new role. Say so
+      // instead of opening a workspace page that would answer "access denied".
+      toast.warning(
+        'Organization created. Sign in again to open it, your session could not be renewed.',
+      );
+    }
     onAfterSwitch?.();
     navigate(identityReady ? ROUTES.ORG_DASHBOARD : ROUTES.DASHBOARD);
   };
