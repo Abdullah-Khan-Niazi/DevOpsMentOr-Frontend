@@ -164,6 +164,17 @@ html.lenis body {
   stroke-width: 9;
   opacity: 0.9;
 }
+.abt-ribbon .abt-ribbon__strand,
+.abt-ribbon .abt-ribbon__strand-glow {
+  fill: var(--rib);
+  stroke: none;
+}
+.abt-ribbon .abt-ribbon__strand-glow {
+  opacity: 0.55;
+}
+.abt-ribbon .abt-ribbon__strand {
+  opacity: 0.95;
+}
 .abt-ribbon__whip {
   stroke: var(--rib);
   stroke-width: 3;
@@ -228,9 +239,10 @@ html.lenis body {
   object-fit: cover;
   user-select: none;
   filter: blur(calc(var(--blur) * 1px)) grayscale(var(--gray)) brightness(var(--bright));
-  /* Vignette: the photo melts into the stage, no hard edges. Mask colour is irrelevant, only alpha. */
-  mask-image: radial-gradient(ellipse 50% 50% at 50% 46%, var(--ink) 38%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 46%, var(--ink) 38%, transparent 100%);
+  /* Transparent cutouts: full opacity, only a short fade at the foot (it already fades in the file,
+     this keeps the edge clean if the image is cropped by object-fit). Mask colour is irrelevant, only alpha. */
+  mask-image: linear-gradient(to bottom, var(--ink) 94%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, var(--ink) 94%, transparent);
 }
 .is-final .abt-m__img {
   transition: filter var(--duration-slow) var(--ease-apple-out);
@@ -240,6 +252,22 @@ html.lenis body {
 }
 .is-final .abt-m[data-dim] .abt-m__img {
   filter: grayscale(1) brightness(0.32);
+}
+
+/* Wide screens: every hero stands on the bottom edge of the stage and bleeds off it, as if stepping up
+   out of the screen (the cutouts carry a short fade at their foot that sits below the edge). Scaling
+   keeps that foot on the edge. `--k` makes a member's frame a little larger or smaller. */
+@media (min-width: 48rem) {
+  .abt-m {
+    --w: calc(min(60vw, 98dvh) * var(--k, 1));
+    top: auto;
+    bottom: calc(var(--w) * -0.07);
+    transform-origin: 50% 100%;
+  }
+  .abt-m__img {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
 }
 
 /* Lineup labels: real-size text under each portrait, fading in with the lineup */
@@ -494,8 +522,8 @@ html.lenis body {
   max-width: 28rem;
   aspect-ratio: 1;
   object-fit: cover;
-  mask-image: radial-gradient(ellipse 60% 62% at 50% 46%, var(--ink) 40%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 60% 62% at 50% 46%, var(--ink) 40%, transparent 100%);
+  mask-image: linear-gradient(to bottom, var(--ink) 94%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, var(--ink) 94%, transparent);
 }
 .abt-stack__bio {
   margin: var(--space-3) 0 0;

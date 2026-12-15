@@ -45,6 +45,7 @@ function photoFor(slug: string): string | undefined {
 function sceneStyle(i: number): CSSProperties {
   return {
     '--i': i,
+    '--k': LAYOUT[i].size,
     '--rib': `var(--about-ribbon-${(i % 3) + 1})`,
   } as CSSProperties;
 }
@@ -111,7 +112,27 @@ interface CastApi {
   goTo: (scene: number) => void;
 }
 
-const sideOf = (j: number) => (j % 2 === 0 ? 1 : -1);
+/**
+ * Where each person stands, chosen from their pose. Abdullah's body faces right, so he stands on the
+ * left, enters from the left and his name goes on the right, next to the picture and never over it.
+ * Ahmed (facing the camera) stands on the left too and rises from the bottom edge; Raza turns towards
+ * the middle, so he stands on the right with his name on the left. `x` is the hero position and `from`
+ * the foreground start (both in vw), `rise` how far below the screen the hero starts (percent of stage
+ * height), `ghost` the side the hero recedes to once the next one arrives, and `size` a width factor.
+ */
+interface CastLayout {
+  x: number;
+  from: number;
+  rise: number;
+  ghost: 1 | -1;
+  name: 'left' | 'right';
+  size: number;
+}
+const LAYOUT: CastLayout[] = [
+  { x: -22, from: -50, rise: 16, ghost: 1, name: 'right', size: 1 },
+  { x: -20, from: -50, rise: 22, ghost: -1, name: 'right', size: 1 },
+  { x: 22, from: 50, rise: 16, ghost: 1, name: 'left', size: 1 },
+];
 const vw = (n: number) => `${n}vw`;
 
 /**
@@ -122,16 +143,19 @@ const vw = (n: number) => `${n}vw`;
 interface Geo {
   mobile: boolean;
   y: (pct: number) => string;
+  /** Stage height in pixels. */
+  h: number;
+  /** Width in pixels of member j's frame on wide screens (mirrors `--w` in the CSS). */
+  box: (j: number) => number;
 }
-const lift = (g: Geo, pct: number): Pose => (g.mobile ? { y: g.y(pct) } : {});
 
 /** Where member j sits when it is the hero (age 0), the previous hero (1) or older (2+). */
 function poseFor(j: number, age: number, g: Geo): Pose {
-  const side = sideOf(j);
+  const place = LAYOUT[j];
   if (age <= 0) {
     return {
-      x: vw(g.mobile ? 0 : side * 20),
-      ...lift(g, -14),
+      x: vw(g.mobile ? 0 : place.x),
+      y: g.mobile ? g.y(-14) : 0,
       scale: 1,
       '--blur': 0,
       '--gray': 0,
@@ -141,8 +165,8 @@ function poseFor(j: number, age: number, g: Geo): Pose {
   }
   const prev = age === 1;
   return {
-    x: vw(g.mobile ? side * (34 + (age - 1) * 6) : side * (30 + (age - 1) * 8)),
-    ...lift(g, -22),
+    x: vw(g.mobile ? place.ghost * (34 + (age - 1) * 6) : place.ghost * (30 + (age - 1) * 8)),
+    y: g.mobile ? g.y(-22) : 0,
     scale: g.mobile ? (prev ? 0.5 : 0.42) : prev ? 0.62 : 0.5,
     '--blur': prev ? 4 : 6,
     '--gray': 1,
@@ -159,10 +183,12 @@ const withoutOpacity = (pose: Pose): Pose => {
 
 /** The foreground entry pose: huge, motion-blurred, partly off-screen on its entry side. */
 function entryPoseFor(j: number, g: Geo): Pose {
+  const place = LAYOUT[j];
   return {
-    x: vw(sideOf(j) * (g.mobile ? 60 : 48)),
-    ...lift(g, -14),
-    scale: g.mobile ? 1.5 : 1.7,
+    x: vw(g.mobile ? Math.sign(place.from) * 60 : place.from),
+    // Wide screens: the hero climbs up from below the screen edge, as if stepping out of it.
+    y: g.mobile ? g.y(-14) : g.y(place.rise),
+    scale: g.mobile ? 1.5 : 1.45,
     '--blur': 22,
     '--gray': 0,
     '--bright': 1,
@@ -170,10 +196,27 @@ function entryPoseFor(j: number, g: Geo): Pose {
 }
 
 function lineupPoseFor(j: number, g: Geo): Pose {
+  if (g.mobile) {
+    return {
+      x: vw((j - (COUNT - 1) / 2) * 30),
+      y: 0,
+      scale: 0.38,
+      '--blur': 0,
+      '--gray': 1,
+      '--bright': 0.85,
+      opacity: 0.95,
+    };
+  }
+  // Wide screens: the row floats at the middle of the stage, every frame the same size as it always
+  // was (the hero frames are bigger and stand on the bottom edge, so scale and lift are worked out
+  // from the frame width: the frame's foot sits 7% below the stage and scaling keeps that foot fixed).
+  const frame = g.box(j);
+  const base = 0.58 * Math.min(0.46 * window.innerWidth, 0.8 * g.h);
   return {
-    x: vw((j - (COUNT - 1) / 2) * (g.mobile ? 30 : 32)),
-    ...lift(g, 0),
-    scale: g.mobile ? 0.38 : 0.58,
+    x: vw((j - (COUNT - 1) / 2) * 32),
+    // Feet level for everyone; a larger frame (Abdullah's shirt-only crop) grows upwards so heads match.
+    y: `${-g.h / 2 + base / 2 - 0.07 * frame}px`,
+    scale: (base * LAYOUT[j].size) / frame,
     '--blur': 0,
     '--gray': 1,
     '--bright': 0.85,
@@ -187,27 +230,67 @@ function lineupPoseFor(j: number, g: Geo): Pose {
  * while it holds and fade when the next hero arrives; the white whip is drawn on and then drifts.
  * Paths are in a 1600x900 box (stretched to the stage).
  */
-type RibbonKind = 'soft' | 'whip';
+type RibbonKind = 'soft' | 'whip' | 'strand';
+
+/**
+ * A tapered strand: a wavy centre line swept from (x0, y0) to (x1, y1), thick in the middle and
+ * pointed at both ends, returned as one closed outline. Used for the red ribbon, which in the
+ * reference is a crisp thin line (not a soft swoosh) that crosses the frame at a diagonal.
+ */
+function strandOutline(
+  [x0, y0, x1, y1]: [number, number, number, number],
+  amplitude: number,
+  waves: number,
+  phase: number,
+  maxWidth: number,
+): string {
+  const steps = 72;
+  const centre = (t: number): [number, number] => [
+    x0 + (x1 - x0) * t,
+    y0 +
+      (y1 - y0) * t +
+      amplitude * Math.sin(Math.PI * 2 * waves * t + phase) * Math.sin(Math.PI * t) ** 0.6,
+  ];
+  const left: string[] = [];
+  const right: string[] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const [px, py] = centre(t);
+    const [ax, ay] = centre(Math.max(0, t - 0.004));
+    const [bx, by] = centre(Math.min(1, t + 0.004));
+    const length = Math.hypot(bx - ax, by - ay) || 1;
+    const nx = -(by - ay) / length;
+    const ny = (bx - ax) / length;
+    const half = (maxWidth / 2) * Math.sin(Math.PI * t) ** 1.4;
+    left.push(`${(px + nx * half).toFixed(1)} ${(py + ny * half).toFixed(1)}`);
+    right.push(`${(px - nx * half).toFixed(1)} ${(py - ny * half).toFixed(1)}`);
+  }
+  return `M ${left.join(' L ')} L ${right.reverse().join(' L ')} Z`;
+}
+
 const RIBBONS: { kind: RibbonKind; paths: string[] }[] = [
   {
     kind: 'soft',
+    // Abdullah stands on the left facing right: the swoosh rises out of the lower left behind his
+    // shoulders and runs on to the right, over the name.
     paths: [
-      'M -300 350 C 80 230, 420 470, 800 330 S 1400 230, 1900 360',
-      'M 850 380 C 1100 300, 1400 450, 1900 360',
+      'M -300 720 C 40 660, 260 270, 640 290 S 1240 380, 1900 170',
+      'M 120 840 C 420 740, 620 480, 980 480 S 1500 560, 1900 420',
     ],
   },
   {
     kind: 'whip',
     paths: [
-      'M 90 800 C 20 420, 360 90, 700 250 S 880 560, 560 640',
+      'M 200 800 C 130 420, 470 90, 810 250 S 990 560, 670 640',
       'M 1580 700 C 1280 520, 1180 150, 1480 90',
     ],
   },
   {
-    kind: 'soft',
+    // Two thin pointed strands that cross each other, like the red line in the reference.
+    kind: 'strand',
     paths: [
-      'M -300 640 C 100 560, 420 760, 840 620 S 1400 540, 1900 650',
-      'M 900 700 C 1150 620, 1450 760, 1900 660',
+      strandOutline([200, 850, 1860, 90], 110, 1.9, 0.3, 17),
+      strandOutline([480, 90, 1860, 850], 90, 1.5, 2.4, 9),
     ],
   },
 ];
@@ -257,7 +340,12 @@ function RibbonSet({ index }: { index: number }) {
         ))}
       </defs>
       {paths.map((d) =>
-        kind === 'soft' ? (
+        kind === 'strand' ? (
+          <g key={d}>
+            <path d={d} className="abt-ribbon__strand-glow" filter={`url(#${id}-wide)`} />
+            <path d={d} className="abt-ribbon__strand" filter={`url(#${id}-thin)`} />
+          </g>
+        ) : kind === 'soft' ? (
           <g key={d} stroke={`url(#${id}-g)`}>
             <path d={d} className="abt-ribbon__wide" filter={`url(#${id}-wide)`} />
             <path d={d} className="abt-ribbon__body" filter={`url(#${id}-mid)`} />
@@ -306,6 +394,9 @@ function CastRoll() {
           const geo: Geo = {
             mobile: Boolean(context.conditions?.narrow),
             y: (pct) => `${(pct / 100) * stage.clientHeight}px`,
+            h: stage.clientHeight,
+            box: (j) =>
+              Math.min(0.6 * window.innerWidth, 0.98 * stage.clientHeight) * LAYOUT[j].size,
           };
           const q = <T extends Element>(sel: string) => cast.querySelector<T>(sel);
           const members = gsap.utils.toArray<HTMLElement>('.abt-m', cast);
@@ -413,6 +504,19 @@ function CastRoll() {
               ).to(
                 ribbon,
                 { x: vw(9), duration: SEGMENT - TRANSITION - 0.8, ease: 'none' },
+                tDrift,
+              );
+            } else if (RIBBONS[s].kind === 'strand') {
+              // Enters from the hero's own side with a sharper ease than the soft swoosh, then drifts on.
+              const dir = Math.sign(LAYOUT[s].from);
+              tl.fromTo(
+                ribbon,
+                { x: vw(20 * dir) },
+                { x: vw(2 * dir), duration: TRANSITION + 0.8, ease: 'power3.out' },
+                t0,
+              ).to(
+                ribbon,
+                { x: vw(-7 * dir), duration: SEGMENT - TRANSITION - 0.8, ease: 'none' },
                 tDrift,
               );
             } else {
@@ -717,7 +821,7 @@ function CastRoll() {
             <div
               key={member.slug}
               className="abt-n"
-              data-side={sideOf(i) > 0 ? 'left' : 'right'}
+              data-side={LAYOUT[i].name}
               style={sceneStyle(i)}
               aria-hidden={active !== i || isFinal}
             >
