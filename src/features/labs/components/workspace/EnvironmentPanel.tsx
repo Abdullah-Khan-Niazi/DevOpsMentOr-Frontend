@@ -8,15 +8,65 @@ import { TerminalFrame } from './TerminalFrame';
 const BOOT_STAGES = ['Starting lab environment', 'Attaching terminal', 'Almost ready'] as const;
 
 export type EnvironmentPanelState =
-  'none' | 'pending' | 'running' | 'reconnecting' | 'stopped' | 'error' | 'timeout';
+  | 'none'
+  | 'pending'
+  | 'running'
+  | 'reconnecting'
+  | 'stopped'
+  /** The environment this page was using is gone (expired, ended elsewhere or by the learner). */
+  | 'ended'
+  | 'error'
+  | 'timeout';
 
 /** The part of an environment the panel renders: its terminal URL (lab or quiz terminal). */
 export interface EnvironmentPanelInstance {
   terminalWsUrl: string | null;
 }
 
+/** One label/value line of the pre-start summary (difficulty, time, steps, XP). */
+export interface EnvironmentPanelFact {
+  label: string;
+  value: string;
+}
+
+/** Notice shown before Start when passed steps were done on a machine that no longer exists. */
+export interface EnvironmentStaleNotice {
+  onStartOver: () => void;
+  onContinue: () => void;
+}
+
+function StaleNotice({ notice }: { notice: EnvironmentStaleNotice }) {
+  return (
+    <div
+      role="note"
+      className="lab-on-dark flex max-w-md flex-col gap-3 rounded-md bg-pearl-100/10 p-4 text-left font-mono text-xs leading-relaxed text-pearl-100"
+    >
+      <p className="m-0">
+        Your passed steps were done in an earlier environment, so this fresh machine does not have
+        that work. Checks for later steps can fail until you redo it.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="secondary" size="sm" iconName="restart" onClick={notice.onStartOver}>
+          Start over from step 1
+        </Button>
+        <Button variant="ghost" size="sm" onClick={notice.onContinue}>
+          Continue anyway
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export interface EnvironmentPanelProps {
   state: EnvironmentPanelState;
+  /** Lab name shown in the pre-start state. */
+  labTitle?: string;
+  /** Lab facts shown in the pre-start state. */
+  facts?: EnvironmentPanelFact[];
+  /** Pre-start sentence; defaults to the terminal wording. Pass one when the step is a web UI step. */
+  startMessage?: string;
+  /** Stale-progress notice (pre-start and ended states); null once dismissed or when not stale. */
+  staleNotice?: EnvironmentStaleNotice | null;
   instance: EnvironmentPanelInstance | null;
   error: unknown | null;
   onStart: () => void;
@@ -41,7 +91,7 @@ function DarkState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 bg-ink-deep p-8 text-center text-pearl-100">
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 surface-dark bg-ink-deep p-8 text-center text-pearl-100">
       <div className="flex size-12 items-center justify-center rounded-full bg-pearl-100/10 text-pearl-100">
         <Icon name={icon} size={22} />
       </div>
@@ -63,6 +113,10 @@ function DarkState({
  */
 export function EnvironmentPanel({
   state,
+  labTitle = 'Lab environment',
+  facts = [],
+  startMessage = 'Your lab environment is not running. Start it to open the terminal and run checks.',
+  staleNotice = null,
   instance,
   error,
   onStart,
@@ -91,22 +145,41 @@ export function EnvironmentPanel({
         }
       />
     ) : (
-      <DarkState
-        icon="terminal"
-        title="No lab environment running"
-        action={
-          <Button
-            variant="secondary"
-            size="sm"
-            iconName="play"
-            isLoading={startPending}
-            loadingLabel="Starting lab environment…"
-            onClick={onStart}
-          >
-            Start lab environment
-          </Button>
-        }
-      />
+      <div className="flex flex-1 flex-col items-center justify-center gap-5 surface-dark bg-ink-deep p-8 text-center text-pearl-100">
+        <div className="flex size-12 items-center justify-center rounded-full bg-pearl-100/10 text-pearl-100">
+          <Icon name="terminal" size={22} />
+        </div>
+        <div className="flex max-w-md flex-col gap-1">
+          <h3 className="m-0 font-mono text-sm font-bold tracking-tight text-pearl-100">
+            {labTitle}
+          </h3>
+          <p className="m-0 font-mono text-xs leading-relaxed text-pearl-200">{startMessage}</p>
+        </div>
+        {facts.length > 0 ? (
+          <dl className="m-0 grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-left font-mono text-xs">
+            {facts.map((fact) => (
+              <div key={fact.label} className="contents">
+                <dt className="text-pearl-200">{fact.label}</dt>
+                <dd className="m-0 text-pearl-100">{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        {staleNotice ? <StaleNotice notice={staleNotice} /> : null}
+        <Button
+          variant="secondary"
+          iconName="play"
+          status={startPending ? 'loading' : 'idle'}
+          statusLabels={{ loading: 'Starting lab…' }}
+          loadingLabel="Starting lab environment…"
+          onClick={onStart}
+        >
+          Start lab
+        </Button>
+        <p className="m-0 font-mono text-xs text-pearl-200">
+          One environment runs at a time. It ends when you exit the lab or its time runs out.
+        </p>
+      </div>
     );
   } else if (state === 'pending') {
     content = (
@@ -114,7 +187,7 @@ export function EnvironmentPanel({
         role="status"
         aria-live="polite"
         aria-label="Bootstrapping lab environment"
-        className="flex flex-1 flex-col items-center justify-center gap-4 bg-ink-deep p-8 text-center text-pearl-100"
+        className="flex flex-1 flex-col items-center justify-center gap-4 surface-dark bg-ink-deep p-8 text-center text-pearl-100"
       >
         <StagedLoader stages={BOOT_STAGES} className="text-base font-bold" />
         <ProgressBar
@@ -150,12 +223,37 @@ export function EnvironmentPanel({
             variant="secondary"
             size="sm"
             iconName="restart"
-            isLoading={startPending}
+            status={startPending ? 'loading' : 'idle'}
+            statusLabels={{ loading: 'Restarting…' }}
             loadingLabel="Restarting lab environment…"
             onClick={onRestart}
           >
             Start lab environment
           </Button>
+        }
+      />
+    );
+  } else if (state === 'ended') {
+    content = (
+      <DarkState
+        icon="stop"
+        title="This environment ended"
+        message="It was ended, or its time ran out. Your step progress is saved. Start a fresh environment to keep going."
+        action={
+          <div className="flex flex-col items-center gap-4">
+            {staleNotice ? <StaleNotice notice={staleNotice} /> : null}
+            <Button
+              variant="secondary"
+              size="sm"
+              iconName="restart"
+              status={startPending ? 'loading' : 'idle'}
+              statusLabels={{ loading: 'Starting…' }}
+              loadingLabel="Starting lab environment…"
+              onClick={onStart}
+            >
+              Restart environment
+            </Button>
+          </div>
         }
       />
     );
@@ -189,7 +287,7 @@ export function EnvironmentPanel({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-ink-deep">
+    <div className="flex min-h-0 flex-1 flex-col surface-dark bg-ink-deep">
       {children}
       <div className="flex min-h-0 flex-1 flex-col">{content}</div>
     </div>

@@ -12,6 +12,7 @@ import type {
   LabStepCheckPayload,
   LabStepCheckResultDto,
   LabStepStageResultDto,
+  LabProgressResetResultDto,
   LabStepsStateDto,
   LabSlidesDto,
   LabWalkthroughDto,
@@ -57,6 +58,14 @@ export const labsService = {
       `/labs/${labId}/steps`,
     );
     return unwrap(data).state;
+  },
+
+  /** Start over from step 1. Refused with 409 LAB_ENVIRONMENT_ACTIVE while an environment of the lab exists. */
+  async resetProgress(labId: number): Promise<LabProgressResetResultDto> {
+    const { data } = await apiClient.post<{ data: LabProgressResetResultDto }>(
+      `/labs/${labId}/reset`,
+    );
+    return unwrap(data);
   },
 
   /** C§4.1 stage a step on a running instance (setup commands run server-side). */
@@ -125,6 +134,14 @@ export const labsService = {
       '/labs/instances/active',
     );
     return unwrap(data).instance;
+  },
+
+  /** Whether a web service port of the learner's running instance is accepting connections. */
+  async getServiceReady(instanceId: number, port: number): Promise<boolean> {
+    const { data } = await apiClient.get<{ data: { ready: boolean } }>(
+      `/labs/instances/${instanceId}/services/${port}/ready`,
+    );
+    return unwrap(data).ready === true;
   },
 
   /** LAB-05 */

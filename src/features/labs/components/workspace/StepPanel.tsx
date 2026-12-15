@@ -37,9 +37,9 @@ export interface StepPanelProps {
 }
 
 const ENVIRONMENT_NOTICE: Record<Exclude<StepEnvironment, 'running'>, string> = {
-  none: 'Start the lab environment to check this step.',
+  none: 'Start the lab to check this step.',
   pending: 'The lab environment is starting.',
-  stopped: 'The lab environment has stopped. Restart it to check this step.',
+  stopped: 'The lab environment has stopped. Start the lab again to check this step.',
 };
 
 const PRACTICE_LABEL: Record<StepPracticeResult, string> = {
@@ -98,7 +98,8 @@ function QuestionForm({ penalties, ready, checkPending, rejected, onCheck }: Que
           type="submit"
           variant="primary"
           disabled={!canSubmit}
-          isLoading={checkPending}
+          status={checkPending ? 'loading' : 'idle'}
+          statusLabels={{ loading: 'Submitting…' }}
           loadingLabel="Submitting answer…"
         >
           Submit answer
@@ -206,7 +207,8 @@ export function StepPanel({
                   variant="ghost"
                   onClick={() => onCheck()}
                   disabled={!ready}
-                  isLoading={checkPending}
+                  status={checkPending ? 'loading' : 'idle'}
+                  statusLabels={{ loading: 'Checking…' }}
                   loadingLabel="Checking step…"
                 >
                   Check again
@@ -234,7 +236,8 @@ export function StepPanel({
               variant="primary"
               onClick={() => onCheck()}
               disabled={!ready}
-              isLoading={checkPending}
+              status={checkPending ? 'loading' : 'idle'}
+              statusLabels={{ loading: 'Checking…' }}
               loadingLabel="Checking step…"
             >
               Check

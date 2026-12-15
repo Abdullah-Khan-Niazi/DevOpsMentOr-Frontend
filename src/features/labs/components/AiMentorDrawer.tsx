@@ -10,6 +10,7 @@ import {
   usePresence,
 } from '@/shared/components';
 import { useRetryAfter } from '@/shared/hooks';
+import { useOverlayOrigin } from '@/shared/motion';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { aiMentorService, AiMentorError } from '../services/aiMentorService';
 import { MentorOrb, type MentorOrbState } from './MentorOrb';
@@ -84,6 +85,9 @@ export function AiMentorDrawer({
   const abortRef = useRef<AbortController | null>(null);
   const successTimerRef = useRef<number | null>(null);
   const { mounted, closing } = usePresence(open, MODAL_EXIT_MS);
+  const modalRef = useRef<HTMLElement>(null);
+  // The dialog grows out of the mentor button (or card) that opened it, not from the centre.
+  useOverlayOrigin(modalRef, open && mounted);
 
   const { secondsLeft, blocked } = useRetryAfter(error);
   const rateLimited = error instanceof AiMentorError && error.reason === 'rate_limited';
@@ -252,6 +256,7 @@ export function AiMentorDrawer({
         onClick={onClose}
       >
         <section
+          ref={modalRef}
           className="ai-mentor-modal"
           data-testid="ai-mentor-modal"
           data-state={closing ? 'closed' : 'open'}

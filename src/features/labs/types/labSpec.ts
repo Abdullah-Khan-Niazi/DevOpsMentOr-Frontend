@@ -7,6 +7,8 @@
 
 export type LabMode = 'guided' | 'break_fix';
 export type LabStepKind = 'task' | 'question';
+/** What the learner works in on a step: the terminal, the lab's web UI, or both. */
+export type LabStepSurface = 'terminal' | 'gui' | 'both';
 export type LabCheckType = 'command' | 'file' | 'output' | 'http';
 export type LabExpectMode = 'exitCode' | 'exact' | 'contains' | 'regex' | 'numeric';
 export type LabNumericOp = 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte';
@@ -69,6 +71,10 @@ export interface LabStepV2 {
   points: number;
   /** Points deducted per hint reveal of this step (0..1000, default 5). */
   hintCost: number;
+  /** Which environment tabs the step shows; absent = `terminal`. */
+  surface?: LabStepSurface;
+  /** Web UI port of a `gui`/`both` step; absent = the lab-level `surface.servicePort`. */
+  servicePort?: number;
   /** Question steps: deducted per wrong answer (0..1000, default 2); task steps: 0. */
   wrongPenalty: number;
   /** Question steps: deducted for an answer given without a shell command since stage (0..1000, default 5); task steps: 0. */
@@ -84,6 +90,13 @@ export interface LabTaskV3 {
   steps: LabStepV2[];
 }
 
+/** Which view of the environment opens first (absent = terminal first). */
+export interface LabSurface {
+  primary: 'terminal' | 'service';
+  /** Required when `primary` is `service`: a port the lab image exposes. */
+  servicePort?: number;
+}
+
 export interface LabSpecV3 {
   version: 3;
   mode: LabMode;
@@ -95,6 +108,8 @@ export interface LabSpecV3 {
   };
   /** Awarded once per lab when every step passed (0..10000, default 50), scaled by the difficulty multiplier. */
   completionBonus: number;
+  /** Optional environment view; absent = terminal first. */
+  surface?: LabSurface;
   tasks: LabTaskV3[];
 }
 

@@ -22,7 +22,7 @@ import {
   type DataTableColumn,
   toast,
 } from '@/shared/components';
-import { useClientTable, usePermission } from '@/shared/hooks';
+import { mutationStatus, useClientTable, usePermission } from '@/shared/hooks';
 import { hasCode } from '@/shared/services/apiError';
 import { pluralize } from '@/shared/utils';
 import {
@@ -198,7 +198,7 @@ export function AdminLabsPage({ embedded = false }: { embedded?: boolean } = {})
             ) : null}
             <span>{lab.labName}</span>
           </div>
-          <div className="font-mono text-xs text-muted">{lab.slug}</div>
+          <div className="font-mono text-xs text-muted [overflow-wrap:anywhere]">{lab.slug}</div>
         </>
       ),
     },
@@ -242,7 +242,7 @@ export function AdminLabsPage({ embedded = false }: { embedded?: boolean } = {})
       sortValue: (lab) => lab.usage.itemIds.length,
       render: (lab) => {
         const moduleCount = lab.usage.itemIds.length;
-        return `${moduleCount} ${pluralize(moduleCount, 'module', 'modules')}`;
+        return pluralize(moduleCount, 'module', 'modules');
       },
     },
     {
@@ -255,7 +255,7 @@ export function AdminLabsPage({ embedded = false }: { embedded?: boolean } = {})
           label={`Active: ${lab.labName}`}
           checked={lab.isActive}
           disabled={!canManage}
-          isLoading={setActive.isPending && setActive.variables?.labId === lab.labId}
+          status={setActive.variables?.labId === lab.labId ? mutationStatus(setActive) : 'idle'}
           onCheckedChange={(next) => setLabActive(lab, next)}
         />
       ),
@@ -265,10 +265,10 @@ export function AdminLabsPage({ embedded = false }: { embedded?: boolean } = {})
       header: 'Actions',
       srOnlyHeader: true,
       align: 'end',
-      nowrap: true,
+      className: 'max-sm:w-28',
       render: (lab) =>
         canManage ? (
-          <div className="flex items-center justify-end gap-1">
+          <div className="flex flex-nowrap items-center justify-end gap-1 max-sm:flex-wrap">
             <IconButton
               icon="edit"
               label={`Edit ${lab.labName}`}
@@ -282,19 +282,21 @@ export function AdminLabsPage({ embedded = false }: { embedded?: boolean } = {})
             <IconButton
               icon="copy"
               label={`Duplicate ${lab.labName}`}
-              disabled={duplicateLab.isPending}
+              status={duplicateLab.variables === lab.labId ? mutationStatus(duplicateLab) : 'idle'}
               onClick={() => handleDuplicate(lab)}
             />
             <IconButton
               icon="download"
               label={`Export ${lab.labName} as JSON`}
-              disabled={exportLab.isPending}
+              tooltipAlign="end"
+              status={exportLab.variables === lab.labId ? mutationStatus(exportLab) : 'idle'}
               onClick={() => handleExport(lab)}
             />
             <IconButton
               icon="delete"
               tone="danger"
               label={`Delete ${lab.labName}`}
+              tooltipAlign="end"
               onClick={() => setDeleteTarget(lab)}
             />
           </div>
@@ -369,6 +371,9 @@ export function AdminLabsPage({ embedded = false }: { embedded?: boolean } = {})
               Reset
             </Button>
           ) : null}
+          {embedded && newLabAction ? (
+            <div className="data-toolbar__end">{newLabAction}</div>
+          ) : null}
         </DataToolbar>
         {visibleLabs.length === 0 ? (
           <EmptyState
@@ -401,11 +406,7 @@ export function AdminLabsPage({ embedded = false }: { embedded?: boolean } = {})
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
-      {embedded ? (
-        newLabAction ? <div className="flex justify-end">{newLabAction}</div> : null
-      ) : (
-        <PageHeader title="Labs" actions={newLabAction} />
-      )}
+      {embedded ? null : <PageHeader title="Labs" actions={newLabAction} />}
 
       {content}
 
@@ -434,7 +435,7 @@ export function AdminLabsPage({ embedded = false }: { embedded?: boolean } = {})
         {deleteTarget ? (
           <div className="flex flex-col gap-2 text-sm">
             <p>
-              {deleteTarget.labName} is used by {deleteTarget.usage.itemIds.length}{' '}
+              {deleteTarget.labName} is used by{' '}
               {pluralize(deleteTarget.usage.itemIds.length, 'module item', 'module items')}:
             </p>
             <ul className="font-mono text-xs text-muted">

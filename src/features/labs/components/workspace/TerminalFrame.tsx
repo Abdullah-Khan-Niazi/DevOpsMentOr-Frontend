@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Button } from '@/shared/components';
 import { safeHttpUrl } from '@/shared/utils';
 import { StagedLoader } from './StagedLoader';
+import '../../styles/labs.css';
 
 const TERMINAL_STAGES = [
   'Attaching terminal',
@@ -64,18 +65,18 @@ export const TerminalFrame = memo(function TerminalFrame({ url, reloadKey }: Ter
   return (
     <div
       ref={wrapRef}
-      className="terminal-iframe-wrap relative flex min-h-0 flex-1 overflow-hidden bg-ink-deep"
+      className="terminal-iframe-wrap relative flex min-h-0 flex-1 overflow-hidden"
       aria-busy={loading ? 'true' : undefined}
     >
       {loading && !timedOut ? (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-ink-deep">
+        <div className="terminal-surface absolute inset-0 z-10 flex items-center justify-center">
           <StagedLoader stages={TERMINAL_STAGES} />
         </div>
       ) : null}
       {timedOut ? (
         <div
           role="alert"
-          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-ink-deep p-6 text-center text-pearl-100"
+          className="terminal-surface absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 p-6 text-center"
         >
           <p className="m-0 max-w-md font-mono text-sm text-pearl-100">
             The terminal did not finish loading. Your session may still be starting.
@@ -98,7 +99,7 @@ export const TerminalFrame = memo(function TerminalFrame({ url, reloadKey }: Ter
         scrolling="no"
         allow="clipboard-read; clipboard-write"
         sandbox="allow-scripts allow-same-origin allow-forms"
-        className="terminal-iframe absolute inset-y-0 left-0 h-full border-0 bg-ink-deep"
+        className="terminal-iframe absolute inset-y-0 left-0 h-full border-0"
         onLoad={(event) => {
           setLoadedKey(loadKey);
           event.currentTarget.contentWindow?.postMessage({ type: 'resize' }, terminalOrigin);

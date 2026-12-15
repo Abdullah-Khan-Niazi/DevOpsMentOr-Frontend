@@ -5,6 +5,7 @@ export {
   type RevealHintInput,
   type StageStepInput,
 } from './useLabSteps';
+export { useServiceReady, useReadyServicePorts, SERVICE_READY_POLL_MS } from './useServiceReady';
 export {
   useLabEnvironment,
   ENVIRONMENT_POLL_MS,

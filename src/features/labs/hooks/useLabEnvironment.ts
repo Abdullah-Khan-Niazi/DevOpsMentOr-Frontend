@@ -9,6 +9,12 @@ import type { ProvisionInstanceDto, VpnRegion } from '../types';
 
 /** FE§4.4: poll the active instance every 2 s while it is `pending`. */
 export const ENVIRONMENT_POLL_MS = 2_000;
+/**
+ * While the environment runs, re-read the active instance at this interval so an environment that
+ * was ended elsewhere (expired, ended in another tab, container gone) turns into the "ended"
+ * state instead of leaving a dead terminal frame on screen.
+ */
+export const ENVIRONMENT_WATCH_MS = 10_000;
 /** FE§4.4: stop polling and report a timeout error after 120 s pending. */
 export const ENVIRONMENT_START_TIMEOUT_MS = 120_000;
 
@@ -64,10 +70,15 @@ export function useLabEnvironment(labId: number, enabled = true) {
     queryFn: () => labsService.getActiveInstance(),
     enabled: enabled && Number.isInteger(labId) && labId > 0,
     retry: false,
-    refetchInterval: (query) =>
-      query.state.data?.labId === labId && query.state.data.status === 'pending' && !timedOut
-        ? ENVIRONMENT_POLL_MS
-        : false,
+    refetchInterval: (query) => {
+      const current = query.state.data;
+      if (current?.labId !== labId) return false;
+      // After the 120 s budget the poll slows down instead of stopping, so an environment that
+      // came up late (or was ended meanwhile) still corrects the screen.
+      if (current.status === 'pending')
+        return timedOut ? ENVIRONMENT_WATCH_MS : ENVIRONMENT_POLL_MS;
+      return current.status === 'running' ? ENVIRONMENT_WATCH_MS : false;
+    },
   });
 
   // The learner has at most one active instance; it belongs to this lab or to another one.
@@ -197,5 +208,7 @@ export function useLabEnvironment(labId: number, enabled = true) {
     reconnectKey,
     reconnect: () => setReconnectKey((value) => value + 1),
     refetch: active.refetch,
+    /** True while the active-instance read is in flight (initial load or refetch). */
+    isCheckingActive: active.isFetching,
   };
 }

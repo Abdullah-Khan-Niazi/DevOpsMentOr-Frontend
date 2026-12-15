@@ -24,12 +24,13 @@ export function EnvironmentToolbar({
   endPending = false,
 }: EnvironmentToolbarProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [extendOpen, setExtendOpen] = useState(false);
 
   return (
-    <div className="flex shrink-0 items-center gap-2 px-2 py-1">
+    <div className="lab-on-dark flex shrink-0 items-center gap-2 px-2 py-1">
       {expiresAt ? (
         <div className="flex items-center gap-2 text-sm">
-          <span className="text-muted">Time left</span>
+          <span className="text-pearl-200">Time left</span>
           <Countdown until={expiresAt} label="Time left" warnBelowSeconds={WARN_BELOW_SECONDS} />
         </div>
       ) : null}
@@ -40,7 +41,7 @@ export function EnvironmentToolbar({
           label="Extend lab environment"
           size="sm"
           isLoading={extendPending}
-          onClick={onExtend}
+          onClick={() => setExtendOpen(true)}
         />
         <IconButton icon="refresh" label="Reconnect terminal" size="sm" onClick={onReconnect} />
         <IconButton
@@ -52,6 +53,20 @@ export function EnvironmentToolbar({
           onClick={() => setConfirmOpen(true)}
         />
       </div>
+
+      <ConfirmDialog
+        open={extendOpen}
+        title="Extend lab environment?"
+        message="This adds more time to the countdown. It is meant for when time is running low."
+        confirmLabel="Extend"
+        tone="primary"
+        isLoading={extendPending}
+        onCancel={() => setExtendOpen(false)}
+        onConfirm={() => {
+          setExtendOpen(false);
+          onExtend();
+        }}
+      />
 
       <ConfirmDialog
         open={confirmOpen}
