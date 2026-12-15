@@ -10,6 +10,18 @@ export interface EmailTemplateDto {
   placeholders: string[] | null;
   isActive: boolean;
   updatedAt: string;
+  /** Sign-up, reset and invitation mail: cannot be switched off. */
+  critical: boolean;
+  /** Placeholders the HTML body must keep. */
+  requiredPlaceholders: string[];
+  /** What causes the email to be sent. */
+  trigger: string | null;
+}
+
+export interface EmailTemplateTestSendDto {
+  templateId: number;
+  sentTo: string;
+  delivered: boolean;
 }
 
 export interface EmailTemplatePreviewDto {
@@ -24,4 +36,11 @@ export interface UpdateEmailTemplatePayload {
   bodyHtml?: string;
   bodyText?: string | null;
   isActive?: boolean;
+}
+
+/** Unsaved editor content rendered by the live preview. */
+export interface EmailTemplateDraft {
+  subject?: string;
+  bodyHtml?: string;
+  bodyText?: string | null;
 }
