@@ -25,7 +25,13 @@ export interface CreateAchievementPayload {
   name: string;
   description?: string;
   pointsAwarded: number;
-  triggerType: 'lab_completions' | 'course_completions' | 'streak_days' | 'points_balance';
+  triggerType:
+    | 'lesson_completions'
+    | 'lab_completions'
+    | 'course_completions'
+    | 'streak_days'
+    | 'points_balance'
+    | 'quiz_pass_count';
   triggerValue: Record<string, unknown>;
   isActive: boolean;
 }

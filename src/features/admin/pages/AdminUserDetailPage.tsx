@@ -1,3 +1,10 @@
+import { BreakableEmail } from '../components/BreakableEmail';
+import {
+  formatDate as formatDateOnly,
+  formatDateTime,
+  formatDisplayName,
+  pluralize,
+} from '@/shared/utils';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -21,6 +28,8 @@ import {
   type PropertyItem,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
+import { mutationStatus } from '@/shared/hooks';
+import { vtName } from '@/shared/motion';
 import { ActivityLogTable, ModuleBreakdownTable } from '@/features/progress/components';
 import { useAdminUserProgress } from '@/features/progress/hooks';
 import { useAdminUserDetail, useAdminUsers } from '../hooks';
@@ -39,23 +48,12 @@ const RECENT_ACTIVITY = 8;
 const BAN_REASON_MIN = 10;
 
 function formatDate(value: string | null, withTime = true): string {
-  if (!value) return '-';
-  return new Date(value).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
-  });
+  return withTime ? formatDateTime(value) : formatDateOnly(value);
 }
 
-/** "3 days ago" style text for recent dates; falls back to a date. */
-function relativeDate(value: string | null): string {
-  if (!value) return 'Never';
-  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86_400_000);
-  if (days <= 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days < 30) return `${days} days ago`;
-  return formatDate(value, false);
+/** Date for a stat block; `Never` when the event has not happened. */
+function whenOrNever(value: string | null): string {
+  return formatDateTime(value, 'Never');
 }
 
 function statusOf(user: AdminUserDetail): { text: string; className: string } {
@@ -137,7 +135,10 @@ export function AdminUserDetailPage() {
 
   if (!validId) {
     return (
-      <ErrorState message="This user link is not valid." onRetry={() => navigate(ROUTES.ADMIN_USERS)} />
+      <ErrorState
+        message="This user link is not valid."
+        onRetry={() => navigate(ROUTES.ADMIN_USERS)}
+      />
     );
   }
 
@@ -160,8 +161,7 @@ export function AdminUserDetailPage() {
   const isAdmin = user.roles.includes('platform_admin');
   const status = statusOf(user);
   const progressHref = ROUTES.ADMIN_USER_PROGRESS.replace(':userId', String(user.userId));
-  const lastLogin =
-    user.loginHistory.find((login) => login.isSuccessful)?.createdAt ?? null;
+  const lastLogin = user.loginHistory.find((login) => login.isSuccessful)?.createdAt ?? null;
   const failedLogins = user.loginHistory.filter((login) => !login.isSuccessful).length;
   const listRow = membership.data?.data.find((row) => row.userId === user.userId);
 
@@ -181,40 +181,45 @@ export function AdminUserDetailPage() {
   const handleBan = () =>
     ban.mutateAsync(trimmedReason, {
       onSuccess: () => {
-        toast.success(`${name} is banned`);
         setBanReason('');
         setConfirm(null);
         setBanOpen(false);
       },
-      onError: (error) => toast.error(error.message),
+      onError: (error) => toast.error(error),
     });
 
   const handleUnban = () =>
     unban.mutate(undefined, {
       onSuccess: () => toast.success(`${name} is unbanned`),
-      onError: (error) => toast.error(error.message),
+      onError: (error) => toast.error(error),
     });
 
   const handleDelete = () =>
     remove.mutateAsync(undefined, {
       onSuccess: () => {
-        toast.success(`${name} is deleted`);
         setConfirm(null);
       },
-      onError: (error) => toast.error(error.message),
+      onError: (error) => toast.error(error),
     });
 
   const handleRestore = () =>
     restore.mutate(undefined, {
       onSuccess: () => toast.success(`${name} is restored`),
-      onError: (error) => toast.error(error.message),
+      onError: (error) => toast.error(error),
     });
 
   const actions: FabAction[] = [
     { id: 'progress', label: 'View progress', icon: 'chart', href: progressHref },
   ];
   if (user.isBanned) {
-    actions.push({ id: 'unban', label: 'Unban user', icon: 'lock-open', onClick: handleUnban });
+    actions.push({
+      id: 'unban',
+      label: 'Unban user',
+      icon: 'lock-open',
+      onClick: handleUnban,
+      status: mutationStatus(unban),
+      keepOpen: true,
+    });
   } else if (!isAdmin && !user.deletedAt) {
     actions.push({
       id: 'ban',
@@ -225,7 +230,14 @@ export function AdminUserDetailPage() {
     });
   }
   if (user.deletedAt) {
-    actions.push({ id: 'restore', label: 'Restore account', icon: 'undo', onClick: handleRestore });
+    actions.push({
+      id: 'restore',
+      label: 'Restore account',
+      icon: 'undo',
+      onClick: handleRestore,
+      status: mutationStatus(restore),
+      keepOpen: true,
+    });
   } else {
     actions.push({
       id: 'delete',
@@ -244,7 +256,9 @@ export function AdminUserDetailPage() {
         to={ROUTES.ADMIN_ORGANIZATION_DETAIL.replace(':orgId', String(listRow.organizationId))}
         className="text-brand-600 hover:underline"
       >
-        {listRow.organizationName ?? `Organization ${listRow.organizationId}`}
+        {listRow.organizationName
+          ? formatDisplayName(listRow.organizationName)
+          : `Organization ${listRow.organizationId}`}
       </Link>
     ) : membership.isLoading ? (
       <span className="text-muted">Checking…</span>
@@ -273,7 +287,7 @@ export function AdminUserDetailPage() {
       icon: 'email',
       value: (
         <span className="[overflow-wrap:anywhere]">
-          {user.email}{' '}
+          <BreakableEmail email={user.email} />{' '}
           <span className="text-muted">{user.isVerified ? '(verified)' : '(not verified)'}</span>
         </span>
       ),
@@ -323,7 +337,9 @@ export function AdminUserDetailPage() {
 
   return (
     <NotionPage>
-      <NotionTitle icon="person" title={name} />
+      <div style={vtName('user', user.userId)}>
+        <NotionTitle icon="person" title={name} />
+      </div>
 
       {user.deletedAt ? (
         <Callout icon="delete" tone="danger" title={`Deleted on ${formatDate(user.deletedAt)}`}>
@@ -347,7 +363,7 @@ export function AdminUserDetailPage() {
             label: 'Course progress',
             value: progress?.course ? `${Math.round(progress.course.progressPercentage)}%` : '-',
             hint: progress?.course
-              ? `${progress.course.completedLessonCount} of ${progress.course.totalLessons} lessons · ${progress.course.courseTitle}`
+              ? `${progress.course.completedLessonCount} of ${pluralize(progress.course.totalLessons, 'lesson', 'lessons')} · ${progress.course.courseTitle}`
               : 'No course started',
             href: progressHref,
           },
@@ -358,11 +374,11 @@ export function AdminUserDetailPage() {
           },
           {
             label: 'Last learning activity',
-            value: relativeDate(lastActivity),
+            value: whenOrNever(lastActivity),
           },
           {
             label: 'Last sign-in',
-            value: relativeDate(lastLogin),
+            value: whenOrNever(lastLogin),
             hint: failedLogins ? `${failedLogins} failed recently` : undefined,
             tone: failedLogins >= 3 ? 'warning' : 'neutral',
           },
@@ -411,7 +427,10 @@ export function AdminUserDetailPage() {
               modules={progress?.modules ?? []}
               isLoading={progressQuery.isLoading}
             />
-            <Link to={progressHref} className="text-sm text-brand-600 hover:underline">
+            <Link
+              to={progressHref}
+              className="hit-area w-fit text-sm text-brand-600 hover:underline"
+            >
               Open full progress, quiz attempts and activity
             </Link>
           </div>

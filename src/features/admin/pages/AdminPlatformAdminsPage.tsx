@@ -1,5 +1,19 @@
 import { useState } from 'react';
-import { Card, ConfirmDialog, ErrorState, PageHeader, toast } from '@/shared/components';
+import {
+  Card,
+  ConfirmDialog,
+  DataTable,
+  ErrorState,
+  IconButton,
+  PageHeader,
+  toast,
+  type DataTableColumn,
+} from '@/shared/components';
+import { useAuthStore } from '@/features/auth/stores/authStore';
+import { getErrorMessage } from '@/shared/services/apiError';
+import { formatDate } from '@/shared/utils';
+import { usePlatformAdmins, useRevokePlatformAdmin } from '../hooks/useAdminConsole';
+import type { PlatformAdminItem } from '../types';
 import { useAdminInvites } from '@/features/auth/hooks';
 import type { AdminInvitePayload, PendingAdminInvite } from '@/features/auth/types';
 import { AdminInviteForm } from '../components/AdminInviteForm';
@@ -12,6 +26,58 @@ export default function AdminPlatformAdminsPage() {
   const { list, send, revoke, refetch } = useAdminInvites();
   const [revokeTarget, setRevokeTarget] = useState<PendingAdminInvite | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const admins = usePlatformAdmins();
+  const revokeAdmin = useRevokePlatformAdmin();
+  const me = useAuthStore((state) => state.user?.userId);
+  const [adminTarget, setAdminTarget] = useState<PlatformAdminItem | null>(null);
+
+  const adminColumns: DataTableColumn<PlatformAdminItem>[] = [
+    {
+      id: 'name',
+      header: 'Administrator',
+      sortValue: (a) => (a.fullName ?? a.username).toLowerCase(),
+      render: (a) => (
+        <>
+          <div className="font-medium text-card-foreground">
+            {a.fullName ?? a.username}
+            {a.userId === me ? ' (you)' : ''}
+          </div>
+          <div className="font-mono text-xs text-muted">{a.email}</div>
+        </>
+      ),
+    },
+    {
+      id: 'since',
+      header: 'Admin since',
+      hideBelow: 'md',
+      nowrap: true,
+      muted: true,
+      sortValue: (a) => new Date(a.createdAt).getTime(),
+      render: (a) => formatDate(a.createdAt),
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      nowrap: true,
+      muted: true,
+      render: (a) => (a.isBanned ? 'Banned' : a.isActive ? 'Active' : 'Inactive'),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      srOnlyHeader: true,
+      align: 'end',
+      nowrap: true,
+      render: (a) =>
+        a.userId === me || (admins.data?.length ?? 0) <= 1 ? null : (
+          <IconButton
+            icon="x-circle"
+            label={`Revoke admin access for ${a.fullName ?? a.username}`}
+            onClick={() => setAdminTarget(a)}
+          />
+        ),
+    },
+  ];
 
   const handleSend = (values: AdminInvitePayload) => {
     send.mutate(values, {
@@ -64,6 +130,28 @@ export default function AdminPlatformAdminsPage() {
           />
         </Card>
 
+        <section className="flex flex-col gap-2" aria-labelledby="current-admins-heading">
+          <h2 id="current-admins-heading" className="text-base font-semibold text-card-foreground">
+            Current administrators
+          </h2>
+          {admins.isError ? (
+            <ErrorState
+              error={admins.error}
+              onRetry={() => void admins.refetch()}
+              retrying={admins.isRefetching}
+              compact
+            />
+          ) : (
+            <DataTable
+              label="Platform administrators"
+              rows={admins.data ?? []}
+              rowKey={(a) => a.userId}
+              columns={adminColumns}
+              busy={admins.isLoading}
+            />
+          )}
+        </section>
+
         <section className="flex flex-col gap-2" aria-labelledby="pending-invites-heading">
           <h2 id="pending-invites-heading" className="text-base font-semibold text-card-foreground">
             Pending invitations
@@ -85,6 +173,26 @@ export default function AdminPlatformAdminsPage() {
           )}
         </section>
       </div>
+
+      <ConfirmDialog
+        open={adminTarget !== null}
+        tone="danger"
+        title="Revoke admin access?"
+        message={`${adminTarget?.fullName ?? adminTarget?.username ?? ''} (${adminTarget?.email ?? ''}) will lose platform admin access.`}
+        consequence="The account stays and becomes a regular learner. Every session is signed out now. You can invite them again later."
+        confirmLabel="Revoke access"
+        statusLabels={{ loading: 'Revoking…', success: 'Revoked', error: "Couldn't revoke" }}
+        onCancel={() => setAdminTarget(null)}
+        onConfirm={() =>
+          revokeAdmin.mutateAsync(adminTarget?.userId ?? 0).then(() => {
+            setAdminTarget(null);
+            toast.success('Admin access revoked.');
+          })
+        }
+        onError={(error) =>
+          toast.error(getErrorMessage(error, 'Access was not revoked. Try again.'))
+        }
+      />
 
       <ConfirmDialog
         open={revokeTarget !== null}

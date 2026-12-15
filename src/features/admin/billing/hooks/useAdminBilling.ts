@@ -1,7 +1,15 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/shared/constants';
+import { useOptimisticPaged } from '../../hooks/useOptimisticPaged';
 import { adminBillingService } from '../services/adminBillingService';
-import type { AdjustSubscriptionPayload, CreateCouponPayload } from '../types';
+import type {
+  AdjustSubscriptionPayload,
+  AdminCouponRow,
+  UpdatePlanPayload,
+  AdminPaginated,
+  CreateCouponPayload,
+  UpdateCouponPayload,
+} from '../types';
 
 function subscriptionsKey(params: {
   page: number;
@@ -100,14 +108,47 @@ export function useCreateCoupon() {
   });
 }
 
-export function useToggleCoupon() {
+export function useUpdateCoupon() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { couponId: number; isActive: boolean }) =>
-      adminBillingService.toggleCoupon(vars.couponId, vars.isActive),
+    mutationFn: ({ couponId, payload }: { couponId: number; payload: UpdateCouponPayload }) =>
+      adminBillingService.updateCoupon(couponId, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'billing', 'coupons'] });
     },
+  });
+}
+
+export function useDeleteCoupon() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (couponId: number) => adminBillingService.deleteCoupon(couponId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'billing', 'coupons'] });
+    },
+  });
+}
+
+/** Coupon on/off: the row flips at once in every cached page; deactivating offers Undo. */
+export function useToggleCoupon() {
+  return useOptimisticPaged<
+    { couponId: number; isActive: boolean },
+    unknown,
+    AdminPaginated<AdminCouponRow>
+  >({
+    mutationFn: ({ couponId, isActive }) => adminBillingService.toggleCoupon(couponId, isActive),
+    queryKey: ['admin', 'billing', 'coupons'],
+    apply: (old, { couponId, isActive }) => ({
+      ...old,
+      items: old.items.map((row) => (row.couponId === couponId ? { ...row, isActive } : row)),
+    }),
+    undoable: ({ couponId, isActive }) =>
+      isActive
+        ? null
+        : {
+            message: 'Coupon deactivated',
+            undo: () => adminBillingService.toggleCoupon(couponId, true),
+          },
   });
 }
 
@@ -118,6 +159,26 @@ export function useRefundOrder() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'billing', 'overview'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'billing', 'orders'] });
+    },
+  });
+}
+
+export function useAdminPlans() {
+  return useQuery({
+    queryKey: ['admin', 'billing', 'plans'],
+    queryFn: () => adminBillingService.getPlans(),
+  });
+}
+
+export function useUpdatePlan() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ planType, payload }: { planType: string; payload: UpdatePlanPayload }) =>
+      adminBillingService.updatePlan(planType, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'billing'] });
+      // The public pricing page and the learner billing screens read the same catalog.
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.billing.plans });
     },
   });
 }

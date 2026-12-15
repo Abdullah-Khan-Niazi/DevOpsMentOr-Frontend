@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/shared/utils';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -20,7 +21,7 @@ import {
   type DataTableColumn,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
-import { useDebounce } from '@/shared/hooks';
+import { mutationStatus, useDebounce } from '@/shared/hooks';
 import { getErrorMessage } from '@/shared/services/apiError';
 import {
   EMPTY_EVENT_DRAFT,
@@ -57,17 +58,6 @@ const STATUS_LABEL: Record<AttendeeStatus, string> = {
   cancelled: 'Cancelled',
   waitlisted: 'Waitlisted',
 };
-
-function formatDateTime(iso: string | null): string {
-  if (!iso) return '-';
-  return new Date(iso).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 
 type EventState = 'upcoming' | 'live' | 'past' | 'cancelled';
 
@@ -243,7 +233,9 @@ function EventAttendees({ eventId }: { eventId: number }) {
       ) : (
         <EmptyState
           icon="group-add"
-          title={status ? `No ${STATUS_LABEL[status].toLowerCase()} attendees` : 'No registrations yet'}
+          title={
+            status ? `No ${STATUS_LABEL[status].toLowerCase()} attendees` : 'No registrations yet'
+          }
         />
       )}
     </div>
@@ -525,7 +517,12 @@ export function AdminEventsPage() {
                   variant="secondary"
                   size="sm"
                   iconName="restart"
-                  isLoading={update.isPending}
+                  status={mutationStatus(update)}
+                  statusLabels={{
+                    loading: 'Reopening…',
+                    success: 'Reopened',
+                    error: "Couldn't reopen",
+                  }}
                   onClick={() => void setActive(selected, true).catch(() => undefined)}
                 >
                   Reopen event
@@ -568,7 +565,11 @@ export function AdminEventsPage() {
                   icon: 'payments',
                   value: selected.isFree ? 'Free' : `$${selected.price}`,
                 },
-                { label: 'Last edited', icon: 'history', value: formatDateTime(selected.updatedAt) },
+                {
+                  label: 'Last edited',
+                  icon: 'history',
+                  value: formatDateTime(selected.updatedAt),
+                },
               ]}
             />
 

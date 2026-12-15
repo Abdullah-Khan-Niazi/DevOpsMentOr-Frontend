@@ -1,3 +1,4 @@
+import { formatDate, formatDisplayName } from '@/shared/utils';
 import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -22,6 +23,7 @@ import type { AdminOrgListParams, OrganizationDto } from '@/features/org/types';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { requiredMessage, slugIssue } from '@/shared/validation';
 import { ROUTES } from '@/shared/constants';
+import { useViewTransitionLink, vtName } from '@/shared/motion';
 import { AdminOrganizationsSkeleton } from './AdminOrganizationsSkeleton';
 import { useAdminOrganizations, useCreateOrganization } from '../hooks';
 import type { CreateOrgPayload } from '../hooks';
@@ -39,18 +41,29 @@ const TIME_FILTER_DAYS: Record<Exclude<TimeFilter, 'all'>, number> = {
   '1y': 365,
 };
 
+/** Name link that morphs into the organization detail title (shared-element transition). */
+function OrgLink({ org }: { org: OrganizationDto }) {
+  const vtClick = useViewTransitionLink();
+  const to = ROUTES.ADMIN_ORGANIZATION_DETAIL.replace(':orgId', String(org.organizationId));
+  return (
+    <Link
+      to={to}
+      onClick={(event) => vtClick(event, to)}
+      style={vtName('org', org.organizationId)}
+      className="hit-area inline-block min-h-6 rounded-sm font-medium text-card-foreground outline-none [transition:color_var(--motion-color)] hover:text-brand-600 focus-visible:[box-shadow:var(--focus-ring)]"
+    >
+      {formatDisplayName(org.name)}
+    </Link>
+  );
+}
+
 const columns: DataTableColumn<OrganizationDto>[] = [
   {
     id: 'name',
     header: 'Organization',
     render: (org) => (
       <>
-        <Link
-          to={ROUTES.ADMIN_ORGANIZATION_DETAIL.replace(':orgId', String(org.organizationId))}
-          className="rounded-sm font-medium text-card-foreground outline-none [transition:color_var(--motion-color)] hover:text-brand-600 focus-visible:[box-shadow:var(--focus-ring)]"
-        >
-          {org.name}
-        </Link>
+        <OrgLink org={org} />
         {org.billingEmail ? <div className="text-xs text-muted">{org.billingEmail}</div> : null}
       </>
     ),
@@ -76,7 +89,7 @@ const columns: DataTableColumn<OrganizationDto>[] = [
     align: 'end',
     nowrap: true,
     muted: true,
-    render: (org) => new Date(org.createdAt).toLocaleDateString(),
+    render: (org) => formatDate(org.createdAt),
   },
 ];
 

@@ -1,3 +1,4 @@
+import { formatDate as formatDateShared } from '@/shared/utils';
 import { useMemo, useState } from 'react';
 import {
   Button,
@@ -122,13 +123,7 @@ function groupLabel(group: string): string {
 }
 
 function formatDate(value: string | null): string | null {
-  return value
-    ? new Date(value).toLocaleDateString(undefined, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-      })
-    : null;
+  return value ? formatDateShared(value) : null;
 }
 
 const GENERAL = 'General';

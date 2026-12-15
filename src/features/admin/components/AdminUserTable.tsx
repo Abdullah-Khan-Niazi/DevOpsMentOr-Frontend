@@ -1,16 +1,25 @@
+import { formatDate, formatDisplayName } from '@/shared/utils';
 import { Link } from 'react-router-dom';
 import { DataTable, EmptyState, type DataTableColumn } from '@/shared/components';
 import { AdminUserTableSkeleton } from '../pages/AdminUsersSkeleton';
 import { ROUTES } from '@/shared/constants';
+import { useViewTransitionLink, vtName } from '@/shared/motion';
 import type { AdminUserListItem } from '../types';
 
-function formatDate(value: string | null): string {
-  if (!value) return '-';
-  return new Date(value).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+/** Name link that morphs into the user detail title (shared-element transition). */
+function UserLink({ user }: { user: AdminUserListItem }) {
+  const vtClick = useViewTransitionLink();
+  const to = ROUTES.ADMIN_USER_DETAIL.replace(':userId', String(user.userId));
+  return (
+    <Link
+      to={to}
+      onClick={(event) => vtClick(event, to)}
+      style={vtName('user', user.userId)}
+      className="hit-area inline-block min-h-6 rounded-sm font-medium text-card-foreground outline-none [transition:color_var(--motion-color)] hover:text-brand-600 focus-visible:[box-shadow:var(--focus-ring)]"
+    >
+      {user.fullName ?? user.username}
+    </Link>
+  );
 }
 
 function formatRolesText(roles: string[]): string {
@@ -30,12 +39,7 @@ const columns: DataTableColumn<AdminUserListItem>[] = [
     sortValue: (u) => (u.fullName ?? u.username).toLowerCase(),
     render: (user) => (
       <>
-        <Link
-          to={ROUTES.ADMIN_USER_DETAIL.replace(':userId', String(user.userId))}
-          className="rounded-sm font-medium text-card-foreground outline-none [transition:color_var(--motion-color)] hover:text-brand-600 focus-visible:[box-shadow:var(--focus-ring)]"
-        >
-          {user.fullName ?? user.username}
-        </Link>
+        <UserLink user={user} />
         <div className="font-mono text-xs text-muted">
           @{user.username} {user.email}
         </div>
@@ -55,7 +59,7 @@ const columns: DataTableColumn<AdminUserListItem>[] = [
     header: 'Organization',
     hideBelow: 'lg',
     sortValue: (u) => (u.organizationName ?? '').toLowerCase(),
-    render: (u) => u.organizationName ?? '-',
+    render: (u) => (u.organizationName ? formatDisplayName(u.organizationName) : '-'),
   },
   {
     id: 'country',

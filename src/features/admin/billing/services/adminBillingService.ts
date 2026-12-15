@@ -4,9 +4,12 @@ import type {
   AdminCouponRow,
   AdminOrderRow,
   AdminPaginated,
+  AdminPlanRow,
   AdminSubscriptionRow,
   AdjustSubscriptionPayload,
   CreateCouponPayload,
+  UpdateCouponPayload,
+  UpdatePlanPayload,
 } from '../types';
 
 function unwrap<T>(envelope: { data: T }): T {
@@ -87,6 +90,20 @@ export const adminBillingService = {
     return unwrap(data);
   },
 
+  /** BIL-21: edit a coupon (any subset of its fields). */
+  async updateCoupon(couponId: number, payload: UpdateCouponPayload): Promise<AdminCouponRow> {
+    const { data } = await apiClient.patch<{ data: AdminCouponRow }>(
+      `/billing/admin/coupons/${couponId}`,
+      payload,
+    );
+    return unwrap(data);
+  },
+
+  /** Delete a coupon that was never redeemed. */
+  async deleteCoupon(couponId: number): Promise<void> {
+    await apiClient.delete(`/billing/admin/coupons/${couponId}`);
+  },
+
   /** BIL-21: toggle coupon active state. */
   async toggleCoupon(couponId: number, isActive: boolean): Promise<AdminCouponRow> {
     const { data } = await apiClient.patch<{ data: AdminCouponRow }>(
@@ -101,6 +118,21 @@ export const adminBillingService = {
   /** BIL-18: flag a paid order for refund. */
   async refundOrder(orderId: number): Promise<void> {
     await apiClient.patch(`/billing/admin/orders/${orderId}/refund`, {});
+  },
+
+  /** Plan catalog, every tier including hidden and switched-off ones. */
+  async getPlans(): Promise<AdminPlanRow[]> {
+    const { data } = await apiClient.get<{ data: AdminPlanRow[] }>('/billing/admin/plans');
+    return unwrap(data);
+  },
+
+  /** Edits one tier. Only the fields sent change; the server validates the whole row. */
+  async updatePlan(planType: string, payload: UpdatePlanPayload): Promise<AdminPlanRow> {
+    const { data } = await apiClient.patch<{ data: AdminPlanRow }>(
+      `/billing/admin/plans/${planType}`,
+      payload,
+    );
+    return unwrap(data);
   },
 };
 

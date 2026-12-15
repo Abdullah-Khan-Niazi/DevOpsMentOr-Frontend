@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/shared/utils';
 import { useState, useMemo } from 'react';
 import {
   Button,
@@ -31,23 +32,6 @@ import { useActivityTrend, useObservability } from '../analytics/hooks/useAnalyt
 import type { JobMetric } from '../analytics/types';
 import { useAdminDashboard } from '../hooks';
 import { AdminDashboardSkeleton } from './AdminDashboardSkeleton';
-
-function formatPktDate(value: string): string {
-  try {
-    const date = new Date(value);
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Karachi',
-      hour12: true,
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-    return `${formatter.format(date)} PKT`;
-  } catch {
-    return value;
-  }
-}
 
 function formatRelative(value: string | null): string {
   if (!value) return 'Never';
@@ -120,7 +104,7 @@ type AuditFilterCategory = 'ALL' | 'USER' | 'ORG' | 'AUTH' | 'SETTING';
 
 export function AdminDashboardPage() {
   const { data, isLoading, isError, error, refetch, isRefetching } = useAdminDashboard({
-    refetchInterval: 8000,
+    refetchInterval: 30_000,
   });
   const [trendDays, setTrendDays] = useState<number>(14);
   const trend = useActivityTrend(trendDays);
@@ -186,12 +170,14 @@ export function AdminDashboardPage() {
       if (!matchesSearch) return false;
 
       if (auditFilter === 'ALL') return true;
-      if (auditFilter === 'USER') return log.action.includes('USER') || log.targetType === 'user';
-      if (auditFilter === 'ORG')
-        return log.action.includes('ORG') || log.targetType === 'organization';
+      // Action names are lower-case snake_case ("assign_org_admin"); compare case-insensitively.
+      const action = log.action.toLowerCase();
+      const target = (log.targetType ?? '').toLowerCase();
+      if (auditFilter === 'USER') return action.includes('user') || target === 'user';
+      if (auditFilter === 'ORG') return action.includes('org') || target === 'organization';
       if (auditFilter === 'AUTH')
-        return log.action.includes('LOGIN') || log.action.includes('AUTH');
-      if (auditFilter === 'SETTING') return log.action.includes('SETTING');
+        return /login|logout|auth|session|password|2fa|token/.test(action);
+      if (auditFilter === 'SETTING') return action.includes('setting') || target === 'setting';
       return true;
     });
   }, [data, auditSearch, auditFilter]);
@@ -222,7 +208,7 @@ export function AdminDashboardPage() {
       hideBelow: 'lg',
       render: (l) => `${l.targetType ?? 'system'}${l.targetId ? ` #${l.targetId}` : ''}`,
     },
-    { id: 'time', header: 'When', alignEnd: true, render: (l) => formatPktDate(l.createdAt) },
+    { id: 'time', header: 'When', alignEnd: true, render: (l) => formatDateTime(l.createdAt) },
   ];
 
   const host = data?.kpis.hostTelemetry;
@@ -231,12 +217,21 @@ export function AdminDashboardPage() {
   const failedJobs = obs?.jobs.items.filter((job) => job.lastStatus === 'failed') ?? [];
   const errorRatePct = obs ? obs.requests.errorRate * 100 : 0;
 
+  // Same primary-role buckets as the role pie below, so the two always agree.
+  const segmentCount = (segment: string) =>
+    data?.kpis.userSegmentation?.find((item) => item.segment === segment)?.count;
+  const registeredHint =
+    segmentCount('Individual Learners') !== undefined ||
+    segmentCount('University Students') !== undefined
+      ? `${segmentCount('Individual Learners') ?? 0} individual, ${segmentCount('University Students') ?? 0} org students`
+      : `${data?.kpis.totalIndividualLearners ?? 0} individual, ${data?.kpis.totalOrgStudents ?? 0} org students`;
+
   const stats: StatBlockItem[] = data
     ? [
         {
           label: 'Registered users',
           value: data.kpis.totalUsers ?? data.kpis.totalIndividualLearners,
-          hint: `${data.kpis.totalIndividualLearners} individual, ${data.kpis.totalOrgStudents ?? 0} org students`,
+          hint: registeredHint,
           href: ROUTES.ADMIN_USERS,
         },
         {
@@ -369,7 +364,7 @@ export function AdminDashboardPage() {
               </div>
               <div className="min-w-0">
                 <h3 className="mb-3 text-sm font-semibold text-card-foreground">
-                  User role distribution
+                  User role distribution (by primary role)
                 </h3>
                 <HatchedPieChart
                   data={(data.kpis.userSegmentation ?? []).map((u) => ({
@@ -490,6 +485,8 @@ export function AdminDashboardPage() {
             href: `${ROUTES.ADMIN_ORGANIZATIONS}?create=true`,
           },
           { id: 'users', label: 'Manage users', icon: 'users', href: ROUTES.ADMIN_USERS },
+          { id: 'billing', label: 'Billing', icon: 'card', href: ROUTES.ADMIN_BILLING },
+          { id: 'plans', label: 'Plans', icon: 'layers', href: ROUTES.ADMIN_PLANS },
           { id: 'audit', label: 'Audit logs', icon: 'audit-logs', href: ROUTES.ADMIN_AUDIT_LOGS },
           {
             id: 'analytics',

@@ -20,7 +20,7 @@ import {
   Textarea,
   type DataTableColumn,
 } from '@/shared/components';
-import { useClientTable } from '@/shared/hooks';
+import { mutationStatus, useClientTable } from '@/shared/hooks';
 import type { SeasonDto } from '@/features/leaderboard/types';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { requiredMessage } from '@/shared/validation';
@@ -78,7 +78,7 @@ function toContentPayload(items: ContentDraft[]): SeasonContentPayload[] {
 
 /** SCR-F7-09: platform-admin season management. */
 export function AdminSeasonsPage() {
-  const { query, create, update } = useAdminSeasons();
+  const { query, create, update, toggleActive: activeMutation } = useAdminSeasons();
   const [draft, setDraft] = useState<SeasonDraft | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -160,11 +160,14 @@ export function AdminSeasonsPage() {
     const season = (query.data ?? []).find((item) => item.seasonId === seasonId);
     if (!season) return;
     setRowError(null);
-    update
-      .mutateAsync({ seasonId, payload: { isActive: !season.isActive } })
-      .catch((err: unknown) => {
-        setRowError(getErrorMessage(err, `${season.seasonName} was not updated. Try again.`));
-      });
+    activeMutation.mutate(
+      { seasonId, isActive: !season.isActive },
+      {
+        onError: (err: unknown) => {
+          setRowError(getErrorMessage(err, `${season.seasonName} was not updated. Try again.`));
+        },
+      },
+    );
   };
 
   const addContentRow = (): void => {
@@ -243,8 +246,11 @@ export function AdminSeasonsPage() {
           hideLabel
           label={`Active: ${season.seasonName}`}
           checked={season.isActive}
-          disabled={update.isPending}
-          isLoading={update.isPending && update.variables?.seasonId === season.seasonId}
+          status={
+            activeMutation.variables?.seasonId === season.seasonId
+              ? mutationStatus(activeMutation)
+              : 'idle'
+          }
           onCheckedChange={() => toggleActive(season.seasonId)}
         />
       ),

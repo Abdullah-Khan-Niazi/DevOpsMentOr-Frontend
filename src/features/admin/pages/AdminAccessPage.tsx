@@ -1,9 +1,11 @@
+import { formatDate } from '@/shared/utils';
 import { useState } from 'react';
 import {
   Button,
   ConfirmDialog,
   DatabaseView,
   Drawer,
+  EmptyState,
   ErrorState,
   NotionPage,
   NotionPageSkeleton,
@@ -65,7 +67,7 @@ const adminColumns: DatabaseColumn<PlatformAdminItem>[] = [
     alignEnd: true,
     hideBelow: 'md',
     sortValue: (a) => new Date(a.createdAt).getTime(),
-    render: (a) => new Date(a.createdAt).toLocaleDateString(),
+    render: (a) => formatDate(a.createdAt),
   },
 ];
 
@@ -225,6 +227,12 @@ export default function AdminAccessPage() {
           error={roles.error}
           onRetry={() => void roles.refetch()}
           retrying={roles.isRefetching}
+        />
+      ) : !roles.isLoading && (roles.data ?? []).length === 0 ? (
+        <EmptyState
+          icon="shield"
+          title="No roles to show"
+          message="The server returned no roles."
         />
       ) : (
         <div className="grid gap-2">

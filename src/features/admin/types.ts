@@ -155,8 +155,12 @@ export interface PwnboxTelemetry {
 
 export interface SystemTelemetry {
   status: 'OPERATIONAL' | 'DEGRADED' | 'OUTAGE';
+  /** Share of non-5xx responses in the last 24 h, 0..100. */
   responseSuccessRate: number;
+  /** Median response time over the last 24 h, in ms. */
   avgLatencyMs: number;
+  /** Requests the figures above are based on; 0 means nothing was measured. */
+  requestsObserved?: number;
   uptimeSeconds: number;
 }
 

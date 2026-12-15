@@ -15,13 +15,16 @@ import {
   Pagination,
   toast,
   type DataTableColumn,
+  MiddleEllipsis,
+  Truncate,
 } from '@/shared/components';
+import { mutationStatus } from '@/shared/hooks';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { AdminFilesSkeleton } from './AdminFilesSkeleton';
 import { ADMIN_FILES_PAGE_SIZE, useAdminFiles } from '../hooks/useAdminFiles';
 import type { AdminFileDto } from '../types';
 import { useFileDownload } from '@/features/operations';
-import { safeHttpUrl } from '@/shared/utils';
+import { formatDate, safeHttpUrl } from '@/shared/utils';
 
 // SCR-F8-17: platform file library - upload (multipart, 25 MB server limit)
 // and browse files with public/private visibility. SCR-F8-08: each row has
@@ -32,6 +35,12 @@ function formatBytes(bytes: number | null): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Folder part of the stored path, so same-named files (a.pdf in several decks) stay distinguishable. */
+function fileFolder(filePath: string, fileName: string): string {
+  const trimmed = filePath.endsWith(fileName) ? filePath.slice(0, -fileName.length) : filePath;
+  return trimmed.replace(/\/+$/, '');
 }
 
 export function AdminFilesPage() {
@@ -82,10 +91,15 @@ export function AdminFilesPage() {
       header: 'File',
       sortValue: (file) => file.fileName.toLowerCase(),
       render: (file) => (
-        <>
-          <div className="font-mono text-sm font-medium text-card-foreground">{file.fileName}</div>
-          <div className="text-xs text-muted">{file.mimeType ?? 'unknown type'}</div>
-        </>
+        <div className="max-w-[min(32rem,100%)]">
+          <MiddleEllipsis
+            text={file.fileName}
+            className="block font-mono text-sm font-medium text-card-foreground"
+          />
+          <Truncate as="div" className="text-xs text-muted">
+            {fileFolder(file.filePath, file.fileName) || file.mimeType || 'unknown type'}
+          </Truncate>
+        </div>
       ),
     },
     {
@@ -128,7 +142,7 @@ export function AdminFilesPage() {
       nowrap: true,
       muted: true,
       sortValue: (file) => new Date(file.createdAt).getTime(),
-      render: (file) => new Date(file.createdAt).toLocaleDateString(),
+      render: (file) => formatDate(file.createdAt),
     },
     {
       id: 'actions',
@@ -139,8 +153,7 @@ export function AdminFilesPage() {
         <IconButton
           icon="download"
           label={`Download ${file.fileName}`}
-          isLoading={download.isPending && download.variables === file.fileId}
-          disabled={download.isPending}
+          status={download.variables === file.fileId ? mutationStatus(download) : 'idle'}
           onClick={() => handleDownload(file.fileId)}
         />
       ),
@@ -151,7 +164,7 @@ export function AdminFilesPage() {
     <NotionPage>
       <NotionTitle
         icon="file"
-        title="File library"
+        title="Files"
         actions={
           <Button
             variant="primary"
@@ -161,7 +174,6 @@ export function AdminFilesPage() {
             status={uploadStatus}
             statusLabels={{ loading: 'Uploading…', success: 'Uploaded', error: "Couldn't upload" }}
             onStatusSettled={() => upload.reset()}
-            disabled={upload.isPending}
           >
             Upload file
           </Button>

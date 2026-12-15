@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { Checkbox, InlineAlert, Input, Select, Textarea } from '@/shared/components';
 import type { AdminEventDto, CreateEventPayload, EventType } from '../types';
 
-export const EVENT_TYPES: EventType[] = ['webinar', 'workshop', 'competition', 'conference', 'meetup'];
+export const EVENT_TYPES: EventType[] = [
+  'webinar',
+  'workshop',
+  'competition',
+  'conference',
+  'meetup',
+];
 
 export const EVENT_TYPE_LABEL: Record<EventType, string> = {
   webinar: 'Webinar',
