@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/shared/constants';
+import { useOptimisticMutation } from '@/shared/hooks';
 import type { ApiError } from '@/shared/types';
 import { profileService } from '../services';
 import type {
@@ -81,9 +82,13 @@ export function useMySkills() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile.mySkills }),
   });
 
-  const removeSkill = useMutation({
-    mutationFn: (skillId: number) => profileService.removeSkill(skillId),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile.mySkills }),
+  // The skill leaves the list at once; a failed request puts it back (the caller shows the reason).
+  const removeSkill = useOptimisticMutation<number, void, UserSkill[]>({
+    mutationFn: (skillId) => profileService.removeSkill(skillId),
+    queryKey: QUERY_KEYS.profile.mySkills,
+    apply: (old, skillId) => old?.filter((skill) => skill.skillId !== skillId),
+    invalidate: [['profile']],
+    errorMessage: false,
   });
 
   return { list: query, addSkill, removeSkill };
@@ -131,18 +136,35 @@ export function usePublicProfile(userId: number, enabled = true) {
   return { profile: publicProfile.data, ...publicProfile, isOwnProfile };
 }
 
+/**
+ * Follow / unfollow with an optimistic profile patch (flag and follower count flip at once and
+ * are restored if the request fails).
+ */
 export function useFollow(userId: number) {
-  const queryClient = useQueryClient();
   const key = QUERY_KEYS.profile.public(userId);
+  const patch =
+    (isFollowing: boolean) =>
+    (old: PublicProfile | undefined): PublicProfile | undefined =>
+      old
+        ? {
+            ...old,
+            isFollowing,
+            followersCount: Math.max(0, old.followersCount + (isFollowing ? 1 : -1)),
+          }
+        : old;
 
-  const follow = useMutation({
+  const follow = useOptimisticMutation<void, unknown, PublicProfile>({
     mutationFn: () => profileService.followUser(userId),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: key }),
+    queryKey: key,
+    apply: patch(true),
+    errorMessage: false,
   });
 
-  const unfollow = useMutation({
+  const unfollow = useOptimisticMutation<void, unknown, PublicProfile>({
     mutationFn: () => profileService.unfollowUser(userId),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: key }),
+    queryKey: key,
+    apply: patch(false),
+    errorMessage: false,
   });
 
   return { follow, unfollow };

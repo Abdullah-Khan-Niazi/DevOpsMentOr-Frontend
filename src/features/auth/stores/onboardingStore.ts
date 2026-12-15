@@ -18,6 +18,8 @@ export const STEP_LABELS: Record<OnboardingStep, string> = {
 export function getStepOrder(
   flow: OnboardingFlow,
   accountType: AccountType | null,
+  /** An invitation token is already known (arrived from an invite link): no need to ask for it. */
+  hasInvitation = false,
 ): OnboardingStep[] {
   if (flow === 'oauth') {
     const steps: OnboardingStep[] = ['account-type'];
@@ -25,6 +27,11 @@ export function getStepOrder(
     if (accountType === 'member') steps.push('invitation');
     steps.push('finish');
     return steps;
+  }
+
+  // Invited through a link: credentials, then straight to the account being created.
+  if (accountType === 'member' && hasInvitation) {
+    return ['credentials', 'verify'];
   }
 
   // Frictionless email onboarding: individual learners go straight from credentials to verify

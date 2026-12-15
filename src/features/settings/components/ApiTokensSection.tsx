@@ -8,13 +8,16 @@ import {
   InlineAlert,
   LoadingState,
   Modal,
+  Truncate,
   toast,
 } from '@/shared/components';
+import { listRemove, useOptimisticMutation } from '@/shared/hooks';
 import { precise } from '@/shared/validation';
 
 import { useApiTokens } from '@/features/auth/hooks';
+import { authService } from '@/features/auth/services';
 import { ApiTokenRevealModal } from '@/features/auth/components/ApiTokenRevealModal';
-import { asApiError, describeAuthFailure } from '@/shared/utils';
+import { asApiError, describeAuthFailure, formatDateTime } from '@/shared/utils';
 import type { ApiToken } from '@/features/auth/types';
 import '@/shared/styles/app.css';
 import './SettingsSecurity.css';
@@ -36,13 +39,20 @@ function expiryIssue(raw: string): string | null {
 
 function formatDate(iso: string | null): string {
   if (!iso) return 'Never';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString();
+  return formatDateTime(iso, iso);
 }
 
 export default function ApiTokensSection() {
-  const { list, create, revoke, refetch } = useApiTokens();
+  const { list, create, refetch } = useApiTokens();
+  // Optimistic: the token leaves the list at once; a failed revoke puts it back (with the reason).
+  const revoke = useOptimisticMutation<ApiToken, void, ApiToken[]>({
+    mutationFn: (token) => authService.revokeApiToken(token.tokenId),
+    queryKey: ['auth', 'api-tokens'],
+    apply: (old, token) => old && listRemove(old, (t) => t.tokenId === token.tokenId),
+    errorMessage: false,
+    onError: (error, token) =>
+      setRevokeError(describeAuthFailure(asApiError(error), `revoke "${token.tokenName}"`)),
+  });
   const [createOpen, setCreateOpen] = useState(false);
   const [tokenName, setTokenName] = useState('');
   const [expiresInDays, setExpiresInDays] = useState('');
@@ -83,19 +93,14 @@ export default function ApiTokensSection() {
     );
   };
 
-  const confirmRevoke = async () => {
+  const confirmRevoke = () => {
     if (!revokeTarget) return;
     setRevokeError(null);
-    try {
-      await revoke.mutateAsync(revokeTarget.tokenId);
-      toast.success(`Token "${revokeTarget.tokenName}" revoked`);
-      setRevokeTarget(null);
-      void refetch();
-    } catch (error) {
-      const apiError = asApiError(error);
-      setRevokeError(describeAuthFailure(apiError, `revoke "${revokeTarget.tokenName}"`));
-      throw error;
-    }
+    const target = revokeTarget;
+    setRevokeTarget(null);
+    revoke.mutate(target, {
+      onSuccess: () => toast.success(`Token "${target.tokenName}" revoked`),
+    });
   };
 
   if (list.isLoading) return <LoadingState label="Loading API tokens" />;
@@ -121,12 +126,12 @@ export default function ApiTokensSection() {
             ) : list.data && list.data.length === 0 ? (
               <EmptyState title="No API tokens created." icon="key" />
             ) : (
-              <div className="token-list enter-stagger">
+              <div className="token-list stagger">
                 {list.data?.map((token) => (
                   <div key={token.tokenId} className="token-list__row">
                     <div className="token-list__info">
-                      <span className="token-list__name">{token.tokenName}</span>
-                      <span className="token-list__meta">
+                      <Truncate className="token-list__name">{token.tokenName}</Truncate>
+                      <span className="token-list__meta tnum">
                         <span>Created {formatDate(token.createdAt)}</span>
                         <span>Expires {formatDate(token.expiresAt)}</span>
                         <span>Last used {formatDate(token.lastUsedAt)}</span>
@@ -150,7 +155,7 @@ export default function ApiTokensSection() {
           </div>
 
           <div>
-            <Button type="button" onClick={openCreate}>
+            <Button type="button" iconName="plus" onClick={openCreate}>
               Create token
             </Button>
           </div>
@@ -179,6 +184,7 @@ export default function ApiTokensSection() {
             label="Expires in (days)"
             type="number"
             min={1}
+            className="tnum"
             placeholder="Leave empty for no expiry"
             value={expiresInDays}
             error={expiryError ?? undefined}
@@ -198,8 +204,8 @@ export default function ApiTokensSection() {
             <Button
               type="button"
               onClick={handleCreate}
-              status={create.isPending ? 'loading' : 'idle'}
-              statusLabels={{ loading: 'Creating token…' }}
+              status={create.isPending ? 'loading' : createError ? 'error' : 'idle'}
+              statusLabels={{ loading: 'Creating token…', error: "Couldn't create" }}
               disabled={!canCreate}
             >
               Create
@@ -222,7 +228,6 @@ export default function ApiTokensSection() {
         consequence="Scripts, CI jobs and integrations that use this token will fail on their next request. A revoked token cannot be restored; you would need to create a new one and update every place it is used."
         tone="danger"
         confirmLabel="Revoke token"
-        statusLabels={{ loading: 'Revoking…', success: 'Revoked', error: "Couldn't revoke" }}
         onCancel={() => setRevokeTarget(null)}
         onConfirm={confirmRevoke}
       />

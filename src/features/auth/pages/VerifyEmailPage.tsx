@@ -7,6 +7,7 @@ import { useResendVerification, useVerifyEmail } from '../hooks';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { AuthLayout } from '../components/AuthLayout';
 import { OtpInputGroup } from '../components/OtpInputGroup';
+import { ResendCodeButton } from '../components/ResendCodeButton';
 import '../styles/auth.css';
 
 // Must stay in sync with backend env.OTP_TTL_MINUTES (default 15).
@@ -148,7 +149,8 @@ export default function VerifyEmailPage() {
         <OtpInputGroup
           value={code}
           onChange={setCode}
-          disabled={verify.isPending || resend.isPending || isExpired}
+          busy={verify.isPending || resend.isPending}
+          disabled={isExpired}
           autoFocus
         />
 
@@ -159,8 +161,20 @@ export default function VerifyEmailPage() {
         <Button
           type="button"
           className="w-full"
-          status={verify.isPending ? 'loading' : 'idle'}
-          statusLabels={{ loading: 'Verifying your email…' }}
+          status={
+            verify.isPending
+              ? 'loading'
+              : verify.isError
+                ? 'error'
+                : verify.isSuccess
+                  ? 'success'
+                  : 'idle'
+          }
+          statusLabels={{
+            loading: 'Verifying your email…',
+            success: 'Email verified',
+            error: "Couldn't verify",
+          }}
           disabled={code.length < 6 || !email.trim() || isExpired}
           onClick={submitCode}
         >
@@ -169,14 +183,13 @@ export default function VerifyEmailPage() {
 
         <p className="auth-link-row">
           Did not receive a code?{' '}
-          <button
-            type="button"
-            className="auth-link"
-            onClick={resendCode}
-            disabled={cooldown > 0 || resend.isPending || !email.trim()}
-          >
-            {cooldown > 0 ? `Code sent. Resend in ${cooldown}s` : 'Resend code'}
-          </button>
+          <ResendCodeButton
+            onResend={resendCode}
+            pending={resend.isPending}
+            succeeded={resend.isSuccess}
+            cooldown={cooldown}
+            disabled={!email.trim()}
+          />
         </p>
 
         <button

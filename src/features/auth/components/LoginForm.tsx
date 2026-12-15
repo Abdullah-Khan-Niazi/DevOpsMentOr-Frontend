@@ -11,9 +11,11 @@ import { describeAuthFailure } from '@/shared/utils';
 import { TWO_FACTOR_CODE } from '../utils/authErrors';
 import { useAuthStore } from '../stores/authStore';
 import { useLogin, useVerifyEmail, useResendVerification } from '../hooks';
+import { focusFirstInvalid } from '../utils/focusFirstInvalid';
 import { getDefaultRouteForUser } from '../utils/rbac';
 import { OAuthButton, useOAuthBusy } from './OAuthButton';
 import { OtpInputGroup } from './OtpInputGroup';
+import { ResendCodeButton } from './ResendCodeButton';
 
 const loginSchema = z.object({
   email: precise.email(),
@@ -47,9 +49,11 @@ export function LoginForm() {
     register,
     handleSubmit,
     clearErrors,
+    setFocus,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
+    shouldFocusError: false,
     mode: 'onTouched',
     reValidateMode: 'onChange',
     defaultValues: { email: '', password: '' },
@@ -137,14 +141,14 @@ export function LoginForm() {
       <div className="flex flex-col gap-6">
         <p className="auth-sub">
           Verify your email to secure your account. We sent a 6-digit code to{' '}
-          <strong>{emailForVerify}</strong>.
+          <strong className="ugc">{emailForVerify}</strong>.
         </p>
 
         <div className="flex flex-col gap-4">
           <OtpInputGroup
             value={verifyCode}
             onChange={setVerifyCode}
-            disabled={verify.isPending}
+            busy={verify.isPending}
             autoFocus
           />
 
@@ -162,20 +166,19 @@ export function LoginForm() {
             Verify email
           </Button>
 
-          <button
-            type="button"
-            className="auth-link"
-            onClick={resendLoginCode}
-            disabled={verify.isPending || resend.isPending || resendCooldown > 0}
-          >
-            {resendCooldown > 0 ? `Code sent. Resend in ${resendCooldown}s` : 'Resend code'}
-          </button>
+          <ResendCodeButton
+            onResend={resendLoginCode}
+            pending={resend.isPending}
+            succeeded={resend.isSuccess}
+            cooldown={resendCooldown}
+            disabled={verify.isPending}
+          />
 
           <button
             type="button"
             className="auth-link auth-link--end"
-            onClick={backToCredentials}
-            disabled={verify.isPending}
+            onClick={() => !verify.isPending && backToCredentials()}
+            aria-disabled={verify.isPending || undefined}
           >
             Back to sign in
           </button>
@@ -196,7 +199,7 @@ export function LoginForm() {
           <OtpInputGroup
             value={totpCode}
             onChange={(value) => setTotpCode(value)}
-            disabled={isPending}
+            busy={isPending}
             autoFocus
           />
 
@@ -216,8 +219,8 @@ export function LoginForm() {
           <button
             type="button"
             className="auth-link"
-            onClick={backToCredentials}
-            disabled={isPending}
+            onClick={() => !isPending && backToCredentials()}
+            aria-disabled={isPending || undefined}
           >
             Back to sign in
           </button>
@@ -238,7 +241,11 @@ export function LoginForm() {
         or
       </p>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="auth-stack__group" noValidate>
+      <form
+        onSubmit={handleSubmit(onSubmit, focusFirstInvalid(setFocus))}
+        className="auth-stack__group"
+        noValidate
+      >
         {signInFailure ? (
           <InlineAlert tone="error" title="Couldn't sign in">
             {signInFailure}
@@ -271,8 +278,8 @@ export function LoginForm() {
           type="submit"
           className="w-full"
           disabled={Boolean(oauthBusy)}
-          status={isPending ? 'loading' : 'idle'}
-          statusLabels={{ loading: 'Signing in…' }}
+          status={isPending ? 'loading' : isError ? 'error' : isSuccess ? 'success' : 'idle'}
+          statusLabels={{ loading: 'Signing in…', success: 'Signed in', error: "Couldn't sign in" }}
         >
           Sign in
         </Button>

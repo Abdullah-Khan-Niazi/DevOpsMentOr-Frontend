@@ -172,6 +172,13 @@ export interface AcceptAdminInvitePayload {
   username: string;
 }
 
+export interface AdminInvitePreview {
+  email: string;
+  fullName: string;
+  expiresAt: string;
+  accountExists: boolean;
+}
+
 export interface PendingAdminInvite {
   id: string;
   email: string;

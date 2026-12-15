@@ -15,21 +15,30 @@ export function FollowButton({ userId, isFollowing, isOwn }: FollowButtonProps) 
   }
 
   const active = isFollowing ? unfollow : follow;
-  const other = isFollowing ? follow : unfollow;
-  const mutation = other.isPending || other.isSuccess ? other : active;
+  // The profile is patched optimistically, so `isFollowing` already shows the new state while the
+  // request runs: the loader label follows the mutation that was started, not the prop.
+  const mutation = follow.status !== 'idle' ? follow : unfollow.status !== 'idle' ? unfollow : null;
+  const kind = mutation === follow ? 'follow' : 'unfollow';
   const status: ButtonStatus =
-    mutation.status === 'pending'
-      ? 'loading'
-      : mutation.status === 'success'
-        ? 'success'
-        : mutation.status === 'error'
-          ? 'error'
-          : 'idle';
+    mutation === null
+      ? 'idle'
+      : mutation.status === 'pending'
+        ? 'loading'
+        : mutation.status === 'success'
+          ? 'success'
+          : 'error';
 
-  const handleClick = () => {
+  const run = (target: typeof follow) => {
     follow.reset();
     unfollow.reset();
-    active.mutate(undefined, { onError: (error) => toast.error(error.message) });
+    const undoTarget = target === follow ? unfollow : follow;
+    target.mutate(undefined, {
+      onSuccess: () =>
+        toast.success(target === follow ? 'You are now following this learner' : 'Unfollowed', {
+          action: { label: 'Undo', onClick: () => undoTarget.mutate() },
+        }),
+      onError: () => toast.error("Couldn't update. Your follow status is unchanged."),
+    });
   };
 
   return (
@@ -39,15 +48,15 @@ export function FollowButton({ userId, isFollowing, isOwn }: FollowButtonProps) 
       size="sm"
       status={status}
       statusLabels={{
-        loading: isFollowing ? 'Unfollowing…' : 'Following…',
-        success: isFollowing ? 'Following' : 'Unfollowed',
+        loading: kind === 'follow' ? 'Following…' : 'Unfollowing…',
+        success: kind === 'follow' ? 'Following' : 'Unfollowed',
         error: "Couldn't update",
       }}
       onStatusSettled={() => {
         follow.reset();
         unfollow.reset();
       }}
-      onClick={handleClick}
+      onClick={() => run(active)}
     >
       {isFollowing ? 'Following' : 'Follow'}
     </Button>

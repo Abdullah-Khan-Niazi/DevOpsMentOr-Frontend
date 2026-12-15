@@ -1,6 +1,7 @@
 import { apiClient } from '@/shared/services';
 import type {
   AcceptAdminInvitePayload,
+  AdminInvitePreview,
   AdminInvitePayload,
   AdminLoginCredentials,
   ApiToken,
@@ -131,6 +132,15 @@ export const authService = {
 
   async revokeAdminInvite(inviteId: string): Promise<void> {
     await apiClient.patch(`/auth/admin/invite/${inviteId}/revoke`);
+  },
+
+  /** Public check of an admin invitation token (who it is for, whether it is still usable). */
+  async previewAdminInvite(token: string): Promise<AdminInvitePreview> {
+    const { data } = await apiClient.get<AuthEnvelope<AdminInvitePreview>>(
+      '/auth/admin/accept-invite',
+      { params: { token } },
+    );
+    return data.data;
   },
 
   async acceptAdminInvite(payload: AcceptAdminInvitePayload): Promise<MessageResponse> {

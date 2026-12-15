@@ -31,11 +31,21 @@
   text-align: start;
   text-decoration: none;
   cursor: pointer;
-  transition: color var(--motion-color);
+  transition:
+    color var(--motion-color),
+    transform var(--motion-press);
 }
 .settings-rail__item:hover,
 .settings-rail__item.is-selected {
   color: var(--text-primary);
+}
+.settings-rail__item:active {
+  transform: scale(var(--press-scale, 0.98));
+}
+@media (pointer: coarse) {
+  .settings-rail__item {
+    min-height: 2.75rem; /* 44px touch target */
+  }
 }
 .settings-rail__item:focus-visible {
   outline: none;
@@ -43,7 +53,7 @@
 }
 .settings-rail__out {
   margin-inline-start: auto;
-  opacity: 0.6;
+  opacity: 0.75;
 }
 
 .settings-mobile-tabs {
@@ -72,7 +82,6 @@
   display: grid;
   gap: var(--space-4);
   min-width: 0;
-  max-width: 48rem;
 }
 [data-settings-block] .settings-card__title,
 .settings-block__title {

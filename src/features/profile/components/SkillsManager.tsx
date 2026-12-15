@@ -26,7 +26,14 @@ const CATEGORY_LABELS: Record<SkillCategory, string> = {
   cloud: 'Cloud',
   ai_ml: 'AI/ML',
   governance: 'Governance & compliance',
+  automation: 'Automation',
 };
+
+/** 'ai_ml' / 'data_ops' -> 'Ai ml' for categories without a curated label. */
+function humanize(value: string): string {
+  const text = value.replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 /** Years of experience: a whole number from 0 to 60. */
 function yearsIssue(raw: string): string | null {
@@ -148,7 +155,7 @@ export function SkillsManager() {
           }}
           options={available.map((s) => ({
             value: String(s.skillId),
-            label: `${s.skillName} (${CATEGORY_LABELS[s.category] ?? s.category})`,
+            label: `${s.skillName} (${CATEGORY_LABELS[s.category] ?? humanize(s.category)})`,
           }))}
         />
 
@@ -200,7 +207,7 @@ export function SkillsManager() {
           {grouped.map(([category, skills]) => (
             <div key={category}>
               <h4 className="mb-2 text-sm font-semibold text-card-foreground">
-                {CATEGORY_LABELS[category] ?? category}
+                {CATEGORY_LABELS[category] ?? humanize(category)}
               </h4>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
                 {skills.map((skill) => (
@@ -211,7 +218,9 @@ export function SkillsManager() {
                     {skill.skillName}
                     <span className="text-xs text-muted">{skill.proficiencyLevel}</span>
                     {skill.yearsExperience > 0 ? (
-                      <span className="text-xs text-muted">{skill.yearsExperience}y</span>
+                      <span className="text-xs tabular-nums text-muted">
+                        {skill.yearsExperience}y
+                      </span>
                     ) : null}
                     <IconButton
                       icon="x-circle"
@@ -225,7 +234,6 @@ export function SkillsManager() {
                       onClick={() => handleRemove(skill)}
                       isLoading={removeSkill.isPending && removeSkill.variables === skill.skillId}
                       aria-busy={removeSkill.isPending && removeSkill.variables === skill.skillId}
-                      disabled={removeSkill.isPending}
                     />
                   </span>
                 ))}
