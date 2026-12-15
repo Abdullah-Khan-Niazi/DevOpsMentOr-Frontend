@@ -58,3 +58,56 @@
     animation: none;
   }
 }
+
+/* AuthPageSkeleton: self-contained (the auth stylesheet lives in the lazy auth chunk, so using its
+   classes here painted an unstyled stack first and shifted 0.49 CLS when the chunk arrived).
+   Same geometry as `.auth-page` / `.auth-context` / `.auth-panel`: two columns from 768px. */
+.auth-skeleton {
+  display: flex;
+  min-height: 100dvh;
+  background-color: var(--paper);
+}
+
+.auth-skeleton__context {
+  display: none;
+  width: 50%;
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--space-16);
+  background-color: var(--ink);
+}
+
+.auth-skeleton__context .skeleton-bone {
+  opacity: 0.18;
+}
+
+.auth-skeleton__context-inner {
+  width: 100%;
+  max-width: 28.75rem;
+  margin-inline: auto;
+}
+
+.auth-skeleton__panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  padding: var(--space-8) var(--space-4);
+}
+
+.auth-skeleton__panel-inner {
+  width: 100%;
+  max-width: 25rem;
+  margin-inline: auto;
+}
+
+@media (min-width: 768px) {
+  .auth-skeleton__context {
+    display: flex;
+  }
+
+  .auth-skeleton__panel {
+    width: 50%;
+    padding: var(--space-12);
+  }
+}

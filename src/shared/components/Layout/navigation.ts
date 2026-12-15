@@ -126,6 +126,10 @@ export function buildNavItems(
       permissions.has('platform.billing.manage'),
     );
     add(
+      { to: ROUTES.ADMIN_PLANS, label: 'Plans', icon: 'layers', section: 'Platform' },
+      permissions.has('platform.billing.manage'),
+    );
+    add(
       {
         to: ROUTES.ADMIN_EMAIL_TEMPLATES,
         label: 'Email templates',
@@ -170,7 +174,12 @@ export function buildNavItems(
       permissions.has('org:classes:manage'),
     );
     add(
-      { to: ROUTES.ORG_PROFESSORS, label: 'Students & professors', icon: 'professors', section: 'Organization' },
+      {
+        to: ROUTES.ORG_PROFESSORS,
+        label: 'Students & professors',
+        icon: 'professors',
+        section: 'Organization',
+      },
       hasAny(permissions, ['org:professors:invite', 'org:students:invite', 'class:students:read']),
     );
     add(
@@ -200,6 +209,10 @@ export function buildNavItems(
       permissions.has('billing:org:manage'),
     );
     add(
+      { to: ROUTES.ORG_MODERATION, label: 'Moderation', icon: 'flag', section: 'Organization' },
+      permissions.has('org:manage'),
+    );
+    add(
       {
         to: ROUTES.ORG_SETTINGS,
         label: 'Organization settings',
@@ -219,7 +232,8 @@ export function buildNavItems(
       icon: 'dashboard',
       section: 'Teaching',
     });
-    add({ to: ROUTES.ORG_CLASSES, label: 'My cohorts', icon: 'classes', section: 'Teaching' });
+    add({ to: ROUTES.ORG_CLASSES, label: 'Cohorts', icon: 'classes', section: 'Teaching' });
+    add({ to: ROUTES.ORG_MODERATION, label: 'Moderation', icon: 'flag', section: 'Teaching' });
     add(
       {
         to: ROUTES.LEADERBOARD_COHORT,

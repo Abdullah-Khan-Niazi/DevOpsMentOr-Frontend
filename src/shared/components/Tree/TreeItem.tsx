@@ -14,6 +14,8 @@ export interface TreeItemProps {
   meta?: ReactNode;
   icon?: IconName;
   expandable: boolean;
+  /** Name of the node for the chevron's accessible label ("Expand <name>" / "Collapse <name>"). */
+  toggleLabel?: string;
   open: boolean;
   onToggle: () => void;
   /** Enter/Space and row click (for example "open the edit drawer"). */
@@ -43,6 +45,7 @@ export function TreeItem({
   meta,
   icon,
   expandable,
+  toggleLabel,
   open,
   onToggle,
   onActivate,
@@ -94,7 +97,8 @@ export function TreeItem({
             type="button"
             className="tree-row__toggle state-layer"
             tabIndex={-1}
-            aria-hidden="true"
+            aria-label={toggleLabel ? `${open ? 'Collapse' : 'Expand'} ${toggleLabel}` : undefined}
+            aria-hidden={toggleLabel ? undefined : 'true'}
             data-tree-toggle=""
             data-open={open ? 'true' : 'false'}
             onClick={(event) => {

@@ -41,8 +41,9 @@
   color: var(--accent-signal);
 }
 
-.input-root:has(:disabled) > .field-label-row .input-label,
-.input-root:has(:disabled) > .input-label {
+/* A disabled placeholder <option> must not fade the label of an enabled Select. */
+.input-root:has(:disabled:not(option)) > .field-label-row .input-label,
+.input-root:has(:disabled:not(option)) > .input-label {
   color: var(--content-disabled);
 }
 
@@ -52,7 +53,7 @@
 
 .input-field {
   background-color: var(--pearl-100);
-  border: 0.0625rem solid var(--paper-line);
+  border: 0.0625rem solid var(--control-border);
   border-radius: var(--radius-sm);
   padding: var(--space-2) var(--space-3);
   font-family: var(--font-body);
@@ -61,7 +62,7 @@
   color: var(--color-text-primary);
   outline: none;
   box-shadow:
-    inset 0 0.0625rem 0.125rem color-mix(in srgb, var(--ink) 3%, transparent),
+    inset 0 0.0625rem 0.125rem color-mix(in oklch, var(--ink) 3%, transparent),
     0 0 0 0 transparent;
   /* Color and the focus ring ease with the effects spring (no movement, so no overshoot). */
   transition:
@@ -87,11 +88,11 @@
    disabled  container 12% / content 38%, not-allowed cursor, no hover or focus response
    busy      `aria-busy="true"`: progress cursor, otherwise unchanged (no layout shift) */
 .input-field:hover:not(:focus, :disabled, [readonly]) {
-  border-color: var(--paper-line-strong);
+  border-color: var(--ink-faint);
 }
 
 .input-field[placeholder]:not(:placeholder-shown):not(:focus, :disabled) {
-  border-color: color-mix(in srgb, var(--paper-line-strong) 65%, var(--paper-line));
+  border-color: var(--control-border);
 }
 
 .input-field:focus {
@@ -99,13 +100,13 @@
   background-color: var(--pearl-100);
   /* Same two-entry list as rest, so the ring grows out from 0 instead of popping in. */
   box-shadow:
-    inset 0 0.0625rem 0.125rem color-mix(in srgb, var(--ink) 3%, transparent),
-    0 0 0 0.1875rem color-mix(in srgb, var(--ink) 8%, transparent);
+    inset 0 0.0625rem 0.125rem color-mix(in oklch, var(--ink) 3%, transparent),
+    0 0 0 0.1875rem color-mix(in oklch, var(--ink) 8%, transparent);
 }
 
 .input-field[readonly]:not(:disabled) {
   background-color: var(--paper-dim);
-  border-color: var(--paper-line);
+  border-color: var(--control-border);
   cursor: default;
 }
 
@@ -148,25 +149,31 @@ select option {
   color: var(--ink);
 }
 
+/* Selected / highlighted option in the native list: explicit pair so the OS highlight never leaves ink on blue. */
+select option:checked {
+  background-color: var(--pearl-300);
+  color: var(--ink);
+}
+
 /* ─── Field-Level Error State with subtle red hue and glow ───────────────── */
 .input-field--error,
 .input-field[aria-invalid='true'] {
   border-color: var(--accent-signal) !important;
-  background-color: color-mix(in srgb, var(--accent-signal) 2.5%, transparent);
+  background-color: color-mix(in oklch, var(--accent-signal) 2.5%, transparent);
 }
 
 .input-field--error:focus,
 .input-field[aria-invalid='true']:focus {
   border-color: var(--accent-signal) !important;
   box-shadow:
-    inset 0 0.0625rem 0.125rem color-mix(in srgb, var(--ink) 3%, transparent),
-    0 0 0 0.1875rem color-mix(in srgb, var(--accent-signal) 16%, transparent) !important;
+    inset 0 0.0625rem 0.125rem color-mix(in oklch, var(--ink) 3%, transparent),
+    0 0 0 0.1875rem color-mix(in oklch, var(--accent-signal) 16%, transparent) !important;
 }
 
 /* Valid again after an error: the border settles to green while the field is not focused. */
 .field-control[data-success] > .input-field:not(:focus, :disabled, [aria-invalid='true']),
 .pw-field[data-success] > .input-field:not(:focus, :disabled, [aria-invalid='true']) {
-  border-color: color-mix(in srgb, var(--accent-success) 55%, var(--paper-line));
+  border-color: color-mix(in srgb, var(--accent-success) 55%, var(--control-border));
 }
 
 .input-error {
@@ -198,7 +205,7 @@ select option {
   font-size: var(--text-caption) !important;
   line-height: 2rem !important;
   background-color: var(--pearl-100);
-  border: 0.0625rem solid var(--paper-line);
+  border: 0.0625rem solid var(--control-border);
   border-radius: var(--radius-xs) !important;
   font-family: var(--font-body);
   color: var(--color-text-primary);
@@ -211,12 +218,12 @@ select option {
 }
 
 .filter-input:hover:not(:focus) {
-  border-color: var(--paper-line-strong);
+  border-color: var(--ink-faint);
 }
 
 .filter-input:focus {
   border-color: var(--ink);
-  box-shadow: 0 0 0 0.125rem color-mix(in srgb, var(--ink) 8%, transparent);
+  box-shadow: 0 0 0 0.125rem color-mix(in oklch, var(--ink) 8%, transparent);
 }
 
 .filter-input::placeholder {
@@ -246,4 +253,11 @@ select.filter-input {
   padding-top: 0;
   padding-bottom: 0;
   font-size: var(--text-body-s);
+}
+
+/* Touch: every text field / select is a 44px target (16px text also stops iOS focus-zoom). */
+@media (pointer: coarse) {
+  .input-field {
+    min-height: 2.75rem;
+  }
 }

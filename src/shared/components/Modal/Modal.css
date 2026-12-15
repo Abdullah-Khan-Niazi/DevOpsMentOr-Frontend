@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: center;
   padding: clamp(var(--space-4), 3vw, var(--space-6));
-  background-color: color-mix(in srgb, var(--ink) 45%, transparent);
+  background-color: color-mix(in oklch, var(--ink) 45%, transparent);
   backdrop-filter: blur(0.25rem);
   -webkit-backdrop-filter: blur(0.25rem);
   overscroll-behavior: contain;
@@ -147,4 +147,16 @@
   justify-content: flex-end;
   gap: var(--space-3);
   margin-top: var(--space-6);
+}
+
+/* Safe areas: the dialog never sits under the notch, home indicator or rounded corners. */
+.modal-overlay {
+  padding-top: calc(clamp(var(--space-4), 3vw, var(--space-6)) + var(--safe-top));
+  padding-bottom: calc(clamp(var(--space-4), 3vw, var(--space-6)) + var(--safe-bottom));
+  padding-left: calc(clamp(var(--space-4), 3vw, var(--space-6)) + var(--safe-left));
+  padding-right: calc(clamp(var(--space-4), 3vw, var(--space-6)) + var(--safe-right));
+}
+
+.modal-panel {
+  max-height: calc(100dvh - var(--space-12) - var(--safe-top) - var(--safe-bottom));
 }

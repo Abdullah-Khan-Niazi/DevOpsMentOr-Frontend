@@ -40,6 +40,8 @@ export const ROUTES = {
   ORG_CLASS_INVITE: '/org/classes/:classId/invite',
   ORG_PROFESSORS: '/org/professors',
   ORG_SETTINGS: '/org/settings',
+  ORG_MODERATION: '/org/moderation',
+  APPEAL: '/appeal/:targetType/:targetId',
   /** Org admin invitation accept (matches the backend email link). */
   ORG_ADMIN_ACCEPT: '/admin/organizations/accept-admin',
   // ─── F3 enrollment (student + invitation accept) ────────────────────────────
@@ -76,9 +78,12 @@ export const ROUTES = {
   ADMIN_LAB_INSTANCES: '/admin/lab-instances',
   // ─── F9 billing, subscription & payment methods (learner portal) ─────────
   BILLING: '/settings/billing',
+  /** Short alias that redirects to `BILLING`. */
+  BILLING_ALIAS: '/billing',
   BILLING_PAYMENT_METHODS: '/settings/billing/payment-methods',
   BILLING_HISTORY: '/settings/billing/history',
   ADMIN_BILLING: '/admin/billing',
+  ADMIN_PLANS: '/admin/plans',
   // ─── F7 achievements, gamification & certification ──────────────────────────
   ACHIEVEMENTS: '/achievements',
   LEADERBOARD: '/leaderboard',

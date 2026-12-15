@@ -46,10 +46,12 @@ export function NotionTitle({ icon, title, description, actions }: NotionTitlePr
   return (
     <header className="notion-title">
       <div className="notion-title__row">
-        <span className="notion-title__icon" aria-hidden="true">
-          <Icon name={icon} size={28} />
-        </span>
-        <h1 className="notion-title__heading">{title}</h1>
+        <div className="notion-title__lead">
+          <span className="notion-title__icon" aria-hidden="true">
+            <Icon name={icon} size={28} />
+          </span>
+          <h1 className="notion-title__heading">{title}</h1>
+        </div>
         {actions ? <div className="notion-title__actions">{actions}</div> : null}
       </div>
       {description ? <p className="notion-title__description">{description}</p> : null}
@@ -181,12 +183,14 @@ export interface StatBlockItem {
   hint?: ReactNode;
   /** Colors the value when the figure needs attention. */
   tone?: 'neutral' | 'warning' | 'danger';
+  /** `text` shrinks the value for words and dates ("Not set", "12 Dec 2026") so they never wrap. */
+  valueStyle?: 'figure' | 'text';
 }
 
-function StatValue({ value }: { value: ReactNode }) {
+function StatValue({ value, text = false }: { value: ReactNode; text?: boolean }) {
   const counted = useCountUp(typeof value === 'number' ? value : null);
   return (
-    <span className="notion-stat__value">
+    <span className={text ? 'notion-stat__value notion-stat__value--text' : 'notion-stat__value'}>
       {typeof value === 'number' ? (counted ?? value).toLocaleString() : value}
     </span>
   );
@@ -205,7 +209,11 @@ export function StatBlocks({
       {items.map((item) => {
         const body = (
           <>
-            {loading ? <Skeleton width="4rem" height="2rem" /> : <StatValue value={item.value} />}
+            {loading ? (
+              <Skeleton width="4rem" height="2rem" />
+            ) : (
+              <StatValue value={item.value} text={item.valueStyle === 'text'} />
+            )}
             <span className="notion-stat__caption">
               {item.label}
               {item.href || item.onClick ? (

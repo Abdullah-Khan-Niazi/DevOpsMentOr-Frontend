@@ -4,6 +4,7 @@
   align-items: center;
   gap: 0.25rem;
   margin-inline: -0.375rem;
+  min-height: 1.5rem; /* 24px minimum target (WCAG 2.5.8) */
   padding: 0.125rem 0.375rem;
   border: none;
   border-radius: var(--radius-sm);
@@ -27,8 +28,8 @@
 }
 
 .sortable-header:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .sortable-header[aria-disabled='true'] {
@@ -38,14 +39,14 @@
 
 .sortable-header__icon {
   display: inline-flex;
-  opacity: 0.35;
+  opacity: 0.7; /* idle sort affordance: 3:1+ (was .35 = 1.7:1) */
   transition:
     opacity var(--motion-color),
     rotate var(--motion-indicator);
 }
 
 .sortable-header:hover:not([aria-disabled='true']) .sortable-header__icon {
-  opacity: 0.7;
+  opacity: 0.9;
 }
 
 .sortable-header[data-active] .sortable-header__icon {
@@ -54,4 +55,11 @@
 
 .sortable-header__icon[data-direction='desc'] {
   rotate: 180deg;
+}
+
+/* Hit area (24px fine pointer, 44px touch) without changing the header's size. */
+.sortable-header::after {
+  content: '';
+  position: absolute;
+  inset: calc(max(0px, (var(--hit-min) - 100%) / 2) * -1) 0;
 }

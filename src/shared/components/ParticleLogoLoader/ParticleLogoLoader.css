@@ -3,7 +3,7 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 60vh;
+  min-height: 60dvh;
   padding: var(--space-6);
   background: var(--paper);
   color: var(--ink);
@@ -51,5 +51,5 @@ svg.particle-logo-loader__canvas {
 }
 
 .boot-loader .particle-logo-loader {
-  min-height: 100vh;
+  min-height: 100dvh;
 }

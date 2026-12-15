@@ -10,4 +10,6 @@ export {
   formatRelativeTime,
   pluralize,
 } from './format';
+export { formatDate, formatDateTime } from './date';
 export { describeAuthFailure, asApiError } from './apiFailure';
+export { formatDisplayName, getInitials } from './displayName';

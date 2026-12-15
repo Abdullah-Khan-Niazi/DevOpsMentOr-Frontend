@@ -2,6 +2,7 @@ import { useCallback, useId, useRef, type ReactNode, type RefObject } from 'reac
 import { createPortal } from 'react-dom';
 import { IconButton } from '@/shared/components/IconButton';
 import { useOverlayLayer, usePresence } from '@/shared/components/Overlay';
+import { useOverlayOrigin } from '@/shared/motion/origin';
 import { useFocusTrap } from '@/shared/hooks/useFocusTrap';
 import { useScrollLock } from '@/shared/hooks/useScrollLock';
 import { cn } from '@/shared/utils';
@@ -51,6 +52,8 @@ export function Modal({
   // Default focus is the dialog itself (as before); callers can target a field or button.
   useFocusTrap(panelRef, open && mounted, { initialFocusRef: initialFocusRef ?? panelRef });
   useScrollLock(open && mounted);
+  // The dialog scales out of the control that opened it (not the screen centre).
+  useOverlayOrigin(panelRef, open && mounted);
 
   if (!mounted) return null;
 

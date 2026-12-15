@@ -49,6 +49,10 @@ const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t);
 
 function alphaOf(color: string): number {
+  // Computed colours serialise as rgb()/rgba(), oklch(... / a) or color(srgb ... / a).
+  if (color === 'transparent') return 0;
+  const slash = color.match(/\/\s*([\d.]+)(%?)\s*\)/);
+  if (slash) return Number(slash[1]) / (slash[2] ? 100 : 1);
   const m = color.match(/rgba?\(([^)]+)\)/);
   if (!m) return 1;
   const parts = m[1].split(/[\s,/]+/).filter(Boolean);

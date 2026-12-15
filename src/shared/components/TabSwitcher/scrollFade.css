@@ -1,0 +1,84 @@
+/* Edge fade for horizontally scrolling tab bars. `useScrollEdges` sets the data attributes only
+   while the bar is clipped, so a bar that fits has no mask at all. */
+.tab-switcher,
+.tab-row {
+  --scroll-fade-start: 0px;
+  --scroll-fade-end: 0px;
+}
+
+.tab-switcher[data-overflow-start='true'],
+.tab-row[data-overflow-start='true'] {
+  --scroll-fade-start: 1.75rem;
+}
+
+.tab-switcher[data-overflow-end='true'],
+.tab-row[data-overflow-end='true'] {
+  --scroll-fade-end: 1.75rem;
+}
+
+.tab-row:is([data-overflow-start='true'], [data-overflow-end='true']) {
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--scroll-fade-start),
+    #000 calc(100% - var(--scroll-fade-end)),
+    transparent 100%
+  );
+}
+
+/* Segmented switchers (and the public module index) show a visible cue instead of a mask: a
+   sticky chevron over a soft fade at each clipped edge. The cue is a zero-width flex item
+   (negative margin cancels its width and the flex gap) so it never changes the scroll width. */
+.tab-switcher {
+  --scroll-cue-bg: var(--pearl-100);
+  --scroll-cue-width: 1.5rem;
+  --scroll-cue-gap: 0.125rem;
+}
+
+.tab-switcher::before,
+.tab-switcher::after,
+.cur-index::before,
+.cur-index::after {
+  position: sticky;
+  z-index: 3;
+  display: flex;
+  flex: none;
+  align-self: stretch;
+  align-items: center;
+  width: var(--scroll-cue-width, 1.5rem);
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-primary, var(--ink));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-color, 0.15s ease);
+}
+
+.tab-switcher::before,
+.cur-index::before {
+  content: '\2039';
+  left: 0;
+  justify-content: flex-start;
+  padding-left: 0.125rem;
+  margin-right: calc(var(--scroll-cue-width, 1.5rem) * -1 - var(--scroll-cue-gap, 0rem));
+  background: linear-gradient(to right, var(--scroll-cue-bg) 45%, transparent);
+}
+
+.tab-switcher::after,
+.cur-index::after {
+  content: '\203A';
+  right: 0;
+  justify-content: flex-end;
+  padding-right: 0.125rem;
+  margin-left: calc(var(--scroll-cue-width, 1.5rem) * -1 - var(--scroll-cue-gap, 0rem));
+  background: linear-gradient(to left, var(--scroll-cue-bg) 45%, transparent);
+}
+
+.tab-switcher[data-overflow-start='true']::before,
+.tab-switcher[data-overflow-end='true']::after,
+.cur-index[data-overflow-start='true']::before,
+.cur-index[data-overflow-end='true']::after {
+  opacity: 1;
+}

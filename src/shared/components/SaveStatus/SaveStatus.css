@@ -1,0 +1,23 @@
+.save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.25rem; /* reserved even when idle: the row never changes height */
+  font-size: var(--text-caption);
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+/* The icon slot stays reserved so the text does not slide sideways when it appears. */
+.save-status[data-status='success'] {
+  color: var(--accent-success);
+}
+
+.save-status[data-status='error'] {
+  color: var(--color-error);
+}
+
+.save-status .status-icon {
+  --status-icon-size: 0.875rem;
+  font-size: 0.875rem;
+}

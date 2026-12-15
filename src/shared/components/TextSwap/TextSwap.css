@@ -1,0 +1,42 @@
+/* TextSwap: one-cell grid; the active item is visible, the others wait above / below. */
+.text-swap {
+  display: inline-grid;
+  align-items: center;
+  justify-items: start;
+  vertical-align: bottom;
+}
+
+.text-swap__item {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+  filter: blur(0.1875rem);
+  translate: 0 0.6em;
+  transition:
+    opacity var(--motion-fade),
+    translate var(--motion-sheet),
+    filter var(--motion-fade),
+    visibility var(--motion-fade);
+}
+
+.text-swap__item[data-pos='before'] {
+  translate: 0 -0.6em;
+}
+
+.text-swap__item[data-pos='active'] {
+  opacity: 1;
+  visibility: visible;
+  filter: blur(0);
+  translate: 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-swap__item,
+  .text-swap__item[data-pos='before'] {
+    translate: 0 0;
+    filter: none;
+    transition:
+      opacity 80ms linear,
+      visibility 80ms linear !important;
+  }
+}

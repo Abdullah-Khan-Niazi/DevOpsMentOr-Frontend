@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { NavLink, useLocation } from 'react-router-dom';
 import { Icon, type IconName } from '@/shared/components/Icon';
 import { cn } from '@/shared/utils';
+import { useScrollEdges } from './TabSwitcher/useScrollEdges';
 import './TabRow.css';
 
 export interface TabItem {
@@ -174,6 +175,12 @@ export function TabRowNav({ items, ariaLabel, className }: TabRowNavProps) {
     pending ? `a[data-nav-to="${CSS.escape(pending)}"]` : 'a[aria-current="page"]',
     pathname,
   );
+  // Clipped bars fade their edges and keep the active route in view.
+  useScrollEdges(navRef, {
+    itemsKey: items.map((item) => item.to).join('|'),
+    activeSelector: pending ? `a[data-nav-to="${CSS.escape(pending)}"]` : 'a[aria-current="page"]',
+    activeKey: pathname,
+  });
 
   return (
     <nav ref={navRef} aria-label={ariaLabel} className={cn('tab-row tab-row--nav', className)}>

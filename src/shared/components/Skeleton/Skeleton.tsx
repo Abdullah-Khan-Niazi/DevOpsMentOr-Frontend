@@ -802,10 +802,10 @@ export function LabWorkspaceSkeleton() {
 /** Auth Screen Full-Page Skeleton: mirrors AuthLayout with left context panel and centered auth card */
 export function AuthPageSkeleton() {
   return (
-    <div className="auth-page min-h-screen" aria-label="Loading authentication" role="status">
+    <div className="auth-skeleton" aria-label="Loading authentication" role="status">
       {/* Branded Left Context Panel (hidden on mobile, visible on desktop) */}
-      <aside className="auth-context">
-        <div className="auth-context__inner space-y-8">
+      <aside className="auth-skeleton__context">
+        <div className="auth-skeleton__context-inner space-y-8">
           <div className="flex items-center gap-3">
             <Skeleton className="h-8 w-8 rounded-sm" />
             <Skeleton className="h-6 w-36 rounded-xs" />
@@ -824,8 +824,8 @@ export function AuthPageSkeleton() {
       </aside>
 
       {/* Right Form Panel / Centered Card */}
-      <main className="auth-panel">
-        <div className="auth-panel__inner space-y-6">
+      <main className="auth-skeleton__panel">
+        <div className="auth-skeleton__panel-inner space-y-6">
           <Skeleton className="h-4 w-32 rounded-xs" />
 
           <div className="space-y-2">

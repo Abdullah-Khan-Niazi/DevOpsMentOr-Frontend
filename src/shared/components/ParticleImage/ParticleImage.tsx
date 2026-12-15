@@ -235,7 +235,9 @@ export function ParticleImage({
     ...(reduced
       ? { transition: `opacity ${FADE_MS}ms ease` }
       : { transition: `opacity ${FADE_MS}ms ease, filter ${FADE_MS}ms ease` }),
-    ...(!reduced && !loaded && !failed ? { filter: 'blur(8px)' } : null),
+    // Blur only while the placeholder is on screen: a blurred, invisible image far below the fold is a
+    // full-size filter layer the compositor repaints on every frame for nothing.
+    ...(!reduced && !loaded && !failed && visible ? { filter: 'blur(8px)' } : null),
   };
 
   return (

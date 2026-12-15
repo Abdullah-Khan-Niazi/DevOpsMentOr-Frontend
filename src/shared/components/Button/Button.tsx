@@ -1,16 +1,17 @@
 import {
   useEffect,
-  useRef,
   useState,
   type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
   type ComponentProps,
+  type MouseEventHandler,
   type ReactNode,
   type Ref,
 } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { Icon, type IconName } from '@/shared/components/Icon';
-import { usePrefersReducedMotion } from '@/shared/hooks/usePrefersReducedMotion';
+import { StatusGlyph } from '@/shared/components/StatusIcon';
+import { useStatusDisplay, type ActionStatus } from '@/shared/hooks/useStatusDisplay';
 import { cn } from '@/shared/utils';
 import { safeLinkUrl } from '@/shared/utils/safeUrl';
 import './Button.css';
@@ -19,7 +20,7 @@ type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 /** Transient state of the action behind a button. */
-export type ButtonStatus = 'idle' | 'loading' | 'success' | 'error';
+export type ButtonStatus = ActionStatus;
 
 export interface ButtonStatusLabels {
   /** Visible while `status="loading"`, for example "Saving…". */
@@ -31,19 +32,20 @@ export interface ButtonStatusLabels {
 }
 
 const SUCCESS_FLASH_MS = 1200;
-const STATUS_RESET_MS = { success: 1600, error: 2400 } as const;
-const MORPH_EXIT_MS = 260;
+const STATES = ['idle', 'loading', 'success', 'error'] as const;
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** Backward compatible: same as `status="loading"` (centered spinner, label hidden, no layout shift
-   *  unless `statusLabels.loading` is given, then the label morphs to that text). */
+  /** Backward compatible: same as `status="loading"` without labels: the loader fades in over the
+   *  label (no width change), held for at least 300ms. The button keeps focus (aria-disabled). */
   isLoading?: boolean;
   /**
-   * Transient text feedback. The label morphs (blur + scale crossfade) and the button's width
-   * animates to the new text: loading shows a spinner plus `statusLabels.loading`, success shows a
-   * check plus `statusLabels.success` and returns to idle after `statusResetMs`, error likewise.
+   * Transient feedback with a text swap: idle "Save" -> loading "Saving…" (loader, held >= 300ms) ->
+   * success "Saved" (drawn check, back to idle after 1.6s) or error (cross, back after 2.4s). Every
+   * label sits in one grid cell, so the widest label sets the width and nothing shifts; the active
+   * one slides in vertically with a blur cross-fade (transitions only, interruptible). Announced in
+   * an aria-live region; `aria-busy` + `aria-disabled` while loading (focus is never lost).
    * Without `statusLabels` the original label stays and only the glyph changes.
    */
   status?: ButtonStatus;
@@ -84,61 +86,6 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const ICON_SIZE: Record<ButtonSize, number> = { sm: 16, md: 18, lg: 18 };
 
-/**
- * Keeps the previous content mounted for one exit animation while the new content enters, and
- * animates the slot's width to the new content (so "Save" -> "Saving…" never jumps).
- */
-function MorphSlot({ stateKey, children }: { stateKey: string; children: ReactNode }) {
-  const reduceMotion = usePrefersReducedMotion();
-  const [snapshot, setSnapshot] = useState({ key: stateKey, node: children });
-  const [leaving, setLeaving] = useState<{ key: string; node: ReactNode } | null>(null);
-  const [width, setWidth] = useState<number | null>(null);
-  const itemRef = useRef<HTMLSpanElement>(null);
-
-  if (stateKey !== snapshot.key) {
-    setLeaving(snapshot);
-    setSnapshot({ key: stateKey, node: children });
-  }
-
-  useEffect(() => {
-    if (!leaving) return;
-    const timer = window.setTimeout(() => setLeaving(null), MORPH_EXIT_MS);
-    return () => window.clearTimeout(timer);
-  }, [leaving]);
-
-  useEffect(() => {
-    const element = itemRef.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => setWidth(element.getBoundingClientRect().width));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [stateKey]);
-
-  return (
-    <span
-      className="btn__morph"
-      style={width !== null && !reduceMotion ? { width: `${width}px` } : undefined}
-    >
-      {leaving ? (
-        <span
-          key={`out-${leaving.key}`}
-          className="btn__morph-item btn__morph-item--out"
-          aria-hidden="true"
-        >
-          {leaving.node}
-        </span>
-      ) : null}
-      <span
-        key={stateKey}
-        ref={itemRef}
-        className={cn('btn__morph-item', leaving && 'btn__morph-item--in')}
-      >
-        {children}
-      </span>
-    </span>
-  );
-}
-
 export function Button({
   variant = 'primary',
   size = 'md',
@@ -163,6 +110,7 @@ export function Button({
   download,
   replace,
   state,
+  onClick,
   ...props
 }: ButtonProps) {
   const inRouter = useInRouterContext();
@@ -180,31 +128,15 @@ export function Button({
     return () => window.clearTimeout(timer);
   }, [showSuccess]);
 
-  // ─── Transient status (success / error return to idle on their own) ──────────────────────
+  // Transient status: loading is held >= 300ms, success / error return to idle on their own.
   const morphEnabled = status !== undefined || statusLabels !== undefined;
   const requested: ButtonStatus = status ?? (isLoading ? 'loading' : 'idle');
-  const [previousRequested, setPreviousRequested] = useState(requested);
-  const [settledFor, setSettledFor] = useState<ButtonStatus | null>(null);
-  if (requested !== previousRequested) {
-    setPreviousRequested(requested);
-    setSettledFor(null);
-  }
-  const settledRef = useRef(onStatusSettled);
-  useEffect(() => {
-    settledRef.current = onStatusSettled;
+  const display = useStatusDisplay(requested, {
+    successMs: statusResetMs,
+    errorMs: statusResetMs,
+    onSettled: onStatusSettled,
   });
-  useEffect(() => {
-    if (requested !== 'success' && requested !== 'error') return;
-    const timer = window.setTimeout(() => {
-      setSettledFor(requested);
-      settledRef.current?.(requested);
-    }, statusResetMs ?? STATUS_RESET_MS[requested]);
-    return () => window.clearTimeout(timer);
-  }, [requested, statusResetMs]);
-
-  const display: ButtonStatus = settledFor === requested ? 'idle' : requested;
   const busy = display === 'loading';
-  const legacyLoading = !morphEnabled && isLoading;
 
   const iconSize = ICON_SIZE[size];
   const baseIcon = iconName ? <Icon name={iconName} size={iconSize} /> : icon;
@@ -226,48 +158,50 @@ export function Button({
     </span>
   );
 
+  const arrow = withArrow ? (
+    <span className="btn__arrow" aria-hidden="true">
+      <Icon name="arrow-right" size={14} className="btn__arrow-icon" />
+    </span>
+  ) : null;
+
   // ─── Content ─────────────────────────────────────────────────────────────────────────
   let content: ReactNode;
   if (morphEnabled) {
-    let slot: ReactNode;
-    if (display === 'loading') {
-      slot = (
+    // Every state is rendered in the same grid cell: the widest one sets the button's width (no
+    // measuring, no layout shift) and the active one cross-fades in with a vertical slide + blur.
+    const stateContent = (s: (typeof STATES)[number]): ReactNode => {
+      if (s === 'idle') {
+        return (
+          <>
+            {baseIcon && iconPosition === 'left' ? leading(baseIcon) : null}
+            <span className="btn__label">{children}</span>
+            {baseIcon && iconPosition === 'right' ? leading(baseIcon) : null}
+            {arrow}
+          </>
+        );
+      }
+      return (
         <>
-          {leading(<span className="spin-ring btn__spinner" />)}
-          <span className="btn__label">{statusLabels?.loading ?? children}</span>
+          {leading(<StatusGlyph kind={s} />)}
+          <span className="btn__label">{statusLabels?.[s] ?? children}</span>
         </>
       );
-    } else if (display === 'success') {
-      slot = (
-        <>
-          {leading(<Icon name="check" size={iconSize} />)}
-          <span className="btn__label">{statusLabels?.success ?? children}</span>
-        </>
-      );
-    } else if (display === 'error') {
-      slot = (
-        <>
-          {leading(<Icon name="error" size={iconSize} />)}
-          <span className="btn__label">{statusLabels?.error ?? children}</span>
-        </>
-      );
-    } else {
-      slot = (
-        <>
-          {baseIcon && iconPosition === 'left' ? leading(baseIcon) : null}
-          <span className="btn__label">{children}</span>
-          {baseIcon && iconPosition === 'right' ? leading(baseIcon) : null}
-          {withArrow ? (
-            <span className="btn__arrow" aria-hidden="true">
-              <Icon name="arrow-right" size={14} className="btn__arrow-icon" />
-            </span>
-          ) : null}
-        </>
-      );
-    }
+    };
+    const activeIndex = STATES.indexOf(display);
     content = (
-      <span className="btn__content">
-        <MorphSlot stateKey={display}>{slot}</MorphSlot>
+      <span className="btn__content btn__stack">
+        {STATES.map((s, index) => (
+          <span
+            key={s}
+            className="btn__state"
+            data-state={s}
+            data-active={index === activeIndex}
+            data-pos={index < activeIndex ? 'before' : index > activeIndex ? 'after' : 'active'}
+            aria-hidden={index === activeIndex ? undefined : true}
+          >
+            {stateContent(s)}
+          </span>
+        ))}
       </span>
     );
   } else {
@@ -278,11 +212,7 @@ export function Button({
         {iconNode && !placeRight ? leading(iconNode) : null}
         <span className="btn__label">{children}</span>
         {iconNode && placeRight ? leading(iconNode) : null}
-        {withArrow ? (
-          <span className="btn__arrow" aria-hidden="true">
-            <Icon name="arrow-right" size={14} className="btn__arrow-icon" />
-          </span>
-        ) : null}
+        {arrow}
       </span>
     );
   }
@@ -295,39 +225,36 @@ export function Button({
         : display === 'error'
           ? (statusLabels?.error ?? '')
           : ''
-    : showSuccess
-      ? successLabel
-      : '';
+    : busy
+      ? (loadingLabel ?? '')
+      : showSuccess
+        ? successLabel
+        : '';
 
   const classes = cn(
     'btn',
     'state-layer',
     `btn--${variant}`,
     `btn--${size}`,
-    legacyLoading && 'btn--loading',
+    !morphEnabled && 'btn--overlay-loader',
     (showSuccess || (morphEnabled && display === 'success')) && 'btn--success',
     className,
   );
   const tail = (
     <>
-      {legacyLoading ? (
-        // The spinner is centered over the (hidden but in-flow) content, so loading never changes
-        // the button's width. `loadingLabel` is announced, not shown.
-        <span className="btn__spinner-wrap">
-          <span className="spin-ring btn__spinner" aria-hidden="true" />
-          {loadingLabel ? (
-            <span className="sr-only" role="status" aria-live="polite">
-              {loadingLabel}
-            </span>
-          ) : null}
+      {!morphEnabled ? (
+        // Legacy `isLoading`: the loader fades in over the (kept in flow, faded) content, so the
+        // width never changes. Both directions are transitions on `data-active`.
+        <span className="btn__spinner-wrap" data-active={busy} aria-hidden="true">
+          <StatusGlyph kind="loading" className="btn__spinner" />
         </span>
       ) : null}
-      <span className="sr-only" aria-live="polite">
+      <span className="sr-only" role="status" aria-live="polite">
         {announcement}
       </span>
     </>
   );
-  const dataStatus = morphEnabled && display !== 'idle' ? display : undefined;
+  const dataStatus = display !== 'idle' ? display : undefined;
 
   if (useRouter) {
     return (
@@ -336,6 +263,7 @@ export function Button({
         to={linkUrl}
         replace={replace}
         state={state}
+        onClick={onClick as unknown as MouseEventHandler<HTMLAnchorElement>}
         className={classes}
         data-status={dataStatus}
       >
@@ -351,6 +279,7 @@ export function Button({
         {...(props as unknown as AnchorHTMLAttributes<HTMLAnchorElement>)}
         href={linkUrl}
         download={download}
+        onClick={onClick as unknown as MouseEventHandler<HTMLAnchorElement>}
         {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
         className={classes}
         data-status={dataStatus}
@@ -364,10 +293,20 @@ export function Button({
   return (
     <button
       type={type}
-      disabled={disabled || href !== undefined || isLoading || busy}
+      disabled={disabled || href !== undefined}
       {...props}
+      // Busy is `aria-disabled`, not `disabled`: the button keeps keyboard focus (and its
+      // announcement) while the action runs, and the click is swallowed.
+      aria-disabled={busy || props['aria-disabled'] || undefined}
+      onClick={(event) => {
+        if (busy) {
+          event.preventDefault();
+          return;
+        }
+        onClick?.(event);
+      }}
       className={classes}
-      aria-busy={isLoading || busy || undefined}
+      aria-busy={busy || undefined}
       data-status={dataStatus}
     >
       {content}

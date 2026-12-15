@@ -17,3 +17,15 @@ export { usePointerTilt, type PointerTiltOptions } from './usePointerTilt';
 export { useProximityWobble, type ProximityWobbleOptions } from './useProximityWobble';
 export { useClientTable, type ClientTable, type ClientTablePagination } from './useClientTable';
 export { useActiveRole, type ActiveRoleState } from './useActiveRole';
+export { useDocumentTitle, formatDocumentTitle, BRAND_TITLE } from './useDocumentTitle';
+export { useTooltipDismiss } from './useTooltipDismiss';
+export {
+  useStatusDisplay,
+  MIN_LOADING_MS,
+  SUCCESS_RESET_MS,
+  ERROR_RESET_MS,
+  type ActionStatus,
+  type StatusDisplayOptions,
+} from './useStatusDisplay';
+export { mutationStatus } from './useOptimisticMutation';
+export { listAdd, listRemove, listUpdate, listReorder, listReplace } from './useOptimisticList';

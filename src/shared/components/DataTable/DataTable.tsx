@@ -1,8 +1,9 @@
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useMemo, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import {
   SortableHeader,
   type SortDirection,
 } from '@/shared/components/SortableHeader/SortableHeader';
+import { Clamp } from '@/shared/components/Truncate';
 import { cn } from '@/shared/utils';
 import './DataTable.css';
 
@@ -25,6 +26,10 @@ export interface DataTableColumn<R> {
   nowrap?: boolean;
   /** Muted secondary text. */
   muted?: boolean;
+  /** Single line with an ellipsis (and a native tooltip with the full text while cut), max 18rem. */
+  truncate?: boolean;
+  /** Clamp long content to this many lines with a "Show more" toggle (progressive disclosure). */
+  clamp?: number;
   className?: string;
 }
 
@@ -50,6 +55,13 @@ export interface DataTableProps<R> {
   /** Marks rows as selected: tinted with the selected surface and `aria-selected`. */
   isRowSelected?: (row: R) => boolean;
   className?: string;
+}
+
+/** Native tooltip with the full text, only while the cell is actually cut. */
+function titleWhenCut(event: PointerEvent<HTMLElement>) {
+  const el = event.currentTarget;
+  if (el.scrollWidth > el.clientWidth) el.title = el.textContent ?? '';
+  else el.removeAttribute('title');
 }
 
 /**
@@ -107,6 +119,7 @@ export function DataTable<R>({
       column.align === 'end' && 'data-table__cell--end',
       column.nowrap && 'data-table__cell--nowrap',
       column.muted && 'data-table__cell--muted',
+      column.truncate && 'data-table__cell--truncate',
       column.hideBelow && `data-table__hide-${column.hideBelow}`,
       column.className,
     );
@@ -174,8 +187,16 @@ export function DataTable<R>({
             onKeyDown={onRowClick ? (event) => onRowKey(event, row) : undefined}
           >
             {columns.map((column) => (
-              <td key={column.id} className={cellClass(column)}>
-                {column.render(row)}
+              <td
+                key={column.id}
+                className={cellClass(column)}
+                onPointerEnter={column.truncate ? titleWhenCut : undefined}
+              >
+                {column.clamp ? (
+                  <Clamp lines={column.clamp}>{column.render(row)}</Clamp>
+                ) : (
+                  column.render(row)
+                )}
               </td>
             ))}
           </tr>
@@ -185,7 +206,11 @@ export function DataTable<R>({
   );
 }
 
-/** Search and filter row above a DataTable: wraps, never scrolls. */
+/**
+ * Search, tab switcher, filters and actions above a DataTable, in ONE row that only wraps when the
+ * width runs out. Put a `TabSwitcher` that filters the same list directly inside it (do not wrap
+ * it in another element); wrap trailing actions in `<div className="data-toolbar__end">`.
+ */
 export function DataToolbar({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn('data-toolbar', className)}>{children}</div>;
 }

@@ -18,6 +18,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-caption);
   font-weight: 500;
+  letter-spacing: var(--tracking-wide);
   text-align: start;
   white-space: nowrap;
   color: var(--color-muted);
@@ -26,8 +27,13 @@
 .data-table__cell {
   padding: calc(var(--space-2) * 1.25) var(--space-3);
   vertical-align: middle;
+  min-width: 0;
   color: var(--text-primary);
-  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums; /* numerals align down the column and never jitter */
+  /* Break between words; only a single over-long token (email, id) breaks inside itself. */
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: manual;
 }
 .data-table__cell--end {
   text-align: end;
@@ -36,6 +42,13 @@
   overflow-wrap: normal;
 }
 .data-table__cell--nowrap {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.data-table__cell--truncate {
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   overflow-wrap: normal;
 }
@@ -59,16 +72,49 @@
   cursor: pointer;
 }
 .data-table__row:focus-visible {
-  outline: none;
+  /* Inset ring: the row is a table row, so an outer ring would be clipped by neighbours. */
+  outline: 0.125rem solid var(--ink);
+  outline-offset: -0.125rem;
   background-color: var(--surface-focus);
 }
 
+/* DataToolbar: ONE row for search, the page's tab switcher, filters and trailing actions. It only
+   wraps when the width runs out (flex-wrap, no JS).
+   Children (any order):
+   - SearchInput          grows from 14rem up to 28rem
+   - TabSwitcher          keeps its natural width (it scrolls inside itself if the row is narrower)
+   - Select / Button      natural width
+   - `.data-toolbar__end` wrapper pushes trailing actions to the inline end */
 .data-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   width: 100%;
+  min-width: 0;
+}
+.data-toolbar > .field-search {
+  flex: 1 1 14rem;
+  width: auto;
+  min-width: 0;
+  max-width: 28rem;
+}
+.data-toolbar > .tab-switcher {
+  flex: 0 0 auto;
+  align-self: center;
+  max-width: 100%;
+}
+.data-toolbar > .input-root--inline,
+.data-toolbar > .field-select {
+  flex: 0 0 auto;
+  width: auto;
+}
+.data-toolbar__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
 }
 
 @media (max-width: 639px) {
