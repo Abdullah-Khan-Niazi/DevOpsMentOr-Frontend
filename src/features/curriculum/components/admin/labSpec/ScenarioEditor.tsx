@@ -55,6 +55,7 @@ export function ScenarioEditor({ value, onChange, issues, disabled = false }: Sc
       <div className="flex flex-col gap-2">
         <span className="input-label">Mode</span>
         <TabSwitcher
+          className="self-start"
           items={MODE_ITEMS}
           value={value.mode}
           ariaLabel="Lab mode"

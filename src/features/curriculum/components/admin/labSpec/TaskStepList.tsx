@@ -137,6 +137,8 @@ export function TaskStepList({
                             </span>
                             <span className="block truncate font-mono text-micro text-muted">
                               {entry.step.id}
+                              {entry.step.surface === 'gui' ? ' · Web UI' : null}
+                              {entry.step.surface === 'both' ? ' · Terminal and Web UI' : null}
                             </span>
                           </span>
                           {flaggedKeys.has(entry.key) ? (

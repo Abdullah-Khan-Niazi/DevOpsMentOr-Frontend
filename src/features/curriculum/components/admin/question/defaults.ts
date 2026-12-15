@@ -6,6 +6,8 @@ export const QUESTION_DEFAULTS = {
   points: 10,
   wrongPenalty: 2,
   guessPenalty: 5,
+  /** XP a revealed hint costs when `hintCost` is not authored (server `quizHintCost`). */
+  hintCost: 1,
 } as const;
 
 export const LAB_STEP_DEFAULTS = {

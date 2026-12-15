@@ -12,10 +12,19 @@ import {
   PageHeader,
   ProgressBar,
   Spinner,
+  Truncate,
 } from '@/shared/components';
 import { QUERY_KEYS, ROUTES } from '@/shared/constants';
 import { getStatusCode } from '@/shared/services';
-import { cn, formatDuration, formatNumber, pluralize, safeHttpUrl } from '@/shared/utils';
+import {
+  cn,
+  formatDisplayName,
+  formatDuration,
+  formatNumber,
+  getInitials,
+  pluralize,
+  safeHttpUrl,
+} from '@/shared/utils';
 import {
   useCourseModulesProgress,
   useCourseProgressById,
@@ -23,7 +32,7 @@ import {
 } from '@/features/progress/hooks/useProgress';
 import { progressService } from '@/features/progress/services';
 import type { ModuleItemProgressDto, ModuleProgressSummary } from '@/features/progress/types';
-import { ReportModal } from '@/features/community';
+import { CommentThread, ReportModal, ReviewSection } from '@/features/community';
 import { AccessDeniedState } from '../components/learn/AccessDeniedState';
 import { CourseResourcesPanel } from '../components/learn/CourseResourcesPanel';
 import { DevOpsDomainArt } from '../components/learn/DevOpsDomainArt';
@@ -36,14 +45,6 @@ import '../styles/curriculum.css';
 function parseId(raw: string | undefined): number | null {
   const id = Number(raw);
   return Number.isInteger(id) && id > 0 ? id : null;
-}
-
-function initialsOf(name: string | null): string {
-  if (!name) return 'DM';
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'DM';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 /** Route for a module item by kind, or null when the item has no destination. */
@@ -171,7 +172,7 @@ function ModuleSyllabusCard({
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen((value) => !value)}
-          className="state-layer press-squish inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-ink focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
+          className="state-layer hit-area press-squish inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-ink focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
         >
           <span>{open ? 'Hide module details' : 'View module details'}</span>
           <Icon name="chevron-down" size={16} disclosure className="shrink-0 text-ink" />
@@ -307,7 +308,7 @@ export function LearnCoursePage() {
             <div className="flex items-center justify-between gap-3">
               <Link
                 to={ROUTES.LEARN}
-                className="state-layer press-squish -mx-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-mono text-xs font-medium text-pearl-200 hover:text-pearl-100 focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
+                className="state-layer hit-area press-squish -mx-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-mono text-xs font-medium text-pearl-200 hover:text-pearl-100 focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
               >
                 <Icon name="arrow-left" size={14} />
                 <span>All courses</span>
@@ -325,15 +326,24 @@ export function LearnCoursePage() {
               {course.title}
             </h1>
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            {/* min-h reserves the Start / Resume button while the resume target is still resolving. */}
+            <div
+              className={cn(
+                'flex flex-wrap items-center gap-2.5 pt-1',
+                access.canAccess && 'min-h-[2.75rem]',
+              )}
+            >
               {access.canAccess && startTarget ? (
-                <Link to={startTarget} className="learn-hero__cta state-layer press-squish">
+                <Link
+                  to={startTarget}
+                  className="learn-hero__cta state-layer hit-area press-squish"
+                >
                   <Icon name="play" size={16} />
                   <span>{started ? 'Resume learning' : 'Start course'}</span>
                 </Link>
               ) : null}
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-1 font-mono text-xs text-pearl-200">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-1 font-mono text-xs tabular-nums text-pearl-200">
                 {course.difficultyName ? <span>{course.difficultyName}</span> : null}
                 {hours ? (
                   <span className="inline-flex items-center gap-1">
@@ -361,6 +371,9 @@ export function LearnCoursePage() {
                   />
                 </div>
               </div>
+            ) : access.canAccess && courseProgress.isPending ? (
+              // Same height as the loaded progress block: the hero must not grow when it arrives.
+              <div className="h-[2.0625rem] max-w-md" aria-hidden="true" />
             ) : null}
           </div>
 
@@ -410,7 +423,7 @@ export function LearnCoursePage() {
           ) : null}
 
           {course.description ? (
-            <section aria-labelledby="course-description" className="space-y-2.5 px-1">
+            <section aria-labelledby="course-description" className="space-y-2.5">
               <h2
                 id="course-description"
                 className="text-lg font-bold tracking-tight text-card-foreground"
@@ -423,14 +436,16 @@ export function LearnCoursePage() {
                   hasLongDescription && !descriptionExpanded && 'line-clamp-4',
                 )}
               >
-                <Markdown variant="compact">{course.description}</Markdown>
+                <div className="max-w-[75ch]">
+                  <Markdown variant="compact">{course.description}</Markdown>
+                </div>
               </div>
               {hasLongDescription ? (
                 <button
                   type="button"
                   onClick={() => setDescriptionExpanded((value) => !value)}
                   aria-expanded={descriptionExpanded}
-                  className="state-layer press-squish -mx-2 inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-ink focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
+                  className="state-layer hit-area press-squish -mx-2 inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-ink focus-visible:outline-none focus-visible:[box-shadow:var(--focus-ring)]"
                 >
                   <span>{descriptionExpanded ? 'Show less' : 'Read more'}</span>
                   <Icon name="chevron-down" size={15} disclosure />
@@ -469,6 +484,9 @@ export function LearnCoursePage() {
               </div>
             )}
           </section>
+
+          <ReviewSection targetType="course" targetId={course.courseId} />
+          <CommentThread targetType="course" targetId={course.courseId} />
         </div>
 
         <aside className="min-w-0 space-y-5 lg:sticky lg:top-20 lg:col-span-4">
@@ -493,7 +511,10 @@ export function LearnCoursePage() {
                 <img
                   src={instructorAvatar}
                   alt={instructorName}
+                  width={44}
+                  height={44}
                   loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   className="size-11 shrink-0 rounded-full border border-paper-line object-cover"
                 />
@@ -502,13 +523,17 @@ export function LearnCoursePage() {
                   aria-hidden="true"
                   className="flex size-11 shrink-0 items-center justify-center rounded-full bg-paper-dim font-mono text-sm font-bold text-ink"
                 >
-                  {initialsOf(instructorName)}
+                  {getInitials(instructorName, 'DM')}
                 </span>
               )}
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-card-foreground">{instructorName}</p>
+                <Truncate as="p" className="text-sm font-bold text-card-foreground">
+                  {formatDisplayName(instructorName)}
+                </Truncate>
                 {course.categoryName ? (
-                  <p className="truncate text-xs text-muted">{course.categoryName}</p>
+                  <Truncate as="p" className="text-xs text-muted">
+                    {course.categoryName}
+                  </Truncate>
                 ) : null}
               </div>
             </div>

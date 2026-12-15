@@ -1,4 +1,4 @@
-import { Button } from '@/shared/components';
+import { Button, Truncate } from '@/shared/components';
 
 interface PagerTarget {
   title: string;
@@ -21,7 +21,7 @@ export function LessonPager({ prev, next }: LessonPagerProps) {
     >
       {prev ? (
         <Button variant="secondary" iconName="arrow-left" href={prev.to}>
-          <span className="truncate">{prev.title}</span>
+          <Truncate>{prev.title}</Truncate>
         </Button>
       ) : null}
       {next ? (
@@ -32,7 +32,7 @@ export function LessonPager({ prev, next }: LessonPagerProps) {
           href={next.to}
           className="ml-auto"
         >
-          <span className="truncate">{next.title}</span>
+          <Truncate>{next.title}</Truncate>
         </Button>
       ) : null}
     </nav>

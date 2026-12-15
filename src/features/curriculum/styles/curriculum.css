@@ -27,7 +27,7 @@
 
 .curriculum-page .btn--danger:hover:not(:disabled, [aria-disabled='true']) {
   border-color: var(--signal-600);
-  background-color: color-mix(in srgb, var(--accent-signal) 10%, var(--pearl-100));
+  background-color: color-mix(in oklch, var(--accent-signal) 10%, var(--pearl-100));
   color: var(--signal-900);
 }
 
@@ -72,7 +72,7 @@
   right: -3.5rem;
   width: 18rem;
   height: 18rem;
-  background-color: color-mix(in srgb, var(--ink-faint) 52%, transparent);
+  background-color: color-mix(in oklch, var(--ink-faint) 52%, transparent);
 }
 
 .learn-hero__layer--two,
@@ -81,7 +81,7 @@
   right: 9rem;
   width: 13rem;
   height: 13rem;
-  background-color: color-mix(in srgb, var(--pearl-100) 7%, transparent);
+  background-color: color-mix(in oklch, var(--pearl-100) 7%, transparent);
 }
 
 .learn-hero__orbit {
@@ -89,12 +89,12 @@
   width: 9.5rem;
   height: 9.5rem;
   border-radius: var(--radius-full);
-  border: 0.0625rem dashed color-mix(in srgb, var(--pearl-100) 24%, transparent);
+  border: 0.0625rem dashed color-mix(in oklch, var(--pearl-100) 24%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background-color: color-mix(in srgb, var(--ink) 28%, transparent);
+  background-color: color-mix(in oklch, var(--ink) 28%, transparent);
 }
 
 .learn-hero__orbit-center {
@@ -110,7 +110,7 @@
   width: 2.25rem;
   height: 2.25rem;
   border-radius: var(--radius-full);
-  border: 0.0625rem solid color-mix(in srgb, var(--pearl-100) 22%, transparent);
+  border: 0.0625rem solid color-mix(in oklch, var(--pearl-100) 22%, transparent);
   background-color: var(--ink-soft);
   color: var(--pearl-100);
   display: inline-flex;
@@ -263,6 +263,7 @@ a:active > .learn-course-card {
 
 .course-resource-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -273,6 +274,11 @@ a:active > .learn-course-card {
   transition:
     border-color var(--motion-color),
     background-color var(--motion-color);
+}
+
+.course-resource-row__text {
+  flex: 1 1 12rem;
+  min-width: 0;
 }
 
 .course-resource-row:hover {

@@ -17,6 +17,7 @@ import { ReorderList } from '../ReorderList';
 import {
   ANSWER_TEXT_MAX,
   EXPLANATION_MAX,
+  HINT_MAX,
   QUESTION_TEXT_MAX,
   answerListSchema,
   blankRow,
@@ -104,6 +105,28 @@ export function QuestionFrame<T extends QuestionCommonValues>({
         error={errors.explanation}
         onChange={(explanation) => update({ explanation })}
       />
+
+      <div className="flex flex-col gap-4">
+        <Textarea
+          label="Hint (optional)"
+          rows={2}
+          maxLength={HINT_MAX}
+          showCount
+          hint="Learners see a Show hint button only when this is filled in. Revealing it costs the XP below (0 makes it free)."
+          value={value.hint}
+          error={errors.hint}
+          onChange={(event) => update({ hint: event.target.value })}
+        />
+        <NumberInput
+          label="Hint cost (XP)"
+          className="w-40"
+          disabled={value.hint.trim() === ''}
+          placeholder="1"
+          value={value.hintCost}
+          error={errors.hintCost}
+          onValueChange={(hintCost) => update({ hintCost })}
+        />
+      </div>
     </div>
   );
 }

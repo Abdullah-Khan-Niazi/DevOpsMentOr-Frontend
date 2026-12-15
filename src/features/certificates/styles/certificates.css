@@ -93,3 +93,8 @@
   color: var(--color-text-primary);
   overflow-wrap: anywhere;
 }
+
+.verification-card__number {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}

@@ -8,6 +8,7 @@ import {
   Tree,
   TreeItem,
   TreeSkeleton,
+  Truncate,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { formatDuration, pluralize } from '@/shared/utils';
@@ -61,7 +62,7 @@ function ItemNode({ item, index, completed, canAccess, selected, onOpen }: ItemN
           <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
             {index}
           </span>
-          <span className="truncate">{item.title}</span>
+          <Truncate>{item.title}</Truncate>
         </span>
       }
       meta={
@@ -116,15 +117,15 @@ function ModuleNode({
       level={1}
       label={
         <span className="flex min-w-0 flex-col">
-          <span className="truncate">
+          <Truncate>
             <span className="mr-2 font-mono text-xs tabular-nums text-muted-foreground">
               {module.moduleOrder}
             </span>
             {module.title}
-          </span>
-          <span className="truncate text-xs font-normal text-muted-foreground">
+          </Truncate>
+          <Truncate className="text-xs font-normal text-muted-foreground">
             {[pluralize(module.lessonCount, 'item', 'items'), duration].filter(Boolean).join(', ')}
-          </span>
+          </Truncate>
         </span>
       }
       meta={

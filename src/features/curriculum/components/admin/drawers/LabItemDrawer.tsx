@@ -163,6 +163,7 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
   });
 
   const labs = labsQuery.data ?? [];
+  const selectedLab = labs.find((lab) => lab.labId === selectedLabId);
   const query = search.trim().toLowerCase();
   const visibleLabs = labs.filter(
     (lab) =>
@@ -224,11 +225,9 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
                 >
                   <Icon name="lab" size={18} className="shrink-0" />
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                      <span className="font-mono text-sm text-muted">{lab.slug}</span>
-                      <span className="min-w-0 truncate text-sm font-medium">{lab.labName}</span>
-                    </span>
+                    <span className="min-w-0 truncate text-sm font-medium">{lab.labName}</span>
                     <span className="flex flex-wrap items-center gap-x-3 text-xs text-muted">
+                      <span className="font-mono [overflow-wrap:anywhere]">{lab.slug}</span>
                       {lab.difficultyName ? <span>{lab.difficultyName}</span> : null}
                       <span>{plural(lab.stepCount, 'step')}</span>
                       <span>{`Used in ${plural(lab.usage.itemIds.length, 'module')}`}</span>
@@ -271,7 +270,8 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
 
           <Input
             label="Title"
-            placeholder="Lab name"
+            placeholder={selectedLab ? selectedLab.labName : 'Choose a lab first'}
+            hint="Leave empty to use the lab name."
             error={errors.title?.message}
             {...register('title')}
           />
@@ -298,6 +298,7 @@ function CreateLabItemDrawer({ open, parentId, onClose, onCreated }: LabItemDraw
             <Button
               type="submit"
               form={FORM_ID}
+              disabled={selectedLabId < 1}
               isLoading={saving}
               statusLabels={{ loading: 'Adding lab…' }}
             >
@@ -415,11 +416,15 @@ function EditLabItemDrawer({
         {lab ? (
           <>
             <dl className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1 sm:col-span-2">
                 <dt className="input-label">Lab</dt>
                 <dd className="flex min-w-0 items-center gap-2 text-sm">
-                  <span className="font-mono text-muted">{lab.slug}</span>
-                  <span className="min-w-0 truncate">{lab.labName}</span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-medium [overflow-wrap:anywhere]">{lab.labName}</span>
+                    <span className="font-mono text-xs text-muted [overflow-wrap:anywhere]">
+                      {lab.slug}
+                    </span>
+                  </span>
                   {labRow ? <LabReadiness lab={labRow} /> : null}
                 </dd>
               </div>

@@ -41,6 +41,11 @@
   outline-offset: 0.125rem;
 }
 
+/* The mentor card is an ink surface: its CTA ring is pearl. */
+.dash-mentor-card__cta:focus-visible {
+  outline-color: var(--pearl-100);
+}
+
 .dash-streak-day {
   transition:
     scale var(--motion-press),
@@ -54,13 +59,13 @@
   width: 4rem;
   height: 4rem;
   border-radius: var(--radius-full);
-  background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+  background-color: color-mix(in oklch, var(--ink) 7%, transparent);
   pointer-events: none;
   z-index: 0;
 }
 
 .dash-kpi-card__shade--alt {
-  background-color: color-mix(in srgb, var(--ink-faint) 9%, transparent);
+  background-color: color-mix(in oklch, var(--ink-faint) 9%, transparent);
 }
 
 .dash-kpi-card__inner-ring {
@@ -70,7 +75,7 @@
   width: 2.375rem;
   height: 2.375rem;
   border-radius: var(--radius-full);
-  background-color: color-mix(in srgb, var(--ink-soft) 8%, transparent);
+  background-color: color-mix(in oklch, var(--ink-soft) 8%, transparent);
   pointer-events: none;
   z-index: 0;
 }
@@ -242,7 +247,7 @@
   right: -3rem;
   width: 11rem;
   height: 11rem;
-  background-color: color-mix(in srgb, var(--pearl-100) 8%, transparent);
+  background-color: color-mix(in oklch, var(--pearl-100) 8%, transparent);
 }
 
 .dash-mentor-card__layer--two {
@@ -250,7 +255,7 @@
   right: 2.5rem;
   width: 9rem;
   height: 9rem;
-  background-color: color-mix(in srgb, var(--ink-faint) 48%, transparent);
+  background-color: color-mix(in oklch, var(--ink-faint) 48%, transparent);
 }
 
 .dash-mentor-card .mentor-orb--rest,
@@ -300,5 +305,14 @@
     transition: none;
     translate: none;
     scale: none;
+  }
+}
+
+/* Touch: the circular notch buttons are 38px; coarse pointers get the 44px target (the notch
+   container sizes itself from its content, so it simply grows by 6px). */
+@media (pointer: coarse) {
+  .dash-continue-notch__btn {
+    width: 2.75rem;
+    height: 2.75rem;
   }
 }

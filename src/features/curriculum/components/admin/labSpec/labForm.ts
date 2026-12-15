@@ -12,6 +12,9 @@ import { safeHttpUrl } from '@/shared/utils';
 
 export const LAB_NAME_MIN = 3;
 export const LAB_NAME_MAX = 100;
+export const SLUG_MIN = 3;
+export const SLUG_MAX = 100;
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const DESCRIPTION_MAX = 5000;
 export const WALKTHROUGH_MAX = 500_000;
 export const CPU_MIN = 1;
@@ -20,8 +23,23 @@ export const RAM_MIN = 256;
 export const RAM_MAX = 16384;
 export const HOURS_MAX = 10000;
 
+/** Lowercase kebab suggestion for a lab name (what the server would derive). */
+export function slugifyLabName(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, SLUG_MAX)
+    .replace(/-+$/g, '');
+}
+
 export interface LabFormValues {
   labName: string;
+  /** Create only: URL name. Follows the name until the author edits it (`slugEdited`). */
+  slug: string;
+  slugEdited: boolean;
   description: string;
   /** Select value; empty until chosen. */
   difficultyId: string;
@@ -43,6 +61,8 @@ export type LabFormTab = 'details' | 'environment' | 'walkthrough';
 /** Which tab shows the field, so a problem summary can point there. */
 export const FIELD_TAB: Record<keyof LabFormValues, LabFormTab> = {
   labName: 'details',
+  slug: 'details',
+  slugEdited: 'details',
   description: 'details',
   difficultyId: 'details',
   categoryId: 'details',
@@ -57,6 +77,8 @@ export const FIELD_TAB: Record<keyof LabFormValues, LabFormTab> = {
 
 export const FIELD_LABEL: Record<keyof LabFormValues, string> = {
   labName: 'Lab name',
+  slug: 'Slug',
+  slugEdited: 'Slug',
   description: 'Description',
   difficultyId: 'Difficulty',
   categoryId: 'Category',
@@ -72,6 +94,8 @@ export const FIELD_LABEL: Record<keyof LabFormValues, string> = {
 export function emptyFormValues(): LabFormValues {
   return {
     labName: '',
+    slug: '',
+    slugEdited: false,
     description: '',
     difficultyId: '',
     categoryId: '',
@@ -88,6 +112,8 @@ export function emptyFormValues(): LabFormValues {
 export function toFormValues(lab: AdminLabDetailDto): LabFormValues {
   return {
     labName: lab.labName,
+    slug: lab.slug,
+    slugEdited: false,
     description: lab.description ?? '',
     difficultyId: String(lab.difficultyId),
     categoryId: lab.categoryId === null ? '' : String(lab.categoryId),
@@ -114,6 +140,13 @@ export function formIssues(values: LabFormValues): Partial<Record<keyof LabFormV
   const name = values.labName.trim();
   if (name.length < LAB_NAME_MIN) issues.labName = `Use at least ${LAB_NAME_MIN} characters.`;
   else if (name.length > LAB_NAME_MAX) issues.labName = `Use at most ${LAB_NAME_MAX} characters.`;
+  if (values.slugEdited && values.slug !== '') {
+    if (values.slug.length < SLUG_MIN || values.slug.length > SLUG_MAX) {
+      issues.slug = `Use ${SLUG_MIN} to ${SLUG_MAX} characters.`;
+    } else if (!SLUG_PATTERN.test(values.slug)) {
+      issues.slug = 'Use lowercase letters, numbers and single hyphens, for example my-first-lab.';
+    }
+  }
   if (values.description.length > DESCRIPTION_MAX) {
     issues.description = `Use at most ${DESCRIPTION_MAX} characters.`;
   }
@@ -145,8 +178,11 @@ export function formKey(values: LabFormValues): string {
 function fullPayload(values: LabFormValues): CreateAdminLabPayload {
   const description = values.description.trim();
   const url = values.networkDiagramUrl.trim();
+  const slug = values.slugEdited ? values.slug.trim() : '';
   return {
     labName: values.labName.trim(),
+    // Only a slug the author typed is sent; otherwise the server picks a free one.
+    ...(slug === '' ? {} : { slug }),
     description: description === '' ? null : values.description,
     difficultyId: Number(values.difficultyId),
     categoryId: values.categoryId === '' ? null : Number(values.categoryId),

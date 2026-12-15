@@ -11,6 +11,8 @@ export interface SpecIssuesProps {
   tasks: ReadonlyArray<{ title: string; stepTitles: ReadonlyArray<string> }>;
   /** Shown above the list; defaults to "Fix before saving". */
   heading?: string;
+  /** Shows only the first rows and "And N more." (all rows when omitted). */
+  maxRows?: number;
 }
 
 const FIELD_LABELS: Record<string, string> = {
@@ -19,6 +21,9 @@ const FIELD_LABELS: Record<string, string> = {
   intro: 'Introduction',
   setup: 'Setup',
   completionBonus: 'Completion bonus',
+  surface: 'Environment view',
+  primary: 'First view',
+  servicePort: 'Web service port',
   steps: 'Steps',
   tasks: 'Tasks',
   verifyBrokenFirst: 'Verify broken first',
@@ -82,8 +87,10 @@ export function SpecIssues({
   warnings,
   tasks,
   heading = 'Fix before saving',
+  maxRows,
 }: SpecIssuesProps) {
   if (issues.length === 0 && warnings.length === 0) return null;
+  const shown = maxRows === undefined ? issues : issues.slice(0, maxRows);
 
   return (
     <div className="flex flex-col gap-4">
@@ -91,7 +98,7 @@ export function SpecIssues({
         <section className="flex flex-col gap-2">
           <h3 className="text-base font-semibold text-card-foreground">{heading}</h3>
           <ul className="flex flex-col gap-2">
-            {issues.map((issue, index) => (
+            {shown.map((issue, index) => (
               <li key={`${issue.path}-${index}`} className="flex items-start gap-2 text-sm">
                 <Icon name="error" size={18} className="mt-0.5 shrink-0 text-signal" />
                 <span className="min-w-0 break-words text-card-foreground">
@@ -101,6 +108,9 @@ export function SpecIssues({
                 </span>
               </li>
             ))}
+            {shown.length < issues.length ? (
+              <li className="text-sm text-muted">And {issues.length - shown.length} more.</li>
+            ) : null}
           </ul>
         </section>
       ) : null}

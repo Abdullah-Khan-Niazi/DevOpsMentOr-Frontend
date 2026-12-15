@@ -35,7 +35,7 @@ import {
   useValidateLabSpec,
 } from '@/features/labs/hooks/useAdminLabs';
 import type { AdminLabDetailDto, UpdateAdminLabPayload } from '@/features/labs/types/admin';
-import type { LabSpecIssue } from '@/features/labs/types/labSpec';
+import type { LabSpecIssue, LabSurface } from '@/features/labs/types/labSpec';
 import { useCurriculumReferenceData } from '../../../hooks/useAdminCurriculum';
 import {
   createPayload,
@@ -90,6 +90,7 @@ const VALIDATE_DEBOUNCE_MS = 600;
 const NO_ISSUES: LabSpecIssue[] = [];
 const NO_WARNINGS: string[] = [];
 const MAX_SUMMARY_ROWS = 8;
+const MAX_SPEC_ISSUE_ROWS = 5;
 
 export type LabEditorTab =
   'details' | 'environment' | 'scenario' | 'tasks' | 'walkthrough' | 'json';
@@ -102,15 +103,6 @@ const TAB_ITEMS: ReadonlyArray<TabSwitcherItem<LabEditorTab>> = [
   { id: 'walkthrough', label: 'Walkthrough', icon: 'walkthrough' },
   { id: 'json', label: 'JSON', icon: 'code' },
 ];
-
-const TAB_LABEL: Record<LabEditorTab, string> = {
-  details: 'Details',
-  environment: 'Environment',
-  scenario: 'Scenario',
-  tasks: 'Tasks & steps',
-  walkthrough: 'Walkthrough',
-  json: 'JSON',
-};
 
 /** Editor state for one opening of the drawer. Edits live here until saved or closed. */
 interface EditorSession {
@@ -315,10 +307,16 @@ export function LabSpecDrawer({ open, labId, initialTab, onClose, onCreated }: L
     [freshValidation, currentFailure],
   );
   const warnings = freshValidation?.warnings ?? NO_WARNINGS;
-  const shownIssues = useMemo(
-    () => mergeIssues(clientIssues, serverIssues),
-    [clientIssues, serverIssues],
-  );
+  // A new lab with an untouched spec shows no issues yet; client messages win over the
+  // server's for the same field (both say the same thing, in different words).
+  const shownIssues = useMemo(() => {
+    if (creating && !specChanged) return NO_ISSUES;
+    const clientPaths = new Set(clientIssues.map((issue) => issue.path));
+    return mergeIssues(
+      clientIssues,
+      serverIssues.filter((issue) => !clientPaths.has(issue.path)),
+    );
+  }, [creating, specChanged, clientIssues, serverIssues]);
   const fieldIssues = useMemo(() => issuesToRecord(shownIssues), [shownIssues]);
 
   /* ── Derived form state ──────────────────────────────────────────────── */
@@ -351,7 +349,7 @@ export function LabSpecDrawer({ open, labId, initialTab, onClose, onCreated }: L
       rows.push({
         tab: 'tasks',
         label: 'Spec',
-        message: `${clientIssues.length} ${pluralize(clientIssues.length, 'problem', 'problems')} in the scenario, tasks or steps.`,
+        message: `${pluralize(clientIssues.length, 'problem', 'problems')} in the scenario, tasks or steps.`,
       });
     }
     return rows;
@@ -505,6 +503,11 @@ export function LabSpecDrawer({ open, labId, initialTab, onClose, onCreated }: L
       },
       completionBonus: next.completionBonus,
     });
+  }
+
+  function changeSurface(surface: LabSurface | null) {
+    if (!draft) return;
+    updateDraft({ ...draft, surface });
   }
 
   /* ── Tasks and steps ─────────────────────────────────────────────────── */
@@ -693,7 +696,7 @@ export function LabSpecDrawer({ open, labId, initialTab, onClose, onCreated }: L
         <p role="status" className="mr-auto flex min-w-0 items-center gap-2 text-sm text-signal">
           <Icon name="error" size={16} className="shrink-0" />
           <span className="min-w-0">
-            Cannot save yet: {problems.length} {pluralize(problems.length, 'problem', 'problems')}.
+            Cannot save yet: {pluralize(problems.length, 'problem', 'problems')}.
           </span>
           <Button variant="ghost" size="sm" onClick={() => changeTab(problems[0].tab)}>
             Review
@@ -778,33 +781,6 @@ export function LabSpecDrawer({ open, labId, initialTab, onClose, onCreated }: L
     );
   }
 
-  function renderProblems() {
-    if (problems.length === 0 || !dirty) return null;
-    const rows = problems.slice(0, MAX_SUMMARY_ROWS);
-    return (
-      <InlineAlert tone="error" title="Fix before saving">
-        <ul className="flex flex-col gap-1">
-          {rows.map((row) => (
-            <li key={`${row.tab}-${row.label}`}>
-              <button
-                type="button"
-                className="text-left underline decoration-dotted underline-offset-2"
-                onClick={() => changeTab(row.tab)}
-              >
-                {TAB_LABEL[row.tab]}, {row.label}
-              </button>
-              {': '}
-              {row.message}
-            </li>
-          ))}
-          {problems.length > rows.length ? (
-            <li>And {problems.length - rows.length} more.</li>
-          ) : null}
-        </ul>
-      </InlineAlert>
-    );
-  }
-
   function renderBody() {
     if (!canManage) {
       return <ErrorState title="You do not have access to labs." />;
@@ -848,11 +824,18 @@ export function LabSpecDrawer({ open, labId, initialTab, onClose, onCreated }: L
       : undefined;
     const taskIndex = selectedTask ? tasks.indexOf(selectedTask) : -1;
     const specProblem = lab?.specStatus === 'invalid' && !specChanged;
+    // Tabs that hold a problem swap their glyph for an error mark (no banner, no layout shift).
+    const flaggedTabs = new Set<LabEditorTab>(problems.map((row) => row.tab));
+    if (shownIssues.length > 0) flaggedTabs.add('tasks');
+    const tabItems = TAB_ITEMS.map((item) =>
+      flaggedTabs.has(item.id)
+        ? { ...item, icon: 'error' as const, title: `${item.label}: needs attention` }
+        : item,
+    );
 
     return (
       <div className="flex flex-col gap-6">
         {renderHeader(lab)}
-        {renderProblems()}
         {savedWarnings.length > 0 ? (
           <InlineAlert tone="warning" title="Saved with warnings">
             <ul className="list-disc pl-5">
@@ -867,7 +850,8 @@ export function LabSpecDrawer({ open, labId, initialTab, onClose, onCreated }: L
         />
 
         <TabSwitcher
-          items={TAB_ITEMS}
+          className="self-start"
+          items={tabItems}
           value={tab}
           ariaLabel="Lab editor section"
           onChange={changeTab}
@@ -890,6 +874,14 @@ export function LabSpecDrawer({ open, labId, initialTab, onClose, onCreated }: L
             values={session.values}
             issues={formProblemsShown}
             disabled={saving}
+            surface={draft?.surface ?? null}
+            surfaceIssue={
+              fieldIssues.surface ??
+              fieldIssues['surface.servicePort'] ??
+              fieldIssues['surface.primary']
+            }
+            surfaceEditable={draft !== null}
+            onSurfaceChange={changeSurface}
             images={imagesQuery.data}
             imagesLoading={imagesQuery.isPending}
             imagesError={imagesQuery.isError ? imagesQuery.error : null}
@@ -933,25 +925,28 @@ export function LabSpecDrawer({ open, labId, initialTab, onClose, onCreated }: L
               warnings={warnings}
               tasks={taskSummaries}
               heading="Spec issues"
+              maxRows={MAX_SPEC_ISSUE_ROWS}
             />
             {freshValidation?.failed ? (
               <FieldError message="The spec could not be checked. Changes can still be saved." />
             ) : null}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
-              <TaskStepList
-                tasks={tasks}
-                selection={resolved}
-                flaggedKeys={flaggedKeys}
-                disabled={saving}
-                onSelect={setSelection}
-                onReorderTasks={reorderTasks}
-                onReorderSteps={reorderSteps}
-                onAddTask={addTask}
-                onDeleteTask={deleteTask}
-                onAddStep={addStep}
-                onDuplicateStep={duplicateStep}
-                onDeleteStep={deleteStep}
-              />
+              <div className="min-w-0 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-10rem)] lg:self-start lg:overflow-y-auto">
+                <TaskStepList
+                  tasks={tasks}
+                  selection={resolved}
+                  flaggedKeys={flaggedKeys}
+                  disabled={saving}
+                  onSelect={setSelection}
+                  onReorderTasks={reorderTasks}
+                  onReorderSteps={reorderSteps}
+                  onAddTask={addTask}
+                  onDeleteTask={deleteTask}
+                  onAddStep={addStep}
+                  onDuplicateStep={duplicateStep}
+                  onDeleteStep={deleteStep}
+                />
+              </div>
               {selectedTask ? (
                 <TaskEditor
                   key={selectedTask.key}
@@ -971,6 +966,14 @@ export function LabSpecDrawer({ open, labId, initialTab, onClose, onCreated }: L
                     fieldIssues,
                     `tasks.${stepLocation.taskIndex}.steps.${stepLocation.stepIndex}.`,
                   )}
+                  imagePorts={
+                    (imagesQuery.data ?? []).find(
+                      (image) => String(image.imageId) === session.values.imageId,
+                    )?.exposedPorts
+                  }
+                  labServicePort={
+                    draft?.surface?.primary === 'service' ? draft.surface.servicePort : undefined
+                  }
                   disabled={saving}
                   onChange={(next) => updateStep(tasks[stepLocation.taskIndex].key, next)}
                 />
@@ -1050,7 +1053,7 @@ export function LabSpecDrawer({ open, labId, initialTab, onClose, onCreated }: L
         title="Learners are running this lab"
         message={
           confirmInUse
-            ? `${confirmInUse.liveInstances} learner ${pluralize(confirmInUse.liveInstances, 'environment is', 'environments are')} running this lab. Saving changes to its spec, image or size can affect them. Save anyway?`
+            ? `${pluralize(confirmInUse.liveInstances, 'learner environment is', 'learner environments are')} running this lab. Saving changes to its spec, image or size can affect them. Save anyway?`
             : ''
         }
         confirmLabel="Save anyway"

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon } from '@/shared/components';
+import { Icon, Truncate } from '@/shared/components';
 import { cn, formatDuration, pluralize } from '@/shared/utils';
 import type { ModuleItemDto } from '@/features/curriculum/types';
 import type { ModuleItemProgressDto } from '@/features/progress/types';
@@ -65,11 +65,9 @@ export function ModuleItemRow({
         <ItemKindIcon kind={item.kind} contentType={item.contentType} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span
-          className={cn('truncate font-medium', inactive ? 'text-muted' : 'text-card-foreground')}
-        >
+        <Truncate className={cn('font-medium', inactive ? 'text-muted' : 'text-card-foreground')}>
           {item.title}
-        </span>
+        </Truncate>
         {meta.length > 0 ? (
           <span className="flex flex-wrap gap-x-3 text-sm text-muted">
             {meta.map((entry, entryIndex) => (

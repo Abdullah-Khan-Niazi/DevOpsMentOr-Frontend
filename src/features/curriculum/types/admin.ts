@@ -215,6 +215,10 @@ export interface AdminAnswerDto {
 export interface QuestionPenaltyFields {
   wrongPenalty?: number;
   guessPenalty?: number;
+  /** Optional learner hint (max 500 characters), revealed on demand. */
+  hint?: string;
+  /** XP a revealed hint costs; the server default (1) applies when absent. */
+  hintCost?: number;
 }
 
 export interface TerminalQuestionConfig extends QuestionPenaltyFields {

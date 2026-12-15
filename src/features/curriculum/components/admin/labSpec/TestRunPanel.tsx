@@ -52,8 +52,10 @@ export function TestRunPanel({ labId, stepId, saved, dirty, disabled = false }: 
           iconName="play"
           isLoading={runningPlain}
           statusLabels={{ loading: 'Running…' }}
-          disabled={!canRun || run.isPending}
-          onClick={() => run.mutate({ stepId })}
+          disabled={!canRun}
+          onClick={() => {
+            if (!run.isPending) run.mutate({ stepId });
+          }}
         >
           {retry.blocked ? `Try again in ${retry.secondsLeft}s` : 'Run up to this step'}
         </Button>
@@ -63,8 +65,10 @@ export function TestRunPanel({ labId, stepId, saved, dirty, disabled = false }: 
           iconName="refresh"
           isLoading={runningReset}
           statusLabels={{ loading: 'Resetting…' }}
-          disabled={!canRun || run.isPending}
-          onClick={() => run.mutate({ stepId, reset: true })}
+          disabled={!canRun}
+          onClick={() => {
+            if (!run.isPending) run.mutate({ stepId, reset: true });
+          }}
         >
           Reset &amp; run
         </Button>

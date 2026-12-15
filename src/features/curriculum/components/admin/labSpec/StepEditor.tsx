@@ -4,10 +4,12 @@ import {
   ConfirmDialog,
   Input,
   NumberInput,
+  Select,
+  type SelectOptionItem,
   TabSwitcher,
   type TabSwitcherItem,
 } from '@/shared/components';
-import type { LabStepKind, LabStepV2 } from '@/features/labs/types/labSpec';
+import type { LabStepKind, LabStepSurface, LabStepV2 } from '@/features/labs/types/labSpec';
 import { LAB_STEP_DEFAULTS } from '../question/defaults';
 import { CommandListField } from '../fields/CommandListField';
 import { MarkdownField } from '../fields/MarkdownField';
@@ -41,6 +43,10 @@ export interface StepEditorProps {
   dirty: boolean;
   entry: StepDraft;
   issues: Record<string, string>;
+  /** Ports the lab image exposes; the Web UI step views are offered only when there is one. */
+  imagePorts?: ReadonlyArray<{ port: number; label: string }>;
+  /** Port of the lab-level environment view, inherited by a Web UI step without its own port. */
+  labServicePort?: number;
   disabled?: boolean;
   onChange: (next: StepDraft) => void;
 }
@@ -66,6 +72,8 @@ export function StepEditor({
   dirty,
   entry,
   issues,
+  imagePorts = [],
+  labServicePort,
   disabled = false,
   onChange,
 }: StepEditorProps) {
@@ -111,6 +119,43 @@ export function StepEditor({
       answer: step.answer ?? { accepted: [''], normalize: 'trim_lower' },
       wrongPenalty: LAB_STEP_DEFAULTS.wrongPenalty,
       guessPenalty: LAB_STEP_DEFAULTS.guessPenalty,
+    });
+  }
+
+  // Step view: which environment tabs the learner gets on this step. Web UI views need a port
+  // the image exposes (or one already set), so they are offered only then.
+  const viewValue: LabStepSurface = step.surface ?? 'terminal';
+  const hasWebUi = imagePorts.length > 0 || viewValue !== 'terminal';
+  const viewOptions: SelectOptionItem[] = [
+    { value: 'terminal', label: 'Terminal' },
+    ...(hasWebUi
+      ? [
+          { value: 'gui', label: 'Web UI' },
+          { value: 'both', label: 'Terminal and Web UI' },
+        ]
+      : []),
+  ];
+  const stepPort = step.servicePort ?? labServicePort ?? imagePorts[0]?.port;
+  const portOptions: SelectOptionItem[] = [
+    ...imagePorts.map((port) => ({
+      value: String(port.port),
+      label: `${port.port} ${port.label}`,
+    })),
+    ...(stepPort !== undefined && !imagePorts.some((port) => port.port === stepPort)
+      ? [{ value: String(stepPort), label: `${stepPort} (not on this image)` }]
+      : []),
+  ];
+
+  function changeView(next: LabStepSurface) {
+    if (next === 'terminal') {
+      setStep({ ...step, surface: undefined, servicePort: undefined });
+      return;
+    }
+    const needsOwnPort = step.servicePort === undefined && labServicePort === undefined;
+    setStep({
+      ...step,
+      surface: next,
+      servicePort: needsOwnPort ? imagePorts[0]?.port : step.servicePort,
     });
   }
 
@@ -164,12 +209,46 @@ export function StepEditor({
         <div className="flex flex-col gap-2">
           <span className="input-label">Kind</span>
           <TabSwitcher
+            className="self-start"
             items={KIND_ITEMS}
             value={step.kind}
             ariaLabel="Step kind"
             onChange={requestKind}
           />
         </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Select
+            id={`${idPrefix}-view`}
+            label="Step view"
+            options={viewOptions}
+            value={viewValue}
+            disabled={disabled}
+            error={issues.surface}
+            hint={
+              hasWebUi
+                ? 'The tabs learners get while on this step. Web UI hides the terminal tab; Terminal and Web UI shows both.'
+                : 'The lab image exposes no web port, so steps use the terminal.'
+            }
+            onChange={(event) => changeView(event.target.value as LabStepSurface)}
+          />
+          {viewValue !== 'terminal' && portOptions.length > 1 ? (
+            <Select
+              id={`${idPrefix}-port`}
+              label="Web UI port"
+              options={portOptions}
+              value={stepPort === undefined ? '' : String(stepPort)}
+              disabled={disabled}
+              error={issues.servicePort}
+              onChange={(event) => setStep({ ...step, servicePort: Number(event.target.value) })}
+            />
+          ) : null}
+        </div>
+        {viewValue !== 'terminal' && portOptions.length <= 1 && issues.servicePort ? (
+          <p role="alert" className="input-error field-error">
+            {issues.servicePort}
+          </p>
+        ) : null}
 
         <MarkdownField
           id={`${idPrefix}-instructions`}

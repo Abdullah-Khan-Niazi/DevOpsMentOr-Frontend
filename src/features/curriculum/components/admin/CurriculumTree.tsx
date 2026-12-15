@@ -358,7 +358,7 @@ function TrackNode({ track, ctx, defaultOpen = false }: TrackNodeProps) {
   const editButton = (
     <IconButton
       icon="edit"
-      label="Edit track"
+      label={`Edit ${track.trackName}`}
       size="sm"
       onClick={() => ctx.onOpenDrawer('track', trackId)}
     />
@@ -368,7 +368,7 @@ function TrackNode({ track, ctx, defaultOpen = false }: TrackNodeProps) {
       size="sm"
       checked={track.isActive}
       onCheckedChange={(next) => setActive.mutate(next)}
-      aria-label="Track published"
+      aria-label={`Active: ${track.trackName}`}
     />
   );
 
@@ -378,6 +378,7 @@ function TrackNode({ track, ctx, defaultOpen = false }: TrackNodeProps) {
       rowClassName={flashClass}
       level={1}
       label={<NodeLabel text={track.trackName} draft={!track.isActive} />}
+      toggleLabel={track.trackName}
       meta={<Count icon="course" value={track.courseCount} label="courses" />}
       icon="track"
       expandable
@@ -483,7 +484,7 @@ function CourseNode({
   const editButton = (
     <IconButton
       icon="edit"
-      label="Edit course"
+      label={`Edit ${title}`}
       size="sm"
       onClick={() => ctx.onOpenDrawer('course', courseId)}
     />
@@ -493,7 +494,7 @@ function CourseNode({
       size="sm"
       checked={isPublished}
       onCheckedChange={(next) => setPublished.mutate(next)}
-      aria-label="Course published"
+      aria-label={`Active: ${title}`}
     />
   );
 
@@ -520,6 +521,7 @@ function CourseNode({
         rowClassName={flashClass}
         level={level}
         label={<NodeLabel text={title} draft={!isPublished} />}
+        toggleLabel={title}
         meta={
           <>
             <Count icon="module" value={moduleCount} label="modules" />
@@ -635,7 +637,7 @@ function ModuleNode({ module, courseId, level, target, ctx }: ModuleNodeProps) {
   const editButton = (
     <IconButton
       icon="edit"
-      label="Edit module"
+      label={`Edit ${title}`}
       size="sm"
       onClick={() => ctx.onOpenDrawer('module', moduleId)}
     />
@@ -645,7 +647,7 @@ function ModuleNode({ module, courseId, level, target, ctx }: ModuleNodeProps) {
       size="sm"
       checked={isPublished}
       onCheckedChange={(next) => setPublished.mutate(next)}
-      aria-label="Module published"
+      aria-label={`Active: ${title}`}
     />
   );
 
@@ -663,6 +665,7 @@ function ModuleNode({ module, courseId, level, target, ctx }: ModuleNodeProps) {
         rowClassName={flashClass}
         level={level}
         label={<NodeLabel text={title} draft={!isPublished} />}
+        toggleLabel={title}
         meta={
           <>
             <Count icon="lesson" value={lessonCount} label="items" />
@@ -791,6 +794,14 @@ function ItemNode({ item, level, ctx }: ItemNodeProps) {
   };
 
   const specReady = item.lab !== null && item.lab.ready && item.lab.isActive;
+  // Say what is actually wrong: a ready spec on an inactive lab is not "unconfigured".
+  const labStatusText = item.lab
+    ? !item.lab.ready
+      ? item.lab.specStatus === 'v3' && item.lab.stepCount > 0
+        ? 'Lab environment is not ready (image missing or inactive)'
+        : 'Steps not configured'
+      : 'Lab is inactive, so learners cannot start it'
+    : '';
   const meta = (
     <>
       {item.kind === 'lesson' && item.videoDurationSeconds !== null ? (
@@ -802,10 +813,10 @@ function ItemNode({ item, level, ctx }: ItemNodeProps) {
           {specReady ? null : (
             <span
               className="has-tooltip inline-flex shrink-0 text-muted"
-              data-tooltip="Steps not configured"
+              data-tooltip={labStatusText}
               tabIndex={0}
             >
-              <Icon name="warning" size={14} title="Steps not configured" />
+              <Icon name="warning" size={14} title={labStatusText} />
             </span>
           )}
         </>
@@ -816,8 +827,15 @@ function ItemNode({ item, level, ctx }: ItemNodeProps) {
     </>
   );
 
+  // A lab item only detaches the lab from this module; the lab stays in the Labs library.
+  const removeOnly = kind === 'lab';
   const menuActions: MenuAction[] = [
-    { label: 'Delete', icon: 'delete', tone: 'danger', onSelect: () => setDeleteOpen(true) },
+    {
+      label: removeOnly ? 'Remove from module' : 'Delete',
+      icon: 'delete',
+      tone: 'danger',
+      onSelect: () => setDeleteOpen(true),
+    },
   ];
 
   return (
@@ -827,6 +845,7 @@ function ItemNode({ item, level, ctx }: ItemNodeProps) {
         rowClassName={flashClass}
         level={level}
         label={<NodeLabel text={title} draft={!isPublished} />}
+        toggleLabel={title}
         meta={meta}
         icon={itemIcon(item)}
         expandable={false}
@@ -865,7 +884,7 @@ function ItemNode({ item, level, ctx }: ItemNodeProps) {
                 size="sm"
                 checked={isPublished}
                 onCheckedChange={(next) => setPublished.mutate({ itemId, isPublished: next })}
-                aria-label={`${noun} published`}
+                aria-label={`Active: ${title}`}
               />
               <RowMenu label={`More ${noun} actions`} actions={menuActions} />
             </>
@@ -875,6 +894,7 @@ function ItemNode({ item, level, ctx }: ItemNodeProps) {
       <DeleteEntityDialog
         open={deleteOpen}
         entityLabel={noun}
+        mode={removeOnly ? 'remove' : 'delete'}
         onClose={() => setDeleteOpen(false)}
         onConfirm={async () => {
           await deleteItem.mutateAsync(itemId);

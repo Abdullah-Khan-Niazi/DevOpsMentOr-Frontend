@@ -4,9 +4,12 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  Fab,
   Markdown,
+  NotionTitle,
   PageHeader,
   ProgressBar,
+  type FabAction,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { getStatusCode } from '@/shared/services';
@@ -93,28 +96,37 @@ export function LearnModulePage() {
   const resumeTo = resumeItem ? getModuleItemRoute(resumeItem) : null;
   const hasStarted = (progressQuery.data ?? []).some((row) => row.isCompleted);
 
-  const outlineButton = (
-    <div className="flex flex-wrap items-center gap-2">
-      {slidesHref ? (
-        <Button variant="secondary" iconName="slides" href={slidesHref} external>
-          Slides
-        </Button>
-      ) : null}
-      <Button variant="secondary" iconName="list" onClick={() => setOutlineOpen(true)}>
-        Course outline
+  // One primary action (Back, Start) stays on the title row; secondary ones live in the shared Fab.
+  const headerActions = (
+    <>
+      <Button variant="ghost" size="sm" iconName="arrow-left" href={backTo}>
+        Back
       </Button>
       {resumeTo ? (
-        <Button variant="primary" iconName="play" href={resumeTo}>
+        <Button variant="primary" size="sm" iconName="play" href={resumeTo}>
           {hasStarted ? 'Continue' : 'Start'}
         </Button>
       ) : null}
-    </div>
+    </>
   );
+  const fabActions: FabAction[] = [
+    { id: 'outline', label: 'Course outline', icon: 'list', onClick: () => setOutlineOpen(true) },
+    ...(slidesHref
+      ? [
+          {
+            id: 'slides',
+            label: 'Slides',
+            icon: 'slides' as const,
+            onClick: () => window.open(slidesHref, '_blank', 'noopener,noreferrer'),
+          },
+        ]
+      : []),
+  ];
 
   if (itemsQuery.isError) {
     return (
       <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-6">
-        <PageHeader title={module.title} backTo={backTo} actions={outlineButton} />
+        <NotionTitle icon="module" title={module.title} actions={headerActions} />
         <ErrorState error={itemsQuery.error} onRetry={() => void itemsQuery.refetch()} />
       </div>
     );
@@ -129,13 +141,17 @@ export function LearnModulePage() {
 
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-8">
-      <PageHeader title={module.title} backTo={backTo} actions={outlineButton} />
+      <NotionTitle icon="module" title={module.title} actions={headerActions} />
 
       <section className="flex flex-col gap-5">
         {items.length > 0 ? (
           <ProgressBar value={percentage} label={`${module.title} progress`} />
         ) : null}
-        {module.description ? <Markdown variant="compact">{module.description}</Markdown> : null}
+        {module.description ? (
+          <div className="max-w-[75ch]">
+            <Markdown variant="compact">{module.description}</Markdown>
+          </div>
+        ) : null}
         {access.canAccess ? null : (
           <AccessDeniedState reason={access.reason} onBack={() => navigate(ROUTES.LEARN)} />
         )}
@@ -158,6 +174,8 @@ export function LearnModulePage() {
           ))}
         </ol>
       )}
+
+      <Fab actions={fabActions} label="Module actions" icon="list" />
 
       <CourseOutlineDrawer
         open={outlineOpen}

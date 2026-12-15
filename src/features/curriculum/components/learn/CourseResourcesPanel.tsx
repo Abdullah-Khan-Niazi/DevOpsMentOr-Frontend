@@ -26,11 +26,20 @@ function ResourceRow({
 }) {
   return (
     <div className="course-resource-row">
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div className="course-resource-row__text flex items-center gap-2.5">
         <Icon name={icon} size={18} className="shrink-0 text-ink" />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-card-foreground">{resource.title}</p>
-          {subtitle ? <p className="truncate font-mono text-xs text-muted">{subtitle}</p> : null}
+          <p
+            className="break-words text-sm font-semibold text-card-foreground"
+            title={resource.title}
+          >
+            {resource.title}
+          </p>
+          {subtitle ? (
+            <p className="break-all font-mono text-xs text-muted" title={subtitle}>
+              {subtitle}
+            </p>
+          ) : null}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1">
@@ -94,9 +103,11 @@ export function CourseResourcesPanel({ courseId, canAccess }: CourseResourcesPan
           Gain access to this course to view slides, videos, and resource downloads.
         </p>
       ) : resourcesQuery.isPending ? (
-        <div className="space-y-2.5" aria-hidden="true">
-          <Skeleton className="h-12 w-full rounded-md" />
-          <Skeleton className="h-12 w-full rounded-md" />
+        <div className="flex flex-col gap-2.5" aria-hidden="true">
+          <Skeleton className="h-4 w-24 rounded-sm" />
+          <Skeleton className="h-[6.75rem] w-full rounded-md" />
+          <Skeleton className="h-[6.75rem] w-full rounded-md" />
+          <Skeleton className="h-[6.75rem] w-full rounded-md" />
         </div>
       ) : resourcesQuery.isError ? (
         <ErrorState
