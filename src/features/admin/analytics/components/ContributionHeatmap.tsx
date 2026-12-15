@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TabSwitcher } from '@/shared/components';
 import '../styles/analytics-admin.css';
 import type { ActivityHeatmapDayDto, MultiMetricHeatmapsDto } from '../types';
@@ -77,34 +77,61 @@ export function ContributionHeatmap({
 
   // Map dates for fast O(1) lookup
   const dateMap = new Map<string, { count: number; level: number }>();
-  let totalEventsInWindow = 0;
-  let maxCount = 0;
-  let peakDate = '';
-
   for (const item of activeData) {
     dateMap.set(item.date, { count: item.count, level: item.level });
-    totalEventsInWindow += item.count;
-    if (item.count > maxCount) {
-      maxCount = item.count;
-      peakDate = item.date;
-    }
   }
 
-  // Calculate day grid ending at today
-  const totalDays = weeksCount * 7;
+  // Fit as many whole weeks as the container allows (no inner horizontal scroll).
+  const matrixRef = useRef<HTMLDivElement>(null);
+  const [fitWeeks, setFitWeeks] = useState(weeksCount);
+  useEffect(() => {
+    const el = matrixRef.current;
+    if (!el) return;
+    const measure = () => {
+      // 2rem day-label gutter + 0.5rem gap; each week column is 0.75rem + 0.1875rem gap.
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const usable = el.clientWidth - 2.5 * rem;
+      const perWeek = 0.9375 * rem;
+      setFitWeeks(Math.max(4, Math.min(weeksCount, Math.floor(usable / perWeek))));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [weeksCount]);
+
+  // Day grid: columns are calendar weeks (Sun..Sat rows), the last column ends today (UTC,
+  // matching the API's date keys), so the Mon/Wed/Fri row labels are truthful.
   const now = new Date();
+  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const todayDow = new Date(todayUtc).getUTCDay();
+  const firstColumnStart = todayUtc - todayDow * DAY_MS - (fitWeeks - 1) * 7 * DAY_MS;
   const dayCells: { date: string; count: number; level: number; dayOfWeek: number }[] = [];
 
-  for (let i = totalDays - 1; i >= 0; i--) {
-    const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-    const key = d.toISOString().slice(0, 10);
+  for (let i = 0; i < fitWeeks * 7; i++) {
+    const t = firstColumnStart + i * DAY_MS;
+    if (t > todayUtc) break; // no future days
+    const key = new Date(t).toISOString().slice(0, 10);
     const match = dateMap.get(key);
     dayCells.push({
       date: key,
       count: match?.count ?? 0,
       level: match?.level ?? 0,
-      dayOfWeek: d.getDay(), // 0 = Sun, 1 = Mon, ..., 6 = Sat
+      dayOfWeek: i % 7,
     });
+  }
+
+  // Totals describe exactly the days drawn, so they always agree with the grid.
+  let totalEventsInWindow = 0;
+  let maxCount = 0;
+  let peakDate = '';
+  for (const cell of dayCells) {
+    totalEventsInWindow += cell.count;
+    if (cell.count > maxCount) {
+      maxCount = cell.count;
+      peakDate = cell.date;
+    }
   }
 
   // Group into columns of 7 days (weeks)
@@ -119,7 +146,10 @@ export function ContributionHeatmap({
   weeks.forEach((week, wIdx) => {
     const firstDay = week[0];
     if (firstDay) {
-      const monthStr = new Date(firstDay.date).toLocaleString('default', { month: 'short' });
+      const monthStr = new Date(`${firstDay.date}T00:00:00Z`).toLocaleString('default', {
+        month: 'short',
+        timeZone: 'UTC',
+      });
       if (monthStr !== lastMonth) {
         monthLabels.push({ label: monthStr, colIndex: wIdx });
         lastMonth = monthStr;
@@ -198,13 +228,17 @@ export function ContributionHeatmap({
         </div>
       </div>
 
-      {/* Scrollable Matrix Canvas */}
-      <div className="w-full max-w-full overflow-x-auto pb-1">
-        <div className="min-w-[38.75rem]">
-          {/* Month Headers */}
-          <div className="flex items-center text-caption font-mono text-muted pl-8 gap-2 mb-1">
+      {/* Matrix canvas: sized to the container, never scrolls sideways */}
+      <div ref={matrixRef} className="w-full max-w-full pb-1">
+        <div>
+          {/* Month headers, each positioned over its first week column */}
+          <div className="relative mb-1 ml-10 h-4 text-caption font-mono text-muted">
             {monthLabels.map((m, idx) => (
-              <span key={idx} className="flex-1 truncate" style={{ minWidth: '2rem' }}>
+              <span
+                key={idx}
+                className="absolute top-0 whitespace-nowrap"
+                style={{ left: `${m.colIndex * 0.9375}rem` }}
+              >
                 {m.label}
               </span>
             ))}
@@ -212,11 +246,21 @@ export function ContributionHeatmap({
 
           {/* Grid Canvas with Day of Week Axis */}
           <div className="flex items-start gap-2">
-            {/* Day of Week Labels (Mon, Wed, Fri) */}
-            <div className="flex flex-col justify-between h-[6.625rem] text-micro font-mono text-muted py-0.5 select-none shrink-0">
-              <span className="leading-none">Mon</span>
-              <span className="leading-none">Wed</span>
-              <span className="leading-none">Fri</span>
+            {/* Day of Week Labels (Mon, Wed, Fri) aligned to their real rows */}
+            <div className="relative h-[6.375rem] w-8 shrink-0 text-micro font-mono text-muted select-none">
+              {[
+                { label: 'Mon', row: 1 },
+                { label: 'Wed', row: 3 },
+                { label: 'Fri', row: 5 },
+              ].map((d) => (
+                <span
+                  key={d.label}
+                  className="absolute left-0 flex h-3 items-center leading-none"
+                  style={{ top: `${d.row * 0.9375}rem` }}
+                >
+                  {d.label}
+                </span>
+              ))}
             </div>
 
             {/* Matrix Columns */}
