@@ -2,19 +2,22 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { generatePath, Link } from 'react-router-dom';
 import {
+  DataToolbar,
   EmptyState,
   ErrorState,
   Icon,
-  PageHeader,
+  NotionTitle,
   Pagination,
   Select,
+  StatBlocks,
+  type StatBlockItem,
   TabPanel,
   TabSwitcher,
   type TabSwitcherItem,
 } from '@/shared/components';
 import { QUERY_KEYS, ROUTES } from '@/shared/constants';
 import { useUrlState } from '@/shared/hooks';
-import { formatNumber } from '@/shared/utils';
+import { formatDisplayName, formatNumber, pluralize } from '@/shared/utils';
 import { useAuthStore } from '@/features/auth';
 import { AnimatedNumber } from '@/features/achievements/components/AnimatedNumber';
 import { useGamificationSummary } from '@/features/achievements/hooks/useGamificationSummary';
@@ -53,6 +56,25 @@ export interface LeaderboardPageProps {
   initialSeasonId?: number;
 }
 
+/** What a board's numbers mean: names the scope and the XP measure so no figure is ambiguous. */
+interface BoardScope {
+  /** Scope the viewer is ranked in: "Global", a country, "Season 1: Launch", a class. */
+  label: string;
+  /** "Total XP" (ledger balance) or "Season XP" (earned inside the season window). */
+  xpLabel: string;
+  /** The viewer's all-time balance (the header figure), shown beside season XP. */
+  totalXp?: number | null;
+  /** One line explaining what the ranking counts. */
+  note: string;
+}
+
+const SPEND_NOTE =
+  'XP spent on hints or lost to penalties is deducted, so spending can lower a rank.';
+
+function formatShortDate(value: string): string {
+  return new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
 interface ViewerStanding {
   rank: number;
   points: number | null;
@@ -64,47 +86,60 @@ function displayName(entry: {
   fullName: string | null;
   username?: string;
 }): string {
-  return entry.displayName ?? entry.fullName ?? entry.username ?? 'Anonymous';
+  return formatDisplayName(entry.displayName ?? entry.fullName ?? entry.username) || 'Anonymous';
 }
 
-/** Rank comes from the server as returned (ties share a rank). */
+/** Unranked (null rank) rows sort last; ranked rows keep the server order (ties share a rank). */
+function rankedFirst(rows: LeaderboardRow[]): LeaderboardRow[] {
+  const ranked = rows.filter((row) => row.rank !== null);
+  const unranked = rows.filter((row) => row.rank === null);
+  return unranked.length === 0 ? rows : [...ranked, ...unranked];
+}
+
 function toRows(
   items: LeaderboardEntryDto[],
   rankOf: (entry: LeaderboardEntryDto) => number | null,
 ): LeaderboardRow[] {
-  return items.map((entry) => ({
-    userId: entry.userId,
-    rank: rankOf(entry),
-    name: displayName(entry),
-    username: entry.username ?? null,
-    avatarUrl: entry.avatarUrl ?? null,
-    points: entry.totalPoints,
-    courseCompletionsCount: entry.courseCompletionsCount ?? null,
-    rankDelta: entry.rankDelta ?? null,
-    countryCode: entry.countryCode,
-  }));
+  return rankedFirst(
+    items.map((entry) => ({
+      userId: entry.userId,
+      rank: rankOf(entry),
+      name: displayName(entry),
+      username: entry.username ?? null,
+      avatarUrl: entry.avatarUrl ?? null,
+      points: entry.totalPoints,
+      courseCompletionsCount: entry.courseCompletionsCount ?? null,
+      rankDelta: entry.rankDelta ?? null,
+      countryCode: entry.countryCode,
+    })),
+  );
 }
 
 function toSeasonRows(items: SeasonLeaderboardEntryDto[]): LeaderboardRow[] {
-  return items.map((entry) => ({
-    userId: entry.userId,
-    rank: entry.rank,
-    name: displayName(entry),
-    username: entry.username ?? null,
-    avatarUrl: entry.avatarUrl ?? null,
-    points: entry.pointsEarned,
-    countryCode: entry.countryCode ?? null,
-  }));
+  return rankedFirst(
+    items.map((entry) => ({
+      userId: entry.userId,
+      rank: entry.rank,
+      name: displayName(entry),
+      username: entry.username ?? null,
+      avatarUrl: entry.avatarUrl ?? null,
+      points: entry.pointsEarned,
+      countryCode: entry.countryCode ?? null,
+    })),
+  );
 }
 
 function LeaderboardPodium({
   entries,
   showCourses,
+  xpLabel,
 }: {
   entries: LeaderboardRow[];
   showCourses: boolean;
+  xpLabel: string;
 }) {
-  const topThree = entries.slice(0, 3);
+  // Unranked learners (no XP yet) never take a podium place.
+  const topThree = entries.filter((entry) => entry.rank !== null).slice(0, 3);
   if (topThree.length < 3) return null;
 
   const placeClasses = [
@@ -120,8 +155,8 @@ function LeaderboardPodium({
         return (
           <article key={entry.userId} className={`leaderboard-podium__card ${placeClasses[index]}`}>
             <span className="leaderboard-podium__place">
-              {index === 0 ? <Icon name="trophy" size={14} /> : <Icon name="medal" size={14} />}
-              <span>#{entry.rank ?? index + 1}</span>
+              <Icon name={index === 0 ? 'trophy' : 'medal'} size={index === 0 ? 18 : 16} />
+              <span>#{entry.rank}</span>
             </span>
 
             <LeaderboardAvatar
@@ -130,13 +165,13 @@ function LeaderboardPodium({
               className="leaderboard-podium__avatar"
             />
 
-            <Link to={profileTo} className="leaderboard-podium__name">
+            <Link to={profileTo} className="leaderboard-podium__name" title={entry.name}>
               {entry.name}
             </Link>
 
             <div className="flex items-center gap-1.5">
               <span className="leaderboard-podium__points">
-                <AnimatedNumber value={entry.points} /> XP
+                <AnimatedNumber value={entry.points} /> {xpLabel}
               </span>
               <RankDeltaBadge delta={entry.rankDelta} />
             </div>
@@ -145,7 +180,7 @@ function LeaderboardPodium({
             entry.courseCompletionsCount !== undefined &&
             entry.courseCompletionsCount !== null ? (
               <span className="font-mono text-xs text-muted-foreground">
-                {formatNumber(entry.courseCompletionsCount)} courses
+                {pluralize(entry.courseCompletionsCount, 'course', 'courses')}
               </span>
             ) : null}
           </article>
@@ -155,27 +190,32 @@ function LeaderboardPodium({
   );
 }
 
-/** Persistent standing banner summarizing the viewer's rank, points, and distance to next rank. */
-function ViewerStandingBar({ standing }: { standing: ViewerStanding }) {
+/** Flat standing summary: rank in the active scope, that scope's XP and (on seasons) the total XP. */
+function ViewerStandingBar({ standing, scope }: { standing: ViewerStanding; scope: BoardScope }) {
+  const rankHint =
+    standing.rank === 1
+      ? 'Leading the board'
+      : standing.pointsToNextRank !== null && standing.pointsToNextRank > 0
+        ? `${formatNumber(standing.pointsToNextRank)} XP to next rank`
+        : 'Active ranking';
+  const items: StatBlockItem[] = [
+    { label: `Rank in ${scope.label}`, value: `#${formatNumber(standing.rank)}`, hint: rankHint },
+  ];
+  if (standing.points !== null) {
+    items.push({ label: scope.xpLabel, value: standing.points });
+  }
+  if (scope.xpLabel !== 'Total XP' && scope.totalXp !== null && scope.totalXp !== undefined) {
+    items.push({
+      label: 'Total XP',
+      value: scope.totalXp,
+      hint: 'All-time balance, as in the header',
+    });
+  }
   return (
-    <div className="leaderboard-standing" role="region" aria-label="Your standing">
-      <div className="leaderboard-standing__meta">
-        <span>Your standing</span>
-        <span className="leaderboard-standing__rank">#{formatNumber(standing.rank)}</span>
-        {standing.points !== null ? (
-          <span className="font-mono font-semibold tabular-nums">
-            <AnimatedNumber value={standing.points} /> XP
-          </span>
-        ) : null}
-      </div>
-      <span className="leaderboard-standing__delta">
-        {standing.rank === 1
-          ? 'Leading the board'
-          : standing.pointsToNextRank !== null && standing.pointsToNextRank > 0
-            ? `${formatNumber(standing.pointsToNextRank)} XP to next rank`
-            : 'Active ranking'}
-      </span>
-    </div>
+    <section className="leaderboard-standing" aria-label="Your standing">
+      <h2 className="leaderboard-standing__title">Your standing</h2>
+      <StatBlocks items={items} />
+    </section>
   );
 }
 
@@ -189,10 +229,26 @@ interface StandingsBoardProps {
   viewerUserId?: number | null;
   countryLabels?: Map<string, string>;
   standing?: ViewerStanding | null;
+  scope: BoardScope;
   showPodium?: boolean;
   showCourses?: boolean;
   showCountry?: boolean;
   pagination?: { page: number; total: number; onPageChange: (page: number) => void };
+}
+
+/** Explains shared ranks and unranked learners so identical ranks never look like a bug. */
+function RankNote({ rows }: { rows: LeaderboardRow[] }) {
+  const ranks = rows.map((row) => row.rank).filter((rank): rank is number => rank !== null);
+  const hasTies = new Set(ranks).size !== ranks.length;
+  const hasUnranked = rows.some((row) => row.rank === null);
+  if (!hasTies && !hasUnranked) return null;
+  return (
+    <p className="px-1 pt-3 text-sm text-muted">
+      {hasTies ? 'Learners with the same XP share a rank.' : null}
+      {hasTies && hasUnranked ? ' ' : null}
+      {hasUnranked ? 'A dash means unranked: rankings start once a learner earns XP.' : null}
+    </p>
+  );
 }
 
 /** One ranked board: loading, error, empty, viewer standing bar, top-3 podium, table and pagination. */
@@ -206,6 +262,7 @@ function StandingsBoard({
   viewerUserId,
   countryLabels,
   standing,
+  scope,
   showPodium = false,
   showCourses = true,
   showCountry = true,
@@ -219,8 +276,11 @@ function StandingsBoard({
   }
   return (
     <div>
-      {standing ? <ViewerStandingBar standing={standing} /> : null}
-      {showPodium ? <LeaderboardPodium entries={rows} showCourses={showCourses} /> : null}
+      <p className="leaderboard-scope-note">{scope.note}</p>
+      {standing ? <ViewerStandingBar standing={standing} scope={scope} /> : null}
+      {showPodium ? (
+        <LeaderboardPodium entries={rows} showCourses={showCourses} xpLabel={scope.xpLabel} />
+      ) : null}
       {rows.length > 0 ? (
         <LeaderboardTable
           rows={rows}
@@ -230,10 +290,12 @@ function StandingsBoard({
           emptyTitle={emptyTitle}
           showCourses={showCourses}
           showCountry={showCountry}
+          pointsLabel={scope.xpLabel}
         />
       ) : (
         <EmptyState icon="leaderboard" title={emptyTitle} />
       )}
+      <RankNote rows={rows} />
       {pagination && pagination.total > PAGE_SIZE ? (
         <Pagination
           page={pagination.page}
@@ -404,6 +466,42 @@ export function LeaderboardPage({ defaultTab = 'global', initialSeasonId }: Lead
         }
       : null;
 
+  const selectedSeason = seasons.data?.find((item) => item.seasonId === seasonId) ?? null;
+  const seasonLabel = selectedSeason
+    ? `Season ${selectedSeason.seasonNumber}: ${selectedSeason.seasonName}`
+    : 'this season';
+  const scopes: Record<LeaderboardTab, BoardScope> = {
+    global: {
+      label: 'Global',
+      xpLabel: 'Total XP',
+      note: `Global ranking by total XP across all time. ${SPEND_NOTE}`,
+    },
+    country: {
+      label: countryLabels.get(effectiveCountryCode) ?? (effectiveCountryCode || 'this country'),
+      xpLabel: 'Total XP',
+      note: `Country ranking by total XP across all time. ${SPEND_NOTE}`,
+    },
+    season: {
+      label: seasonLabel,
+      xpLabel: 'Season XP',
+      totalXp: summary.data?.balance ?? null,
+      note: selectedSeason
+        ? `Season ranking by XP earned from ${formatShortDate(selectedSeason.startDate)} to ${formatShortDate(selectedSeason.endDate)} only, so it differs from your total XP, and it refreshes every few minutes. ${SPEND_NOTE}`
+        : `Season ranking by XP earned during the season only. ${SPEND_NOTE}`,
+    },
+    class: {
+      label:
+        classOptions.find((cls) => cls.classId === effectiveClassId)?.className ?? 'this class',
+      xpLabel: 'Total XP',
+      note: `Class ranking by each member's total XP across all time. ${SPEND_NOTE}`,
+    },
+    organization: {
+      label: 'Organization',
+      xpLabel: 'Total XP',
+      note: `Organization ranking by each member's total XP across all time. ${SPEND_NOTE}`,
+    },
+  };
+
   const selectTab = (next: LeaderboardTab) => {
     setStoredTab(next);
     setPage(1);
@@ -434,9 +532,8 @@ export function LeaderboardPage({ defaultTab = 'global', initialSeasonId }: Lead
       case 'season': {
         const list = seasons.data ?? [];
         if (list.length === 0) return null;
-        const selectedSeason = list.find((item) => item.seasonId === seasonId) ?? null;
         return (
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="data-toolbar__end">
             <SeasonWindowNote season={selectedSeason} />
             <Select
               inline
@@ -484,7 +581,7 @@ export function LeaderboardPage({ defaultTab = 'global', initialSeasonId }: Lead
             value={effectivePlatformOrgId !== null ? String(effectivePlatformOrgId) : ''}
             options={list.map((org) => ({
               value: String(org.organizationId),
-              label: org.name,
+              label: formatDisplayName(org.name),
             }))}
             onChange={(event) => {
               setPlatformOrgId(event.target.value ? Number(event.target.value) : null);
@@ -511,6 +608,7 @@ export function LeaderboardPage({ defaultTab = 'global', initialSeasonId }: Lead
             viewerUserId={userId}
             countryLabels={countryLabels}
             standing={globalStanding}
+            scope={scopes.global}
             showPodium={page === 1}
             pagination={{ page, total: global.data?.total ?? 0, onPageChange: setPage }}
           />
@@ -535,6 +633,7 @@ export function LeaderboardPage({ defaultTab = 'global', initialSeasonId }: Lead
             viewerUserId={userId}
             countryLabels={countryLabels}
             standing={countryStanding}
+            scope={scopes.country}
             showPodium={page === 1}
             pagination={{
               page,
@@ -571,8 +670,8 @@ export function LeaderboardPage({ defaultTab = 'global', initialSeasonId }: Lead
             viewerUserId={userId}
             countryLabels={countryLabels}
             standing={seasonStanding}
+            scope={scopes.season}
             showPodium={page === 1}
-            showCourses={false}
             pagination={{
               page,
               total: season.data?.total ?? 0,
@@ -606,14 +705,14 @@ export function LeaderboardPage({ defaultTab = 'global', initialSeasonId }: Lead
             isError={classBoard.isError}
             errorMessage={classBoard.error?.message ?? 'Could not load the class leaderboard.'}
             onRetry={() => void classBoard.refetch()}
-            rows={toRows(
-              classBoard.data?.items ?? [],
-              (entry) => entry.cohortRank ?? entry.globalRank,
+            rows={toRows(classBoard.data?.items ?? [], (entry) =>
+              entry.cohortRank === undefined ? entry.globalRank : entry.cohortRank,
             )}
             emptyTitle="No student rankings yet"
             viewerUserId={userId}
             countryLabels={countryLabels}
             standing={classStanding}
+            scope={scopes.class}
             showPodium
           />
         );
@@ -659,14 +758,14 @@ export function LeaderboardPage({ defaultTab = 'global', initialSeasonId }: Lead
             isError={orgBoard.isError}
             errorMessage={orgBoard.error?.message ?? 'Could not load the organization leaderboard.'}
             onRetry={() => void orgBoard.refetch()}
-            rows={toRows(
-              orgBoard.data?.items ?? [],
-              (entry) => entry.cohortRank ?? entry.globalRank,
+            rows={toRows(orgBoard.data?.items ?? [], (entry) =>
+              entry.cohortRank === undefined ? entry.globalRank : entry.cohortRank,
             )}
             emptyTitle="No member rankings yet"
             viewerUserId={userId}
             countryLabels={countryLabels}
             standing={orgStanding}
+            scope={scopes.organization}
             showPodium
           />
         );
@@ -682,9 +781,9 @@ export function LeaderboardPage({ defaultTab = 'global', initialSeasonId }: Lead
 
   return (
     <div className="pb-12">
-      <PageHeader title="Leaderboard" />
+      <NotionTitle icon="leaderboard" title="Leaderboard" />
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+      <DataToolbar className="mt-6">
         <TabSwitcher
           items={tabs}
           value={activeTab}
@@ -693,7 +792,7 @@ export function LeaderboardPage({ defaultTab = 'global', initialSeasonId }: Lead
           idPrefix="leaderboard"
         />
         {renderFilter()}
-      </div>
+      </DataToolbar>
 
       <div className="mt-6">
         <TabPanel idPrefix="leaderboard" id={activeTab} active>

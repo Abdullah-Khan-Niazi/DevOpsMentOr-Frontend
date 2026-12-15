@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import {
   Button,
   type ButtonStatus,
-  Card,
+  DataTable,
+  type DataTableColumn,
   EmptyState,
   ErrorState,
   Icon,
@@ -18,11 +19,12 @@ import {
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { useUrlState } from '@/shared/hooks';
-import { safeHttpUrl } from '@/shared/utils';
+import { formatDate, safeHttpUrl } from '@/shared/utils';
 import { AchievementRow } from '../components/AchievementRow';
 import { BadgeCard } from '../components/BadgeCard';
 import { CertificateCard } from '../components/CertificateCard';
 import { StatsBar } from '../components/StatsBar';
+import { describeAchievementGoal } from '../utils';
 import {
   useAchievementCatalog,
   useBadgeCatalog,
@@ -40,7 +42,6 @@ import {
 
 const POINTS_PAGE_SIZE = 25;
 const RECENT_ACHIEVEMENT_COUNT = 3;
-const DATE_FORMAT: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' };
 
 const ACHIEVEMENT_TABS = ['overview', 'badges', 'achievements', 'history', 'certificates'] as const;
 type AchievementTab = (typeof ACHIEVEMENT_TABS)[number];
@@ -64,6 +65,7 @@ const KIND_ICONS: Record<string, IconName> = {
   lab_guess: 'warning',
   quiz_wrong: 'x-circle',
   quiz_guess: 'warning',
+  quiz_hint: 'hint',
   quiz_pass: 'quiz',
   lesson: 'lesson',
   module: 'module',
@@ -86,9 +88,47 @@ const SOURCE_LABELS: Record<PointsSourceType, string> = {
   penalty: 'Penalty',
 };
 
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString(undefined, DATE_FORMAT);
-}
+const XP_COLUMNS: DataTableColumn<XpHistoryEntry>[] = [
+  {
+    id: 'date',
+    header: 'Date',
+    nowrap: true,
+    muted: true,
+    render: (entry) => formatDate(entry.createdAt),
+  },
+  {
+    id: 'event',
+    header: 'Event',
+    render: (entry) => (
+      <span className="inline-flex items-start gap-2">
+        <Icon
+          name={KIND_ICONS[entry.kind ?? 'legacy'] ?? 'history'}
+          size={16}
+          className="mt-0.5 shrink-0"
+        />
+        <span>{entry.description ?? SOURCE_LABELS[entry.sourceType]}</span>
+      </span>
+    ),
+  },
+  {
+    id: 'xp',
+    header: 'XP',
+    align: 'end',
+    render: (entry) =>
+      entry.pointsChange === 0 ? (
+        <span className="text-muted">No change</span>
+      ) : (
+        <XpDelta delta={entry.pointsChange} />
+      ),
+  },
+  {
+    id: 'balance',
+    header: 'Balance',
+    align: 'end',
+    hideBelow: 'sm',
+    render: (entry) => entry.pointsBalanceAfter,
+  },
+];
 
 /** SCR-F7-01: learner achievements, badges, XP history and certificates (URL-driven tabs). */
 export function AchievementsPage() {
@@ -143,15 +183,33 @@ export function AchievementsPage() {
   const achievementItems = useMemo(() => {
     const unlocked = profile.data?.achievements ?? [];
     const catalog = achievementCatalog.data ?? [];
+    const unlockedIds = new Set(unlocked.map((achievement) => achievement.achievementId));
+    // Authors may leave the description empty: fall back to the goal in words, never raw JSON.
     const descriptions = new Map(
-      catalog.map((achievement) => [achievement.achievementId, achievement.description]),
+      catalog.map((achievement) => [
+        achievement.achievementId,
+        achievement.description?.trim() || describeAchievementGoal(achievement),
+      ]),
     );
-    return [...unlocked]
+    const earned = [...unlocked]
       .sort((a, b) => b.unlockedAt.localeCompare(a.unlockedAt))
       .map((achievement) => ({
-        ...achievement,
+        achievementId: achievement.achievementId,
+        name: achievement.name,
+        pointsAwarded: achievement.pointsAwarded,
+        unlockedAt: achievement.unlockedAt as string | null,
         description: descriptions.get(achievement.achievementId) ?? null,
       }));
+    const locked = catalog
+      .filter((achievement) => !unlockedIds.has(achievement.achievementId))
+      .map((achievement) => ({
+        achievementId: achievement.achievementId,
+        name: achievement.name,
+        pointsAwarded: achievement.pointsAwarded,
+        unlockedAt: null as string | null,
+        description: achievement.description?.trim() || describeAchievementGoal(achievement),
+      }));
+    return { earned, all: [...earned, ...locked] };
   }, [profile.data, achievementCatalog.data]);
 
   // The download result is shown on the certificate's own button and in an inline alert:
@@ -192,7 +250,7 @@ export function AchievementsPage() {
   }
 
   const data = profile.data;
-  const recentAchievements = achievementItems.slice(0, RECENT_ACHIEVEMENT_COUNT);
+  const recentAchievements = achievementItems.earned.slice(0, RECENT_ACHIEVEMENT_COUNT);
   const pointsItems = (pointsHistory.data?.items ?? []) as XpHistoryEntry[];
   const pointsTotalPages = Math.max(
     1,
@@ -296,7 +354,7 @@ export function AchievementsPage() {
               }
               onRetry={() => void achievementCatalog.refetch()}
             />
-          ) : achievementItems.length === 0 ? (
+          ) : achievementItems.all.length === 0 ? (
             <EmptyState
               title="No achievements unlocked yet"
               message="Keep learning and completing labs to unlock achievements."
@@ -308,7 +366,7 @@ export function AchievementsPage() {
             />
           ) : (
             <div className="achievement-list enter-stagger">
-              {achievementItems.map((achievement) => (
+              {achievementItems.all.map((achievement) => (
                 <AchievementRow
                   key={achievement.achievementId}
                   name={achievement.name}
@@ -340,39 +398,13 @@ export function AchievementsPage() {
               }
             />
           ) : (
-            <Card>
-              <div className="overflow-x-auto">
-                <table className="points-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Event</th>
-                      <th className="points-table__num">XP</th>
-                      <th className="points-table__num">Balance</th>
-                    </tr>
-                  </thead>
-                  <tbody className="enter-stagger">
-                    {pointsItems.map((entry) => (
-                      <tr key={entry.historyId}>
-                        <td>{formatDate(entry.createdAt)}</td>
-                        <td>
-                          <span className="inline-flex items-center gap-2">
-                            <Icon
-                              name={KIND_ICONS[entry.kind ?? 'legacy'] ?? 'history'}
-                              size={16}
-                            />
-                            <span>{entry.description ?? SOURCE_LABELS[entry.sourceType]}</span>
-                          </span>
-                        </td>
-                        <td className="points-table__num">
-                          <XpDelta delta={entry.pointsChange} />
-                        </td>
-                        <td className="points-table__num">{entry.pointsBalanceAfter}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <div>
+              <DataTable
+                label="XP history"
+                rows={pointsItems}
+                rowKey={(entry) => entry.historyId}
+                columns={XP_COLUMNS}
+              />
               <Pagination
                 page={pointsPage}
                 pageSize={POINTS_PAGE_SIZE}
@@ -380,7 +412,7 @@ export function AchievementsPage() {
                 totalPages={pointsTotalPages}
                 onPageChange={setPointsPage}
               />
-            </Card>
+            </div>
           )}
         </TabPanel>
 

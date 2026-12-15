@@ -6,10 +6,11 @@ import {
   useQuizStatus,
   useStartAttempt,
 } from '@/features/progress/hooks/useQuiz';
+import { QuizHeader } from '@/features/progress/components/quiz/QuizHeader';
 import { QuizIntro } from '@/features/progress/components/quiz/QuizIntro';
 import { QuizReview } from '@/features/progress/components/quiz/QuizReview';
 import { QuizRunner } from '@/features/progress/components/quiz/QuizRunner';
-import { Button, EmptyState, ErrorState, PageHeader } from '@/shared/components';
+import { Button, EmptyState, ErrorState } from '@/shared/components';
 import { ERROR_CODES, ROUTES } from '@/shared/constants';
 import { getStatusCode, hasCode } from '@/shared/services';
 import { QuizPageSkeleton } from './QuizPageSkeleton';
@@ -21,24 +22,38 @@ function positiveInt(value: string | null | undefined): number | null {
   return parsed > 0 ? parsed : null;
 }
 
-/** Review of a passed attempt (C§4.4). Questions label the option texts of the review. */
-function ReviewView({ attemptId, onBack }: { attemptId: number; onBack: () => void }) {
+/** Review of a completed attempt, passed or failed (C§4.4). Questions label the option texts of the review. */
+function ReviewView({
+  attemptId,
+  title,
+  onBack,
+}: {
+  attemptId: number;
+  title: string;
+  onBack: () => void;
+}) {
   const review = useQuizReview(attemptId);
   const attempt = useAttempt(attemptId);
+
+  const backAction = (
+    <Button variant="secondary" iconName="arrow-left" onClick={onBack}>
+      Back
+    </Button>
+  );
 
   if (review.isPending) return <QuizPageSkeleton variant="intro" />;
   if (review.isError) {
     return (
       <div className="flex w-full flex-col gap-6">
-        <PageHeader onBack={onBack} />
+        <QuizHeader title={title} actions={backAction} />
         <ErrorState error={review.error} onRetry={() => void review.refetch()} />
       </div>
     );
   }
 
   return (
-    <div className="flex w-full max-w-3xl flex-col gap-6">
-      <PageHeader onBack={onBack} />
+    <div className="flex w-full flex-col gap-6">
+      <QuizHeader title={title} actions={backAction} />
       <QuizReview review={review.data} questions={attempt.data?.attempt.questions} />
     </div>
   );
@@ -108,34 +123,30 @@ export function QuizPage() {
   const backToIntro = () => setSearchParams({});
 
   if (attemptId !== null && reviewing) {
-    return frame(<ReviewView attemptId={attemptId} onBack={backToIntro} />);
+    return frame(<ReviewView attemptId={attemptId} title={quiz.title} onBack={backToIntro} />);
   }
 
   if (attemptId !== null) {
+    return frame(<QuizRunner key={attemptId} attemptId={attemptId} title={quiz.title} />);
+  }
+
+  const reviewAttemptId = quiz.passedAttemptId ?? quiz.lastAttempt?.attemptId ?? null;
+  if (reviewing && reviewAttemptId !== null) {
     return frame(
-      <>
-        <PageHeader title={quiz.title} backTo={ROUTES.LEARN} />
-        <QuizRunner key={attemptId} attemptId={attemptId} />
-      </>,
+      <ReviewView attemptId={reviewAttemptId} title={quiz.title} onBack={backToIntro} />,
     );
   }
 
-  if (reviewing && quiz.passedAttemptId !== null) {
-    return frame(<ReviewView attemptId={quiz.passedAttemptId} onBack={backToIntro} />);
-  }
-
   return frame(
-    <div className="w-full max-w-3xl">
-      <QuizIntro
-        status={quiz}
-        onStart={startAttempt}
-        onResume={resumeAttempt}
-        onReview={showReview}
-        onRetryAvailable={() => void status.refetch()}
-        startPending={start.isPending}
-        startError={start.error ?? null}
-      />
-    </div>,
+    <QuizIntro
+      status={quiz}
+      onStart={startAttempt}
+      onResume={resumeAttempt}
+      onReview={showReview}
+      onRetryAvailable={() => void status.refetch()}
+      startPending={start.isPending}
+      startError={start.error ?? null}
+    />,
   );
 }
 

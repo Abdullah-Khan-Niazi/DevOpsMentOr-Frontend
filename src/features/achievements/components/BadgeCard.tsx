@@ -1,6 +1,6 @@
-import { Card, Icon } from '@/shared/components';
+import { Icon } from '@/shared/components';
 import type { BadgeType } from '../types';
-import { safeHttpUrl } from '@/shared/utils';
+import { formatDate, safeHttpUrl } from '@/shared/utils';
 
 // SCR-F7-01 badge tile. Earned badges get a tier ring (badge_type → token
 // intensity, single accent hue per guidelines); locked badges render greyed
@@ -25,7 +25,7 @@ export function BadgeCard({
   const tierClass = earned ? `badge-card--${badgeType}` : 'badge-card--locked';
 
   return (
-    <Card className={`badge-card spotlight-card ${tierClass}`}>
+    <div className={`badge-card flat-tile ${tierClass}`}>
       <div className="badge-card__icon">
         {safeHttpUrl(iconUrl) ? (
           <img
@@ -43,15 +43,9 @@ export function BadgeCard({
       <h3 className="badge-card__name">{badgeName}</h3>
       {description ? <p className="badge-card__description">{description}</p> : null}
       <p className="badge-card__meta">
-        {earned
-          ? `Earned ${new Date(awardedAt).toLocaleDateString(undefined, {
-              year: 'numeric',
-              month: 'short',
-              day: 'numeric',
-            })}`
-          : 'Not yet earned'}
+        {earned ? `Earned ${formatDate(awardedAt)}` : 'Not yet earned'}
       </p>
-    </Card>
+    </div>
   );
 }
 

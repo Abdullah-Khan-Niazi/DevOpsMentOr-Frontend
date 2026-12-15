@@ -4,7 +4,7 @@ import {
   Button,
   DataToolbar,
   ErrorState,
-  PageHeader,
+  NotionTitle,
   PageSkeleton,
   Pagination,
   SearchInput,
@@ -12,6 +12,7 @@ import {
 } from '@/shared/components';
 import { useDebounce } from '@/shared/hooks';
 import { useMyOrg } from '@/features/org/hooks';
+import { OrgMemberDetailDrawer } from '@/features/org/components';
 import {
   StudentProgressTable,
   StudentProgressTableSkeleton,
@@ -46,6 +47,7 @@ export function OrgStudentsProgressPage() {
 
   const [sort, setSort] = useState<SortKey>({ column: 'fullName', direction: 'asc' });
   const [page, setPage] = useState(1);
+  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search.trim(), 350);
   const [lastSearch, setLastSearch] = useState('');
@@ -73,7 +75,7 @@ export function OrgStudentsProgressPage() {
   if (org.query.isError || studentsQuery.isError) {
     return (
       <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
-        <PageHeader title="Student progress" />
+        <NotionTitle icon="chart" title="Student progress" />
         <ErrorState
           error={org.query.error ?? studentsQuery.error}
           onRetry={() => {
@@ -89,7 +91,7 @@ export function OrgStudentsProgressPage() {
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
-      <PageHeader title="Student progress" />
+      <NotionTitle icon="chart" title="Student progress" />
 
       <DataToolbar>
         <SearchInput
@@ -114,6 +116,7 @@ export function OrgStudentsProgressPage() {
           setSort(next);
           setPage(1);
         }}
+        onSelectStudent={setSelectedUserId}
         busy={studentsQuery.isPlaceholderData}
       />
       {data ? (
@@ -126,6 +129,12 @@ export function OrgStudentsProgressPage() {
           isLoading={studentsQuery.isPlaceholderData}
         />
       ) : null}
+
+      <OrgMemberDetailDrawer
+        userId={selectedUserId}
+        isOpen={selectedUserId !== null}
+        onClose={() => setSelectedUserId(null)}
+      />
     </div>
   );
 }

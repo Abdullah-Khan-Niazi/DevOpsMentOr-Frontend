@@ -1,4 +1,5 @@
 import { ACTIVITY_LABELS, formatActivityTime } from './activityFormat';
+import { Truncate } from '@/shared/components';
 import type { ActivityLogDto } from '../types';
 
 interface RecentActivityFeedProps {
@@ -36,9 +37,9 @@ export function RecentActivityFeed({ items, isLoading }: RecentActivityFeedProps
       <ul className="enter-stagger mt-4 space-y-3">
         {items.slice(0, 5).map((item) => (
           <li key={item.logId} className="flex items-baseline justify-between gap-3">
-            <span className="truncate text-sm text-card-foreground">
+            <Truncate className="text-sm text-card-foreground">
               {ACTIVITY_LABELS[item.activityType] ?? item.activityType}
-            </span>
+            </Truncate>
             <span className="shrink-0 text-xs tabular-nums text-muted">
               {formatActivityTime(item.createdAt)}
             </span>

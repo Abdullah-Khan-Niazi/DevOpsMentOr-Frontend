@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import type { LearnerQuizQuestionDto, QuizAnswerResultDto } from '@/features/progress/types';
 import { Markdown } from '@/shared/components/Markdown';
 import { pluralize } from '@/shared/utils';
-import { AnswerFeedback } from './AnswerFeedback';
+import { QuestionHint } from './QuestionHint';
+import { BucketsResponse } from './BucketSortResponse';
 import {
-  BucketsResponse,
   ChoiceResponse,
   MultiResponse,
   OrderingResponse,
@@ -18,15 +18,18 @@ export interface QuestionViewProps {
   value: QuizAnswerDraft;
   onChange: (next: QuizAnswerDraft) => void;
   disabled: boolean;
-  /** Result of this answer. Omitted falls back to `question.response`; null hides feedback. */
+  /** Result of this answer. Omitted falls back to `question.response`; null means unanswered. */
   feedback?: QuizAnswerResultDto | null;
   /** Terminal environment pane, rendered only for terminal questions. */
   terminalSlot?: ReactNode;
+  /** Attempt of the question; enables the hint button of questions that have a hint. */
+  attemptId?: number;
 }
 
 /**
  * One quiz question: text, instructions, the response editor for its type, the per-question XP
- * cost and the feedback once answered. Answered questions are read-only.
+ * cost. Answered questions are read-only and colour the learner's selection with the verdict; the
+ * runner shows the feedback panel.
  */
 export function QuestionView({
   question,
@@ -35,11 +38,22 @@ export function QuestionView({
   disabled,
   feedback,
   terminalSlot,
+  attemptId,
 }: QuestionViewProps) {
   const result = feedback === undefined ? question.response : feedback;
   const locked = disabled || result !== null;
-  const editorProps = { question, value, onChange, disabled: locked };
+  const outcome = result === null ? null : result.isCorrect ? 'correct' : 'incorrect';
+  const editorProps = {
+    question,
+    value,
+    onChange,
+    disabled: locked,
+    outcome,
+    correct: result?.correct ?? null,
+  } as const;
   const kind = responseKindOf(question);
+  const selectionHint =
+    kind === 'multi' ? 'Select all that apply' : kind === 'choice' ? 'Choose one answer' : null;
 
   let editor: ReactNode;
   switch (kind) {
@@ -76,18 +90,23 @@ export function QuestionView({
       <div className="flex flex-col gap-3">
         <p className="text-sm tabular-nums text-text-tertiary">
           {pluralize(question.points, 'point', 'points')}
+          {selectionHint ? ` · ${selectionHint}` : ''}
         </p>
-        <Markdown variant="compact">{question.questionText}</Markdown>
+        <div className="[&_.md]:text-xl! [&_.md]:leading-snug! [&_.md]:font-semibold! [&_.md]:text-card-foreground!">
+          <Markdown variant="compact">{question.questionText}</Markdown>
+        </div>
         {question.instructions ? (
           <Markdown variant="compact">{question.instructions}</Markdown>
         ) : null}
       </div>
 
+      {attemptId !== undefined ? <QuestionHint attemptId={attemptId} question={question} /> : null}
+
       {question.questionType === 'terminal' ? terminalSlot : null}
 
       {editor}
 
-      {question.penalties.wrongAnswer > 0 || question.penalties.guess > 0 ? (
+      {result === null && (question.penalties.wrongAnswer > 0 || question.penalties.guess > 0) ? (
         <div className="flex flex-col gap-1 text-sm text-text-secondary">
           {question.penalties.wrongAnswer > 0 ? (
             <p>A wrong answer costs {question.penalties.wrongAnswer} XP.</p>
@@ -97,8 +116,6 @@ export function QuestionView({
           ) : null}
         </div>
       ) : null}
-
-      {result ? <AnswerFeedback result={result} /> : null}
     </div>
   );
 }

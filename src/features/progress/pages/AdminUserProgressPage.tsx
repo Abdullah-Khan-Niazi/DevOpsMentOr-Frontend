@@ -1,3 +1,4 @@
+import { formatDateTime as sharedFormatDateTime } from '@/shared/utils';
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -28,14 +29,7 @@ function readCourseId(raw: string | null): number | null {
 }
 
 function formatDateTime(value: string | null): string {
-  if (!value) return '-';
-  return new Date(value).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return sharedFormatDateTime(value, '-');
 }
 
 function formatDuration(seconds: number | null): string {

@@ -1,5 +1,6 @@
-import { Button, type ButtonStatus, Card, Icon } from '@/shared/components';
+import { Button, type ButtonStatus, Icon } from '@/shared/components';
 import { useCopyToClipboard } from '@/shared/hooks';
+import { formatDate } from '@/shared/utils';
 import type { CertificateDto } from '../types';
 
 // SCR-F7-01 certificate card: course title, validity (coloured icon plus text, no pill),
@@ -19,14 +20,10 @@ export function CertificateCard({
   onDownload,
 }: CertificateCardProps) {
   const { copy, status: copyStatus } = useCopyToClipboard();
-  const issued = new Date(certificate.issuedAt).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  const issued = formatDate(certificate.issuedAt);
 
   return (
-    <Card className="certificate-card spotlight-card">
+    <div className="certificate-card flat-tile">
       <div className="certificate-card__header">
         <h3 className="certificate-card__title">{certificate.courseTitle}</h3>
         <span
@@ -68,7 +65,7 @@ export function CertificateCard({
           Copy share link
         </Button>
       </div>
-    </Card>
+    </div>
   );
 }
 

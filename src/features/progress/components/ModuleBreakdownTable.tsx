@@ -46,7 +46,7 @@ const columns: DataTableColumn<ModuleProgressSummary>[] = [
     hideBelow: 'sm',
     nowrap: true,
     className: 'font-mono text-xs',
-    sortValue: (m) => (m.isCompleted ? 1 : 0),
+    sortValue: (m) => (m.isCompleted ? 2 : m.completedLessons > 0 ? 1 : 0),
     render: (m) => (
       <span className="inline-flex items-center gap-1.5 text-muted">
         <Icon
@@ -54,7 +54,7 @@ const columns: DataTableColumn<ModuleProgressSummary>[] = [
           size={16}
           className={m.isCompleted ? 'text-success' : 'text-muted'}
         />
-        {m.isCompleted ? 'Completed' : 'In progress'}
+        {m.isCompleted ? 'Completed' : m.completedLessons > 0 ? 'In progress' : 'Not started'}
       </span>
     ),
   },

@@ -10,6 +10,7 @@ import type {
   QuizAttemptResumeDto,
   QuizAttemptStartDto,
   QuizAttemptResultDto,
+  QuizHintResultDto,
   SubmitQuizAnswerPayload,
   TerminalStageDto,
 } from '../types';
@@ -144,6 +145,53 @@ export function useSubmitAnswer(attemptId: number) {
 }
 
 /**
+ * Reveals the hint of one question. The cost is charged once per attempt and question by the
+ * server, so a repeat call is free. The hint text is written into the cached attempt so it stays
+ * on screen and survives navigating between questions.
+ */
+export function useRevealHint(attemptId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (questionId: number): Promise<QuizHintResultDto> =>
+      progressService.revealHint(attemptId, questionId),
+    onSuccess: (result) => {
+      if (result.xp.delta !== 0) applyXpDelta(queryClient, result.xp);
+      queryClient.setQueryData<QuizAttemptResumeDto>(
+        QUERY_KEYS.progress.quizAttempt(attemptId),
+        (old) =>
+          old
+            ? {
+                ...old,
+                attempt: {
+                  ...old.attempt,
+                  questions: old.attempt.questions.map((question): LearnerQuizQuestionDto =>
+                    question.questionId === result.questionId
+                      ? { ...question, hint: { cost: result.cost, text: result.hint } }
+                      : question,
+                  ),
+                },
+              }
+            : old,
+      );
+    },
+    onError: (error) => {
+      if (
+        hasCode(
+          error,
+          ERROR_CODES.QUESTION_ALREADY_ANSWERED,
+          ERROR_CODES.ATTEMPT_CLOSED,
+          ERROR_CODES.QUIZ_TIME_EXPIRED,
+        )
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.progress.quizAttempt(attemptId),
+        });
+      }
+    },
+  });
+}
+
+/**
  * Finishes the attempt and returns the scored result. Applies the XP delta and refreshes
  * the quiz status, the attempt and the progress caches.
  */
@@ -173,7 +221,7 @@ export function useCompleteAttempt(attemptId: number) {
   });
 }
 
-/** Review of a passed attempt; runs only when `attemptId` is given (C§4.4). */
+/** Review of a completed attempt (passed or failed); runs only when `attemptId` is given (C§4.4). */
 export function useQuizReview(attemptId: number | null, enabled = true) {
   return useQuery({
     queryKey: QUERY_KEYS.progress.quizReview(attemptId ?? 0),

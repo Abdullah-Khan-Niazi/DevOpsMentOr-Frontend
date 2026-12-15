@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { generatePath, Link } from 'react-router-dom';
 import { DataTable, Icon, type DataTableColumn } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
-import { formatNumber, safeHttpUrl } from '@/shared/utils';
+import { formatNumber, getInitials, safeHttpUrl } from '@/shared/utils';
 
 // SCR-F7-02/03/04 shared ranked table with column sorting, safe avatars, rank deltas and profile links.
 
@@ -28,14 +28,12 @@ interface LeaderboardTableProps {
   emptyDescription?: string;
   showCourses?: boolean;
   showCountry?: boolean;
+  /** Column header for the XP figure ('Total XP' or 'Season XP'). */
+  pointsLabel?: string;
 }
 
 export function leaderboardInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  const first = parts[0].charAt(0);
-  const last = parts.length > 1 ? parts[parts.length - 1].charAt(0) : '';
-  return (first + last).toUpperCase();
+  return getInitials(name, '?');
 }
 
 export function LeaderboardAvatar({
@@ -93,6 +91,7 @@ export function LeaderboardTable({
   emptyDescription,
   showCourses = true,
   showCountry = true,
+  pointsLabel = 'Points',
 }: LeaderboardTableProps) {
   if (isLoading) {
     return (
@@ -119,10 +118,12 @@ export function LeaderboardTable({
       header: 'Rank',
       nowrap: true,
       className: 'leaderboard-table__rank',
-      sortValue: (row) => row.rank ?? 999999,
+      sortValue: (row) => row.rank ?? Number.MAX_SAFE_INTEGER,
       render: (row) => (
         <>
-          <span>{row.rank !== null ? `#${row.rank}` : '–'}</span>
+          <span aria-label={row.rank === null ? 'Unranked' : undefined}>
+            {row.rank !== null ? `#${row.rank}` : '-'}
+          </span>
           <RankDeltaBadge delta={row.rankDelta} />
         </>
       ),
@@ -137,7 +138,7 @@ export function LeaderboardTable({
           <span className="min-w-0">
             <Link
               to={generatePath(ROUTES.PROFILE_VIEW, { userId: String(row.userId) })}
-              className="leaderboard-table__name-link"
+              className="leaderboard-table__name-link ugc"
             >
               {row.name}
             </Link>
@@ -168,7 +169,7 @@ export function LeaderboardTable({
   }
   columns.push({
     id: 'points',
-    header: 'Points',
+    header: pointsLabel,
     align: 'end',
     nowrap: true,
     className: 'font-semibold',

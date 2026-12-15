@@ -116,9 +116,8 @@
 
 /* Locked variant — greyed, no ring. */
 .badge-card--locked .badge-card__icon {
-  border-color: var(--color-border-strong);
-  color: var(--color-text-tertiary);
-  opacity: 0.55;
+  border-color: var(--control-border);
+  color: var(--color-text-secondary);
 }
 
 .badge-card__name {
@@ -199,6 +198,7 @@
 
 .achievement-row__points {
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-body-s);
   font-weight: 600;
   color: var(--color-accent-500);
@@ -215,6 +215,16 @@
   margin: var(--space-1) 0 0;
   font-size: var(--text-caption);
   color: var(--color-text-tertiary);
+}
+
+.achievement-row--locked .achievement-row__icon {
+  border-color: var(--control-border);
+  color: var(--color-text-secondary);
+}
+
+.achievement-row--locked .achievement-row__name,
+.achievement-row--locked .achievement-row__points {
+  color: var(--color-text-secondary);
 }
 
 .achievement-row--skeleton {
@@ -285,53 +295,6 @@
   animation: skeleton-pulse var(--duration-base) var(--ease-standard) infinite alternate;
 }
 
-/* Points history table */
-.points-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-body-s);
-}
-
-.points-table th {
-  text-align: left;
-  color: var(--color-text-tertiary);
-  font-size: var(--text-caption);
-  font-weight: 600;
-  padding: var(--space-2) var(--space-3);
-}
-
-.points-table td {
-  padding: var(--space-3);
-  color: var(--color-text-primary);
-  vertical-align: middle;
-}
-
-/* Rows separate by tone, not rules. */
-.points-table tbody tr:nth-child(even) td {
-  background-color: var(--color-bg-sunken);
-}
-
-.points-table__num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.points-table__change {
-  color: var(--color-success);
-  font-weight: 600;
-}
-
-.points-table__change--negative {
-  color: var(--color-error);
-}
-
-.points-table--skeleton {
-  height: 20rem;
-  border-radius: var(--radius-md);
-  background-color: var(--color-bg-sunken);
-  animation: skeleton-pulse var(--duration-base) var(--ease-standard) infinite alternate;
-}
-
 @media (max-width: 900px) {
   .stats-bar {
     grid-template-columns: repeat(2, 1fr);
@@ -352,41 +315,28 @@
   }
 }
 
-/* Rich card: hover lift and press squish; the pointer glow comes from the global `.spot` class.
-   Hover and press tint sit on the card, not on its children. */
-.spotlight-card {
-  overflow: hidden;
-  transition:
-    transform var(--duration-spring-snappy) var(--spring-snappy),
-    box-shadow var(--duration-fast) var(--ease-apple-out),
-    border-color var(--duration-fast) var(--ease-apple-out);
+/* Flat tile: no card, no border. Rows and grid tiles sit on the page surface and answer
+   hover and keyboard focus (inside them) with the shared state fills. */
+.flat-tile {
+  border-radius: var(--radius-md);
+  transition: background-color var(--motion-color);
 }
 
-.spotlight-card:hover {
-  transform: translateY(-0.125rem);
-  border-color: var(--color-border-strong);
-  box-shadow: var(--shadow-sm);
+.flat-tile:hover {
+  background-color: var(--surface-hover);
 }
 
-.spotlight-card:active {
-  transform: scale(0.985);
-  transition-duration: var(--duration-fast);
+.flat-tile:focus-within {
+  background-color: var(--surface-focus);
 }
 
-.spotlight-card:focus-within {
-  box-shadow: var(--shadow-sm);
-}
-
-.spotlight-card:has(:focus-visible) {
-  outline: 0.125rem solid var(--color-accent-500);
-  outline-offset: 0.125rem;
+.flat-tile:has(:focus-visible) {
+  outline: 0.125rem solid var(--ink);
+  outline-offset: -0.125rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spotlight-card,
-  .spotlight-card:hover,
-  .spotlight-card:active {
-    transform: none;
+  .flat-tile {
     transition: none;
   }
 }

@@ -1,6 +1,6 @@
 import { PageSkeleton, Skeleton } from '@/shared/components';
 
-const CARD_CLASS = 'rounded-md border border-border bg-card p-5 shadow-2xs';
+const CARD_CLASS = 'rounded-md p-4';
 
 /** Four stat tiles (points, rank, badges, streak) matching the achievements stats bar. */
 function StatsSkeleton() {
@@ -56,8 +56,8 @@ export function AchievementListSkeleton() {
 /** XP history table: date, event, XP and balance columns. */
 export function XpHistorySkeleton() {
   return (
-    <div className={`${CARD_CLASS} overflow-x-auto`} aria-hidden="true">
-      <div className="flex w-full min-w-0 flex-col gap-4 sm:min-w-[28rem]">
+    <div className={CARD_CLASS} aria-hidden="true">
+      <div className="flex w-full min-w-0 flex-col gap-4">
         <div className="grid grid-cols-[6rem_1fr_5rem_5rem] gap-4">
           <Skeleton className="h-3 w-12 rounded-xs" />
           <Skeleton className="h-3 w-16 rounded-xs" />

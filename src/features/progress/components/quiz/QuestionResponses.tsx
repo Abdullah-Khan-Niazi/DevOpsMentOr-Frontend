@@ -6,8 +6,11 @@ import {
   type DragEvent as ReactDragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import type { LearnerQuizQuestionDto, QuizAnswerResponse } from '@/features/progress/types';
-import { Select } from '@/shared/components/Field';
+import type {
+  LearnerQuizQuestionDto,
+  QuizAnswerResponse,
+  QuizCorrectAnswerDto,
+} from '@/features/progress/types';
 import { Icon } from '@/shared/components/Icon';
 import { Input } from '@/shared/components/Input';
 import { cn } from '@/shared/utils';
@@ -24,15 +27,21 @@ export type QuizAnswerDraft =
   | { kind: 'buckets'; placements: Record<number, number> }
   | { kind: 'check' };
 
+/** Verdict of an already submitted answer; colours the learner's own selection. */
+export type QuizOutcome = 'correct' | 'incorrect';
+
 export interface QuizResponseProps {
   question: LearnerQuizQuestionDto;
   value: QuizAnswerDraft;
   onChange: (next: QuizAnswerDraft) => void;
   disabled: boolean;
+  /** Set once the question was answered, so the learner's selection shows the verdict. */
+  outcome?: QuizOutcome | null;
+  /** Correct answer of a submitted question (bucket sort marks each card with it). */
+  correct?: QuizCorrectAnswerDto;
 }
 
 const TEXT_MAX_LENGTH = 500;
-const NUMBER_KEY_LIMIT = 9;
 
 /** Response editor for a question; null when the type has no editor this build understands. */
 export function responseKindOf(question: LearnerQuizQuestionDto): QuizResponseKind | null {
@@ -87,6 +96,40 @@ function orderedIds(question: LearnerQuizQuestionDto, draft: QuizAnswerDraft): n
 }
 
 /**
+ * The draft that shows an already submitted response, so a locked question displays the learner's
+ * pick from the server (a reload or a new tab included). Null when the response does not fit the
+ * question's response kind.
+ */
+export function draftFromResponse(
+  question: LearnerQuizQuestionDto,
+  response: QuizAnswerResponse | null,
+): QuizAnswerDraft | null {
+  const kind = responseKindOf(question);
+  if (response === null || kind === null) return null;
+  switch (response.type) {
+    case 'choice':
+      return kind === 'choice' ? { kind, answerId: response.answerId } : null;
+    case 'multi':
+      return kind === 'multi' ? { kind, answerIds: response.answerIds } : null;
+    case 'text':
+      return kind === 'text' ? { kind, text: response.text } : null;
+    case 'ordering':
+      return kind === 'ordering' ? { kind, answerIds: response.answerIds } : null;
+    case 'buckets':
+      return kind === 'buckets'
+        ? {
+            kind,
+            placements: Object.fromEntries(
+              response.placements.map((placement) => [placement.answerId, placement.bucket]),
+            ),
+          }
+        : null;
+    case 'terminal_check':
+      return kind === 'check' ? { kind } : null;
+  }
+}
+
+/**
  * Converts a draft into the `submitQuizAnswerSchema` response body. Returns null while the
  * answer is incomplete, so the page can keep Submit disabled.
  */
@@ -132,21 +175,72 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.isContentEditable || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
 }
 
-const TILE_CLASS = cn(
-  'flex min-h-16 flex-col items-center justify-center gap-2 rounded-lg border px-4 py-4 text-lg text-start transition-[background-color,transform,border-color] duration-(--duration-fast)',
+const OPTION_KEY_LIMIT = 26;
+
+/** Letter shown for the option at `index` (A to Z). */
+function optionKey(index: number): string {
+  return String.fromCharCode(65 + index);
+}
+
+/** Option position a key press stands for: 1-9 or A-Z. -1 for any other key. */
+function optionIndexOfKey(key: string): number {
+  if (/^[1-9]$/.test(key)) return Number(key) - 1;
+  if (/^[a-zA-Z]$/.test(key)) return key.toUpperCase().charCodeAt(0) - 65;
+  return -1;
+}
+
+/** One large selectable answer row: hover, focus, selected, disabled and verdict states. */
+const OPTION_ROW_CLASS = cn(
+  'state-layer flex min-h-14 items-center gap-4 rounded-lg border px-5 py-3.5 text-start text-lg text-card-foreground',
+  'transition-[border-color,opacity] duration-(--duration-fast)',
   'has-[:focus-visible]:[box-shadow:var(--focus-ring)]',
 );
 
-const OPTION_ROW_CLASS = cn(
-  'flex min-h-11 items-center gap-3 rounded-md px-3 py-2.5 text-start text-base text-card-foreground transition-colors',
-  'has-[:focus-visible]:[box-shadow:var(--focus-ring)] has-[:disabled]:cursor-default',
-);
+function optionRowState(checked: boolean, disabled: boolean, outcome: QuizOutcome | null): string {
+  if (checked && outcome === 'correct') return 'border-check-success font-semibold';
+  if (checked && outcome === 'incorrect') return 'border-signal font-semibold';
+  if (checked) return 'border-ink font-semibold';
+  return cn('border-border', disabled && 'opacity-60');
+}
+
+/** Icon of an option row; the verdict icon replaces the selection icon after submitting. */
+function optionIcon(
+  checked: boolean,
+  outcome: QuizOutcome | null,
+  multiple = false,
+): {
+  name: 'check-circle' | 'x-circle' | 'circle' | 'check-box' | 'check-box-blank';
+  className: string;
+} {
+  if (checked && outcome === 'correct')
+    return {
+      name: 'check-circle',
+      className: 'text-check-success [--accent-icon:var(--accent-success)]',
+    };
+  if (checked && outcome === 'incorrect')
+    return { name: 'x-circle', className: 'text-signal [--accent-icon:var(--accent-signal)]' };
+  // Square glyphs for checkboxes (`multiple_select`), round for radios: the shape says which it is.
+  if (multiple) {
+    return checked
+      ? { name: 'check-box', className: 'text-ink' }
+      : { name: 'check-box-blank', className: 'text-text-tertiary' };
+  }
+  return checked
+    ? { name: 'check-circle', className: 'text-ink' }
+    : { name: 'circle', className: 'text-text-tertiary' };
+}
 
 /**
- * `multiple_choice`, `true_false` and terminal choice. Native radio inputs (arrow keys move the
- * selection) with transparent option rows; the selected row shows a filled check-circle.
+ * `multiple_choice`, `true_false` and terminal choice. Native radio inputs with large rows. Keys:
+ * 1-9 or A-Z pick an option, the arrow keys move the selection (Enter submits in the runner).
  */
-export function ChoiceResponse({ question, value, onChange, disabled }: QuizResponseProps) {
+export function ChoiceResponse({
+  question,
+  value,
+  onChange,
+  disabled,
+  outcome = null,
+}: QuizResponseProps) {
   const groupName = useId();
   const selected = value.kind === 'choice' ? value.answerId : null;
 
@@ -155,47 +249,54 @@ export function ChoiceResponse({ question, value, onChange, disabled }: QuizResp
     function handleKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
       if (isTypingTarget(event.target)) return;
-      const position = Number(event.key);
-      if (!Number.isInteger(position) || position < 1 || position > NUMBER_KEY_LIMIT) return;
-      const option = question.options[position - 1];
+      const options = question.options;
+      const radio = event.target instanceof HTMLInputElement && event.target.type === 'radio';
+      if (event.key.startsWith('Arrow')) {
+        // A focused radio moves itself; elsewhere the arrows walk the options.
+        if (radio || options.length === 0) return;
+        const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight';
+        const backward = event.key === 'ArrowUp' || event.key === 'ArrowLeft';
+        if (!forward && !backward) return;
+        const current = options.findIndex((option) => option.answerId === selected);
+        const next = forward ? Math.min(current + 1, options.length - 1) : Math.max(current - 1, 0);
+        event.preventDefault();
+        onChange({ kind: 'choice', answerId: options[next].answerId });
+        return;
+      }
+      if (event.target instanceof HTMLElement && event.target.closest('button, a')) return;
+      const position = optionIndexOfKey(event.key);
+      const option = position >= 0 ? options[position] : undefined;
       if (!option) return;
       event.preventDefault();
       onChange({ kind: 'choice', answerId: option.answerId });
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [disabled, question.options, onChange]);
+  }, [disabled, question.options, selected, onChange]);
 
-  // True or false: two large tiles side by side (the layout of the original quiz page).
-  const tiles = question.questionType === 'true_false' && question.options.length === 2;
+  // True or false: two large rows side by side.
+  const sideBySide = question.questionType === 'true_false' && question.options.length === 2;
 
   return (
     <fieldset
-      className={cn(tiles ? 'grid grid-cols-2 gap-3' : 'flex flex-col gap-1.5')}
+      className={cn(sideBySide ? 'grid grid-cols-1 gap-3 sm:grid-cols-2' : 'flex flex-col gap-3')}
       disabled={disabled}
     >
-      <legend className="sr-only">Choose one answer. Press 1 to 9 to pick an option.</legend>
+      <legend className="sr-only">
+        Choose one answer. Press a letter or number to pick an option.
+      </legend>
       {question.options.map((option, index) => {
         const checked = selected === option.answerId;
+        const icon = optionIcon(checked, checked ? outcome : null);
         return (
           <label
             key={option.answerId}
             data-selected={checked ? 'true' : undefined}
+            aria-disabled={disabled || undefined}
             className={cn(
-              tiles ? TILE_CLASS : OPTION_ROW_CLASS,
-              tiles &&
-                (checked
-                  ? 'border-ink bg-surface-selected font-semibold text-ink'
-                  : 'border-border bg-card text-card-foreground'),
-              !disabled && !tiles && 'state-layer cursor-pointer',
-              !disabled && tiles && 'cursor-pointer',
-              !disabled &&
-                tiles &&
-                (checked
-                  ? 'hover:bg-surface-selected-hover active:bg-surface-selected-pressed'
-                  : 'hover:bg-surface-hover active:bg-surface-pressed active:scale-[0.98]'),
-              disabled && tiles && 'cursor-not-allowed opacity-60',
-              checked && !tiles && 'font-semibold',
+              OPTION_ROW_CLASS,
+              optionRowState(checked, disabled, outcome),
+              disabled ? 'cursor-default' : 'cursor-pointer',
             )}
           >
             <input
@@ -207,17 +308,15 @@ export function ChoiceResponse({ question, value, onChange, disabled }: QuizResp
               className="sr-only"
             />
             <Icon
-              name={checked ? 'check-circle' : 'circle'}
-              size={tiles ? 24 : 20}
+              name={icon.name}
+              size={24}
               selected={checked}
-              className={cn('shrink-0', checked ? 'text-ink' : 'text-text-tertiary')}
+              className={cn('shrink-0', icon.className)}
             />
-            <span className={cn('min-w-0', tiles ? 'text-center' : 'flex-1')}>
-              {option.answerText}
-            </span>
-            {index < NUMBER_KEY_LIMIT ? (
-              <span aria-hidden="true" className="text-xs tabular-nums text-text-tertiary">
-                {index + 1}
+            <span className="min-w-0 flex-1">{option.answerText}</span>
+            {index < OPTION_KEY_LIMIT && !disabled ? (
+              <span aria-hidden="true" className="text-sm tabular-nums text-text-tertiary">
+                {optionKey(index)}
               </span>
             ) : null}
           </label>
@@ -227,9 +326,19 @@ export function ChoiceResponse({ question, value, onChange, disabled }: QuizResp
   );
 }
 
-/** `multiple_select`: one native checkbox per option; at least one must be chosen to submit. */
-export function MultiResponse({ question, value, onChange, disabled }: QuizResponseProps) {
+/**
+ * `multiple_select`: one native checkbox per option; at least one must be chosen to submit.
+ * Keys: 1-9 or A-Z toggle an option, the up and down arrows move between rows.
+ */
+export function MultiResponse({
+  question,
+  value,
+  onChange,
+  disabled,
+  outcome = null,
+}: QuizResponseProps) {
   const selected = value.kind === 'multi' ? value.answerIds : [];
+  const groupRef = useRef<HTMLFieldSetElement>(null);
 
   const toggle = (answerId: number) => {
     const next = selected.includes(answerId)
@@ -238,28 +347,74 @@ export function MultiResponse({ question, value, onChange, disabled }: QuizRespo
     onChange({ kind: 'multi', answerIds: next });
   };
 
+  useEffect(() => {
+    if (disabled) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (isTypingTarget(event.target)) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const boxes = Array.from(
+          groupRef.current?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [],
+        );
+        if (boxes.length === 0) return;
+        const current = boxes.findIndex((box) => box === document.activeElement);
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        const next = current < 0 ? (step === 1 ? 0 : boxes.length - 1) : current + step;
+        event.preventDefault();
+        boxes[Math.min(Math.max(next, 0), boxes.length - 1)]?.focus();
+        return;
+      }
+      if (event.target instanceof HTMLElement && event.target.closest('button, a')) return;
+      const position = optionIndexOfKey(event.key);
+      const option = position >= 0 ? question.options[position] : undefined;
+      if (!option) return;
+      event.preventDefault();
+      const next = selected.includes(option.answerId)
+        ? selected.filter((id) => id !== option.answerId)
+        : [...selected, option.answerId];
+      onChange({ kind: 'multi', answerIds: next });
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [disabled, question.options, selected, onChange]);
+
   return (
-    <fieldset className="flex flex-col gap-1.5" disabled={disabled}>
-      <legend className="sr-only">Select all answers that apply</legend>
-      {question.options.map((option) => {
+    <fieldset ref={groupRef} className="flex flex-col gap-3" disabled={disabled}>
+      <legend className="sr-only">
+        Select all answers that apply. Press a letter or number to toggle an option.
+      </legend>
+      {question.options.map((option, index) => {
         const checked = selected.includes(option.answerId);
+        const icon = optionIcon(checked, checked ? outcome : null, true);
         return (
           <label
             key={option.answerId}
             data-selected={checked ? 'true' : undefined}
+            aria-disabled={disabled || undefined}
             className={cn(
               OPTION_ROW_CLASS,
-              !disabled && 'state-layer cursor-pointer',
-              checked && 'font-semibold',
+              optionRowState(checked, disabled, outcome),
+              disabled ? 'cursor-default' : 'cursor-pointer',
             )}
           >
             <input
               type="checkbox"
               checked={checked}
               onChange={() => toggle(option.answerId)}
-              className="h-4 w-4 shrink-0 accent-ink"
+              className="sr-only"
+            />
+            <Icon
+              name={icon.name}
+              size={24}
+              selected={checked}
+              className={cn('shrink-0', icon.className)}
             />
             <span className="min-w-0 flex-1">{option.answerText}</span>
+            {index < OPTION_KEY_LIMIT && !disabled ? (
+              <span aria-hidden="true" className="text-sm tabular-nums text-text-tertiary">
+                {optionKey(index)}
+              </span>
+            ) : null}
           </label>
         );
       })}
@@ -279,6 +434,7 @@ export function TextResponse({ value, onChange, disabled }: QuizResponseProps) {
       autoComplete="off"
       spellCheck={false}
       disabled={disabled}
+      autoFocus={!disabled}
       onChange={(event) => onChange({ kind: 'text', text: event.target.value })}
     />
   );
@@ -351,7 +507,7 @@ export function OrderingResponse({ question, value, onChange, disabled }: QuizRe
       <ol
         aria-describedby={hintId}
         aria-label="Items in your order"
-        className="flex flex-col gap-1.5"
+        className="flex flex-col gap-3"
       >
         {ids.map((answerId, index) => {
           const label = labelById.get(answerId);
@@ -374,15 +530,16 @@ export function OrderingResponse({ question, value, onChange, disabled }: QuizRe
                 dragFrom.current = null;
               }}
               className={cn(
-                'flex min-h-11 items-center gap-3 rounded-md px-3 py-2.5 text-card-foreground transition-colors',
+                'flex min-h-14 items-center gap-4 rounded-lg border border-border px-5 py-3 text-card-foreground transition-colors has-[:focus-visible]:[box-shadow:var(--focus-ring)] focus-visible:[box-shadow:var(--focus-ring)]',
                 !disabled && 'state-layer cursor-grab',
+                disabled && 'opacity-60',
               )}
             >
               <Icon name="drag" size={18} className="shrink-0 text-text-tertiary" />
               <span className="w-4 shrink-0 text-xs tabular-nums text-text-tertiary">
                 {index + 1}
               </span>
-              <span className="min-w-0 flex-1 text-base">{label}</span>
+              <span className="min-w-0 flex-1 text-lg">{label}</span>
             </li>
           );
         })}
@@ -391,55 +548,5 @@ export function OrderingResponse({ question, value, onChange, disabled }: QuizRe
         {announcement}
       </p>
     </div>
-  );
-}
-
-/** `bucket_sort`: one bucket select per card; each card must be placed before submit. */
-export function BucketsResponse({ question, value, onChange, disabled }: QuizResponseProps) {
-  const buckets = question.buckets ?? [];
-  const placements: Record<number, number> = value.kind === 'buckets' ? value.placements : {};
-  const bucketOptions = buckets.map((label, index) => ({ value: String(index + 1), label }));
-
-  if (buckets.length < 2) {
-    return (
-      <p role="alert" className="text-sm text-signal">
-        This bucket sort question has no buckets yet. Ask your instructor to fix this question.
-      </p>
-    );
-  }
-
-  const place = (answerId: number, bucket: string) => {
-    const next: Record<number, number> = { ...placements };
-    if (bucket === '') {
-      delete next[answerId];
-    } else {
-      next[answerId] = Number(bucket);
-    }
-    onChange({ kind: 'buckets', placements: next });
-  };
-
-  return (
-    <fieldset className="flex flex-col gap-2" disabled={disabled}>
-      <legend className="sr-only">Put each card in a bucket</legend>
-      {question.options.map((card) => {
-        const bucket = placements[card.answerId];
-        return (
-          <div
-            key={card.answerId}
-            className="flex flex-col gap-2 rounded-md px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <span className="min-w-0 text-base text-card-foreground">{card.answerText}</span>
-            <Select
-              aria-label={`Bucket for ${card.answerText}`}
-              placeholder="Choose a bucket"
-              options={bucketOptions}
-              value={bucket === undefined ? '' : String(bucket)}
-              onChange={(event) => place(card.answerId, event.target.value)}
-              className="sm:w-56"
-            />
-          </div>
-        );
-      })}
-    </fieldset>
   );
 }
