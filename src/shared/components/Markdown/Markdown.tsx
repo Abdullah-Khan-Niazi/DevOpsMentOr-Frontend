@@ -19,6 +19,11 @@ export interface MarkdownProps {
   /** Heading levels to demote (default 1: `#` renders as h2 under the page title). */
   headingOffset?: number;
   className?: string;
+  /**
+   * For text a model wrote: images show their alt text only (nothing is fetched, so a reply cannot leak
+   * data through an image URL) and external links are shown as plain text with the address visible.
+   */
+  restricted?: boolean;
 }
 
 const REMARK_PLUGINS = [remarkGfm];
@@ -86,7 +91,23 @@ function MarkdownTable({ children }: ComponentPropsWithoutRef<'table'>) {
   );
 }
 
-function buildComponents(offset: number): Components {
+function RestrictedLink({ href, children }: ComponentPropsWithoutRef<'a'>) {
+  const safe = href ? safeLinkUrl(href) : null;
+  if (safe && (safe.startsWith('/') || safe.startsWith('#')))
+    return <MarkdownLink href={safe}>{children}</MarkdownLink>;
+  return (
+    <span>
+      {children}
+      {safe && safe !== textOf(children) ? ` (${safe})` : ''}
+    </span>
+  );
+}
+
+function RestrictedImage({ alt }: ComponentPropsWithoutRef<'img'>) {
+  return alt ? <span>{alt}</span> : null;
+}
+
+function buildComponents(offset: number, restricted: boolean): Components {
   return {
     h1: heading(1, offset),
     h2: heading(2, offset),
@@ -94,21 +115,22 @@ function buildComponents(offset: number): Components {
     h4: heading(4, offset),
     h5: heading(5, offset),
     h6: heading(6, offset),
-    a: MarkdownLink,
-    img: MarkdownImage,
+    a: restricted ? RestrictedLink : MarkdownLink,
+    img: restricted ? RestrictedImage : MarkdownImage,
     pre: MarkdownPre,
     table: MarkdownTable,
     hr: () => null,
   };
 }
 
-const COMPONENTS_BY_OFFSET = new Map<number, Components>();
+const COMPONENTS_BY_KEY = new Map<string, Components>();
 
-function componentsFor(offset: number): Components {
-  let components = COMPONENTS_BY_OFFSET.get(offset);
+function componentsFor(offset: number, restricted: boolean): Components {
+  const key = `${offset}:${restricted ? 'r' : 'o'}`;
+  let components = COMPONENTS_BY_KEY.get(key);
   if (!components) {
-    components = buildComponents(offset);
-    COMPONENTS_BY_OFFSET.set(offset, components);
+    components = buildComponents(offset, restricted);
+    COMPONENTS_BY_KEY.set(key, components);
   }
   return components;
 }
@@ -123,6 +145,7 @@ export function Markdown({
   variant = 'prose',
   headingOffset = 1,
   className,
+  restricted = false,
 }: MarkdownProps) {
   if (!children || !children.trim()) return null;
   return (
@@ -131,7 +154,7 @@ export function Markdown({
         remarkPlugins={REMARK_PLUGINS}
         skipHtml
         urlTransform={urlTransform}
-        components={componentsFor(headingOffset)}
+        components={componentsFor(headingOffset, restricted)}
       >
         {children}
       </ReactMarkdown>
