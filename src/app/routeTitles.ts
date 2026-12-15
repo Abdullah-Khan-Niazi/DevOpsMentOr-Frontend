@@ -1,0 +1,133 @@
+import { matchPath } from 'react-router-dom';
+import { ROUTES } from '@/shared/constants';
+
+/**
+ * Page name per route, first match wins (specific patterns before their parents). Every entry of
+ * `ROUTES` is covered, so an unmatched path is a genuine 404. Rendered as
+ * "<Page> · DevOpsMentOr" by `useDocumentTitle`.
+ */
+const ROUTE_TITLES: ReadonlyArray<readonly [pattern: string, title: string | null]> = [
+  [ROUTES.HOME, null],
+  [ROUTES.LOGIN, 'Log in'],
+  [ROUTES.SIGNUP, 'Create account'],
+  [ROUTES.VERIFY_EMAIL, 'Verify your email'],
+  [ROUTES.ONBOARDING, 'Welcome'],
+  [ROUTES.FORGOT_PASSWORD, 'Forgot password'],
+  [ROUTES.RESET_PASSWORD, 'Reset password'],
+  [ROUTES.AUTH_COMPLETE, 'Signing you in'],
+  [ROUTES.DASHBOARD, 'Dashboard'],
+  [ROUTES.BILLING_ALIAS, 'Billing'],
+  [ROUTES.BILLING_PAYMENT_METHODS, 'Payment methods'],
+  [ROUTES.BILLING_HISTORY, 'Billing history'],
+  [ROUTES.BILLING, 'Billing'],
+  [ROUTES.NOTIFICATION_PREFERENCES, 'Notification settings'],
+  [ROUTES.SECURITY, 'Security'],
+  [ROUTES.LOGIN_HISTORY, 'Login history'],
+  [ROUTES.API_TOKENS, 'API tokens'],
+  [ROUTES.PREFERENCES, 'Preferences'],
+  [ROUTES.VPN_SETTINGS, 'VPN settings'],
+  [ROUTES.SETTINGS, 'Settings'],
+  [ROUTES.PROFILE_EDIT, 'Edit profile'],
+  [ROUTES.PROFILE_VIEW, 'Profile'],
+  [ROUTES.USERS, 'Users'],
+  [ROUTES.ROLES, 'Roles'],
+  [ROUTES.REPORTS, 'Reports'],
+  // Platform admin
+  [ROUTES.ADMIN_LOGIN, 'Log in'],
+  [ROUTES.ADMIN_ACCEPT_INVITE, 'Accept admin invitation'],
+  [ROUTES.ADMIN_PLATFORM_ADMINS, 'Admins & roles'],
+  [ROUTES.ADMIN_ACCESS, 'Admins & roles'],
+  [ROUTES.ADMIN_USER_PROGRESS, 'User progress'],
+  [ROUTES.ADMIN_USER_DETAIL, 'User'],
+  [ROUTES.ADMIN_USERS, 'Users'],
+  [ROUTES.ADMIN_DASHBOARD, 'Admin dashboard'],
+  [ROUTES.ADMIN_SETTINGS, 'Platform settings'],
+  [ROUTES.ADMIN_AUDIT_LOGS, 'Audit logs'],
+  [ROUTES.ORG_ADMIN_ACCEPT, 'Accept organization invitation'],
+  [ROUTES.ADMIN_ORGANIZATION_DETAIL, 'Organization'],
+  [ROUTES.ADMIN_ORGANIZATIONS, 'Organizations'],
+  [ROUTES.ADMIN_CURRICULUM_MODULE, 'Curriculum'],
+  [ROUTES.ADMIN_CURRICULUM_LESSON, 'Curriculum'],
+  [ROUTES.ADMIN_CURRICULUM_QUIZ, 'Curriculum'],
+  [ROUTES.ADMIN_CURRICULUM, 'Curriculum'],
+  [ROUTES.ADMIN_TRACKS, 'Curriculum'],
+  [ROUTES.ADMIN_LABS, 'Labs'],
+  [ROUTES.ADMIN_LAB_INSTANCES, 'Labs'],
+  [ROUTES.ADMIN_BILLING, 'Billing'],
+  [ROUTES.ADMIN_PLANS, 'Plans'],
+  [ROUTES.ADMIN_GAMIFICATION, 'Gamification'],
+  [ROUTES.ADMIN_BADGES, 'Gamification'],
+  [ROUTES.ADMIN_ACHIEVEMENTS, 'Gamification'],
+  [ROUTES.ADMIN_SEASONS, 'Gamification'],
+  [ROUTES.ADMIN_ANNOUNCEMENTS, 'Announcements'],
+  [ROUTES.ADMIN_EVENTS, 'Events'],
+  [ROUTES.ADMIN_MODERATION, 'Moderation'],
+  [ROUTES.ADMIN_REPORTS, 'Moderation'],
+  [ROUTES.ADMIN_EMAIL_TEMPLATES, 'Email templates'],
+  [ROUTES.ADMIN_ANALYTICS, 'Analytics'],
+  [ROUTES.ADMIN_FILES, 'Files'],
+  // Organization and class workspaces
+  [ROUTES.ORG_DASHBOARD, 'Organization overview'],
+  [ROUTES.ORG_CURRICULUM, 'Curriculum'],
+  [ROUTES.ORG_CLASS_NEW, 'New cohort'],
+  [ROUTES.ORG_CLASS_ROSTER, 'Cohort students'],
+  [ROUTES.ORG_CLASS_INVITE, 'Invite students'],
+  [ROUTES.ORG_CLASS_DETAIL, 'Cohort'],
+  [ROUTES.ORG_CLASSES, 'Cohorts'],
+  [ROUTES.ORG_PROFESSORS, 'Students & professors'],
+  [ROUTES.ORG_SETTINGS, 'Organization settings'],
+  [ROUTES.ORG_MODERATION, 'Moderation'],
+  [ROUTES.APPEAL, 'Appeal a removal'],
+  [ROUTES.ORG_STUDENTS_PROGRESS, 'Student progress'],
+  [ROUTES.PROFESSOR_DASHBOARD, 'Professor dashboard'],
+  [ROUTES.PROFESSOR_CLASS_PROGRESS, 'Class progress'],
+  [ROUTES.ENROLL_ACCEPT, 'Accept invitation'],
+  [ROUTES.STUDENT_MY_CLASS, 'My class'],
+  // Learning
+  [ROUTES.LEARN_COURSE, 'Course'],
+  [ROUTES.LEARN_MODULE, 'Module'],
+  [ROUTES.LEARN_LESSON, 'Lesson'],
+  [ROUTES.LEARN_LAB, 'Lab'],
+  [ROUTES.LEARN_QUIZ, 'Quiz'],
+  [ROUTES.LEARN, 'Learn'],
+  [ROUTES.LABS, 'Labs'],
+  [ROUTES.LAB_SESSION, 'Lab'],
+  [ROUTES.SHERLOCK_DIAGNOSTIC, 'Lab'],
+  [ROUTES.LAB_DETAIL, 'Lab'],
+  [ROUTES.TRACKS, 'Learn'],
+  [ROUTES.TRACK_DETAIL, 'Learn'],
+  // Community
+  [ROUTES.ACHIEVEMENTS, 'Achievements'],
+  [ROUTES.LEADERBOARD_SEASON, 'Season leaderboard'],
+  [ROUTES.LEADERBOARD_COHORT, 'Cohort leaderboard'],
+  [ROUTES.LEADERBOARD, 'Leaderboard'],
+  [ROUTES.VERIFY_CERTIFICATE, 'Verify certificate'],
+  [ROUTES.NOTIFICATIONS, 'Notifications'],
+  [ROUTES.ANNOUNCEMENTS, 'Announcements'],
+  [ROUTES.EVENT_DETAIL, 'Event'],
+  [ROUTES.EVENTS, 'Events'],
+  // Public site
+  [ROUTES.CURRICULUM, 'Curriculum'],
+  [ROUTES.MODULE_CATALOG, 'Curriculum'],
+  [ROUTES.LEARNING_PATH, 'Curriculum'],
+  [ROUTES.PRICING, 'Pricing'],
+  [ROUTES.ABOUT, 'About'],
+  [ROUTES.SECURITY_TRUST, 'Security and trust'],
+  [ROUTES.CONTACT, 'Contact'],
+  [ROUTES.FAQ, 'FAQ'],
+  [ROUTES.CAREERS, 'Careers'],
+  [ROUTES.ORGANIZATIONS, 'For organizations'],
+  [ROUTES.DOCUMENTATION, 'Documentation'],
+  [ROUTES.PRIVACY, 'Privacy policy'],
+  [ROUTES.TERMS, 'Terms of service'],
+];
+
+export const NOT_FOUND_TITLE = 'Page not found';
+
+/** Page name for a pathname: `null` for the home page, `NOT_FOUND_TITLE` when no route matches. */
+export function titleForPath(pathname: string): string | null {
+  for (const [pattern, title] of ROUTE_TITLES) {
+    if (matchPath({ path: pattern, end: true }, pathname)) return title;
+  }
+  return NOT_FOUND_TITLE;
+}

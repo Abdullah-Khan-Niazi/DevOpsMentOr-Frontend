@@ -1,13 +1,14 @@
 import '../styles/notifications.css';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
-  Button,
   Checkbox,
+  EmptyState,
   ErrorState,
   InlineAlert,
   LoadingState,
-  type ButtonStatus,
+  SaveStatus,
 } from '@/shared/components';
+import { mutationStatus } from '@/shared/hooks';
 
 import { asApiError, describeAuthFailure } from '@/shared/utils';
 import {
@@ -29,88 +30,52 @@ const CHANNEL_LABELS: Record<Channel, string> = {
   inAppEnabled: 'In-app',
 };
 
-function channelKey(type: NotificationType, channel: Channel): string {
-  return `${type}:${channel}`;
+/** 'team_invite' -> 'Team invite'. */
+function typeLabel(type: NotificationType): string {
+  const text = type.replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function NotificationPreferencesSection() {
   const { data, isLoading, isError, refetch, isRefetching } = useNotificationPreferences();
   const updatePreference = useUpdateNotificationPreference();
-  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
-  const [rowStatus, setRowStatus] = useState<Record<string, ButtonStatus>>({});
   const [rowError, setRowError] = useState<Record<string, string>>({});
+  // Which type was saved last, so only that row shows the Saving… / Saved status.
+  const [lastSaved, setLastSaved] = useState<NotificationType | null>(null);
 
-  const rows = useMemo(() => {
-    if (!data) return null;
-    return data.map((preference) => {
-      const overridden = CHANNELS.some(
-        (channel) => overrides[channelKey(preference.type, channel)] !== undefined,
-      );
-      const valueFor = (channel: Channel) =>
-        overrides[channelKey(preference.type, channel)] ?? preference[channel];
-      return {
-        preference,
-        dirty: overridden,
-        emailEnabled: valueFor('emailEnabled'),
-        pushEnabled: valueFor('pushEnabled'),
-        inAppEnabled: valueFor('inAppEnabled'),
-      };
-    });
-  }, [data, overrides]);
+  const rows = data ?? null;
 
-  const toggle = (type: NotificationType, channel: Channel) => {
-    setOverrides((current) => {
-      const key = channelKey(type, channel);
-      const base = data?.find((preference) => preference.type === type);
-      const baseValue = base ? base[channel] : false;
-      const currentValue = current[key] ?? baseValue;
-      return { ...current, [key]: !currentValue };
-    });
-  };
-
-  const saveRow = (preference: NotificationPreferenceDto) => {
-    const row = rows?.find((entry) => entry.preference.type === preference.type);
-    if (!row) return;
+  // Every toggle saves at once (optimistic): the checkbox flips immediately and is put back,
+  // with the reason, if the server refuses. The last enabled channel cannot be switched off.
+  const toggle = (preference: NotificationPreferenceDto, channel: Channel) => {
     const type = preference.type;
-    if (!row.emailEnabled && !row.pushEnabled && !row.inAppEnabled) {
+    const next = { ...preference, [channel]: !preference[channel] };
+    if (!next.emailEnabled && !next.pushEnabled && !next.inAppEnabled) {
       setRowError((current) => ({
         ...current,
-        [type]:
-          'Turn on at least one channel (Email, Push or In-app) for this type, then save again.',
+        [type]: 'Keep at least one channel (Email, Push or In-app) on for this type.',
       }));
       return;
     }
     setRowError((current) => {
-      const next = { ...current };
-      delete next[type];
-      return next;
+      const rest = { ...current };
+      delete rest[type];
+      return rest;
     });
-    setRowStatus((current) => ({ ...current, [type]: 'loading' }));
+    setLastSaved(type);
     updatePreference.mutate(
       {
-        type: preference.type,
-        emailEnabled: row.emailEnabled,
-        pushEnabled: row.pushEnabled,
-        inAppEnabled: row.inAppEnabled,
+        type,
+        emailEnabled: next.emailEnabled,
+        pushEnabled: next.pushEnabled,
+        inAppEnabled: next.inAppEnabled,
       },
       {
-        onSuccess: () => {
-          setRowStatus((current) => ({ ...current, [type]: 'success' }));
-          setOverrides((current) => {
-            const next = { ...current };
-            for (const channel of CHANNELS) {
-              delete next[channelKey(preference.type, channel)];
-            }
-            return next;
-          });
-        },
-        onError: (error) => {
-          setRowStatus((current) => ({ ...current, [type]: 'error' }));
+        onError: (error) =>
           setRowError((current) => ({
             ...current,
             [type]: describeAuthFailure(asApiError(error), 'save this preference'),
-          }));
-        },
+          })),
       },
     );
   };
@@ -129,50 +94,41 @@ export function NotificationPreferencesSection() {
     return <LoadingState label="Loading notification preferences" />;
   }
 
+  if (rows.length === 0) {
+    return (
+      <EmptyState
+        title="No notification types to configure"
+        message="Notification channels will appear here as soon as your account can receive them."
+      />
+    );
+  }
+
   return (
     <div className="preferences-page">
-      <div className="preferences-page__list enter-stagger">
-        {rows.map(({ preference, dirty, emailEnabled, pushEnabled, inAppEnabled }) => (
+      <div className="preferences-page__list stagger">
+        {rows.map((preference) => (
           <section data-settings-block key={preference.type} className="preferences-page__row">
             <div className="preferences-page__row-head">
-              <h3 className="preferences-page__type">{preference.type}</h3>
-              {dirty ? <span className="preferences-page__dirty">Unsaved</span> : null}
+              <h3 className="preferences-page__type">{typeLabel(preference.type)}</h3>
+              <SaveStatus
+                status={lastSaved === preference.type ? mutationStatus(updatePreference) : 'idle'}
+              />
             </div>
             <div className="preferences-page__channels">
-              <Checkbox
-                label={CHANNEL_LABELS.emailEnabled}
-                checked={emailEnabled}
-                onChange={() => toggle(preference.type, 'emailEnabled')}
-              />
-              <Checkbox
-                label={CHANNEL_LABELS.pushEnabled}
-                checked={pushEnabled}
-                onChange={() => toggle(preference.type, 'pushEnabled')}
-              />
-              <Checkbox
-                label={CHANNEL_LABELS.inAppEnabled}
-                checked={inAppEnabled}
-                onChange={() => toggle(preference.type, 'inAppEnabled')}
-              />
+              {CHANNELS.map((channel) => (
+                <Checkbox
+                  key={channel}
+                  label={CHANNEL_LABELS[channel]}
+                  checked={preference[channel]}
+                  onChange={() => toggle(preference, channel)}
+                />
+              ))}
             </div>
             {rowError[preference.type] ? (
               <InlineAlert tone="error" title="Preference not saved">
                 {rowError[preference.type]}
               </InlineAlert>
             ) : null}
-            <Button
-              variant="secondary"
-              size="sm"
-              status={rowStatus[preference.type] ?? 'idle'}
-              statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
-              onStatusSettled={() =>
-                setRowStatus((current) => ({ ...current, [preference.type]: 'idle' }))
-              }
-              disabled={!dirty && (rowStatus[preference.type] ?? 'idle') === 'idle'}
-              onClick={() => saveRow(preference)}
-            >
-              Save
-            </Button>
           </section>
         ))}
       </div>

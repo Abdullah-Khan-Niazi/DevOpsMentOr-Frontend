@@ -1,3 +1,4 @@
+import '../styles/notifications.css';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@/shared/components/Icon';
@@ -67,7 +68,7 @@ export function AnnouncementBanner({ announcements }: AnnouncementBannerProps) {
       aria-label="Announcement"
     >
       <Icon name="megaphone" className="announcement-banner__icon" />
-      <p className="announcement-banner__text">
+      <p className="announcement-banner__text" title={`${active.title}: ${active.content}`}>
         <strong>{active.title}</strong>
         <span className="announcement-banner__content">{active.content}</span>
       </p>

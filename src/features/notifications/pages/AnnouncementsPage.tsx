@@ -1,10 +1,11 @@
 import '../styles/notifications.css';
-import { Card, EmptyState, ErrorState, LoadingState, PageHeader } from '@/shared/components';
+import { Clamp, EmptyState, ErrorState, LoadingState, NotionTitle } from '@/shared/components';
+import { formatDate } from '@/shared/utils';
 import { usePublishedAnnouncements } from '../hooks/useNotifications';
 import type { AnnouncementPriority } from '../types';
 
-// SCR-F8-03: public announcement archive. Priority drives the accent
-// icon and tint (`--color-warning` for high, `--color-error` for critical).
+// SCR-F8-03: public announcement archive. Priority is carried by text colour and a soft tint
+// (`--color-warning` for high, `--color-error` for critical), never by a chip.
 
 const PRIORITY_LABEL: Record<AnnouncementPriority, string> = {
   low: 'Low',
@@ -20,7 +21,7 @@ export function AnnouncementsPage() {
 
   return (
     <div className="announcements-page">
-      <PageHeader title="Announcements" />
+      <NotionTitle icon="megaphone" title="Announcements" />
 
       {isError ? (
         <ErrorState
@@ -30,15 +31,15 @@ export function AnnouncementsPage() {
           retrying={isRefetching}
         />
       ) : data && data.length > 0 ? (
-        <div className="announcements-page__list">
+        <ul className="announcements-page__list stagger">
           {data.map((announcement) => (
-            <Card
+            <li
               key={announcement.announcementId}
-              className="announcements-page__card"
+              className="announcements-page__item"
               data-priority={announcement.priority}
             >
               <div className="announcements-page__card-head">
-                <h2 className="announcements-page__title">{announcement.title}</h2>
+                <h2 className="announcements-page__title ugc">{announcement.title}</h2>
                 <span
                   className="announcements-page__priority"
                   data-priority={announcement.priority}
@@ -46,17 +47,17 @@ export function AnnouncementsPage() {
                   {PRIORITY_LABEL[announcement.priority]}
                 </span>
               </div>
-              <p className="announcements-page__content">{announcement.content}</p>
-              <p className="announcements-page__meta">
-                {announcement.publishedAt
-                  ? new Date(announcement.publishedAt).toLocaleDateString()
-                  : null}
+              <Clamp lines={4} className="announcements-page__content prose">
+                {announcement.content}
+              </Clamp>
+              <p className="announcements-page__meta tnum">
+                {announcement.publishedAt ? formatDate(announcement.publishedAt) : null}
               </p>
-            </Card>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
-        <EmptyState title="No announcements yet." />
+        <EmptyState title="No announcements yet." icon="megaphone" />
       )}
     </div>
   );
