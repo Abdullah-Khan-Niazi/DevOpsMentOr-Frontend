@@ -1,6 +1,8 @@
+import { formatDateTime } from '@/shared/utils';
 import '../styles/moderation-admin.css';
 import { useState } from 'react';
 import {
+  Clamp,
   ConfirmDialog,
   DataTable,
   EmptyState,
@@ -15,7 +17,7 @@ import {
   type TabSwitcherItem,
   toast,
 } from '@/shared/components';
-import { useUrlState } from '@/shared/hooks';
+import { mutationStatus, useUrlState } from '@/shared/hooks';
 import { getErrorMessage } from '@/shared/services/apiError';
 import { useAdminComments, useAdminReviews } from '../hooks/useAdminModeration';
 import { MODERATION_PAGE_SIZE } from '../services';
@@ -80,11 +82,6 @@ export function AdminModerationPage({ embedded = false }: { embedded?: boolean }
   }
   const { query, approve, remove } = useAdminReviews(reviewTab, reviewPage);
   const { query: commentsQuery, pin, hide } = useAdminComments(commentPage);
-  const reviewBusy = approve.isPending || remove.isPending;
-  const commentBusy = pin.isPending || hide.isPending;
-
-  const commentError = (error: unknown) =>
-    toast.error(getErrorMessage(error, 'Could not update the comment. Try again.'));
 
   const reviewColumns: DataTableColumn<AdminReviewDto>[] = [
     {
@@ -95,7 +92,9 @@ export function AdminModerationPage({ embedded = false }: { embedded?: boolean }
           <div className="font-medium text-card-foreground">{authorName(review.author)}</div>
           {review.title ? <div className="text-sm font-medium">{review.title}</div> : null}
           {review.content ? (
-            <div className="line-clamp-2 text-xs text-muted">{review.content}</div>
+            <Clamp lines={2} className="text-xs text-muted">
+              {review.content}
+            </Clamp>
           ) : null}
         </>
       ),
@@ -130,7 +129,7 @@ export function AdminModerationPage({ embedded = false }: { embedded?: boolean }
       nowrap: true,
       muted: true,
       sortValue: (review) => new Date(review.createdAt).getTime(),
-      render: (review) => new Date(review.createdAt).toLocaleString(),
+      render: (review) => formatDateTime(review.createdAt),
     },
     {
       id: 'actions',
@@ -144,21 +143,15 @@ export function AdminModerationPage({ embedded = false }: { embedded?: boolean }
             <IconButton
               icon="check-circle"
               label={`Approve review by ${authorName(review.author)}`}
-              disabled={reviewBusy}
-              isLoading={approve.isPending && approve.variables === review.reviewId}
-              onClick={() =>
-                approve.mutate(review.reviewId, {
-                  onError: (error) =>
-                    toast.error(getErrorMessage(error, 'Could not approve the review. Try again.')),
-                })
-              }
+              status={approve.variables === review.reviewId ? mutationStatus(approve) : 'idle'}
+              onClick={() => approve.mutate(review.reviewId)}
             />
           ) : null}
           <IconButton
             icon="delete"
             tone="danger"
             label={`Delete review by ${authorName(review.author)}`}
-            disabled={reviewBusy}
+            disabled={remove.isPending && remove.variables === review.reviewId}
             onClick={() => setPendingDelete(review)}
           />
         </div>
@@ -178,7 +171,9 @@ export function AdminModerationPage({ embedded = false }: { embedded?: boolean }
             ) : null}
             {authorName(comment.author)}
           </div>
-          <div className="line-clamp-2 text-xs text-muted">{comment.content}</div>
+          <Clamp lines={2} className="text-xs text-muted">
+            {comment.content}
+          </Clamp>
         </>
       ),
     },
@@ -212,7 +207,7 @@ export function AdminModerationPage({ embedded = false }: { embedded?: boolean }
       nowrap: true,
       muted: true,
       sortValue: (comment) => new Date(comment.createdAt).getTime(),
-      render: (comment) => new Date(comment.createdAt).toLocaleString(),
+      render: (comment) => formatDateTime(comment.createdAt),
     },
     {
       id: 'actions',
@@ -226,17 +221,15 @@ export function AdminModerationPage({ embedded = false }: { embedded?: boolean }
             icon="pin"
             label={comment.isPinned ? 'Unpin comment' : 'Pin comment'}
             pressed={comment.isPinned}
-            disabled={commentBusy}
-            isLoading={pin.isPending && pin.variables === comment.commentId}
-            onClick={() => pin.mutate(comment.commentId, { onError: commentError })}
+            status={pin.variables === comment.commentId ? mutationStatus(pin) : 'idle'}
+            onClick={() => pin.mutate(comment.commentId)}
           />
           <IconButton
             icon={comment.isHidden ? 'visibility' : 'visibility-off'}
             tone={comment.isHidden ? 'default' : 'danger'}
             label={comment.isHidden ? 'Unhide comment' : 'Hide comment'}
-            disabled={commentBusy}
-            isLoading={hide.isPending && hide.variables === comment.commentId}
-            onClick={() => hide.mutate(comment.commentId, { onError: commentError })}
+            status={hide.variables === comment.commentId ? mutationStatus(hide) : 'idle'}
+            onClick={() => hide.mutate(comment.commentId)}
           />
         </div>
       ),

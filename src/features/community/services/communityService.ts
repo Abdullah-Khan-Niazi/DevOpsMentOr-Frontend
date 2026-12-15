@@ -1,5 +1,6 @@
 import { apiClient } from '@/shared/services';
 import type {
+  AppealEligibilityDto,
   CommentDto,
   CommentListDto,
   CreateCommentPayload,
@@ -69,6 +70,27 @@ export const communityService = {
     const { data } = await apiClient.delete<{ data: LikeResultDto }>(
       `/likes/${targetType}/${targetId}`,
     );
+    return unwrap(data);
+  },
+
+  /** Whether the caller can appeal the removal of their own comment or review. */
+  async appealEligibility(
+    targetType: 'comment' | 'review',
+    targetId: number,
+  ): Promise<AppealEligibilityDto> {
+    const { data } = await apiClient.get<{ data: AppealEligibilityDto }>('/appeals/eligibility', {
+      params: { targetType, targetId },
+    });
+    return unwrap(data);
+  },
+
+  /** Appeal the removal of own content. */
+  async createAppeal(payload: {
+    targetType: 'comment' | 'review';
+    targetId: number;
+    message: string;
+  }): Promise<{ reportId: number }> {
+    const { data } = await apiClient.post<{ data: { reportId: number } }>('/appeals', payload);
     return unwrap(data);
   },
 

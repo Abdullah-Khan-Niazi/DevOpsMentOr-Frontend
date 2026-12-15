@@ -102,3 +102,11 @@ export const REPORT_REASONS = [
   'security concern',
   'other',
 ] as const;
+
+/** What the appeal page shows for the caller's own removed comment or review. */
+export interface AppealEligibilityDto {
+  /** eligible: can appeal now; pending: an appeal is waiting; declined: decision is final. */
+  state: 'eligible' | 'pending' | 'declined' | 'not_removed';
+  label: string;
+  excerpt: string | null;
+}
