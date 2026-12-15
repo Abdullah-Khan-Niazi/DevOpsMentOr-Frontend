@@ -6,6 +6,7 @@ import {
   DatabaseView,
   ErrorState,
   Fab,
+  MiddleEllipsis,
   NotionPage,
   NotionTitle,
   OrgDashboardSkeleton,
@@ -16,6 +17,7 @@ import {
   Select,
   StatBlocks,
   ToggleBlock,
+  Truncate,
   type DatabaseColumn,
   type FabAction,
 } from '@/shared/components';
@@ -24,7 +26,7 @@ import { useAuthStore } from '@/features/auth/stores/authStore';
 import { useMyOrg, useOrgClasses, useOrgUsers } from '../hooks';
 import type { ClassDto, OrgUserDto } from '../types';
 import { NewCohortDrawer, OrgInviteDrawer, OrgMemberDetailDrawer } from '../components';
-import { safeHttpUrl } from '@/shared/utils';
+import { formatDate, formatDisplayName, pluralize, safeHttpUrl } from '@/shared/utils';
 
 const MEMBERS_PAGE_SIZE = 10;
 
@@ -113,12 +115,14 @@ export function OrgDashboardPage() {
     [classesQuery.data?.data],
   );
 
-  const { totalCapacity, utilizationRate } = useMemo(() => {
+  // Seats are per cohort: a student in two cohorts takes two seats, so utilization is summed
+  // over the cohorts (the headline student count above is distinct people).
+  const { totalCapacity, seatsTaken, utilizationRate } = useMemo(() => {
     const totalCap = cohorts.reduce((acc: number, c: ClassDto) => acc + (c.maxStudents || 0), 0);
-    const totalEnrolled = query.data?.stats.studentCount ?? 0;
-    const rate = totalCap > 0 ? Math.round((totalEnrolled / totalCap) * 100) : 0;
-    return { totalCapacity: totalCap, utilizationRate: rate };
-  }, [cohorts, query.data]);
+    const taken = cohorts.reduce((acc: number, c: ClassDto) => acc + (c.studentCount || 0), 0);
+    const rate = totalCap > 0 ? Math.round((taken / totalCap) * 100) : 0;
+    return { totalCapacity: totalCap, seatsTaken: taken, utilizationRate: rate };
+  }, [cohorts]);
 
   const allMembers = useMemo<OrgUserDto[]>(() => orgUsersQuery.data ?? [], [orgUsersQuery.data]);
 
@@ -134,7 +138,9 @@ export function OrgDashboardPage() {
     });
   }, [allMembers, memberRoleFilter, memberSearch]);
 
-  if (query.isLoading) {
+  // One skeleton until the cohort and member lists are in too: swapping a whole page in has no
+  // layout shift, while list skeletons that grow into real rows push the sections below them down.
+  if (query.isLoading || classesQuery.isLoading || orgUsersQuery.isLoading) {
     return <OrgDashboardSkeleton />;
   }
 
@@ -170,9 +176,9 @@ export function OrgDashboardPage() {
         <Link
           to={ROUTES.ORG_CLASS_DETAIL.replace(':classId', String(c.classId))}
           state={{ fromUrl: COHORTS_FROM_URL }}
-          className="font-semibold text-card-foreground"
+          className="hit-area block min-h-6 font-semibold text-card-foreground"
         >
-          {c.className}
+          <Truncate>{c.className}</Truncate>
         </Link>
       ),
     },
@@ -181,7 +187,12 @@ export function OrgDashboardPage() {
       header: 'Lead professor',
       hideBelow: 'md',
       sortValue: (c) => c.professorName ?? '',
-      render: (c) => c.professorName ?? <span className="text-muted">Unassigned</span>,
+      render: (c) =>
+        c.professorName ? (
+          <Truncate>{c.professorName}</Truncate>
+        ) : (
+          <span className="text-muted">Unassigned</span>
+        ),
     },
     {
       id: 'capacity',
@@ -199,7 +210,7 @@ export function OrgDashboardPage() {
             size="sm"
             className="w-28"
           />
-          <span className="whitespace-nowrap text-muted">
+          <span className="tnum whitespace-nowrap text-muted">
             {c.studentCount} / {c.maxStudents}
           </span>
         </span>
@@ -211,12 +222,12 @@ export function OrgDashboardPage() {
       hideBelow: 'lg',
       alignEnd: true,
       sortValue: (c) => new Date(c.createdAt).getTime(),
-      render: (c) => new Date(c.createdAt).toLocaleDateString(),
+      render: (c) => <span className="tnum">{formatDate(c.createdAt)}</span>,
     },
   ];
 
   const roleLabel = (role: OrgUserDto['role']) =>
-    role === 'org_admin' ? 'Org admin' : role === 'professor' ? 'Professor' : 'Student';
+    role === 'org_admin' ? 'Admin' : role === 'professor' ? 'Professor' : 'Student';
 
   const memberColumns: DatabaseColumn<OrgUserDto>[] = [
     {
@@ -227,12 +238,14 @@ export function OrgDashboardPage() {
         <button
           type="button"
           onClick={() => openMemberDetail(m.userId)}
-          className="state-layer -mx-1 block rounded-sm px-1 py-0.5 text-left"
+          className="state-layer hit-area relative -mx-1 block max-w-full rounded-sm px-1 py-0.5 text-left"
         >
-          <span className="block font-semibold text-card-foreground">
+          <Truncate as="span" className="font-semibold text-card-foreground">
             {m.fullName || m.username}
+          </Truncate>
+          <span className="block text-xs text-muted">
+            <MiddleEllipsis text={m.email} />
           </span>
-          <span className="block truncate text-xs text-muted">{m.email}</span>
         </button>
       ),
     },
@@ -247,7 +260,11 @@ export function OrgDashboardPage() {
       id: 'classes',
       header: 'Assigned cohorts',
       hideBelow: 'lg',
-      render: (m) => (m.classes.length > 0 ? m.classes.map((c) => c.className).join(', ') : '-'),
+      render: (m) => (
+        <Truncate>
+          {m.classes.length > 0 ? m.classes.map((c) => c.className).join(', ') : '-'}
+        </Truncate>
+      ),
     },
     {
       id: 'modules',
@@ -255,7 +272,7 @@ export function OrgDashboardPage() {
       hideBelow: 'md',
       alignEnd: true,
       sortValue: (m) => m.completedModules,
-      render: (m) => m.completedModules,
+      render: (m) => <span className="tnum">{m.completedModules}</span>,
     },
     {
       id: 'joined',
@@ -263,7 +280,7 @@ export function OrgDashboardPage() {
       hideBelow: 'xl',
       alignEnd: true,
       sortValue: (m) => new Date(m.enrolledAt).getTime(),
-      render: (m) => new Date(m.enrolledAt).toLocaleDateString(),
+      render: (m) => <span className="tnum">{formatDate(m.enrolledAt)}</span>,
     },
   ];
 
@@ -272,7 +289,7 @@ export function OrgDashboardPage() {
     (memberPage - 1) * MEMBERS_PAGE_SIZE,
     memberPage * MEMBERS_PAGE_SIZE,
   );
-  const openSeats = Math.max(0, totalCapacity - org.stats.studentCount);
+  const openSeats = Math.max(0, totalCapacity - seatsTaken);
   const fabActions: FabAction[] = [
     ...(canCreateCohort
       ? [{ id: 'cohort', label: 'New cohort', icon: 'classes' as const, onClick: openCohortDrawer }]
@@ -281,7 +298,7 @@ export function OrgDashboardPage() {
       ? [
           {
             id: 'invite',
-            label: 'Invite users',
+            label: 'Invite member',
             icon: 'person-add' as const,
             onClick: openInviteDrawer,
           },
@@ -301,12 +318,12 @@ export function OrgDashboardPage() {
 
   return (
     <NotionPage>
-      <NotionTitle icon="organization" title={org.name} />
+      <NotionTitle icon="organization" title={formatDisplayName(org.name)} />
 
       {totalCapacity > 0 && utilizationRate >= 90 ? (
         <Callout icon="warning" tone="warning" title="Seats are almost full">
-          {utilizationRate}% of cohort seats are taken. Raise a cohort limit before inviting more
-          students.
+          <span className="tnum">{utilizationRate}%</span> of cohort seats are taken. Raise a cohort
+          limit before inviting more students.
         </Callout>
       ) : null}
 
@@ -315,7 +332,10 @@ export function OrgDashboardPage() {
           {
             label: 'Active cohorts',
             value: org.stats.classCount,
-            hint: totalCapacity > 0 ? `${totalCapacity} seats in total` : undefined,
+            hint:
+              totalCapacity > 0
+                ? `${pluralize(totalCapacity, 'seat', 'seats')} in total`
+                : undefined,
             href: ROUTES.ORG_CLASSES,
           },
           {
@@ -330,9 +350,9 @@ export function OrgDashboardPage() {
             href: canManageOrg ? ROUTES.ORG_PROFESSORS : undefined,
           },
           {
-            label: 'Seat utilization',
+            label: 'Cohort seats filled',
             value: totalCapacity > 0 ? `${utilizationRate}%` : 'No limit',
-            hint: totalCapacity > 0 ? `${openSeats} seats open` : undefined,
+            hint: totalCapacity > 0 ? `${pluralize(openSeats, 'seat', 'seats')} open` : undefined,
             tone: totalCapacity > 0 && utilizationRate >= 90 ? 'warning' : 'neutral',
           },
         ]}
@@ -353,9 +373,9 @@ export function OrgDashboardPage() {
             groupOf: fillOf,
             renderCard: (c) => (
               <span className="grid gap-1">
-                <span className="font-semibold">{c.className}</span>
-                <span className="text-muted">
-                  {c.studentCount} / {c.maxStudents} students
+                <Truncate className="font-semibold">{c.className}</Truncate>
+                <span className="tnum text-muted">
+                  {c.studentCount} / {pluralize(c.maxStudents, 'student', 'students')}
                 </span>
               </span>
             ),
@@ -400,7 +420,7 @@ export function OrgDashboardPage() {
               onRowClick={(m) => openMemberDetail(m.userId)}
               loading={orgUsersQuery.isLoading}
               emptyTitle={memberSearch ? 'No matching members' : 'No organization members found'}
-              addLabel={canInvite ? 'Invite users' : undefined}
+              addLabel={canInvite ? 'Invite member' : undefined}
               onAdd={canInvite ? openInviteDrawer : undefined}
             />
             <Pagination

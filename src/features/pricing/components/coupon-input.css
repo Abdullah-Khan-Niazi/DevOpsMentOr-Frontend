@@ -27,3 +27,10 @@
 .coupon-input__message--ok {
   color: var(--color-success);
 }
+
+/* Same height as the field next to it; the shared Button reserves the width of its widest status
+   label ("Not applied"), so the row never shifts when the text swaps. */
+.coupon-input__apply {
+  min-height: 2.75rem;
+  flex: none;
+}

@@ -28,8 +28,8 @@ interface OrgInviteDrawerProps {
 type InviteRole = 'student' | 'professor';
 
 const ROLE_ITEMS: ReadonlyArray<TabSwitcherItem<InviteRole>> = [
-  { id: 'student', label: 'Student learner', icon: 'users' },
-  { id: 'professor', label: 'Faculty or professor', icon: 'professors' },
+  { id: 'student', label: 'Student', icon: 'users' },
+  { id: 'professor', label: 'Professor', icon: 'professors' },
 ];
 
 /**
@@ -213,7 +213,7 @@ function OrgInviteDrawerForm({
     }
 
     if (role === 'professor' && !canInviteProfessors) {
-      setFormError('Your account cannot invite faculty members. Switch to Student learner.');
+      setFormError('Your account cannot invite faculty members. Switch to Student.');
       hasError = true;
     }
 
@@ -229,57 +229,79 @@ function OrgInviteDrawerForm({
     setIsSubmitting(true);
     try {
       if (role === 'professor') {
-        let successCount = 0;
-        let failCount = 0;
+        const sent: string[] = [];
+        const failures: Array<{ email: string; reason: string }> = [];
+        let notDelivered = 0;
         for (const email of emails) {
           try {
-            await orgService.inviteProfessor({ email });
-            successCount++;
-
-            // If cohorts were selected to assign this professor to:
-            // Check if professor already exists in organization professors list
-            const existingProf = professorsQuery.query.data?.find(
-              (p) => p.email.toLowerCase() === email.toLowerCase(),
-            );
-            if (existingProf && assignedCohortIds.length > 0) {
-              for (const cId of assignedCohortIds) {
-                try {
-                  await classService.assignProfessor(cId, existingProf.userId);
-                } catch {
-                  // Silently continue if already assigned
-                }
-              }
+            const created = await orgService.inviteProfessor({
+              email,
+              ...(assignedCohortIds.length > 0 ? { classIds: assignedCohortIds } : {}),
+            });
+            sent.push(email);
+            if (created.emailDelivered === false) {
+              notDelivered++;
             }
-          } catch {
-            failCount++;
+          } catch (err) {
+            failures.push({
+              email,
+              reason: err instanceof Error && err.message ? err.message : 'not accepted',
+            });
           }
         }
         void professorsQuery.query.refetch();
         void classesQuery.refetch();
 
-        if (failCount === 0) {
-          toast.success(
-            `Dispatched ${successCount} professor invitation(s)${
-              assignedCohortIds.length > 0
-                ? ` with ${assignedCohortIds.length} cohort(s) assigned`
-                : ''
-            }.`,
+        if (failures.length > 0) {
+          // Keep the drawer open on exactly the addresses that still need attention.
+          setEmailsInput(failures.map((f) => f.email).join('\n'));
+          setFormError(
+            `${sent.length > 0 ? `Sent ${sent.length} invitation(s). ` : 'Nothing was sent. '}${failures
+              .slice(0, 3)
+              .map((f) => `${f.email}: ${f.reason}`)
+              .join(
+                ' ',
+              )}${failures.length > 3 ? ` and ${failures.length - 3} more.` : ''} Fix or remove these addresses and send again.`,
           );
-        } else {
-          toast.info(
-            `Dispatched ${successCount} professor invitation(s); ${failCount} failed or were duplicates.`,
-          );
+          if (sent.length > 0) onSuccess?.();
+          return;
         }
+        toast.success(
+          `Invited ${sent.length} professor(s)${
+            assignedCohortIds.length > 0
+              ? `; they join ${assignedCohortIds.length} cohort(s) when they accept`
+              : ''
+          }.${notDelivered > 0 ? ` ${notDelivered} email(s) could not be delivered; try again shortly.` : ''}`,
+        );
       } else {
         const res = await classService.inviteStudents(Number(resolvedCohortId), { emails });
         const invitedCount = res.invited?.length ?? 0;
-        const skippedCount = res.skipped?.length ?? 0;
-        if (skippedCount > 0) {
-          toast.info(
-            `Invited ${invitedCount} student(s); skipped ${skippedCount} (already enrolled or pending).`,
+        const skipped = res.skipped ?? [];
+        const undelivered = res.undelivered ?? [];
+        const skipText =
+          skipped.length > 0
+            ? `skipped ${skipped.length} (${Array.from(
+                new Set(
+                  skipped.map((entry) =>
+                    entry.reason === 'already_enrolled'
+                      ? 'already enrolled'
+                      : entry.reason === 'invite_pending'
+                        ? 'already invited'
+                        : entry.reason === 'staff_member'
+                          ? 'staff of this organization'
+                          : 'outside the organization domain',
+                  ),
+                ),
+              ).join(', ')})`
+            : '';
+        if (undelivered.length > 0) {
+          toast.error(
+            `Invited ${invitedCount}, but the email to ${undelivered.length} address(es) could not be delivered. Use Resend on the Invitations tab in a minute.`,
           );
+        } else if (skipText) {
+          toast.info(`Invited ${invitedCount} student(s); ${skipText}.`);
         } else {
-          toast.success(`Dispatched ${invitedCount} student invitation(s) to cohort.`);
+          toast.success(`Invited ${invitedCount} student(s) to the cohort.`);
         }
         void classesQuery.refetch();
       }
@@ -300,7 +322,7 @@ function OrgInviteDrawerForm({
     <Drawer
       open={open}
       onClose={onClose}
-      title={role === 'professor' ? 'Invite a professor' : 'Invite students'}
+      title="Invite member"
       dirty={dirty}
       busy={isSubmitting}
       footer={(requestClose) => (
@@ -311,7 +333,8 @@ function OrgInviteDrawerForm({
           <Button
             type="submit"
             form="org-invite-form"
-            isLoading={isSubmitting}
+            status={isSubmitting ? 'loading' : formError ? 'error' : 'idle'}
+            statusLabels={{ loading: 'Sending…', success: 'Sent', error: "Couldn't send" }}
             disabled={role === 'student' && !resolvedCohortId}
           >
             Send invitation
@@ -364,7 +387,9 @@ function OrgInviteDrawerForm({
               <span id="assign-cohorts-label" className="input-label">
                 Assign to cohorts
               </span>
-              <span className="text-xs text-muted">{assignedCohortIds.length} selected</span>
+              <span className="text-xs text-muted">
+                {assignedCohortIds.length} selected, applied when they accept
+              </span>
             </div>
             {cohorts.length === 0 ? (
               <p className="rounded-md border border-border p-3 text-xs text-muted">
@@ -384,8 +409,8 @@ function OrgInviteDrawerForm({
                     onChange={() => toggleCohortAssignment(c.classId)}
                     label={
                       <>
-                        <span className="font-medium text-card-foreground">{c.className}</span>{' '}
-                        <span className="text-xs text-muted">
+                        <span className="ugc font-medium text-card-foreground">{c.className}</span>{' '}
+                        <span className="tnum text-xs text-muted">
                           ({c.studentCount}/{c.maxStudents} enrolled)
                         </span>
                       </>
@@ -403,6 +428,7 @@ function OrgInviteDrawerForm({
             id="invite-emails-area"
             label="Email addresses"
             required
+            autoFocus
             mono
             rows={role === 'professor' ? 3 : 4}
             placeholder={
@@ -417,7 +443,7 @@ function OrgInviteDrawerForm({
               if (emailError) setEmailError(null);
             }}
           />
-          <p className="text-xs text-muted">{enteredEmailCount} entered</p>
+          <p className="tnum text-xs text-muted">{enteredEmailCount} entered</p>
         </div>
 
         {/* CSV drop zone */}
@@ -469,7 +495,7 @@ function OrgInviteDrawerForm({
               {csvParsedCount !== null && (
                 <p className="mt-1 flex items-center justify-center gap-1 text-xs font-semibold text-brand-600">
                   <Icon name="check" size={14} className="shrink-0" />
-                  {csvParsedCount} email(s) loaded from CSV
+                  <span className="tnum">{csvParsedCount}</span> email(s) loaded from CSV
                 </p>
               )}
             </div>

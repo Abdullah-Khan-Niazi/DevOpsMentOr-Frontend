@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Button,
@@ -10,6 +11,7 @@ import {
   DataToolbar,
   ConfirmDialog,
   CopyButton,
+  Drawer,
   ErrorState,
   Input,
   LoadingState,
@@ -22,8 +24,8 @@ import {
   Textarea,
   toast,
 } from '@/shared/components';
-import { ROUTES } from '@/shared/constants';
-import { useUrlState } from '@/shared/hooks';
+import { QUERY_KEYS, ROUTES } from '@/shared/constants';
+import { mutationStatus, useUrlState } from '@/shared/hooks';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import {
   ActivityLogTable,
@@ -31,6 +33,8 @@ import {
   ModuleBreakdownTable,
   ModuleProgressSummaryRow,
   StudentProgressTable,
+  studentStatus,
+  studentStatusRank,
   type SortKey,
 } from '@/features/progress/components';
 import { useClassStudents, useStudentDetail } from '@/features/progress/hooks';
@@ -44,6 +48,7 @@ import {
   useOrgProfessors,
   useOrgUsers,
   useResendInvitation,
+  useRevokeInvitation,
   useWithdrawStudent,
 } from '../hooks';
 import {
@@ -53,7 +58,9 @@ import {
   ProfessorAssignmentSelector,
 } from '../components';
 import { ClassAssignmentsPanel } from '../components/ClassAssignmentsPanel';
+import { classService } from '../services';
 import type { ClassDetailDto, ClassJoinCodeDto, InvitationDto } from '../types';
+import { formatDate, formatDateTime, pluralize } from '@/shared/utils';
 
 const CLASS_TAB_IDS = [
   'overview',
@@ -77,10 +84,16 @@ const ROSTER_PAGE_SIZE = 20;
 const INVITES_PAGE_SIZE = 20;
 const PROGRESS_PAGE_SIZE = 20;
 
+function lastActiveLabel(value: string | null): string {
+  return formatDate(value, 'Never');
+}
+
 function sortStudents<
   T extends {
     fullName: string | null;
     progressPercentage: number;
+    completedLessonCount: number;
+    totalLessons: number;
     labsCompleted: number;
     lastActiveAt: string | null;
   },
@@ -99,9 +112,7 @@ function sortStudents<
       return (av - bv) * direction;
     }
     if (sort.column === 'status') {
-      const av = a.progressPercentage >= 100 ? 1 : 0;
-      const bv = b.progressPercentage >= 100 ? 1 : 0;
-      return (av - bv) * direction;
+      return (studentStatusRank(a) - studentStatusRank(b)) * direction;
     }
     return (a[sort.column] - b[sort.column]) * direction;
   });
@@ -134,16 +145,11 @@ function ClassSettingsCard({ klass, canManage, update }: ClassSettingsCardProps)
       toast.error('Cohort name is required.');
       return;
     }
-    update.mutate(
-      {
-        className: editName.trim(),
-        description: editDesc.trim() || null,
-        maxStudents: editMax ? Number(editMax) : undefined,
-      },
-      {
-        onError: (error) => toast.error(error.message),
-      },
-    );
+    update.mutate({
+      className: editName.trim(),
+      description: editDesc.trim() || null,
+      maxStudents: editMax ? Number(editMax) : undefined,
+    });
   };
 
   return (
@@ -177,6 +183,7 @@ function ClassSettingsCard({ klass, canManage, update }: ClassSettingsCardProps)
               label="Student capacity ceiling"
               type="number"
               min={1}
+              className="tnum"
               value={editMax}
               onChange={(e) => setEditMax(e.target.value)}
             />
@@ -186,8 +193,8 @@ function ClassSettingsCard({ klass, canManage, update }: ClassSettingsCardProps)
             <Button
               variant="primary"
               onClick={saveEdit}
-              status={update.isPending ? 'loading' : update.isSuccess ? 'success' : 'idle'}
-              statusLabels={{ loading: 'Saving…', success: 'Saved' }}
+              status={mutationStatus(update)}
+              statusLabels={{ loading: 'Saving…', success: 'Saved', error: "Couldn't save" }}
               onStatusSettled={() => update.reset()}
               disabled={!editName.trim()}
             >
@@ -219,7 +226,7 @@ export function OrgClassDetailPage() {
     } else if (window.history.length > 1) {
       navigate(-1);
     } else {
-      navigate(ROUTES.ORG_DASHBOARD);
+      navigate(ROUTES.ORG_CLASSES);
     }
   };
 
@@ -286,6 +293,7 @@ export function OrgClassDetailPage() {
     { search: rosterSearch || undefined, page: rosterPage, pageSize: ROSTER_PAGE_SIZE },
     activeTab === 'students',
   );
+  const queryClient = useQueryClient();
   const withdraw = useWithdrawStudent(classId);
   const enrollStudent = useEnrollStudent(classId);
   const [selectedStudentToEnroll, setSelectedStudentToEnroll] = useState('');
@@ -302,6 +310,7 @@ export function OrgClassDetailPage() {
   // Invitations tab state & hooks
   const [invitesPage, setInvitesPage] = useState(1);
   const [resendingId, setResendingId] = useState<number | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<InvitationDto | null>(null);
 
   const invitations = useClassInvitations(
     classId,
@@ -309,6 +318,7 @@ export function OrgClassDetailPage() {
     activeTab === 'invitations',
   );
   const resendInvite = useResendInvitation(classId);
+  const revokeInvite = useRevokeInvitation(classId);
   const generateJoinCode = useGenerateJoinCode(classId);
   const [joinCode, setJoinCode] = useState<ClassJoinCodeDto | null>(null);
 
@@ -319,13 +329,21 @@ export function OrgClassDetailPage() {
   });
   const [selectedProgressUserId, setSelectedProgressUserId] = useState<number | null>(null);
 
-  const classProgress = useClassStudents(classId, activeTab === 'progress');
+  const classProgress = useClassStudents(
+    classId,
+    activeTab === 'progress' || activeTab === 'overview',
+  );
   const studentDetail = useStudentDetail(classId, selectedProgressUserId);
 
   const sortedProgressStudents = useMemo(
     () => sortStudents(classProgress.data?.students ?? [], progressSort),
     [classProgress.data, progressSort],
   );
+  const selectedProgressStudent =
+    selectedProgressUserId === null
+      ? null
+      : ((classProgress.data?.students ?? []).find((st) => st.userId === selectedProgressUserId) ??
+        null);
   const [progressPage, setProgressPage] = useState(1);
   const progressTotalPages = Math.max(
     1,
@@ -367,14 +385,10 @@ export function OrgClassDetailPage() {
     setRosterSearch(rosterDraft.trim());
   };
 
+  // Optimistic: the roster row flips to "Withdrawn" at once; the hook shows the Undo toast.
   const handleWithdraw = (userId: number) => {
-    withdraw.mutate(userId, {
-      onSuccess: () => {
-        toast.success('Student withdrawn.');
-        setWithdrawTarget(null);
-      },
-      onError: (error) => toast.error(error.message),
-    });
+    setWithdrawTarget(null);
+    withdraw.mutate(userId);
   };
 
   const handleResend = (inv: InvitationDto) => {
@@ -385,6 +399,17 @@ export function OrgClassDetailPage() {
       },
       onError: (error) => toast.error(error.message),
       onSettled: () => setResendingId(null),
+    });
+  };
+
+  const handleRevoke = () => {
+    if (!revokeTarget) return;
+    // Optimistic: the row flips to "Revoked" at once and rolls back (with a toast) if the API refuses.
+    const target = revokeTarget;
+    setRevokeTarget(null);
+    revokeInvite.mutate(target.invitationId, {
+      onSuccess: () =>
+        toast.success(`Invitation to ${target.inviteeEmail} revoked. Its link no longer works.`),
     });
   };
 
@@ -409,13 +434,103 @@ export function OrgClassDetailPage() {
         }
       />
 
-      <TabSwitcher
-        items={CLASS_TAB_ITEMS}
-        value={activeTab}
-        onChange={setTab}
-        ariaLabel="Cohort sections"
-        idPrefix="class-detail"
-      />
+      {/* min-h-9 = the roster toolbar's button height, so the bar never changes height per tab. */}
+      <DataToolbar className="min-h-9">
+        <TabSwitcher
+          items={CLASS_TAB_ITEMS}
+          value={activeTab}
+          onChange={setTab}
+          ariaLabel="Cohort sections"
+          idPrefix="class-detail"
+        />
+        {activeTab === 'students' ? (
+          <>
+            <SearchInput
+              label="Search students"
+              size="sm"
+              className="min-w-0 flex-1 basis-56"
+              value={rosterDraft}
+              onValueChange={setRosterDraft}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') applyRosterSearch();
+              }}
+            />
+            <Button variant="secondary" size="sm" onClick={applyRosterSearch}>
+              Search
+            </Button>
+            {rosterSearch ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setRosterDraft('');
+                  setRosterSearch('');
+                  setRosterPage(1);
+                }}
+              >
+                Reset
+              </Button>
+            ) : null}
+
+            {canInvite && (
+              <div className="data-toolbar__end">
+                {canManageOrg && (
+                  <div className="flex items-center gap-1.5">
+                    <Select
+                      aria-label="Existing student to enroll"
+                      size="sm"
+                      inline
+                      disabled={eligibleOrgStudents.length === 0}
+                      placeholder={
+                        orgUsersQuery.isLoading
+                          ? 'Loading students…'
+                          : eligibleOrgStudents.length === 0
+                            ? 'Everyone is enrolled'
+                            : 'Enroll existing student…'
+                      }
+                      value={selectedStudentToEnroll}
+                      onChange={(e) => setSelectedStudentToEnroll(e.target.value)}
+                      options={eligibleOrgStudents.map((s) => ({
+                        value: String(s.userId),
+                        label: s.fullName ? `${s.fullName} (${s.email})` : s.email,
+                      }))}
+                    />
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={!selectedStudentToEnroll}
+                      status={mutationStatus(enrollStudent)}
+                      statusLabels={{
+                        loading: 'Enrolling…',
+                        success: 'Enrolled',
+                        error: "Couldn't enroll",
+                      }}
+                      onClick={() => {
+                        const student = eligibleOrgStudents.find(
+                          (s) => String(s.userId) === selectedStudentToEnroll,
+                        );
+                        if (!student) return;
+                        // Optimistic: the student shows in the roster at once (Undo in the toast).
+                        enrollStudent.mutate({
+                          userId: student.userId,
+                          fullName: student.fullName,
+                          email: student.email,
+                        });
+                        setSelectedStudentToEnroll('');
+                      }}
+                    >
+                      Enroll
+                    </Button>
+                  </div>
+                )}
+                <Button variant="primary" size="sm" iconName="plus" onClick={openInviteDrawer}>
+                  Invite member
+                </Button>
+              </div>
+            )}
+          </>
+        ) : null}
+      </DataToolbar>
 
       {/* ─── Overview Tab ─── */}
       <TabPanel idPrefix="class-detail" id="overview" active={activeTab === 'overview'}>
@@ -425,7 +540,7 @@ export function OrgClassDetailPage() {
               {
                 label: 'Enrolled',
                 value: klass.studentCount,
-                hint: `${Math.max(0, klass.maxStudents - klass.studentCount)} of ${klass.maxStudents} seats open`,
+                hint: `${Math.max(0, klass.maxStudents - klass.studentCount)} of ${pluralize(klass.maxStudents, 'seat', 'seats')} open`,
                 tone:
                   klass.maxStudents > 0 && klass.studentCount >= klass.maxStudents
                     ? 'warning'
@@ -460,11 +575,10 @@ export function OrgClassDetailPage() {
                   <ProfessorAssignmentSelector
                     professors={professors.query.data ?? []}
                     currentProfessorUserId={klass.professorUserId}
-                    submitting={assignProfessor.isPending}
+                    status={mutationStatus(assignProfessor)}
                     onAssign={(professorUserId) =>
                       assignProfessor.mutate(professorUserId, {
                         onSuccess: () => toast.success('Professor assigned.'),
-                        onError: (error) => toast.error(error.message),
                       })
                     }
                   />
@@ -480,7 +594,7 @@ export function OrgClassDetailPage() {
               {
                 label: 'Created',
                 icon: 'calendar',
-                value: new Date(klass.createdAt).toLocaleDateString(),
+                value: formatDate(klass.createdAt),
               },
               {
                 label: 'Description',
@@ -495,77 +609,6 @@ export function OrgClassDetailPage() {
       {/* ─── Students Tab ─── */}
       <TabPanel idPrefix="class-detail" id="students" active={activeTab === 'students'}>
         <div className="flex flex-col gap-4">
-          <DataToolbar>
-            <SearchInput
-              label="Search students by name or email"
-              size="sm"
-              className="min-w-0 flex-1 basis-56"
-              value={rosterDraft}
-              onValueChange={setRosterDraft}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') applyRosterSearch();
-              }}
-            />
-            <Button variant="secondary" size="sm" onClick={applyRosterSearch}>
-              Search
-            </Button>
-            {rosterSearch ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setRosterDraft('');
-                  setRosterSearch('');
-                  setRosterPage(1);
-                }}
-              >
-                Reset
-              </Button>
-            ) : null}
-
-            {canInvite && (
-              <div className="ml-auto flex flex-wrap items-center gap-2">
-                {eligibleOrgStudents.length > 0 && (
-                  <div className="flex items-center gap-1.5">
-                    <Select
-                      aria-label="Existing student to enroll"
-                      size="sm"
-                      inline
-                      placeholder="Enroll existing student…"
-                      value={selectedStudentToEnroll}
-                      onChange={(e) => setSelectedStudentToEnroll(e.target.value)}
-                      options={eligibleOrgStudents.map((s) => ({
-                        value: String(s.userId),
-                        label: s.fullName ? `${s.fullName} (${s.email})` : s.email,
-                      }))}
-                    />
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={!selectedStudentToEnroll || enrollStudent.isPending}
-                      isLoading={enrollStudent.isPending}
-                      onClick={() => {
-                        if (!selectedStudentToEnroll) return;
-                        enrollStudent.mutate(Number(selectedStudentToEnroll), {
-                          onSuccess: () => {
-                            toast.success('Student enrolled in cohort.');
-                            setSelectedStudentToEnroll('');
-                          },
-                          onError: (err) => toast.error(err.message),
-                        });
-                      }}
-                    >
-                      Enroll
-                    </Button>
-                  </div>
-                )}
-                <Button variant="primary" size="sm" iconName="plus" onClick={openInviteDrawer}>
-                  Invite new
-                </Button>
-              </div>
-            )}
-          </DataToolbar>
-
           {roster.isError ? (
             <ErrorState
               message={roster.error?.message ?? 'Unable to load roster.'}
@@ -601,7 +644,6 @@ export function OrgClassDetailPage() {
               onCancel={() => setWithdrawTarget(null)}
               onConfirm={() => handleWithdraw(withdrawTarget)}
               confirmLabel="Withdraw"
-              isLoading={withdraw.isPending}
               message="Remove this student from the class? Their historical enrollment record is preserved."
             />
           )}
@@ -646,60 +688,70 @@ export function OrgClassDetailPage() {
                   onPageChange={setProgressPage}
                 />
               </div>
-
-              {selectedProgressUserId !== null ? (
-                <div id="cohort-student-progress-detail" className="mt-8">
-                  {studentDetail.isLoading ? (
-                    <LoadingState
-                      stages={[
-                        'Loading student detail',
-                        'Fetching module progress',
-                        'Almost ready',
-                      ]}
-                    />
-                  ) : studentDetail.isError || !studentDetail.data ? (
-                    <ErrorState
-                      message={studentDetail.error?.message ?? 'Unable to load student detail.'}
-                      onRetry={() => void studentDetail.refetch()}
-                    />
-                  ) : (
-                    <div className="space-y-6">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <h3 className="m-0 text-lg font-semibold text-card-foreground">
-                          {studentDetail.data.student.fullName ?? 'Student'}
-                        </h3>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSelectedProgressUserId(null)}
-                        >
-                          Close detail
-                        </Button>
-                      </div>
-                      <CourseProgressCard course={studentDetail.data.course} isLoading={false} />
-                      <section>
-                        <h2 className="mb-3 text-sm font-semibold text-card-foreground">
-                          Module breakdown
-                        </h2>
-                        <ModuleBreakdownTable
-                          modules={studentDetail.data.modules}
-                          isLoading={false}
-                        />
-                      </section>
-                      <section>
-                        <h2 className="mb-3 text-sm font-semibold text-card-foreground">
-                          Activity log
-                        </h2>
-                        <ActivityLogTable items={studentDetail.data.activity} isLoading={false} />
-                      </section>
-                    </div>
-                  )}
-                </div>
-              ) : null}
             </>
           )}
         </div>
       </TabPanel>
+
+      {/* ─── Student progress detail (read-only drawer) ─── */}
+      <Drawer
+        open={selectedProgressUserId !== null}
+        onClose={() => setSelectedProgressUserId(null)}
+        title={
+          selectedProgressStudent?.fullName ?? studentDetail.data?.student.fullName ?? 'Student'
+        }
+        size="lg"
+      >
+        {studentDetail.isLoading ? (
+          <LoadingState
+            stages={['Loading student detail', 'Fetching module progress', 'Almost ready']}
+          />
+        ) : studentDetail.isError || !studentDetail.data ? (
+          <ErrorState
+            message={studentDetail.error?.message ?? 'Unable to load student detail.'}
+            onRetry={() => void studentDetail.refetch()}
+          />
+        ) : (
+          <div className="flex flex-col gap-6">
+            <PropertyList
+              items={[
+                {
+                  label: 'Email',
+                  icon: 'email',
+                  value: studentDetail.data.student.email,
+                },
+                {
+                  label: 'Status',
+                  icon: 'pending',
+                  value: selectedProgressStudent
+                    ? studentStatus(selectedProgressStudent)
+                    : studentDetail.data.course && studentDetail.data.course.totalLessons > 0
+                      ? studentStatus(studentDetail.data.course)
+                      : 'Not started',
+                },
+                {
+                  label: 'Last active',
+                  icon: 'clock',
+                  value: lastActiveLabel(
+                    selectedProgressStudent?.lastActiveAt ??
+                      studentDetail.data.activity[0]?.createdAt ??
+                      null,
+                  ),
+                },
+              ]}
+            />
+            <CourseProgressCard course={studentDetail.data.course} isLoading={false} />
+            <section>
+              <h2 className="mb-3 text-sm font-semibold text-card-foreground">Module breakdown</h2>
+              <ModuleBreakdownTable modules={studentDetail.data.modules} isLoading={false} />
+            </section>
+            <section>
+              <h2 className="mb-3 text-sm font-semibold text-card-foreground">Activity log</h2>
+              <ActivityLogTable items={studentDetail.data.activity} isLoading={false} />
+            </section>
+          </div>
+        )}
+      </Drawer>
 
       {/* ─── Assignments Tab (chaos sprint) ─── */}
       <TabPanel idPrefix="class-detail" id="assignments" active={activeTab === 'assignments'}>
@@ -713,7 +765,7 @@ export function OrgClassDetailPage() {
             <h3 className="text-base font-semibold text-card-foreground">Cohort invitations</h3>
             {canInvite && (
               <Button variant="primary" size="sm" iconName="plus" onClick={openInviteDrawer}>
-                Invite students
+                Invite member
               </Button>
             )}
           </div>
@@ -731,8 +783,20 @@ export function OrgClassDetailPage() {
                 canResend={canInvite}
                 resendingId={resendingId}
                 onResend={handleResend}
+                onRevoke={canInvite ? (inv) => setRevokeTarget(inv) : undefined}
                 busy={invitations.isPlaceholderData}
               />
+              {revokeTarget ? (
+                <ConfirmDialog
+                  open
+                  tone="danger"
+                  title="Revoke invitation"
+                  message={`Revoke the invitation sent to ${revokeTarget.inviteeEmail}? The link in their email will stop working. You can invite them again later.`}
+                  confirmLabel="Revoke"
+                  onCancel={() => setRevokeTarget(null)}
+                  onConfirm={handleRevoke}
+                />
+              ) : null}
               {invitations.data ? (
                 <Pagination
                   page={invitations.data.page}
@@ -767,7 +831,7 @@ export function OrgClassDetailPage() {
               {joinCode ? (
                 <div className="space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                    <code className="flex-1 rounded-lg border border-border bg-paper px-4 py-3 text-center font-mono text-lg font-bold tracking-widest text-card-foreground">
+                    <code className="tnum-zero flex-1 rounded-lg border border-border bg-paper px-4 py-3 text-center font-mono text-lg font-bold tracking-widest text-card-foreground">
                       {joinCode.code}
                     </code>
                     <div className="flex items-center gap-2">
@@ -780,14 +844,19 @@ export function OrgClassDetailPage() {
                       <Button
                         size="sm"
                         onClick={handleGenerateJoinCode}
-                        isLoading={generateJoinCode.isPending}
+                        status={mutationStatus(generateJoinCode)}
+                        statusLabels={{
+                          loading: 'Generating…',
+                          success: 'New code',
+                          error: "Couldn't generate",
+                        }}
                       >
                         Regenerate
                       </Button>
                     </div>
                   </div>
-                  <p className="text-xs text-muted">
-                    Expires {new Date(joinCode.expiresAt).toLocaleString()}.
+                  <p className="tnum text-xs text-muted">
+                    Expires {formatDateTime(joinCode.expiresAt)}.
                   </p>
                 </div>
               ) : (
@@ -796,7 +865,12 @@ export function OrgClassDetailPage() {
                   <Button
                     size="sm"
                     onClick={handleGenerateJoinCode}
-                    isLoading={generateJoinCode.isPending}
+                    status={mutationStatus(generateJoinCode)}
+                    statusLabels={{
+                      loading: 'Generating…',
+                      success: 'Generated',
+                      error: "Couldn't generate",
+                    }}
                   >
                     Generate join code
                   </Button>
@@ -805,28 +879,32 @@ export function OrgClassDetailPage() {
             </section>
           )}
 
-          {/* Danger zone */}
-          <Callout icon="warning" tone="danger" title="Danger zone">
-            <div className="mt-3 grid gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span>Withdraw every student from this class.</span>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  disabled={klass.studentCount === 0}
-                  onClick={() => setWithdrawAllOpen(true)}
-                >
-                  Withdraw all students
-                </Button>
+          {/* Danger zone: only for people the API lets manage this class (class:manage / org:classes:manage). */}
+          {canManage ? (
+            <Callout icon="warning" tone="danger" title="Danger zone">
+              <div className="mt-3 grid gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="min-w-0 flex-1 basis-60">
+                    Withdraw every student from this class.
+                  </span>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    disabled={klass.studentCount === 0}
+                    onClick={() => setWithdrawAllOpen(true)}
+                  >
+                    Withdraw all students
+                  </Button>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="min-w-0 flex-1 basis-60">Delete the class and its roster.</span>
+                  <Button variant="danger" size="sm" onClick={() => setDeleteClassOpen(true)}>
+                    Delete class
+                  </Button>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span>Delete the class and its roster.</span>
-                <Button variant="danger" size="sm" onClick={() => setDeleteClassOpen(true)}>
-                  Delete class
-                </Button>
-              </div>
-            </div>
-          </Callout>
+            </Callout>
+          ) : null}
         </div>
       </TabPanel>
 
@@ -851,13 +929,32 @@ export function OrgClassDetailPage() {
           onCancel={() => setWithdrawAllOpen(false)}
           onConfirm={async () => {
             try {
-              const students = roster.data?.data ?? [];
-              for (const s of students) {
-                await withdraw.mutateAsync(s.userId);
+              // The roster tab only holds one page (and may not be loaded): fetch every page first.
+              const everyone: Array<{ userId: number; isActive: boolean }> = [];
+              let rosterPageNumber = 1;
+              let rosterPagesTotal = 1;
+              do {
+                const result = await classService.getRoster(classId, {
+                  page: rosterPageNumber,
+                  pageSize: 100,
+                });
+                everyone.push(...result.data);
+                rosterPagesTotal = result.totalPages;
+                rosterPageNumber += 1;
+              } while (rosterPageNumber <= rosterPagesTotal);
+              for (const s of everyone.filter((student) => student.isActive)) {
+                await classService.withdrawStudent(classId, s.userId);
               }
               toast.success('All students withdrawn from cohort.');
-              void roster.refetch();
-              void detail.refetch();
+              for (const key of [
+                QUERY_KEYS.org.classDetail(classId),
+                QUERY_KEYS.org.classes,
+                QUERY_KEYS.org.users,
+                QUERY_KEYS.org.me,
+                QUERY_KEYS.org.analytics,
+              ]) {
+                void queryClient.invalidateQueries({ queryKey: key });
+              }
             } catch (err: unknown) {
               const msg = err instanceof Error ? err.message : 'Failed to withdraw students';
               toast.error(msg);
@@ -866,9 +963,15 @@ export function OrgClassDetailPage() {
             }
           }}
           confirmLabel="Withdraw all"
-          isLoading={withdraw.isPending}
-          message={`Are you sure you want to withdraw all ${klass.studentCount} students from this cohort? Their historical progress is kept safe.`}
-          consequence={`Withdraws all ${klass.studentCount} students from the roster in one pass. Their progress history is preserved, and they can be enrolled again later.`}
+          statusLabels={{
+            loading: 'Withdrawing…',
+            success: 'Withdrawn',
+            error: "Couldn't withdraw",
+          }}
+          message={`Are you sure you want to withdraw all ${pluralize(klass.studentCount, 'student', 'students')} from this cohort? Their historical progress is kept safe.`}
+          consequence={`Withdraws all ${pluralize(klass.studentCount, 'student', 'students')} from the roster in one pass. Their progress history is preserved, and they can be enrolled again later.`}
+          confirmText={klass.className}
+          confirmTextLabel={`Type "${klass.className}" to confirm withdrawing everyone`}
         />
       )}
 
@@ -883,7 +986,7 @@ export function OrgClassDetailPage() {
               onSuccess: (result) => {
                 setDeleteClassOpen(false);
                 toast.success(`${result.className} was deleted.`);
-                navigate(ROUTES.ORG_DASHBOARD);
+                navigate(ROUTES.ORG_CLASSES);
               },
               onError: (error) => toast.error(error.message),
             })

@@ -9,6 +9,7 @@ import {
   toast,
   type DataTableColumn,
 } from '@/shared/components';
+import { mutationStatus } from '@/shared/hooks';
 import { safeHttpUrl } from '@/shared/utils';
 import { useInvoiceDownload, useOrgInvoiceDownload } from '../hooks/useBilling';
 import type { OrderDto } from '../types';
@@ -33,7 +34,8 @@ function InvoiceDownloadButton({
     <IconButton
       icon="download"
       label={`Download invoice for ${orderNumber}`}
-      isLoading={download.isPending}
+      status={mutationStatus(download)}
+      statusLabel="Preparing invoice"
       onClick={() => {
         download.mutate(invoiceId, {
           onSuccess: (url) => {
@@ -83,7 +85,7 @@ export function OrderHistoryTable({
     {
       id: 'order',
       header: 'Order',
-      className: 'font-mono text-sm font-medium',
+      className: 'tnum font-mono text-sm font-medium',
       sortValue: (order) => order.orderNumber,
       render: (order) => order.orderNumber,
     },
@@ -93,6 +95,7 @@ export function OrderHistoryTable({
       hideBelow: 'sm',
       nowrap: true,
       muted: true,
+      className: 'tnum',
       sortValue: (order) => new Date(order.createdAt).getTime(),
       render: (order) => formatDate(order.createdAt),
     },
@@ -101,7 +104,7 @@ export function OrderHistoryTable({
       header: 'Invoice',
       hideBelow: 'lg',
       muted: true,
-      className: 'font-mono text-sm',
+      className: 'tnum font-mono text-sm',
       render: (order) => order.invoiceNumber ?? '-',
     },
     {
@@ -109,6 +112,7 @@ export function OrderHistoryTable({
       header: 'Total',
       align: 'end',
       nowrap: true,
+      className: 'tnum',
       sortValue: (order) => order.finalAmount,
       render: (order) => formatMoney(order.finalAmount, order.currency),
     },

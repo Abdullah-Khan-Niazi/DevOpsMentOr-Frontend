@@ -10,8 +10,10 @@ export type DiscountType = 'percentage' | 'fixed_amount';
 export interface PlanTier {
   planType: PlanType;
   displayName: string;
+  description?: string | null;
   monthlyPriceUsd: number;
   annualPriceUsd: number;
+  seatLimit?: number;
   features: {
     premiumLabsAccess: boolean;
     premiumCoursesAccess: boolean;

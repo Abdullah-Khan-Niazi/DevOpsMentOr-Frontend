@@ -130,7 +130,16 @@ function NewCohortDrawerForm({
           <Button variant="secondary" onClick={requestClose} disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button type="submit" form="new-cohort-form" isLoading={isSubmitting}>
+          <Button
+            type="submit"
+            form="new-cohort-form"
+            status={isSubmitting ? 'loading' : formError ? 'error' : 'idle'}
+            statusLabels={{
+              loading: 'Provisioning…',
+              success: 'Provisioned',
+              error: "Couldn't provision",
+            }}
+          >
             Provision cohort
           </Button>
         </>
@@ -173,6 +182,7 @@ function NewCohortDrawerForm({
             label="Student capacity"
             type="number"
             min={1}
+            className="tnum"
             placeholder="50"
             value={maxStudents}
             onChange={(e) => setMaxStudents(e.target.value)}

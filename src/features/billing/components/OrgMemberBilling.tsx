@@ -9,6 +9,7 @@ import {
   type PropertyItem,
 } from '@/shared/components';
 import { useCurrentSubscription, usePlans } from '../hooks/useBilling';
+import { formatDisplayName } from '@/shared/utils';
 import { formatDate } from './billingFormat';
 
 /**
@@ -32,11 +33,17 @@ export function OrgMemberBilling({ notice }: { notice?: ReactNode }) {
   const organization = current.data?.organization ?? null;
   const subscription = current.data?.subscription ?? null;
   const tier = catalog.data?.plans.find((plan) => plan.planType === current.data?.planType);
-  const orgName = organization?.name ?? 'your organization';
+  const orgName = organization?.name ? formatDisplayName(organization.name) : 'your organization';
 
   const items: PropertyItem[] = [
     ...(organization
-      ? [{ label: 'Organization', icon: 'organization' as const, value: organization.name }]
+      ? [
+          {
+            label: 'Organization',
+            icon: 'organization' as const,
+            value: formatDisplayName(organization.name),
+          },
+        ]
       : []),
     {
       label: 'Plan',
@@ -69,7 +76,7 @@ export function OrgMemberBilling({ notice }: { notice?: ReactNode }) {
         />
       ) : (
         <>
-          <Callout icon="organization" title={`Your access is provided by ${orgName}`}>
+          <Callout icon="organization" title={`Billing is handled by ${orgName}`}>
             {subscription
               ? 'Your organization pays for your plan, so there is nothing to pay or manage here.'
               : `${orgName} has no active plan right now. Ask your organization admin about access to premium content.`}

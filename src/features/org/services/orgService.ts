@@ -32,6 +32,14 @@ export interface UpdateMyOrgPayload {
 
 export interface InviteProfessorPayload {
   email: string;
+  /** Classes the professor is assigned to automatically once they accept. */
+  classIds?: number[];
+}
+
+export interface ProfessorInviteResult {
+  inviteeEmail?: string;
+  /** False when the invitation exists but its email could not be delivered. */
+  emailDelivered?: boolean;
 }
 
 /** Contract §07 ORG-06..ORG-10 org workspace + enrollment endpoints. */
@@ -116,8 +124,8 @@ export const orgService = {
   },
 
   /** ORG-09 invite professor. */
-  async inviteProfessor(payload: InviteProfessorPayload): Promise<{ message: string }> {
-    const { data } = await apiClient.post<{ data: { message: string } }>(
+  async inviteProfessor(payload: InviteProfessorPayload): Promise<ProfessorInviteResult> {
+    const { data } = await apiClient.post<{ data: ProfessorInviteResult }>(
       '/org/professors/invite',
       payload,
     );

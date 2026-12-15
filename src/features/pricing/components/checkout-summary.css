@@ -32,6 +32,7 @@
 
 .checkout-summary__row dd {
   margin: 0;
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
 }
 

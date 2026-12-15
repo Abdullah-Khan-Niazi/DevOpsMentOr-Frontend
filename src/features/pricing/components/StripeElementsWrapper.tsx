@@ -50,9 +50,8 @@ export function StripeElementsWrapper({ children }: StripeElementsWrapperProps) 
       <LoadingState stages={['Contacting the payment provider', 'Preparing secure checkout']} />
     );
   }
-  if (!stripe) {
-    return <>{children(null)}</>;
-  }
+  // Elements with stripe={null} keeps useStripe()/useElements() safe (both return null)
+  // so the form can fall back to saved payment methods when no key is configured.
   return <Elements stripe={stripe}>{children(stripe)}</Elements>;
 }
 

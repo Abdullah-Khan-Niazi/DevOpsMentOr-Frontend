@@ -13,7 +13,7 @@ import {
   type TabSwitcherItem,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
-import { formatNumber } from '@/shared/utils';
+import { formatDate, formatNumber } from '@/shared/utils';
 import { useMyClass, useMyClasses } from '@/features/enrollment/hooks';
 import { useClassLeaderboard } from '@/features/leaderboard/hooks/useLeaderboard';
 import { usePublishedAnnouncements } from '@/features/notifications/hooks/useNotifications';
@@ -88,7 +88,7 @@ export function StudentClassDashboardPage() {
             {
               label: 'Enrolled',
               icon: 'calendar',
-              value: new Date(detail.enrolledAt).toLocaleDateString(),
+              value: formatDate(detail.enrolledAt),
             },
             {
               label: 'Your rank',
@@ -150,7 +150,7 @@ export function StudentClassDashboardPage() {
               id: a.assignmentId,
               icon: 'course',
               title: a.courseTitle,
-              meta: `${Math.round(a.progressPercent)}%${a.dueDate ? `, due ${new Date(a.dueDate).toLocaleDateString()}` : ''}`,
+              meta: `${Math.round(a.progressPercent)}%${a.dueDate ? `, due ${formatDate(a.dueDate)}` : ''}`,
               href: ROUTES.LEARN,
             }))}
           />
@@ -175,9 +175,9 @@ export function StudentClassDashboardPage() {
           <EmptyState title="No rankings yet" />
         ) : (
           <BlockList
-            items={entries.slice(0, 10).map((e, i) => ({
+            items={entries.slice(0, 10).map((e) => ({
               id: e.userId,
-              title: `${i + 1}. ${e.displayName ?? e.fullName ?? e.username ?? 'Student'}`,
+              title: `${e.cohortRank ? `${e.cohortRank}. ` : ''}${e.displayName ?? e.fullName ?? e.username ?? 'Student'}`,
               meta: `${formatNumber(e.totalPoints)} pts`,
             }))}
           />
@@ -200,7 +200,7 @@ export function StudentClassDashboardPage() {
               id: a.announcementId,
               icon: 'megaphone',
               title: a.title,
-              meta: a.publishedAt ? new Date(a.publishedAt).toLocaleDateString() : undefined,
+              meta: a.publishedAt ? formatDate(a.publishedAt) : undefined,
             }))}
           />
         )}

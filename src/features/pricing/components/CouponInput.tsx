@@ -65,7 +65,7 @@ export function CouponInput({ planType, billingCycle, onValidated }: CouponInput
         />
         <Button
           variant="secondary"
-          size="sm"
+          className="coupon-input__apply"
           onClick={apply}
           status={applyStatus}
           statusLabels={{ loading: 'Applying…', success: 'Applied', error: 'Not applied' }}

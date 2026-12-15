@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Button, EmptyState, Select } from '@/shared/components';
+import type { ActionStatus } from '@/shared/hooks';
 import type { ProfessorDto } from '../types';
 
 interface ProfessorAssignmentSelectorProps {
   professors: ProfessorDto[];
   currentProfessorUserId: number;
-  submitting: boolean;
+  status?: ActionStatus;
   onAssign: (professorUserId: number) => void;
 }
 
@@ -13,7 +14,7 @@ interface ProfessorAssignmentSelectorProps {
 export function ProfessorAssignmentSelector({
   professors,
   currentProfessorUserId,
-  submitting,
+  status = 'idle',
   onAssign,
 }: ProfessorAssignmentSelectorProps) {
   const [selected, setSelected] = useState<string>(
@@ -44,7 +45,12 @@ export function ProfessorAssignmentSelector({
         }))}
       />
       <div className="flex justify-end">
-        <Button onClick={handleAssign} isLoading={submitting} disabled={!selected}>
+        <Button
+          onClick={handleAssign}
+          status={status}
+          statusLabels={{ loading: 'Assigning…', success: 'Assigned', error: "Couldn't assign" }}
+          disabled={!selected}
+        >
           Assign professor
         </Button>
       </div>

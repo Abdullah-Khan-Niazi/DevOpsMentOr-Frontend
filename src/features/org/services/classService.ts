@@ -155,6 +155,17 @@ export const classService = {
   },
 
   /** Resend class invitation */
+  /** Withdraws a pending invitation so its link stops working. */
+  async revokeInvitation(
+    classId: string | number,
+    invitationId: string | number,
+  ): Promise<{ success: boolean; email: string }> {
+    const { data } = await apiClient.post<{ data: { success: boolean; email: string } }>(
+      `/org/classes/${classId}/invitations/${invitationId}/revoke`,
+    );
+    return unwrap(data);
+  },
+
   async resendInvitation(
     classId: string | number,
     invitationId: string | number,

@@ -20,7 +20,7 @@ import { CouponInput } from './CouponInput';
 import { CheckoutSummary } from './CheckoutSummary';
 import { StripeElementsWrapper } from './StripeElementsWrapper';
 import { useCreateCheckout, usePricingPlans } from '../hooks/useCheckout';
-import type { BillingCycle, PlanTier } from '../types';
+import { planShortName, type BillingCycle, type CheckoutPreset, type PlanTier } from '../types';
 import './pricing-checkout.css';
 
 const CYCLE_ITEMS: ReadonlyArray<TabSwitcherItem<BillingCycle>> = [
@@ -49,7 +49,13 @@ function NoPaidPlans() {
   );
 }
 
-function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
+function CheckoutForm({
+  stripeAvailable,
+  preset,
+}: {
+  stripeAvailable: boolean;
+  preset: CheckoutPreset | null;
+}) {
   const [plan, setPlan] = useState<PaidPlanTier | null>(null);
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
   const [coupon, setCoupon] = useState<CouponValidation | null>(null);
@@ -66,6 +72,18 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
   const { data: methods } = usePaymentMethods();
 
   const paidPlans = (catalog?.plans ?? []).filter((p): p is PaidPlanTier => p.planType !== 'free');
+
+  // A plan card on the page above hands over its plan and cycle, so "Choose Student" lands on Student.
+  const [appliedPreset, setAppliedPreset] = useState<CheckoutPreset | null>(null);
+  if (preset !== appliedPreset) {
+    setAppliedPreset(preset);
+    const match = preset ? paidPlans.find((p) => p.planType === preset.planType) : undefined;
+    if (preset && match) {
+      setPlan(match);
+      setCycle(preset.billingCycle);
+    }
+  }
+
   const selectedPlan = plan ?? paidPlans[0] ?? null;
   const activeMethods = (methods ?? []).filter((pm) => pm.isActive);
   const defaultMethod = activeMethods.find((pm) => pm.isDefault) ?? activeMethods[0] ?? null;
@@ -86,14 +104,17 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
       return;
     }
     setPaymentError(null);
-    if (!payWithNewCard && !selectedSavedId) {
-      fail('Choose a saved card or add a new one, then subscribe again.');
+    // With no saved methods the card form is the only way to pay, so it is the implicit choice.
+    const useNewCard = payWithNewCard || !selectedSavedId;
+    // Paying with a new card needs the card form: fail before an order is created that could never be paid.
+    if (useNewCard && (!stripe || !elements)) {
+      fail('Card payments are unavailable right now. Choose a saved card, or try again later.');
       return;
     }
     setSubmitStatus('loading');
 
     try {
-      if (!payWithNewCard && selectedSavedId) {
+      if (!useNewCard && selectedSavedId) {
         const result = await create.mutateAsync({
           planType: selectedPlan.planType,
           billingCycle: cycle,
@@ -241,7 +262,7 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
           onStatusSettled={() => setSubmitStatus('idle')}
           onClick={() => void submit()}
         >
-          Subscribe
+          Subscribe to {planShortName(selectedPlan)}
         </Button>
       </div>
     </div>
@@ -254,7 +275,7 @@ function CheckoutForm({ stripeAvailable }: { stripeAvailable: boolean }) {
  * then the full checkout (coupon, summary, Stripe Elements) renders once
  * authenticated.
  */
-export function PricingCheckoutSection() {
+export function PricingCheckoutSection({ preset = null }: { preset?: CheckoutPreset | null }) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const { data: catalog, isLoading, isError, refetch } = usePricingPlans();
 
@@ -286,11 +307,10 @@ export function PricingCheckoutSection() {
               <div key={paidPlan.planType} className="pricing-checkout__anonymous-card">
                 <PlanCard plan={paidPlan} billingCycle="monthly" selected={false} />
                 <Button
-                  size="sm"
                   href={`${ROUTES.LOGIN}?redirect=${encodeURIComponent(ROUTES.PRICING)}`}
                   className="pricing-checkout__subscribe-link"
                 >
-                  Subscribe
+                  Subscribe to {planShortName(paidPlan)}
                 </Button>
               </div>
             ))}
@@ -302,7 +322,7 @@ export function PricingCheckoutSection() {
 
   return (
     <StripeElementsWrapper>
-      {(stripe) => <CheckoutForm stripeAvailable={stripe !== null} />}
+      {(stripe) => <CheckoutForm stripeAvailable={stripe !== null} preset={preset} />}
     </StripeElementsWrapper>
   );
 }

@@ -1,24 +1,27 @@
 import { useState, useMemo } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Button,
   DataTable,
   DataToolbar,
   EmptyState,
   ErrorState,
-  PageHeader,
+  NotionTitle,
   Pagination,
   ProgressBar,
   SearchInput,
+  Truncate,
   type DataTableColumn,
 } from '@/shared/components';
 import { ROUTES } from '@/shared/constants';
 import { useDebounce } from '@/shared/hooks';
+import { useViewTransitionNavigate } from '@/shared/motion';
 import { useAuthStore } from '@/features/auth/stores/authStore';
 import { useOrgClasses } from '../hooks';
 import type { ClassDto } from '../types';
 import { NewCohortDrawer, OrgInviteDrawer } from '../components';
 import { OrgClassesPageSkeleton } from './OrgClassesPageSkeleton';
+import { formatDate } from '@/shared/utils';
 
 const PAGE_SIZE = 20;
 
@@ -30,6 +33,7 @@ const columns: DataTableColumn<ClassDto>[] = [
   {
     id: 'cohort',
     header: 'Cohort',
+    truncate: true,
     sortValue: (cohort) => cohort.className.toLowerCase(),
     render: (cohort) => (
       <Link
@@ -37,8 +41,8 @@ const columns: DataTableColumn<ClassDto>[] = [
         state={{ fromUrl: ROUTES.ORG_CLASSES }}
         className="block rounded-sm outline-none focus-visible:[box-shadow:var(--focus-ring)]"
       >
-        <span className="block font-medium text-card-foreground">{cohort.className}</span>
-        <span className="font-mono text-xs text-muted">{cohort.slug}</span>
+        <Truncate className="font-medium text-card-foreground">{cohort.className}</Truncate>
+        <Truncate className="font-mono text-xs text-muted">{cohort.slug}</Truncate>
       </Link>
     ),
   },
@@ -46,10 +50,11 @@ const columns: DataTableColumn<ClassDto>[] = [
     id: 'professor',
     header: 'Lead professor',
     hideBelow: 'md',
+    truncate: true,
     sortValue: (cohort) => (cohort.professorName ?? '').toLowerCase(),
     render: (cohort) =>
       cohort.professorName ? (
-        <span className="font-medium">{cohort.professorName}</span>
+        <Truncate className="font-medium">{cohort.professorName}</Truncate>
       ) : (
         <span className="font-mono text-xs italic text-muted">Unassigned</span>
       ),
@@ -71,7 +76,7 @@ const columns: DataTableColumn<ClassDto>[] = [
             size="sm"
             className="hidden w-28 sm:block"
           />
-          <span className="whitespace-nowrap font-mono text-xs text-muted">
+          <span className="tnum whitespace-nowrap font-mono text-xs text-muted">
             {cohort.studentCount} / {cohort.maxStudents}
           </span>
         </div>
@@ -85,15 +90,15 @@ const columns: DataTableColumn<ClassDto>[] = [
     align: 'end',
     nowrap: true,
     muted: true,
-    className: 'font-mono text-xs',
+    className: 'tnum font-mono text-xs',
     sortValue: (cohort) => new Date(cohort.createdAt).getTime(),
-    render: (cohort) => new Date(cohort.createdAt).toLocaleDateString(),
+    render: (cohort) => formatDate(cohort.createdAt),
   },
 ];
 
 /** F3 contract §09 SCR-F3-05: Cohort workspace list and governance. */
 export function OrgClassesPage() {
-  const navigate = useNavigate();
+  const navigate = useViewTransitionNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search.trim(), 350);
@@ -153,11 +158,11 @@ export function OrgClassesPage() {
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-4">
-      <PageHeader
+      <NotionTitle
+        icon="classes"
         title="Cohorts"
-        backTo={ROUTES.ORG_DASHBOARD}
         actions={
-          <div className="flex items-center gap-2">
+          <>
             {canManage ? (
               <Button variant="primary" size="sm" iconName="plus" onClick={openCohortDrawer}>
                 New cohort
@@ -165,10 +170,10 @@ export function OrgClassesPage() {
             ) : null}
             {canInvite ? (
               <Button variant="secondary" size="sm" onClick={() => openInviteDrawer()}>
-                Invite users
+                Invite member
               </Button>
             ) : null}
-          </div>
+          </>
         }
       />
 

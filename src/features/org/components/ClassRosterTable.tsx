@@ -1,6 +1,15 @@
-import { DataTable, EmptyState, Icon, IconButton, type DataTableColumn } from '@/shared/components';
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  Icon,
+  MiddleEllipsis,
+  Truncate,
+  type DataTableColumn,
+} from '@/shared/components';
 import type { RosterStudentDto } from '../types';
 import { OrgTableSkeleton } from './OrgTableSkeleton';
+import { formatDate } from '@/shared/utils';
 
 interface ClassRosterTableProps {
   students: RosterStudentDto[];
@@ -39,11 +48,16 @@ export function ClassRosterTable({
     {
       id: 'fullName',
       header: 'Student',
+      truncate: true,
       sortValue: (s) => (s.fullName ?? s.email).toLowerCase(),
       render: (s) => (
         <>
-          <div className="font-medium text-card-foreground">{s.fullName ?? '-'}</div>
-          <div className="font-mono text-xs text-muted">{s.email}</div>
+          <Truncate as="div" className="font-medium text-card-foreground">
+            {s.fullName ?? '-'}
+          </Truncate>
+          <div className="font-mono text-xs text-muted">
+            <MiddleEllipsis text={s.email} />
+          </div>
         </>
       ),
     },
@@ -70,9 +84,9 @@ export function ClassRosterTable({
       hideBelow: 'md',
       nowrap: true,
       muted: true,
-      className: 'font-mono text-xs',
+      className: 'tnum font-mono text-xs',
       sortValue: (s) => new Date(s.enrolledAt).getTime(),
-      render: (s) => new Date(s.enrolledAt).toLocaleDateString(),
+      render: (s) => formatDate(s.enrolledAt),
     },
   ];
   if (canManage) {
@@ -83,12 +97,15 @@ export function ClassRosterTable({
       align: 'end',
       render: (s) =>
         s.isActive ? (
-          <IconButton
-            icon="logout"
-            tone="danger"
-            label={`Withdraw ${s.fullName ?? s.email}`}
+          <Button
+            variant="ghost"
+            size="sm"
+            iconName="logout"
+            aria-label={`Withdraw ${s.fullName ?? s.email}`}
             onClick={() => onWithdraw(s.userId)}
-          />
+          >
+            Withdraw
+          </Button>
         ) : null,
     });
   }

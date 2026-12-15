@@ -17,6 +17,7 @@ export {
   useInviteStudents,
   useOrgClasses,
   useResendInvitation,
+  useRevokeInvitation,
   useWithdrawStudent,
   useEnrollStudent,
   useGenerateJoinCode,
